@@ -58,7 +58,7 @@ describe('The drafting bar', () => {
     const r = run({ running: false, done: 0, total: 0, added: 0, problems: [], needs: [{ section: 'personas', label: 'Personas', need: 'Add user intents first.' }] })
     render(<ClientRunBar run={r} onReview={() => {}} goTo={goTo} />)
     fireEvent.click(screen.getByRole('button', { name: 'Go to Personas' }))
-    expect(goTo).toHaveBeenCalledWith('business', 'draft-personas')
+    expect(goTo).toHaveBeenCalledWith('research', 'draft-personas', 'personas')
   })
 })
 

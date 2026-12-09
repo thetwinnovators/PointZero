@@ -7,8 +7,10 @@
 import { useState } from 'react'
 import { Check, CheckCheck, Flag, MessageSquareReply, Pencil, RotateCcw, Send, Trash2, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { SelectField } from '../../design/components/Field.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
+import { Card } from '../../design/components/Misc.jsx'
 import {
   Q_STATUS, qTypeLabel, audienceLabel, methodLabel, sourceLabel, evidenceLabel, isDraft, linksOf, priorityOf, evidenceOf,
 } from '../../core/questions.js'
@@ -41,8 +43,9 @@ export default function QuestionCard({ item, q, refs, editing, onEdit, onSave, o
   const answered = q.status === 'answered'
 
   return (
-    <article data-pz-id="validate.question" data-pz-entity-id={q.id} aria-label={`${draft ? 'Draft question' : 'Question'}: ${q.text}`}
-      className={`flex flex-col gap-3 rounded-card border p-4 shadow-card ${draft ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}>
+    // A draft keeps its Agent .0 tint over the card's white, hence the important fill.
+    <Card as="article" radius="card" data-pz-id="validate.question" data-pz-entity-id={q.id} aria-label={`${draft ? 'Draft question' : 'Question'}: ${q.text}`}
+      className={`flex flex-col gap-3 border p-4 ${draft ? 'border-copilot-line bg-copilot-tint!' : 'border-line'}`}>
       {editing ? (
         <QuestionForm item={item} initial={q} saveLabel={draft ? 'Accept with changes' : 'Save changes'} onSave={onSave} onCancel={() => onEdit(false)} />
       ) : (<>
@@ -55,14 +58,11 @@ export default function QuestionCard({ item, q, refs, editing, onEdit, onSave, o
           {draft && <PendingReview label="Agent .0 draft" title="Agent .0 drafted this from a gap in the project. Accept, edit or discard it." />}
           {q.reusedFrom && <Chip>From the research plan</Chip>}
           {!draft && (
-            <label className="ml-auto flex items-center gap-1.5 text-caption text-ink-soft">
-              <span className="sr-only">Status of this question</span>
-              <select data-pz-id="validate.question.status" data-pz-entity-id={q.id} value={q.status} aria-label={`Status of this question: ${Q_STATUS.find((s) => s.value === q.status)?.label}`}
+            <div className="ml-auto">
+              <SelectField pzId="validate.question.status" size="sm" data-pz-entity-id={q.id} value={q.status} aria-label={`Status of this question: ${Q_STATUS.find((s) => s.value === q.status)?.label}`}
                 onChange={(e) => (e.target.value === 'answered' ? onAnswer() : onStatus(e.target.value))}
-                className="h-8 cursor-pointer rounded-xs border border-line-field bg-page px-2 text-caption text-ink">
-                {Q_STATUS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
-            </label>
+                options={Q_STATUS.map((s) => ({ value: s.value, label: s.label }))} />
+            </div>
           )}
         </div>
 
@@ -81,16 +81,20 @@ export default function QuestionCard({ item, q, refs, editing, onEdit, onSave, o
               {links.map((l) => (
                 <li key={`${l.kind}:${l.id ?? l.key}`}>
                   {l.kind === 'hypothesis' && onShowHypothesis ? (
-                    <button type="button" data-pz-id="validate.question.link" data-pz-entity-id={l.id} onClick={() => onShowHypothesis(l.id)}
-                      aria-label={`Supports hypothesis ${l.label}. Show it in the register.`}
-                      className="text-left text-body font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                    <Button pzId="validate.question.link" variant="inline" data-pz-entity-id={l.id} onClick={() => onShowHypothesis(l.id)}
+                      aria-label={`Supports hypothesis ${l.label}. Show it in the register.`}>
                       {l.label}
-                    </button>
+                    </Button>
                   ) : <span className="text-body text-ink">{l.label}</span>}
                 </li>
               ))}
             </ul>
-          ) : <p className="text-body text-ink-soft">Nothing it was linked to is still in the project.</p>}
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="text-body text-ink-soft">Nothing it was linked to is still in the project.</p>
+              <Button pzId="validate.question.relink" data-pz-entity-id={q.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => onEdit(true)}>Link it again</Button>
+            </div>
+          )}
         </Sub>
 
         <details className="group">
@@ -133,6 +137,6 @@ export default function QuestionCard({ item, q, refs, editing, onEdit, onSave, o
           </span>
         </div>
       )}
-    </article>
+    </Card>
   )
 }

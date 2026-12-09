@@ -1,5 +1,6 @@
 // src/pointzero/views/sprint/parts.jsx — pieces the four phases share.
 
+import { StepNumber } from '../../design/components/StepNumber.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
@@ -9,10 +10,13 @@ import CopyButton from '../../ui/CopyButton.jsx'
 import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
 
 import {
-  Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle, ExternalLink,
-  Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight, Pencil, Check,
+  Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle,
+  Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight, Pencil, Check, Loader2,
 } from 'lucide-react'
+import { useGeneratingTabs } from './useGeneratingTabs.js'
 import Button from '../../design/components/Button.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
+import { TextLink } from '../../design/components/TextLink.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
 import { splitTopic } from '../../core/interviewAnswers.js'
 import DictateButton from '../../ui/DictateButton.jsx'
@@ -208,8 +212,8 @@ export function GeneratedField({
               <div key={i} className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-page px-5 py-4 [&_p]:max-w-none [&_ul]:max-w-none [&_li]:text-ink/80 [&_p]:text-ink/80 [&_p>strong:only-child]:text-lead [&_p>strong:only-child]:text-title [&_li>strong]:text-heading">
                 {q && (
                   <div className="flex flex-col gap-1">
-                    <p className="flex gap-2 text-body font-normal text-ink">
-                      <span className="font-data" aria-hidden="true">{String(q.n).padStart(2, '0')}</span>
+                    <p className="flex items-baseline gap-2 text-body font-normal text-ink">
+                      <StepNumber n={q.n} />
                       {topic && <span>{topic}:</span>}
                     </p>
                     <h4 className="text-lead font-bold text-heading">{question}</h4>
@@ -248,17 +252,17 @@ export function GeneratedField({
       )}
       {has && !generating && !readFirst && !showFormatted && (
         <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            data-pz-id="sprint.generated.preview"
+          <Button
+            pzId="sprint.generated.preview"
+            variant="inline"
             data-pz-entity-id={pzId}
             onClick={() => setPreview((v) => !v)}
             aria-expanded={preview}
-            className="inline-flex items-center gap-1 self-start text-caption text-primary"
+            icon={preview ? ChevronDown : ChevronRight}
+            className="self-start"
           >
-            {preview ? <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />}
             Formatted view
-          </button>
+          </Button>
           {preview && <div className={`rounded-md border border-line bg-page ${formatted ? 'px-10 py-8' : 'px-6 py-5'} ${previewColumns ? TWO_COLUMNS : ''}`} data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} document={formatted} /></div>}
         </div>
       )}
@@ -281,7 +285,10 @@ const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs atte
  * (user, 2026-12-08): selecting it says why it is locked and opens the phase
  * before it that is open, where the work it waits for is done.
  */
-export function PhaseTabs({ phases, states, current, onSelect, extra }) {
+export function PhaseTabs({ phases, states, current, onSelect, extra, busy = [] }) {
+  // A spinner on a phase that is generating (user, 2026-12-09): one whose
+  // analysis stage is running (busy), or the open one while its page is.
+  const generating = useGeneratingTabs()
   const blockerOf = (i) => phases.slice(0, i).reverse().find((x) => states[x.id]?.state !== 'locked') ?? null
   const openBlocker = (p, i) => {
     const b = blockerOf(i)
@@ -294,8 +301,9 @@ export function PhaseTabs({ phases, states, current, onSelect, extra }) {
       <ol role="tablist" className="flex w-full flex-wrap gap-1 rounded-xs bg-primary-tint p-1">
         {phases.map((p, i) => {
           const s = states[p.id]
-          const Icon = STEP_ICON[s.state]
           const on = current === p.id
+          const spin = busy.includes(p.id) || (on && generating.page)
+          const Icon = spin ? Loader2 : STEP_ICON[s.state]
           const shut = s.state === 'locked' && !on
           const blocker = shut ? blockerOf(i) : null
           return (
@@ -311,9 +319,10 @@ export function PhaseTabs({ phases, states, current, onSelect, extra }) {
                 onClick={() => { if (shut) openBlocker(p, i); else onSelect(p.id) }}
                 className={`inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xs px-4 text-caption font-semibold transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-bar text-page' : shut ? 'text-ink-muted hover:bg-page' : 'text-ink hover:bg-page hover:text-heading'}`}
               >
-                <Icon size={16} strokeWidth={2} className={on ? 'text-page' : s.state === 'done' ? 'text-build' : on ? 'text-primary' : shut ? 'text-ink-muted' : 'text-ink-soft'} aria-hidden="true" />
+                {/* A done step's check is bright teal while it is the active, dark step (user, 2026-12-09); 4.6:1 on the bar. */}
+                <Icon size={16} strokeWidth={2} data-pz-tab-busy={spin ? '' : undefined} className={`${spin ? 'animate-spin motion-reduce:animate-none ' : ''}${on ? (s.state === 'done' && !spin ? 'text-title' : 'text-page') : spin ? 'text-primary' : s.state === 'done' ? 'text-build' : shut ? 'text-ink-muted' : 'text-ink-soft'}`} aria-hidden="true" />
                 {p.label}
-                <span className="sr-only">({STEP_WORD[s.state]}: {s.note}{blocker ? `. Opens ${blocker.label}` : ''})</span>
+                <span className="sr-only">({spin ? 'Generating. ' : ''}{STEP_WORD[s.state]}: {s.note}{blocker ? `. Opens ${blocker.label}` : ''})</span>
                 {extra?.(p.id)}
               </button>
             </li>
@@ -351,20 +360,15 @@ export function WorkspaceBody({ rail = null, regionRef, regionLabel, children })
 }
 
 const FRESHNESS = {
-  fresh: { label: 'Fresh', icon: Leaf, cls: 'bg-build-tint text-build border-build-accent' },
-  aging: { label: 'Aging', icon: Clock, cls: 'bg-park-tint text-ink border-park-accent' },
-  stale: { label: 'Stale', icon: CalendarX, cls: 'bg-drop-tint text-ink border-drop-accent' },
-  undated: { label: 'Undated', icon: HelpCircle, cls: 'bg-subtle text-ink border-line' },
+  fresh: { label: 'Fresh', icon: Leaf, tone: 'build' },
+  aging: { label: 'Aging', icon: Clock, tone: 'park' },
+  stale: { label: 'Stale', icon: CalendarX, tone: 'drop' },
+  undated: { label: 'Undated', icon: HelpCircle, tone: 'neutral' },
 }
 
 export function FreshnessBadge({ freshness }) {
   const f = FRESHNESS[freshness] ?? FRESHNESS.undated
-  const Icon = f.icon
-  return (
-    <span className={`inline-flex h-6 items-center gap-1 rounded-pill border px-2 text-caption ${f.cls}`}>
-      <Icon size={12} strokeWidth={1.5} aria-hidden="true" />{f.label}
-    </span>
-  )
+  return <Chip icon={f.icon} tone={f.tone}>{f.label}</Chip>
 }
 
 /** Source chip (research update §3.7): domain, date, freshness badge, and an "open source" link. */
@@ -377,18 +381,9 @@ export function SourceChip({ evidence, now, thresholds }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {href ? (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-pz-id="decide.evidence.open-source"
-          data-pz-entity-id={evidence.id}
-          className="inline-flex items-center gap-1 text-caption text-primary underline underline-offset-2"
-        >
+        <TextLink pzId="decide.evidence.open-source" href={href} data-pz-entity-id={evidence.id}>
           {evidence.domain || hostOf(href)}
-          <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
-          <span className="sr-only">(opens in a new tab)</span>
-        </a>
+        </TextLink>
       ) : evidence.url ? <span className="text-caption font-normal text-ink-soft">{evidence.domain || 'Source link not shown: not a web address'}</span> : null}
       <span className="text-caption font-normal text-ink-soft tabular-nums">{date}{how}</span>
       <FreshnessBadge freshness={fresh} />

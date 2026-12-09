@@ -1,7 +1,9 @@
 // src/pointzero/design/components/Button.jsx — the one button (PRD §7.6).
 //
 // Variants: primary (the bright teal action fill with white text, one per screen), secondary (outline),
-// tertiary (text), destructive (outline in the error colour). States:
+// tertiary (text), destructive (outline in the error colour), quiet (small
+// tools), inline (an action that reads as a link), marker (a source marker in
+// a sentence). States:
 // hover, pressed, focus ring, disabled, loading. Minimum height 32 px
 // (PRD §7.7). `to` renders a router link styled as a button. `pzId` is the
 // Copilot anchor (required by lint at every call site).
@@ -30,7 +32,24 @@ const VARIANTS = {
   agent: 'pz-agent-button border-0 text-page shadow-button hover:shadow-raised [&_svg]:text-page! disabled:border disabled:border-ink-muted disabled:text-ink-muted disabled:[&_svg]:text-ink-muted!',
   tertiary: 'text-primary hover:bg-primary-tint active:bg-primary-soft disabled:text-ink-muted disabled:bg-transparent',
   destructive: 'border border-line-field bg-page text-ink shadow-card hover:border-drop-accent hover:bg-drop-tint disabled:border-line disabled:text-ink-muted',
+  // Small tools beside content, such as Copy on a code block or an answer, and
+  // a toast's close: quiet until hovered (screen rollout, 2026-12-09).
+  quiet: 'text-ink-soft hover:bg-subtle hover:text-heading disabled:bg-transparent disabled:text-ink-muted',
 }
+
+// An action that sits in a sentence or under a block, such as "Show all 12" or
+// "Open the file": it does something here, so it is a button, but it reads as
+// a link (teal, semibold, always underlined, 16 px through base.css). No
+// height or padding, and the label may wrap (screen rollout, 2026-12-09).
+const INLINE = 'inline-flex items-center gap-1 text-left font-semibold text-primary underline underline-offset-2 select-none transition-colors duration-150 ease-out-soft hover:text-primary-hover disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline'
+// A source marker inside a sentence, such as [1] in an Agent .0 reply: a
+// small outlined box in the line of text that opens the source (rollout,
+// 2026-12-09). 20 px tall, 14 px text, the focus ring on the keyboard.
+const MARKER = 'mx-0.5 inline-flex h-5 items-center rounded-xs border border-line bg-page px-1.5 align-baseline text-caption font-medium text-primary transition-colors duration-150 ease-out-soft hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
+
+// A comment pin on the corner of something with open comments (comments,
+// 2026-12-09): a dark drop with the number of open threads.
+const PIN = 'inline-flex h-7 w-7 items-center justify-center rounded-pill rounded-bl-none bg-heading text-caption font-semibold text-page shadow-raised transition-colors duration-150 ease-out-soft hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
 
 // Home and sign-in keep the outline look (user, 2026-12-05: "do not change the landing/homepage").
 const CLASSIC = {
@@ -48,11 +67,18 @@ const SIZES = {
   inner: 'h-10 px-4 text-body',
   sm: 'h-8 px-3 text-caption',
   icon: 'h-8 w-8 text-body',
+  // 24 px, for the quiet tools in dense spots (a code block's header, an
+  // answer's footer, a toast); still meets the 24 px target size.
+  xs: 'h-6 px-1.5 text-caption',
+  'icon-xs': 'h-6 w-6 text-caption',
 }
 // In a project the 48 px and 40 px sizes become 40 px with 14 px text.
 const PROJECT = 'h-10 px-4 text-caption'
 
 function buttonClass({ variant = 'secondary', size = 'md', className = '', classic = false, project = false } = {}) {
+  if (variant === 'inline') return `${INLINE} ${className}`
+  if (variant === 'marker') return `${MARKER} ${className}`
+  if (variant === 'pin') return `${PIN} ${className}`
   const look = (classic && CLASSIC[variant]) || VARIANTS[variant] || VARIANTS.secondary
   const sized = project && ['lg', 'md', 'inner'].includes(size ?? 'md') ? PROJECT : SIZES[size] ?? SIZES.md
   return `${BASE} ${look} ${sized} ${className}`

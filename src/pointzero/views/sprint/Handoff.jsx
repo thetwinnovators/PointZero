@@ -3,18 +3,38 @@
 // tool, or the complete PRD. Both are written by code from the record
 // (core/handoff.js, core/prd.js); nothing here calls the model.
 
+import { StepNumber } from '../../design/components/StepNumber.jsx'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Hammer, ListChecks, BookOpen, Clipboard, Check, FileDown, ArrowRight, Play, ChevronDown, ChevronRight, Circle } from 'lucide-react'
+import { Hammer, ListChecks, BookOpen, Clipboard, Check, FileDown, ArrowRight, Play, ChevronDown, ChevronRight, Circle, Code, SquareTerminal } from 'lucide-react'
+import { ClaudeCodeMark, CursorMark, GitHubMark } from '../../ui/brandIcons.jsx'
 import Button from '../../design/components/Button.jsx'
-import { Segmented } from '../../design/components/Misc.jsx'
-import { SelectField } from '../../design/components/Field.jsx'
+import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
+import { RadioCards } from '../../design/components/RadioGroup.jsx'
 import { Section } from './parts.jsx'
 import { implementationPrompts, promptsMarkdown, TOOLS } from '../../core/handoff.js'
 import { buildPrdMarkdown, PRD_MIN_SCORE } from '../../core/prd.js'
 import { itemVerdict, stageStates, PHASE_LABELS } from '../../core/sprintFlow.js'
 import { fileName, saveBlob } from './downloads.js'
 import { showToast } from '../../ui/toastStore.js'
+
+// The coding tools as selection buttons, each with its icon (user, 2026-12-09:
+// "turn this into selection buttons with icon/logos").
+// The tools' real marks (user, 2026-12-09); another IDE keeps the generic code icon.
+const TOOL_ICON = { 'claude-code': ClaudeCodeMark, cursor: CursorMark, copilot: GitHubMark, other: Code }
+
+// RadioCards' compact look was modelled on this picker. Its compact boxes do
+// not draw a description, so the line each button used to carry as a title
+// is the group's hint, for the tool chosen.
+function ToolPicker({ value, onChange }) {
+  const t = TOOLS.find((x) => x.value === value) ?? TOOLS[0]
+  return (
+    <RadioCards pzId="build.handoff.tool" legend="Coding tool" look="compact"
+      hint={`The prompts are written for ${t.label}; the brief is saved as ${t.file}`}
+      options={TOOLS.map((x) => ({ value: x.value, label: x.label, icon: TOOL_ICON[x.value] ?? Code }))}
+      value={value} onChange={onChange} />
+  )
+}
 
 const VIEWS = [
   { value: 'prompts', label: 'Launch readiness tasks', icon: ListChecks },
@@ -49,15 +69,19 @@ function Prompts({ s }) {
     // No solution concept: stage 3 makes it (user, 2026-12-08: never a dead end).
     const st3 = stageStates(item).find((x) => x.key === 'stage3')
     return (
-      <div className="flex max-w-[80ch] flex-col gap-3">
-        <p className="text-body text-ink" data-pz-id="build.handoff.reason">{r.reason}</p>
-        <div className="flex flex-wrap gap-2">
-          {st3 && st3.state !== 'skipped' && (
-            <Button pzId="build.handoff.run-stage3" variant="agent" size="sm" icon={Play} disabled={s.running || !!s.generating}
-              onClick={() => { go('analyse'); s.run({ only: ['stage3'] }) }}>Run stage 3</Button>
-          )}
-          <Button pzId="build.handoff.analyse" variant="secondary" size="sm" iconRight={ArrowRight} onClick={() => go('analyse')}>Go to Analyze</Button>
-        </div>
+      <div data-pz-id="build.handoff.reason">
+        <EmptyState icon={SquareTerminal} title="No implementation prompts yet"
+          action={(
+            <div className="flex flex-wrap gap-2">
+              {st3 && st3.state !== 'skipped' && (
+                <Button pzId="build.handoff.run-stage3" variant="agent" size="sm" icon={Play} disabled={s.running || !!s.generating}
+                  onClick={() => s.run({ only: ['stage3'] })}>Run stage 3</Button>
+              )}
+              <Button pzId="build.handoff.analyse" variant="secondary" size="sm" iconRight={ArrowRight} onClick={() => go('ideate')}>Go to Ideate</Button>
+            </div>
+          )}>
+          {r.reason}
+        </EmptyState>
       </div>
     )
   }
@@ -73,11 +97,10 @@ function Prompts({ s }) {
         Do these in order. Open a task to see why it matters, its subtasks, and the AI prompt to paste into {r.tool.label}; check each result before the next.
         The first saves a brief as <code>{r.tool.file}</code>, which the tool reads before every task.
       </p>
-      <div className="flex flex-wrap items-end gap-3">
-        <SelectField pzId="build.handoff.tool" label="Coding tool" value={tool} onChange={(e) => setTool(e.target.value)}
-          options={TOOLS.map((t) => ({ value: t.value, label: t.label }))} className="w-64" />
-        <Button pzId="build.handoff.download" variant="secondary" size="sm" icon={FileDown} onClick={download} className="mb-0.5">Download .md ({r.prompts.length} tasks)</Button>
-        <Button pzId="build.handoff.open-all" variant="tertiary" size="sm" onClick={() => setOpen(allOpen ? new Set() : new Set(r.prompts.map((p) => p.id)))} className="mb-0.5">
+      <ToolPicker value={tool} onChange={setTool} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button pzId="build.handoff.download" variant="secondary" size="sm" icon={FileDown} onClick={download}>Download .md ({r.prompts.length} tasks)</Button>
+        <Button pzId="build.handoff.open-all" variant="tertiary" size="sm" onClick={() => setOpen(allOpen ? new Set() : new Set(r.prompts.map((p) => p.id)))}>
           {allOpen ? 'Close all' : 'Open all'}
         </Button>
       </div>
@@ -85,10 +108,10 @@ function Prompts({ s }) {
         {r.prompts.map((p, i) => {
           const on = open.has(p.id)
           return (
-            <li key={p.id} data-pz-id="build.handoff.prompt" data-pz-entity-id={p.id} className="flex flex-col rounded-md border border-line bg-page">
+            <li key={p.id} data-pz-id="build.handoff.prompt" data-pz-entity-id={p.id} className="flex flex-col rounded-md border border-line bg-page transition-[border-color,box-shadow] duration-150 ease-out-soft has-[>button:hover]:border-ink-muted has-[>button:hover]:shadow-card">
               <button type="button" data-pz-id="build.handoff.task" data-pz-entity-id={p.id} aria-expanded={on} aria-controls={`task-${p.id}`} onClick={() => toggle(p.id)}
-                className="flex w-full items-start gap-3 px-4 py-4 text-left hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-                <span className="pt-0.5 font-data text-caption font-normal text-ink-soft" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                className={`flex w-full items-start gap-3 px-4 py-4 text-left transition-[background-color] duration-150 ease-out-soft hover:bg-primary-tint ${on ? 'rounded-t-md' : 'rounded-md'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}>
+                <StepNumber n={i + 1} size="xl" className="w-14 self-center" />
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-body font-semibold text-primary">{p.title}</span>
                   <span className="text-caption font-normal text-ink-soft">{p.purpose}</span>
@@ -129,24 +152,27 @@ function Prompts({ s }) {
 }
 
 // Where each reason is resolved (user, 2026-12-08: never a dead end): the score is
-// made and read in Decide; a missing solution concept comes from Analyze, stage 3.
-const PRD_FIX = { not_scored: 'decide', below_threshold: 'decide', no_solution: 'analyse' }
+// made and read in Decide; a missing solution concept is made in Ideate (stage 3).
+const PRD_FIX = { not_scored: 'decide', below_threshold: 'decide', no_solution: 'ideate' }
 
 function CompletePrd({ item }) {
   const go = useGo()
   const [copied, copy] = useCopy()
   const r = buildPrdMarkdown(item)
   if (!r.ok) {
-    const fix = PRD_FIX[r.code]
+    // Where it is resolved; the score lives in Decide when the reason is new.
+    const fix = PRD_FIX[r.code] ?? 'decide'
     return (
-      <div className="flex max-w-[80ch] flex-col gap-2" data-pz-id="build.handoff.reason">
-        <p className="text-body text-ink">{r.reason}</p>
-        <p className="text-caption font-normal text-ink-soft">A complete PRD is a build instruction, so it is produced only for a project that scored {PRD_MIN_SCORE} or more, the score a BUILD verdict needs. The launch readiness tasks and the PRD draft above have no such rule.</p>
-        {fix && (
-          <Button pzId="build.handoff.prd-fix" data-pz-entity-id={r.code} variant="secondary" size="sm" iconRight={ArrowRight} className="mt-1 self-start" onClick={() => go(fix)}>
-            Go to {PHASE_LABELS[fix]}
-          </Button>
-        )}
+      <div className="flex flex-col gap-2" data-pz-id="build.handoff.reason">
+        <EmptyState icon={BookOpen} title="No complete PRD yet"
+          action={(
+            <Button pzId="build.handoff.prd-fix" data-pz-entity-id={r.code} variant="secondary" size="sm" iconRight={ArrowRight} onClick={() => go(fix)}>
+              Go to {PHASE_LABELS[fix]}
+            </Button>
+          )}>
+          {r.reason}
+        </EmptyState>
+        <p className="max-w-[80ch] text-caption font-normal text-ink-soft">A complete PRD is a build instruction, so it is produced only for a project that scored {PRD_MIN_SCORE} or more, the score a BUILD verdict needs. The launch readiness tasks and the PRD draft above have no such rule.</p>
       </div>
     )
   }
@@ -165,8 +191,26 @@ function CompletePrd({ item }) {
   )
 }
 
-export default function Handoff({ s }) {
-  const [view, setView] = useState('prompts')
+// `only`: one view, as its own Build sub-tab (user, 2026-12-08), with no switcher.
+export default function Handoff({ s, only = null }) {
+  const [picked, setView] = useState('prompts')
+  if (only === 'prd') {
+    return (
+      <Section id="build-handoff-prd" title="Complete PRD" icon={BookOpen}
+        description="A complete PRD to hand to a team, written by PointZero from the project, not by the model.">
+        <CompletePrd item={s.item} />
+      </Section>
+    )
+  }
+  if (only === 'prompts') {
+    return (
+      <Section id="build-handoff" title="Launch readiness tasks" icon={ListChecks}
+        description="Take the project into code: each task has an AI prompt for Claude Code or any coding tool. Written by PointZero from the project, not by the model.">
+        <Prompts s={s} />
+      </Section>
+    )
+  }
+  const view = picked
   return (
     <Section id="build-handoff" title="Build it" icon={Hammer}
       description="Take the project into code: the launch readiness tasks, each with an AI prompt for Claude Code or any coding tool, or a complete PRD to hand to a team. Both are written by PointZero from the project, not by the model."

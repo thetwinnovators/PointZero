@@ -6,13 +6,14 @@
 // Business & users (user, 2026-12-08).
 
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { curatedTabs } from '../../core/outputState.js'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
 import { AlertTriangle, ArrowRight, CheckCheck, LayoutList, Network, Plus, Square, X, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
-import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
+import { Card, Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SelectField, TextField } from '../../design/components/Field.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { isPending } from '../../core/hypotheses.js'
@@ -67,12 +68,23 @@ const VIEWS = [
   { value: 'inventory', label: 'Screen inventory', icon: LayoutList },
 ]
 
-export default function UsersPhase({ s }) {
+// Research's Intent map sub-tab (user, 2026-12-08), headed as a part of Research.
+// Inventory's links to the map: open an intent or add one there (the map is another sub-tab).
+const INTENT_EVENT = 'pz:intent-map'
+
+// `only`: one view, as its own sub-tab of Research (user, 2026-12-09: "please no sub-sub tabs").
+export default function UsersPhase({ s, embedded = false, only = null }) {
   const { item } = s
   // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
   const tabs = curatedTabs(item, VIEWS, { map: ['intents'], inventory: ['intents'] })
-  const [picked, setView] = useState('map')
-  const view = tabs.some((t) => t.value === picked) ? picked : tabs[0].value
+  const [picked, setPicked] = useState('map')
+  const [, setParams] = useSearchParams()
+  const setView = (v) => {
+    if (!only) { setPicked(v); return }
+    if (v !== only) setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', v === 'map' ? 'intents' : 'inventory'); return n })
+  }
+  const view = only ?? (tabs.some((t) => t.value === picked) ? picked : tabs[0].value)
+  const onInventory = only === 'inventory'
   const [adding, setAdding] = useState(false)
   const [addKind, setAddKind] = useState(null)        // the kind a new intent starts as, from an empty map column
   const [selected, setSelected] = useState(null)
@@ -83,7 +95,7 @@ export default function UsersPhase({ s }) {
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
   // From the header's "Draft intents".
   const fromHeader = (v, sec) => () => { if (!hasProblem || draft.drafting) return; setView(v); setAdding(false); draft.start(sec) }
-  useRequestedDraft({ 'draft-intents': fromHeader('map', 'intents') })
+  useRequestedDraft(onInventory ? {} : { 'draft-intents': fromHeader('map', 'intents') })
   const save = (fn) => s.save(fn(s.latest.current))
   const map = intentMap(item)
   // Value proposition moved to CX & UX research (user, 2026-12-08).
@@ -108,17 +120,32 @@ export default function UsersPhase({ s }) {
   }
   const select = (id) => { setSelected(id); setMarking(false) }
   // Start a new intent of this kind (or any kind), on the map: from an empty column, an empty form list or a conflict with no other intent.
-  const addIntent = (kind = null) => { select(null); setView('map'); setAddKind(kind); setAdding(true) }
+  const addIntent = (kind = null) => {
+    if (onInventory) { window.dispatchEvent(new CustomEvent(INTENT_EVENT, { detail: { add: true, kind } })); setView('map'); return }
+    select(null); setView('map'); setAddKind(kind); setAdding(true)
+  }
   // Open an intent's dialog on the map, from the gaps panel or the screen inventory.
-  const openIntent = (id) => { setView('map'); select(id) }
+  const openIntent = (id) => {
+    if (onInventory) { window.dispatchEvent(new CustomEvent(INTENT_EVENT, { detail: { open: id } })); setView('map'); return }
+    setView('map'); select(id)
+  }
+  // The map sub-tab takes the inventory's links.
+  useEffect(() => {
+    if (only !== 'map') return undefined
+    const on = (e) => { const d = e.detail ?? {}; if (d.open) openIntent(d.open); else if (d.add) addIntent(d.kind ?? null) }
+    window.addEventListener(INTENT_EVENT, on)
+    return () => window.removeEventListener(INTENT_EVENT, on)
+  })
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
-        <PhaseHeader title="Intent discovery"
-          description="What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client."
+        <PhaseHeader level={embedded ? 3 : 2} title={onInventory ? 'Screen inventory' : embedded ? 'Intent map' : 'Intent discovery'}
+          description={onInventory
+            ? 'Each screen or step: what it must let the user do, what it must tell them, and the intents it serves. Open a row to see it on the intent map.'
+            : 'What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.'}
           note={hasProblem ? null : <FrameFirst pzId="users.to-frame" />}
           download={<DownloadArtifact item={item} outputKey={section} name={SECTIONS[section].title} />}
-          actions={<>
+          actions={onInventory ? null : <>
             <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAddKind(null); setAdding(true) }}>Add intent</Button>
             {!draft.drafting && (
               <Button pzId="users.draft" variant="agent" icon={PointIcon}
@@ -130,12 +157,14 @@ export default function UsersPhase({ s }) {
 
         {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header.
             They sit straight in the page column: a wrapper would end the sticky at its own bottom. */}
-        <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
-          <Segmented pzId="users.view" label="Show" size="bar" value={view} onChange={(v) => { setView(v); setAdding(false) }}
-            options={tabs} />
-        </div>
+        {!only && (
+          <div className={embedded ? 'flex' : 'pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center'}>
+            <Segmented pzId="users.view" label="Show" size={embedded ? 'md' : 'bar'} value={view} onChange={(v) => { setView(v); setAdding(false) }}
+              options={tabs} />
+          </div>
+        )}
 
-        {draft.drafting && (
+        {draft.drafting && !onInventory && (
           <Generating label="Drafting business, user and UI intents from Define…"
             action={<Button pzId="users.draft.stop" variant="secondary" size="sm" icon={Square} onClick={draft.stop}>Stop</Button>} />
         )}
@@ -144,16 +173,16 @@ export default function UsersPhase({ s }) {
         {/* Separated into a summary, a review list of gaps, the conflicts you
             marked and the untested note; each row reads as a link to the map
             (user, 2026-12-08). */}
-        {view === 'map' && <GapsPanel map={map} onShow={(id) => { setView('map'); setSpot({ id, at: Date.now() }) }} renderConflict={(c) => card(c)} onOpen={(id) => openIntent(id)} />}
+        {view === 'map' && <GapsPanel map={map} onShow={(id) => { setView('map'); setSpot({ id, at: Date.now() }) }} renderConflict={(c) => card(c)} onOpen={(id) => openIntent(id)} onAddIntent={() => addIntent()} />}
 
         {adding && section === 'intents' && (
-          <div className="rounded-md bg-page p-4 shadow-card">
+          <Card radius="md" className="p-4">
             <EntryForm key={addKind ?? 'any'} item={item} section="intents" initial={addKind ? { kind: addKind } : null} onCancel={() => setAdding(false)} saveLabel="Add intent"
               onSave={async (fields) => { await save((it) => addEntry(it, 'intents', fields).item); setAdding(false) }} />
-          </div>
+          </Card>
         )}
 
-        {drafts.length > 0 && (
+        {drafts.length > 0 && !onInventory && (
           <section aria-labelledby="idrafts-h" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div className="flex flex-col gap-0.5">
@@ -191,11 +220,11 @@ export default function UsersPhase({ s }) {
                 </div>
               )}
               {selHyp && (
-                <div className="flex flex-col gap-3 rounded-xs bg-page p-4 shadow-card">
+                <Card radius="xs" className="flex flex-col gap-3 p-4">
                   <HypothesisBadge status={selHyp.status} />
                   <p className="text-lead text-heading">{selHyp.statement}</p>
                   <div><Button pzId="users.map.hypothesis.show" variant="secondary" size="sm" icon={ArrowRight} onClick={() => { select(null); showInRegister(selHyp.id) }}>Show in the register</Button></div>
-                </div>
+                </Card>
               )}
             </Dialog>
           </>

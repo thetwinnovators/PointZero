@@ -11,15 +11,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlertTriangle, ArrowRight, CircleDashed, Lock, LockOpen, Plus, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Card, EmptyState } from '../../design/components/Misc.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
 import { STATUS, isPending } from '../../core/hypotheses.js'
 import { connectedTo, entryTitle, INTENT_KINDS, labelOf } from '../../core/discovery.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
 
 const COLUMNS = [
-  { key: 'business', title: 'Business intents', add: 'Add a business intent' },
-  { key: 'user', title: 'User intents', add: 'Add a user intent' },
-  { key: 'ui', title: 'UI intents', add: 'Add a UI intent' },
-  { key: 'hypotheses', title: 'Hypotheses', add: 'Open an untested intent' },
+  { key: 'business', title: 'Business intents', add: 'Add a business intent', empty: 'What the business wants to achieve.' },
+  { key: 'user', title: 'User intents', add: 'Add a user intent', empty: 'What its users want to do.' },
+  { key: 'ui', title: 'UI intents', add: 'Add a UI intent', empty: 'What each screen or step must let them do.' },
+  { key: 'hypotheses', title: 'Hypotheses', add: 'Open an untested intent', empty: 'A hypothesis tests the intents it is linked to.' },
 ]
 
 /**
@@ -107,7 +109,9 @@ export default function IntentMap({ item, map, selected, onSelect, spotlight = n
     const dim = lit && !lit.has(e.id)
     return (
       <li key={e.id} className="group relative" onMouseEnter={() => setHovered(e.id)} onMouseLeave={() => setHovered(null)}>
-        <button
+        <Card
+          as="button"
+          radius="card"
           type="button"
           data-pz-id="users.map.node"
           data-pz-entity-id={e.id}
@@ -116,17 +120,17 @@ export default function IntentMap({ item, map, selected, onSelect, spotlight = n
           aria-label={isH ? `Hypothesis: ${e.statement}. ${STATUS[e.status]?.label}.` : describe(e)}
           onClick={() => onSelect(selected === e.id ? null : e.id)}
           onFocus={() => setHovered(e.id)} onBlur={() => setHovered(null)}
-          className={`relative flex w-full flex-col gap-2 rounded-card border bg-page p-3.5 pr-11 text-left shadow-card outline-2 outline-offset-2 ${showing && (showing === e.id || lit?.has(e.id)) ? 'outline-primary' : 'outline-transparent'} transition-[opacity,box-shadow,border-color,outline-color] duration-200 ease-out-soft hover:shadow-raised ${selected === e.id ? 'border-primary ring-1 ring-primary' : hard ? 'border-park-accent' : 'border-line'} ${dim ? 'opacity-40' : ''}`}
+          className={`relative flex w-full flex-col gap-2 border p-3.5 pr-11 text-left outline-2 outline-offset-2 ${showing && (showing === e.id || lit?.has(e.id)) ? 'outline-primary' : 'outline-transparent'} transition-[opacity,box-shadow,border-color,outline-color] duration-200 ease-out-soft hover:shadow-raised ${selected === e.id ? 'border-primary ring-1 ring-primary' : hard ? 'border-park-accent' : 'border-line'} ${dim ? 'opacity-40' : ''}`}
         >
           {!isH && e.kind === 'ui' && <span className="text-caption text-ink-soft">{e.screen}</span>}
           <span className="line-clamp-3 text-caption text-ink-soft">{isH ? e.statement : e.text}</span>
           <span className="flex flex-wrap items-center gap-1">
             <HypothesisBadge status={isH ? e.status : labelOf(item, e).status} />
-            {hard && <span className="inline-flex items-center gap-1 rounded-pill border border-park-accent bg-park-tint px-2 py-0.5 text-caption font-normal text-ink-soft"><AlertTriangle size={12} strokeWidth={1.5} aria-hidden="true" />Gap</span>}
-            {!hard && untested && <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-subtle px-2 py-0.5 text-caption font-normal text-ink-soft"><CircleDashed size={12} strokeWidth={1.5} aria-hidden="true" />Untested</span>}
-            {conflict && <span className="inline-flex items-center gap-1 rounded-pill border border-drop-accent bg-drop-tint px-2 py-0.5 text-caption font-normal text-ink-soft"><Zap size={12} strokeWidth={1.5} aria-hidden="true" />Conflict</span>}
+            {hard && <Chip tone="park" icon={AlertTriangle}>Gap</Chip>}
+            {!hard && untested && <Chip icon={CircleDashed}>Untested</Chip>}
+            {conflict && <Chip tone="drop" icon={Zap}>Conflict</Chip>}
           </span>
-        </button>
+        </Card>
         {/* Shown on hover; stays on the locked card. */}
         <Button pzId="users.map.lock" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={locked === e.id ? LockOpen : Lock}
           aria-pressed={locked === e.id} aria-label={locked === e.id ? 'Unlock the connection view' : 'Lock the connection view on this card'} title={locked === e.id ? 'Unlock (Esc)' : 'Lock these connections while you scroll'}
@@ -168,13 +172,13 @@ export default function IntentMap({ item, map, selected, onSelect, spotlight = n
               <section key={c.key} aria-labelledby={`col-${c.key}`} className="flex flex-col gap-3">
                 <h3 id={`col-${c.key}`} className="text-caption text-ink-soft">{c.title} <span className="font-data font-normal">({list.length})</span></h3>
                 {list.length ? <ul className="flex flex-col gap-4">{list.map((e) => node(e, c.key))}</ul> : (
-                  <div className="flex flex-col items-start gap-1 rounded-md border border-dashed border-ink-muted px-2 py-3">
-                    <p className="text-caption font-normal text-ink-soft">None yet.</p>
-                    {onEmpty && (
+                  <EmptyState icon={c.key === 'hypotheses' ? CircleDashed : Plus} title="None yet"
+                    action={onEmpty && (
                       <Button pzId="users.map.column.add" data-pz-entity-id={c.key} variant="tertiary" size="sm" icon={c.key === 'hypotheses' ? undefined : Plus}
                         iconRight={c.key === 'hypotheses' ? ArrowRight : undefined} onClick={() => onEmpty(c.key)}>{c.add}</Button>
-                    )}
-                  </div>
+                    )}>
+                    {c.empty}
+                  </EmptyState>
                 )}
               </section>
             )

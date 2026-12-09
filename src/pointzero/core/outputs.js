@@ -116,8 +116,9 @@ export const PRESETS = [
   // The curated paths of two intents (core/intents.js, user, 2026-12-06).
   { key: 'solveProblem', name: 'Solve a problem', text: 'Framing, pains, concepts, feasibility and a PRD to build from.',
     outputs: ['framing', 'painMap', 'concepts', 'feasibility', 'prd'] },
-  { key: 'clientNeeds', name: "Understand a client's needs", text: 'What you know, what users want, and hypotheses to check with an interview guide.',
-    outputs: ['tracker', 'intents', 'personas', 'register', 'researchPlan', 'interviewGuide'] },
+  // The business model and who has a say, so Business context is on every client path (user, 2026-12-09).
+  { key: 'clientNeeds', name: "Understand a client's needs", text: 'What you know, how the business works and who has a say, what users want, and hypotheses to check with an interview guide.',
+    outputs: ['tracker', 'businessModel', 'stakeholders', 'intents', 'personas', 'register', 'researchPlan', 'interviewGuide'] },
 ]
 export const presetOf = (key) => PRESETS.find((p) => p.key === key) ?? null
 

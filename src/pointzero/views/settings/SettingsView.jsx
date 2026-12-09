@@ -6,15 +6,17 @@
 // freshness thresholds, a connection test, and the privacy notice
 // (research update §3.7).
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon, ShieldCheck, Wand2, Archive, Building2, Plug, Copy } from 'lucide-react'
 import { TRUST_LEVELS } from '../../core/copilot/doit.js'
 import { getTrustSetting, setTrustSetting } from '../../core/copilot/trustSetting.js'
 import Button from '../../design/components/Button.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
-import { TextField } from '../../design/components/Field.jsx'
+import { TextField, SelectField } from '../../design/components/Field.jsx'
+import { RadioCards } from '../../design/components/RadioGroup.jsx'
 import { Section } from '../sprint/parts.jsx'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import { SectionLook } from '../sprint/sectionLook.js'
 import { OLLAMA_CONFIG, setOllamaModel, setOllamaNumCtx, setOllamaVisionModel, isVisionModel, MAX_NUM_CTX } from '../../lib/llm/ollamaConfig.js'
 import { listModels, isThinkingModel, subscribeHealth, refreshHealth } from '../../lib/llm/health.js'
@@ -47,11 +49,29 @@ function HealthLine({ health, checking }) {
   )
 }
 
+/** A model's size and notes, the line under its name; null when there are none. */
+function modelDetails(m) {
+  const parts = [
+    m.size ? <span key="size" className="tabular-nums">{(m.size / 1e9).toFixed(1)} GB</span> : null,
+    m.name.startsWith(RECOMMENDED) ? <span key="rec">Recommended</span> : null,
+    isThinkingModel(m.name) ? (
+      <span key="think" className="inline-flex items-center gap-1">
+        <AlertTriangle size={12} strokeWidth={1.5} className="text-park-accent" aria-hidden="true" />Thinking model: stages may come back empty
+      </span>
+    ) : null,
+    // qwen3 and deepseek-r1: PointZero asks them not to think (user, 2026-12-04).
+    thinksUnlessTold(m.name) ? <span key="off">Thinking turned off</span> : null,
+  ].filter(Boolean)
+  return parts.length ? <span className="flex flex-wrap items-center gap-x-2">{parts}</span> : null
+}
+
 function ModelSettings() {
   const [models, setModels] = useState(null)
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
   const [ctx, setCtx] = useState(OLLAMA_CONFIG.numCtx)
   const [vision, setVision] = useState(OLLAMA_CONFIG.visionModel)
+  const ctxHint = useId()
+  const visionHint = useId()
   const [h, setH] = useState({ health: null, checking: false })
   const [listing, setListing] = useState(false)
 
@@ -83,63 +103,59 @@ function ModelSettings() {
       <Button pzId="settings.model.test" variant="secondary" size="sm" icon={RefreshCw} loading={h.checking} onClick={() => refreshHealth()} className="self-start">Test the model</Button>
 
       {models === null ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-body text-ink">Ollama could not be reached, so the installed models cannot be listed. Start Ollama, then check again.</p>
-          <div className="flex flex-wrap gap-2">{checkAgainButton}</div>
-        </div>
+        <EmptyState icon={Cpu} title="Ollama could not be reached" action={checkAgainButton}>
+          The installed models cannot be listed. Start Ollama, then check again.
+        </EmptyState>
       ) : models.length === 0 ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-body text-ink">No models are installed. In a terminal: <code className="rounded-xs bg-subtle px-1">ollama pull {RECOMMENDED}</code></p>
-          <div className="flex flex-wrap gap-2">
-            <Button pzId="settings.model.copy-command" variant="secondary" size="sm" icon={Copy} onClick={() => copyText(`ollama pull ${RECOMMENDED}`, { title: 'Command copied' })}>Copy the command</Button>
-            {checkAgainButton}
-          </div>
-        </div>
+        <EmptyState icon={Cpu} title="No models are installed"
+          action={(
+            <div className="flex flex-wrap gap-2">
+              <Button pzId="settings.model.copy-command" variant="secondary" size="sm" icon={Copy} onClick={() => copyText(`ollama pull ${RECOMMENDED}`, { title: 'Command copied' })}>Copy the command</Button>
+              {checkAgainButton}
+            </div>
+          )}>
+          In a terminal, run <code className="rounded-xs bg-subtle px-1">ollama pull {RECOMMENDED}</code>, then check again.
+        </EmptyState>
       ) : (
-        <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 text-caption text-ink-soft">Installed models</legend>
-          {models.map((m) => (
-            <label key={m.name} className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-body text-ink ${model === m.name ? 'border-primary bg-primary-tint' : 'border-line'}`}>
-              <input type="radio" name="model" data-pz-id="settings.model.choice" data-pz-entity-id={m.name} checked={model === m.name} onChange={() => choose(m.name)} className="accent-primary" />
-              <span className="font-medium">{m.name}</span>
-              {m.size ? <span className="text-caption font-normal tabular-nums">{(m.size / 1e9).toFixed(1)} GB</span> : null}
-              {m.name.startsWith(RECOMMENDED) && <span className="text-caption font-normal">Recommended</span>}
-              {isThinkingModel(m.name) && (
-                <span className="inline-flex items-center gap-1 text-caption font-normal">
-                  <AlertTriangle size={12} strokeWidth={1.5} className="text-park-accent" aria-hidden="true" />Thinking model: stages may come back empty
-                </span>
-              )}
-              {/* qwen3 and deepseek-r1: PointZero asks them not to think (user, 2026-12-04). */}
-              {thinksUnlessTold(m.name) && <span className="text-caption font-normal text-ink-soft">Thinking turned off</span>}
-            </label>
-          ))}
-        </fieldset>
+        // One bordered row per model (library RadioCards, one column): the
+        // box is the click target, the details its line underneath.
+        <RadioCards pzId="settings.model.choice" legend="Installed models" columns={1}
+          value={model} onChange={choose}
+          options={models.map((m) => ({ value: m.name, label: m.name, description: modelDetails(m) }))} />
       )}
 
-      <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
-        Context window (tokens)
-        <select
-          data-pz-id="settings.model.context"
-          value={ctx}
-          onChange={(e) => { const v = Number(e.target.value); setOllamaNumCtx(v); setCtx(OLLAMA_CONFIG.numCtx) }}
-          className="h-9 w-40 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink"
-        >
-          {CONTEXT_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-        <span className="font-normal">At most {MAX_NUM_CTX}. Larger windows do not fit this computer's GPU and make requests hang instead of fail. A smaller window is faster but leaves less room; PointZero warns when a prompt is close to the limit.</span>
-      </label>
+      <div className="flex flex-col gap-1.5">
+        {/* The box is 160 px; its label may run past it on one line. */}
+        <div className="w-40 [&_label]:whitespace-nowrap">
+          <SelectField
+            pzId="settings.model.context"
+            label="Context window (tokens)"
+            value={ctx}
+            onChange={(e) => { const v = Number(e.target.value); setOllamaNumCtx(v); setCtx(OLLAMA_CONFIG.numCtx) }}
+            aria-describedby={ctxHint}
+            options={CONTEXT_OPTIONS.map((n) => ({ value: n, label: n }))}
+          />
+        </div>
+        <p id={ctxHint} className="text-caption font-normal text-ink-soft">At most {MAX_NUM_CTX}. Larger windows do not fit this computer's GPU and make requests hang instead of fail. A smaller window is faster but leaves less room; PointZero warns when a prompt is close to the limit.</p>
+      </div>
 
       {/* Screenshots in the heuristic review (D4): off until a vision model is chosen here. */}
-      <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
-        Model for screenshots
-        <select data-pz-id="settings.model.vision" value={vision}
-          onChange={(e) => { setOllamaVisionModel(e.target.value); setVision(OLLAMA_CONFIG.visionModel) }}
-          className="h-9 w-72 rounded-none border border-line-field bg-page px-2 text-body font-normal text-ink">
-          <option value="">None: screenshots off</option>
-          {(models ?? []).filter((m) => isVisionModel(m.name) || m.name === vision).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-        </select>
-        <span className="font-normal">Used only when you add screenshots to a heuristic review in an Understand a client project. The screenshots go to this model on this computer and are not stored. {noVision ? `No vision model is installed; for example: ollama pull ${VISION_EXAMPLE}` : ''}</span>
-      </label>
+      <div className="flex flex-col gap-1.5">
+        <div className="w-72">
+          <SelectField
+            pzId="settings.model.vision"
+            label="Model for screenshots"
+            value={vision}
+            onChange={(e) => { setOllamaVisionModel(e.target.value); setVision(OLLAMA_CONFIG.visionModel) }}
+            aria-describedby={visionHint}
+            options={[
+              { value: '', label: 'None: screenshots off' },
+              ...(models ?? []).filter((m) => isVisionModel(m.name) || m.name === vision).map((m) => ({ value: m.name, label: m.name })),
+            ]}
+          />
+        </div>
+        <p id={visionHint} className="text-caption font-normal text-ink-soft">Used only when you add screenshots to a heuristic review in an Understand a client project. The screenshots go to this model on this computer and are not stored. {noVision ? `No vision model is installed; for example: ollama pull ${VISION_EXAMPLE}` : ''}</p>
+      </div>
       {noVision && (
         <div className="flex flex-wrap gap-2">
           <Button pzId="settings.model.copy-vision-command" variant="secondary" size="sm" icon={Copy} onClick={() => copyText(`ollama pull ${VISION_EXAMPLE}`, { title: 'Command copied' })}>Copy the command</Button>
@@ -282,19 +298,13 @@ function CopilotSettings() {
   }
   return (
     <Section id="settings-copilot" title="Agent .0" icon={PointIcon} description="How often Do it for me stops to ask you before it acts. It applies to the next plan Agent .0 makes.">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-caption text-ink-soft">Ask before acting</legend>
-        {TRUST_LEVELS.map((t) => (
-          <label key={t.id} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-colors duration-150 ${trust === t.id ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary-soft'}`}>
-            <input type="radio" name="copilot-trust" value={t.id} checked={trust === t.id} onChange={() => choose(t.id)}
-              data-pz-id="settings.copilot.trust" data-pz-entity-id={t.id} className="mt-1 accent-primary" />
-            <span className="flex flex-col">
-              <span className="text-body font-medium text-ink">{t.label}{t.id === 'auto' && <span className="font-normal"> (default)</span>}</span>
-              <span className="text-caption font-normal text-ink-soft">{t.hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <RadioCards pzId="settings.copilot.trust" legend="Ask before acting" columns={1}
+        value={trust} onChange={choose}
+        options={TRUST_LEVELS.map((t) => ({
+          value: t.id,
+          label: <>{t.label}{t.id === 'auto' && <span className="font-normal"> (default)</span>}</>,
+          description: t.hint,
+        }))} />
       <p className="flex items-start gap-2 text-caption font-normal text-ink-soft">
         <Lock size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />
         Whatever you choose, Agent .0 always asks before running the model, searching the web and making the report, and only you can confirm evidence or record your decision.

@@ -10,6 +10,7 @@ import { Archive, AlertTriangle, CheckCircle2, RotateCcw, X, Lock, RefreshCw } f
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { Section } from '../sprint/parts.jsx'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import { listBackups, createBackup, checkBackup, restoreBackup } from '../../core/api.js'
 import { showToast } from '../../ui/toastStore.js'
 import { when, size, plural } from './backupFormat.js'
@@ -122,6 +123,10 @@ export default function BackupSettings() {
     } catch (e) { setError(`${e?.message ?? e}`) } finally { setMaking(false) }
   }
 
+  const backUpButton = (
+    <Button pzId="settings.backups.now" variant="secondary" icon={Archive} loading={making} disabled={making || !s} onClick={backUpNow} className="self-start">Back up now</Button>
+  )
+
   return (
     <Section id="settings-backups" title="Backups" icon={Archive}
       description={`Copies of your projects and attached files, kept on this computer only. PointZero makes one a day, one when you click Back up now, and one before any restore, and keeps the last ${s?.keep ?? 7} of each.`}>
@@ -134,12 +139,18 @@ export default function BackupSettings() {
           <p className="break-all text-body text-ink"><span className="font-semibold">Kept in: </span>{s.folder}</p>
         </div>
       )}
-      <Button pzId="settings.backups.now" variant="secondary" icon={Archive} loading={making} disabled={making || !s} onClick={backUpNow} className="self-start">Back up now</Button>
+      {(!s || s.backups.length > 0) && backUpButton}
       {error && <p role="alert" className="flex items-start gap-1.5 text-body text-ink"><AlertTriangle size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
       {error && !s && (
         <Button pzId="settings.backups.retry" variant="secondary" size="sm" icon={RefreshCw} loading={loading} disabled={loading} onClick={retry} className="self-start">Try again</Button>
       )}
 
+      {/* No backups yet: the empty list offers the backup (user, 2026-12-09: no dead ends). */}
+      {s && s.backups.length === 0 && (
+        <EmptyState icon={Archive} title="No backups yet" action={backUpButton}>
+          A backup copies every project and its files into the folder above, so you can restore them later.
+        </EmptyState>
+      )}
       {s && s.backups.length > 0 && (
         <ul ref={listRef} className="flex flex-col divide-y divide-line border-y border-line" aria-label="Backups">
           {s.backups.map((b) => (

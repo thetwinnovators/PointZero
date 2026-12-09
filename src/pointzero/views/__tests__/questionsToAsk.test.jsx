@@ -29,7 +29,7 @@ describe('Questions to ask', () => {
     const filters = screen.getByRole('group', { name: 'Filter the questions' })
     for (const a of AUDIENCES) {
       const n = filterQuestions(item, { audience: a.value }).length
-      expect(within(filters).getByRole('button', { name: `Audience: ${a.label}, ${n} ${n === 1 ? 'question' : 'questions'}` })).toBeTruthy()
+      expect(within(filters).getByRole('radio', { name: `Audience: ${a.label}, ${n} ${n === 1 ? 'question' : 'questions'}` })).toBeTruthy()
     }
   })
 
@@ -59,7 +59,7 @@ describe('Questions to ask', () => {
     const { item } = questionsSample()
     open(item)
     const a = AUDIENCES.find((x) => filterQuestions(item, { audience: x.value }).length)
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Audience: ${a.label}, \\d+ questions?$`) }))
+    fireEvent.click(screen.getByRole('radio', { name: new RegExp(`^Audience: ${a.label}, \\d+ questions?$`) }))
     const shown = screen.getAllByRole('article', { name: /Question: / })
     // At most four show before "Show all".
     expect(shown.length).toBe(Math.min(4, filterQuestions(item, { audience: a.value }).length))

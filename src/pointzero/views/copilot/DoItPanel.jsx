@@ -6,13 +6,15 @@
 // so it keeps working while Copilot blocks input to the page.
 
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   Cpu, Hand, User, CheckCircle2, CircleDot, Circle, SkipForward, AlertTriangle, PauseCircle, ChevronDown, ChevronRight, ChevronLeft, Play, PlayCircle, Square, RotateCcw, Inbox, Ban, Moon,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
-import { TextField, TextArea, Checkbox } from '../../design/components/Field.jsx'
+import { TextField, TextArea, Checkbox, SelectField } from '../../design/components/Field.jsx'
+import { TextLink } from '../../design/components/TextLink.jsx'
+import { RadioGroup } from '../../design/components/RadioGroup.jsx'
+import { Card as LibCard } from '../../design/components/Misc.jsx'
 import {
   subscribeDoIt, answerQuestions, approvePlan, cancelPlan, setExcluded, gateDecision, resumeDoIt, retryStep, skipStep,
   takeOver, extendLimit, skipTailoring, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun, startDoIt, startContinue,
@@ -51,10 +53,10 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 /** roomy: more space inside, for the questions (user, 2026-12-02: "the content feels too tight"). */
 function Card({ children, title, tone = 'copilot', roomy = false }) {
   return (
-    <section aria-label={title} className={`flex flex-col rounded-md border ${tone !== 'copilot' ? 'border-drop-accent' : roomy ? 'border-ink-muted' : 'border-line'} bg-page shadow-card ${roomy ? 'gap-5 px-5 py-5' : 'gap-2 px-3 py-3'}`}>
+    <LibCard as="section" radius="md" aria-label={title} className={`flex flex-col border ${tone !== 'copilot' ? 'border-drop-accent' : roomy ? 'border-ink-muted' : 'border-line'} ${roomy ? 'gap-5 px-5 py-5' : 'gap-2 px-3 py-3'}`}>
       {title && <h3 className="text-body font-medium text-ink">{title}</h3>}
       {children}
-    </section>
+    </LibCard>
   )
 }
 
@@ -141,11 +143,12 @@ function Preauth({ s, pre }) {
   const gate = (id) => p.steps.find((x) => x.gate?.id === id)
   const toggle = (key, id, on) => setPreauth({ [key]: on ? [...new Set([...(pre[key] ?? []), id])] : (pre[key] ?? []).filter((x) => x !== id) })
   const limit = (key, label, options, unit) => (
-    <label className="inline-flex items-center gap-1 text-caption font-normal text-ink-soft">{label}
-      <select data-pz-id="doit.preauth.limit" data-pz-entity-id={key} value={pre[key]} onChange={(e) => setPreauth({ [key]: Number(e.target.value) })} className="h-7 rounded-none border border-line-field bg-page px-1 text-caption text-ink-soft">
-        {options.map((o) => <option key={o} value={o}>{o} {unit}</option>)}
-      </select>
-    </label>
+    <div className="inline-flex items-center gap-1 text-caption font-normal text-ink-soft"><span>{label}</span>
+      <div className="w-40">
+        <SelectField pzId="doit.preauth.limit" data-pz-entity-id={key} size="sm" aria-label={label} value={pre[key]} onChange={(e) => setPreauth({ [key]: Number(e.target.value) })}
+          options={options.map((o) => ({ value: o, label: `${o} ${unit}` }))} />
+      </div>
+    </div>
   )
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle px-3 py-2">
@@ -226,18 +229,14 @@ function Plan({ s, health, exclude, pre }) {
       )}
       {health && !ok && health.state !== 'checking' && (
         <p className="text-caption font-normal text-ink-soft" role="alert">
-          I cannot start until the model answers. <Link to="/settings" data-pz-id="doit.settings-link" data-pz-control-ui="" className="text-primary underline underline-offset-2">Open Settings</Link>, then{' '}
-          <button type="button" data-pz-id="doit.health.recheck" className="text-primary underline underline-offset-2" onClick={recheckHealth}>check again</button>.
+          I cannot start until the model answers. <TextLink pzId="doit.settings-link" href="/settings" data-pz-control-ui="">Open Settings</TextLink>, then{' '}
+          <Button pzId="doit.health.recheck" variant="inline" onClick={recheckHealth}>check again</Button>.
         </p>
       )}
-      <div role="radiogroup" aria-label="How to run it" className="flex flex-wrap gap-3">
-        {[['watch', 'Watch me', 'You watch and approve each decision.'], ['unattended', 'Run unattended', 'Agent .0 works on its own; decisions wait for you.']].map(([id, label, hint]) => (
-          <label key={id} className="flex items-start gap-2 text-body text-ink">
-            <input type="radio" name="doit-mode" data-pz-id="doit.plan.mode" data-pz-entity-id={id} checked={mode === id} onChange={() => setMode(id)} className="mt-1 accent-primary" />
-            <span><span className="font-medium">{label}</span><span className="block text-caption font-normal">{hint}</span></span>
-          </label>
-        ))}
-      </div>
+      <RadioGroup pzId="doit.plan.mode" legend="How to run it" hideLegend inline value={mode} onChange={setMode} options={[
+        { value: 'watch', label: 'Watch me', description: 'You watch and approve each decision.' },
+        { value: 'unattended', label: 'Run unattended', description: 'Agent .0 works on its own; decisions wait for you.' },
+      ]} />
       {mode === 'unattended' && pre && <Preauth s={s} pre={pre} />}
       <div className="flex flex-wrap gap-2 pt-1">
         {mode === 'unattended'
@@ -496,12 +495,13 @@ export default function DoItPanel() {
         <div className="flex flex-wrap items-center gap-2">
           {st.cursor.caption && s.state === 'running' && <p className="flex-1 text-caption font-normal text-ink-soft">{st.cursor.caption}</p>}
           {waitingOnRun && <Button pzId="doit.cancel-run" variant="destructive" size="sm" icon={Square} onClick={() => host.cancelRun()}>Cancel run</Button>}
-          <label className="ml-auto inline-flex items-center gap-1 text-caption font-normal text-ink-soft">
-            Cursor
-            <select data-pz-id="doit.speed" value={st.speed} onChange={(e) => setSpeed(e.target.value)} className="h-7 rounded-none border border-line-field bg-page px-1 text-caption text-ink-soft">
-              {Object.keys(SPEEDS).map((k) => <option key={k} value={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</option>)}
-            </select>
-          </label>
+          <div className="ml-auto inline-flex items-center gap-1 text-caption font-normal text-ink-soft">
+            <span>Cursor</span>
+            <div className="w-28">
+              <SelectField pzId="doit.speed" size="sm" aria-label="Cursor" value={st.speed} onChange={(e) => setSpeed(e.target.value)}
+                options={Object.keys(SPEEDS).map((k) => ({ value: k, label: k.charAt(0).toUpperCase() + k.slice(1) }))} />
+            </div>
+          </div>
         </div>
       )}
       {s.state === 'awaiting-gate' && <Gate key={`${s.cursor}-${s.steps[s.cursor]?.id}`} s={s} />}

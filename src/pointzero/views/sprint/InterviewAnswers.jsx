@@ -4,6 +4,7 @@
 // type. Answers whose question was changed or removed are kept and listed.
 // It sits inside Problem definition's "Target user questionnaire" card (user, 2026-12-02).
 
+import { StepNumber } from '../../design/components/StepNumber.jsx'
 import { MessageSquare, Trash2 } from 'lucide-react'
 import { TextArea } from '../../design/components/Field.jsx'
 import Button from '../../design/components/Button.jsx'
@@ -48,8 +49,8 @@ export default function InterviewAnswers({ s, actions = null }) {
               return (
                 <div className="flex flex-col gap-1">
                   <div className="flex items-start gap-2">
-                    <p className="flex flex-1 gap-2 text-body font-normal text-ink">
-                      <span className="font-data" aria-hidden="true">{String(r.n).padStart(2, '0')}</span>
+                    <p className="flex flex-1 items-baseline gap-2 text-body font-normal text-ink">
+                      <StepNumber n={r.n} />
                       {topic && <span>{topic}:</span>}
                     </p>
                     {/* The AI pill when the AI wrote the questions (user, 2026-12-04). */}

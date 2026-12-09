@@ -247,7 +247,7 @@ describe('the next step and Agent .0 (CD-2, CD-18)', () => {
     let it1 = base()
     expect(nextClientAction(it1)).toMatchObject({ id: 'draft-business', phase: 'business', onScreen: 'business' })
     it1 = add(it1, 'canvas', { block: 'value', text: 'Patients value speed.' })
-    expect(nextClientAction(it1)).toMatchObject({ id: 'draft-intents', phase: 'users' })
+    expect(nextClientAction(it1)).toMatchObject({ id: 'draft-intents', phase: 'research', part: 'intents' })
     it1 = add(it1, 'intents', { kind: 'business', text: 'Cut refill calls' })
     expect(nextClientAction(it1)).toMatchObject({ id: 'draft', phase: 'validate' })
     it1 = addHypothesis(it1, { statement: 'We believe that patients phone because they cannot see the status.' }).item
@@ -306,7 +306,7 @@ describe('the 9-block Canvas and the Value Proposition Canvas (user, 2026-12-02)
     ] }))
     expect(drafts.map((d) => d.block)).toEqual(['wants', 'substitutes'])
     let it1 = addSectionDrafts(base(), 'valueProp', drafts).item
-    expect(pendingByPhase(it1).users).toBe(2)
+    expect(pendingByPhase(it1).ideate).toBe(2)
     expect(valueSummary(it1).cards).toBe(0)
     it1 = addEntry(it1, 'valueProp', { block: 'benefits', text: 'Fewer wasted trips' }).item
     const s = valueSummary(it1)

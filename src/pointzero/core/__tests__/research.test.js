@@ -63,7 +63,7 @@ describe('personas (D4: phase 3, linked to user intents)', () => {
     expect(parsed.drafts[0]).toMatchObject({ kind: 'personas', intentIds: [u.id] })
     const { item, added } = addSectionDrafts(it, 'personas', parsed.drafts, { raw, model: 'm' })
     expect(added).toHaveLength(1)
-    expect(pendingByPhase(item).users).toBe(1)
+    expect(pendingByPhase(item).research).toBe(1)
   })
   it('a drafted persona carries its empathy map, and the card lists the map apart from the other facts', () => {
     const { it } = withPersona()
@@ -98,7 +98,7 @@ describe('journey maps (CD-8)', () => {
     const j = journeyFor(item, p.id)
     expect(j.stages).toHaveLength(1)
     expect(j.cells.every((c) => c.stageId === j.stages[0].id)).toBe(true)
-    expect(pendingByPhase(item).research).toBe(j.stages.length + j.cells.length)
+    expect(pendingByPhase(item).define).toBe(j.stages.length + j.cells.length)
     // Drafts count for nothing: no emotion line, no pain points, no journey in the summary.
     expect(emotionCurve(item, p.id)).toEqual([])
     expect(painMap(item, p.id).total).toBe(0)
@@ -170,7 +170,7 @@ describe('journey maps (CD-8)', () => {
     const open = (x) => (x.reviewItems ?? []).filter((r) => r.kind === 'discovery' && !r.resolution && !r.resolvedAt && r.status !== 'rejected' && r.state !== 'rejected')
     expect(open(item).length).toBeGreaterThan(0)
     const gone = removeEntry(item, 'personas', p.id)
-    expect(pendingByPhase(gone).research).toBe(0)
+    expect(pendingByPhase(gone).define).toBe(0)
     expect(open(gone).length).toBeLessThan(open(item).length)
   })
 
@@ -296,7 +296,7 @@ describe('research plan (CD-10)', () => {
     const it = withHyps()
     const { item } = addSectionDrafts(it, 'questions', [{ kind: 'questions', text: 'How often do patients phone twice?', method: '', sample: '', hypothesisIds: [] }], { raw: 'x', model: 'm' })
     expect(researchPlan(item).rows).toEqual([])
-    expect(pendingByPhase(item).research).toBe(1)
+    expect(pendingByPhase(item).validate).toBe(1)
   })
 
   it('the Markdown is masked when Anonymize is on and says it holds hypotheses', () => {

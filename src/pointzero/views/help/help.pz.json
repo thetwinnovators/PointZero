@@ -18,7 +18,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -39,7 +39,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -47,6 +47,24 @@
       ],
       "help": "Type a few words from a project's name or problem to open it, or choose Search Help to look the words up in Help.",
       "explain": "The search runs on this computer: nothing you type is sent anywhere. With Anonymize on, a client project is found by its alias, not the client's name."
+    },
+    {
+      "id": "shell.search.clear",
+      "label": "Clear search",
+      "description": "In the header search results, when no project matches.",
+      "does": "Empties the search box.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Select it, or press Esc.",
+      "explain": "Search Help is still offered for the same words."
     },
     {
       "id": "shell.search.result",
@@ -57,7 +75,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -109,7 +127,7 @@
         "page.home",
         "page.ideas",
         "page.settings",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.build",
         "page.sprint.decide",
         "page.sprint.define"
@@ -130,7 +148,7 @@
         "page.home",
         "page.ideas",
         "page.settings",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.build",
         "page.sprint.decide",
         "page.sprint.define"
@@ -148,7 +166,7 @@
         "page.home",
         "page.ideas",
         "page.settings",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.build",
         "page.sprint.decide",
         "page.sprint.define"
@@ -166,7 +184,7 @@
         "page.home",
         "page.ideas",
         "page.settings",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.build",
         "page.sprint.decide",
         "page.sprint.define"

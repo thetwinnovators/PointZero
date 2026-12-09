@@ -9,12 +9,14 @@ import Button from '../../design/components/Button.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
 import { TextField } from '../../design/components/Field.jsx'
-import { Segmented } from '../../design/components/Misc.jsx'
+import { Card, Segmented } from '../../design/components/Misc.jsx'
 import { STATUS, STATUS_ORDER, RISKS, typeLabel, confidenceOf, priorityOf, basisText, isPending } from '../../core/hypotheses.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 import SourceDocs from './SourceDocs.jsx'
+import ConflictCard, { ConflictPill } from './ConflictCard.jsx'
+import { hypothesisConflict } from '../../core/conflicts.js'
 
 const STATUS_OPTIONS = STATUS_ORDER.map((s) => ({ value: s, label: STATUS[s].label }))
 const EFFECT_WORD = { confirms: 'confirms it', contradicts: 'contradicts it', changes: 'changes it', none: 'no effect on it' }
@@ -37,23 +39,28 @@ function Fact({ label, icon: Icon, children }) {
  * onEdit(open), onSave(fields), onStatus(status), onOutcome(text), onRisk(risk),
  * onAccept(text?), onReject(), onDelete().
  */
-export default function HypothesisCard({ item = null, h, refLabel = null, answers = [], lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete }) {
+export default function HypothesisCard({ item = null, h, refLabel = null, answers = [], lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete, saveItem = null }) {
   const [confirm, setConfirm] = useState(false)
+  // A client document says otherwise: Disputed, its status kept, until you review it (core/conflictCheck.js).
+  const dispute = item ? hypothesisConflict(item, h.id) : null
   const card = useRef(null)
   const [outcome, setOutcome] = useState(h.outcome ?? '')
   const pending = isPending(h)
-  const conf = confidenceOf(h)
-  const pri = priorityOf(h)
+  // While disputed it counts as Low confidence and is open again (user, 2026-12-09).
+  const conf = confidenceOf(h, undefined, !!dispute)
+  const pri = priorityOf(h, undefined, !!dispute)
   const origin = h.origin === 'model' ? { by: h.editedByYou ? 'ai-edited' : 'ai', model: h.model } : null
 
   return (
-    <article
+    <Card
+      as="article"
+      radius="card"
       ref={card}
       data-pz-id="validate.hypothesis"
       data-pz-entity-id={h.id}
       aria-label={`${pending ? 'Draft hypothesis' : STATUS[h.status]?.label}: ${h.statement}`}
       data-pz-lit={lit || undefined}
-      className={`@container flex flex-col gap-3 rounded-card border p-4 shadow-card motion-safe:transition-shadow ${pending ? 'border-copilot-line bg-copilot-tint' : lit ? 'border-primary bg-primary-tint ring-2 ring-primary' : 'border-line bg-page'}`}
+      className={`@container flex flex-col gap-3 border p-4 motion-safe:transition-shadow ${pending ? 'border-copilot-line bg-copilot-tint!' : lit ? 'border-primary bg-primary-tint! ring-2 ring-primary' : 'border-line'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         {/* The badge is the status picker, as on the journey notes (user, 2026-12-06); only you mark it Validated or Invalidated. */}
@@ -69,6 +76,7 @@ export default function HypothesisCard({ item = null, h, refLabel = null, answer
         ) : <HypothesisBadge status={h.status} />}
         {/* Its short label, used by Questions to ask (approved 2026-12-08). */}
         {refLabel && <span className="font-data text-caption font-semibold text-heading" data-pz-id="validate.hypothesis.ref">{refLabel}</span>}
+        {dispute && <ConflictPill>Disputed</ConflictPill>}
         <Chip>{typeLabel(h.type)}</Chip>
         {pending && <PendingReview title="A model draft: it adds no confidence until you accept it." />}
         {origin && <OriginChip origin={origin} />}
@@ -88,6 +96,7 @@ export default function HypothesisCard({ item = null, h, refLabel = null, answer
             {h.changeIf && <Fact label="What would show it is wrong" icon={CircleX}>{h.changeIf}</Fact>}
             {!pending && pri.note && <Fact label="Priority" icon={Flag}>{pri.note}</Fact>}
           </dl>
+          {dispute && saveItem && <ConflictCard item={item} conflict={dispute} save={saveItem} />}
           {/* Answers recorded in Questions to ask: the evidence behind any move. */}
           {answers.length > 0 && (
             <div className="flex flex-col gap-1.5" data-pz-id="validate.hypothesis.answers">
@@ -144,6 +153,6 @@ export default function HypothesisCard({ item = null, h, refLabel = null, answer
           )}
         </div>
       )}
-    </article>
+    </Card>
   )
 }

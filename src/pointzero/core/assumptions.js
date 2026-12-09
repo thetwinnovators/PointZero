@@ -44,8 +44,11 @@ export function verdictText(verdict, item) {
 
 /** Add entries, replacing any with the same id (an answer given again). */
 export function addAssumptions(item, entries) {
-  const ids = new Set(entries.map((e) => e.id))
-  return { ...item, copilotAssumptions: [...list(item).filter((a) => !ids.has(a.id)), ...entries] }
+  // One you reviewed (and perhaps corrected) is never replaced by a later run (user, 2026-12-09).
+  const reviewed = new Set(list(item).filter((a) => a.reviewedAt).map((a) => a.id))
+  const fresh = entries.filter((e) => !reviewed.has(e.id))
+  const ids = new Set(fresh.map((e) => e.id))
+  return { ...item, copilotAssumptions: [...list(item).filter((a) => !ids.has(a.id)), ...fresh] }
 }
 
 /** The person reviewed an entry (optionally correcting its text). */

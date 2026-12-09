@@ -47,15 +47,28 @@ export function StatusChip({ status }) {
   )
 }
 
-export function Chip({ icon: Icon, children, tone = 'neutral' }) {
-  const tones = {
-    neutral: 'bg-subtle',
-    primary: 'bg-primary-tint',
-    copilot: 'bg-copilot-soft',
-    provisional: 'bg-provisional-tint',
-  }
+// Chip tones (rollout, 2026-12-09: the semantic and verdict tints added). Text
+// stays ink on every tint; the icon and the words carry the meaning.
+const CHIP_TONES = {
+  neutral: 'bg-subtle',
+  primary: 'bg-primary-tint',
+  copilot: 'bg-copilot-soft',
+  agent: 'bg-copilot-soft',
+  provisional: 'bg-provisional-tint',
+  success: 'bg-success-tint',
+  warning: 'bg-warning-tint',
+  error: 'bg-error-tint',
+  info: 'bg-info-tint',
+  build: 'bg-build-tint',
+  validate: 'bg-validate-tint',
+  park: 'bg-park-tint',
+  drop: 'bg-drop-tint',
+}
+
+/** A small state label: a tinted pill with an optional icon. `title` explains it on hover. */
+export function Chip({ icon: Icon, children, tone = 'neutral', title, className = '' }) {
   return (
-    <span className={`${CHIP} ${tones[tone] ?? tones.neutral} text-ink`}>
+    <span title={title} className={`${CHIP} ${CHIP_TONES[tone] ?? CHIP_TONES.neutral} text-ink ${className}`}>
       {Icon && <Icon size={13} strokeWidth={1.5} aria-hidden="true" />}
       {children}
     </span>

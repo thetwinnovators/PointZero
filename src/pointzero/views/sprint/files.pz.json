@@ -12,6 +12,17 @@
       "explain": "For every file you choose whether Agent .0 may read it."
     },
     {
+      "id": "define.files.empty.browse",
+      "label": "Choose files",
+      "description": "Under Upload documents, when there are no files yet.",
+      "does": "Opens the file picker.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Select it, pick files, then choose what Agent .0 may do with each.",
+      "explain": "Nothing uploads until you choose for every file."
+    },
+    {
       "id": "define.files.notes",
       "label": "Agent .0's notes",
       "description": "A disclosure under a readable file with what Agent .0 took from it.",

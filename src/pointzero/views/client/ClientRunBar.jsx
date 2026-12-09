@@ -10,11 +10,12 @@ import { PointIcon } from '../../design/components/Logo.jsx'
  * Where each step waiting on you is done: the phase it lives in, and the draft
  * to start there (user, 2026-12-08: every "needs you" has its button).
  */
+// Phases and sub-tabs follow the discovery and ideation process (user, 2026-12-08; core/navigation.js).
 const NEED = {
-  heuristics: { phase: 'research', draft: 'start-heuristics', label: 'Describe the interface' },
+  heuristics: { phase: 'research', part: 'review', draft: 'start-heuristics', label: 'Describe the interface' },
   canvas: { phase: 'business', draft: 'draft-business' }, operations: { phase: 'business', draft: 'draft-business' }, stakeholders: { phase: 'business', draft: 'draft-business' },
-  intents: { phase: 'users', draft: 'draft-intents' }, valueProp: { phase: 'research', draft: 'draft-value' }, personas: { phase: 'business', draft: 'draft-personas' },
-  hypotheses: { phase: 'validate', draft: 'draft' }, journeys: { phase: 'research', draft: 'draft-journey' }, questions: { phase: 'research', draft: 'draft-questions' },
+  intents: { phase: 'research', part: 'intents', draft: 'draft-intents' }, valueProp: { phase: 'ideate', part: 'value', draft: 'draft-value' }, personas: { phase: 'research', part: 'personas', draft: 'draft-personas' },
+  hypotheses: { phase: 'validate', part: 'register', draft: 'draft' }, journeys: { phase: 'define', part: 'pains', draft: 'draft-journey' }, questions: { phase: 'validate', part: 'plan', draft: 'draft-questions' },
 }
 
 export default function ClientRunBar({ run, onReview, goTo }) {
@@ -60,7 +61,7 @@ export default function ClientRunBar({ run, onReview, goTo }) {
                 <span><span className="font-semibold text-heading">{n.label} needs you:</span> {n.need}</span>
                 {NEED[n.section] && (
                   <Button pzId="client.run.need" data-pz-entity-id={n.section} variant="tertiary" size="sm" iconRight={ArrowRight}
-                    onClick={() => goTo(NEED[n.section].phase, NEED[n.section].draft)}>{NEED[n.section].label ?? `Go to ${n.label}`}</Button>
+                    onClick={() => goTo(NEED[n.section].phase, NEED[n.section].draft, NEED[n.section].part)}>{NEED[n.section].label ?? `Go to ${n.label}`}</Button>
                 )}
               </li>
             ))}

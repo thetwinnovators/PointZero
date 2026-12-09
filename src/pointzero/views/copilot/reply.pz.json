@@ -1,0 +1,144 @@
+{
+  "components": [
+    {
+      "id": "copilot.reply.cite",
+      "label": "Source tag",
+      "description": "A small tag such as F1 right after a sentence in an Agent .0 answer.",
+      "does": "Opens the attached file at the passage the sentence is based on.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Only files Agent .0 was allowed to read can be cited. A tag that matches no file stays as plain text.",
+      "explain": "A file can be wrong or out of date; check the passage before you rely on it."
+    },
+    {
+      "id": "copilot.reply.link",
+      "label": "Link in an answer",
+      "description": "A web, email or PointZero link inside an Agent .0 answer.",
+      "does": "Opens the page: web links in a new tab, PointZero pages in place.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Only web, email and PointZero links work; any other address shows as plain text.",
+      "explain": "Agent .0 can be wrong about a link. Check where it goes before you rely on it."
+    },
+    {
+      "id": "copilot.reply.copy",
+      "label": "Copy reply",
+      "description": "The copy icon beside an Agent .0 answer.",
+      "does": "Copies the answer as plain text: lists keep their dashes and numbers, tables become tab-separated rows.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Paste it into a document or a message.",
+      "explain": "Copying changes nothing in the project."
+    },
+    {
+      "id": "copilot.reply.copy-code",
+      "label": "Copy code",
+      "description": "The copy icon above a block of code in an Agent .0 answer.",
+      "does": "Copies the code exactly as shown.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Check code from Agent .0 before you run it.",
+      "explain": "Agent .0 writes code as a draft; nothing runs in PointZero."
+    },
+    {
+      "id": "copilot.reply.retry",
+      "label": "Try again",
+      "description": "The Try again button after Agent .0 could not answer, or answered with nothing.",
+      "does": "Asks the same question again.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "If it fails again, check the model in Settings.",
+      "explain": "The question is not added to the conversation a second time."
+    },
+    {
+      "id": "copilot.reply.ask-again",
+      "label": "Ask again",
+      "description": "The Ask again button after you stopped an answer.",
+      "does": "Asks the same question again, for a full answer.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "The stopped answer stays above, marked as incomplete.",
+      "explain": "Stopping never changes the project."
+    },
+    {
+      "id": "copilot.reply.model-settings",
+      "label": "Open model settings",
+      "description": "The Open model settings button when the model returned nothing.",
+      "does": "Opens Settings, where you choose the local model.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Some thinking models return nothing at a small context size; choose another model or try again.",
+      "explain": "The model runs on this computer only."
+    }
+  ]
+}

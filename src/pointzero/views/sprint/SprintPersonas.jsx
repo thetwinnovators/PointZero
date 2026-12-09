@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Plus, Square, UserRound } from 'lucide-react'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import Button from '../../design/components/Button.jsx'
-import { EmptyState } from '../../design/components/Misc.jsx'
+import { Card, EmptyState } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { isPending } from '../../core/hypotheses.js'
 import { entries, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry } from '../../core/discovery.js'
@@ -79,10 +79,10 @@ export default function SprintPersonas({ s }) {
         {drafting && <Generating label="Drafting personas from the problem, the answers and the discovery…" />}
 
         {adding && (
-          <div className="rounded-md bg-page p-4 shadow-card">
+          <Card radius="md" className="p-4">
             <EntryForm item={item} section="personas" onCancel={() => setAdding(false)} saveLabel="Add persona"
               onSave={async (fields) => { await save((it) => addEntry(it, 'personas', fields).item); setAdding(false) }} />
-          </div>
+          </Card>
         )}
 
         {drafts.length > 0 && (
@@ -98,7 +98,10 @@ export default function SprintPersonas({ s }) {
         {accepted.length > 0
           ? <div className="grid gap-4 lg:grid-cols-2">{accepted.map(card)}</div>
           : !adding && !drafts.length && !drafting && (
-            <EmptyState icon={UserRound} title="No personas yet" action={!ready && <ProblemFirst note={null} />}>
+            <EmptyState icon={UserRound} title="No personas yet"
+              action={ready
+                ? <Button pzId="define.personas.empty.draft" variant="agent" size="sm" icon={PointIcon} onClick={draft}>Draft personas</Button>
+                : <ProblemFirst note={null} />}>
               {ready ? 'Draft them from the problem and the answers, or add one yourself.' : 'Write the problem statement first, or add a persona yourself.'}
             </EmptyState>
           )}

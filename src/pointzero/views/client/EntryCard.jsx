@@ -170,8 +170,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
           {linked.length > 0 && onShowHypothesis && section !== 'questions' && (
             <p className="text-caption font-normal text-ink-soft">
               {compact ? `${linked.length === 1 ? 'A hypothesis' : `${linked.length} hypotheses`} in the register. ` : ''}
-              <button type="button" data-pz-id="discovery.entry.show-hypothesis" data-pz-entity-id={e.id} onClick={() => onShowHypothesis(linked[linked.length - 1].id)}
-                className="text-primary underline underline-offset-2">Show in the register</button>
+              <Button pzId="discovery.entry.show-hypothesis" variant="inline" data-pz-entity-id={e.id} onClick={() => onShowHypothesis(linked[linked.length - 1].id)}>Show in the register</Button>
             </p>
           )}
           {persona && !compact && <EmpathyMap e={e} />}

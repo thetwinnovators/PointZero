@@ -107,12 +107,21 @@ sequenceDiagram
 | # | Key | Question | Copilot's default |
 |---|---|---|---|
 | 1 | `situation` | What's the situation? (validate my idea / a client's problem / improve my product / explore a domain) | explore |
-| 2 | `known` | What do you already know, and what is fixed? *(Optional)* | not applicable |
+| 2 | `known` | What do you already know? *(Optional)* | not applicable |
 | 3 | `outputs` | What do you want to walk away with? | Not sure, recommend for me |
 | 4 | `audience` | Who will see the result? | a client for client work, otherwise just me |
 | 5 | `time` | How much time do you have now? | about an hour |
 | 6 | `research` | Can PointZero search the web for recent sources? | No (the privacy-preserving choice) |
 | R2 | `clientName` | One more, about the client *(only for client discovery)* | not applicable |
+
+Question 3 (`outputChoices` in `core/questionnaire.js`) lists only the options that fit the situation, with **Not sure, recommend for me** last. The recommended option comes first, carries a **Recommended** label, and is pre-selected as Agent .0's choice until you pick one. Each option names what it makes.
+
+| Situation | Options, recommended first |
+|---|---|
+| A client's problem | Understand a client's needs, Prep for a client meeting, Understand my users |
+| My own idea, or exploring a domain | Should I build this?, Solve a problem, Understand my users |
+| Improving my product | Understand my users, Solve a problem, Should I build this? |
+| Not answered yet | All five |
 
 If the description already answers a question, PointZero skips it. For example, "for a client" answers the situation, and "offline" answers the research question. The numbers follow the questions that are actually shown.
 

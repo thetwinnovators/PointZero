@@ -13,8 +13,12 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 /**
  * `pzId` names the dialog. `close` is its Close button, made by the caller so
  * the button carries the caller's own anchor (an X icon button calling onClose).
+ * `toolbar` sits under the title and stays put while the content scrolls, for
+ * a search or filters that work on the whole list (user, 2026-12-09).
+ * `side` is a column left of the content that also stays put, for a
+ * SectionNav on a long list; it is hidden on narrow screens.
  */
-export function Dialog({ open, title, description, onClose, pzId, close, width = 'max-w-[560px]', surface = 'bg-page', footer = null, height = '', headerClass = '', children }) {
+export function Dialog({ open, title, description, onClose, pzId, close, width = 'max-w-[560px]', surface = 'bg-page', footer = null, toolbar = null, side = null, sideWidth = 'w-60', sideClass = '', height = '', headerClass = '', children }) {
   const box = useRef(null)
   const id = useId()
   useEffect(() => {
@@ -46,7 +50,15 @@ export function Dialog({ open, title, description, onClose, pzId, close, width =
           </div>
           {close}
         </header>
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6 pt-2">{children}</div>
+        {toolbar && <div className="shrink-0 px-6 pb-3">{toolbar}</div>}
+        {side ? (
+          <div className="flex min-h-0 flex-1">
+            <div className={`hidden ${sideWidth} shrink-0 overflow-y-auto pb-6 pl-3 pt-2 md:block ${sideClass}`}>{side}</div>
+            <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6 pt-2 md:pl-3">{children}</div>
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6 pt-2">{children}</div>
+        )}
         {/* A bar under the scrolling content, for the dialog's own buttons (user, 2026-12-06). */}
         {footer && <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-page px-6 py-3">{footer}</footer>}
       </div>

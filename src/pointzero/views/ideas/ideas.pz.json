@@ -44,9 +44,64 @@
       "explain": "Filters the list by title as you type."
     },
     {
+      "id": "ideas.filters",
+      "label": "Filters",
+      "description": "Button beside the search, with how many filters are set.",
+      "does": "Opens Filter your projects, with the Status, Verdict, Decision and Source filters.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Select Filters to narrow the list by status, verdict, decision or source.",
+      "explain": "Opens the four filters; the number says how many are set."
+    },
+    {
+      "id": "ideas.filters.dialog",
+      "label": "Filter your projects",
+      "description": "Dialog holding the four filters for the projects list.",
+      "does": "Narrows the list as you choose; Done closes it.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Choose any filters; the list changes as you choose. Select Done to close.",
+      "explain": "Holds the filters that are used now and then, so the page stays short."
+    },
+    {
+      "id": "ideas.filters.clear",
+      "label": "Clear filters",
+      "description": "Button in Filter your projects, shown once a filter is set.",
+      "does": "Sets every filter back to Any; the search and the pills are kept.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Select Clear filters to set every filter back to Any.",
+      "explain": "Removes the four filters; your search and the project-type pills stay."
+    },
+    {
+      "id": "ideas.filters.done",
+      "label": "Done",
+      "description": "Button that closes Filter your projects.",
+      "does": "Closes the dialog; the filters you chose stay on.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Select Done to close the filters and see the list.",
+      "explain": "Closes the dialog; the filters stay on and show as chips."
+    },
+    {
+      "id": "ideas.filter.remove",
+      "label": "Remove filter",
+      "description": "The cross on a set filter, shown as a chip beside Filters.",
+      "does": "Takes that one filter off.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Select the cross on a chip to take that filter off.",
+      "explain": "Removes one filter and keeps the rest."
+    },
+    {
       "id": "ideas.filter",
       "label": "Filters",
-      "description": "The Status, Verdict, Decision and Source drop-downs above the list.",
+      "description": "The Status, Verdict, Decision and Source drop-downs in the Filter your projects dialog.",
       "does": "Narrows the list by run status, verdict, your recorded decision, or whether you or Agent .0 created the project.",
       "appearsOn": [
         "page.ideas"

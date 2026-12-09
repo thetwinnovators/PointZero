@@ -9,6 +9,7 @@
 // on the server, where comments are kept too. Nothing is inferred: an event
 // without a recorded time is left out. Pure.
 
+import { commentEvents } from './comments.js'
 import { COPILOT_FIELDS } from './copilot/actions.js'
 import { STAGE_LABELS } from './stageMeta.js'
 import { STATUS as HYP_STATUS } from './hypotheses.js'
@@ -152,6 +153,9 @@ export function projectAudit(item, log = []) {
   for (const [key, k] of Object.entries(item.knownUnknown ?? {})) {
     if (k?.by === 'model') add({ at: k.at, actor: 'agent', title: `Guessed ${INTAKE_LABEL[key] ?? key}`, body: 'Marked AI assumed until you check it.', where: 'Define' })
   }
+
+  // Comments, replies and resolves (core/comments.js; user, 2026-12-09).
+  for (const e of commentEvents(item)) add(e)
 
   // Agent .0's audit log (server): its actions, your answers to them, and comments.
   for (const l of Array.isArray(log) ? log : []) {

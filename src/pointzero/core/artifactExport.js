@@ -273,10 +273,10 @@ footer .brand { display: inline-flex; align-items: center; gap: 8px; font-weight
 function logo({ height = 26, tone = 'light' } = {}) {
   const ink = tone === 'light' ? '#FFFFFF' : '#231F20'
   return `<svg role="img" aria-label="PointZero" height="${height}" width="${Math.round((height * LOCKUP_WIDTH) / 64)}" viewBox="0 0 ${LOCKUP_WIDTH} 64">`
-    + `<rect x="2" y="42" width="14" height="14" rx="1.5" fill="#0097AC"/><path d="${ZERO}" fill-rule="evenodd" fill="${ink}"/>`
+    + `<rect x="2" y="42" width="14" height="14" rx="1.5" fill="#008AAF"/><path d="${ZERO}" fill-rule="evenodd" fill="${ink}"/>`
     + `<g fill="${ink}">${WORDMARK.map((d) => `<path d="${d}"/>`).join('')}</g></svg>`
 }
-const mark = (size = 16) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 64 64"><rect x="2" y="42" width="14" height="14" rx="1.5" fill="#0097AC"/><path d="${ZERO}" fill-rule="evenodd" fill="#231F20"/></svg>`
+const mark = (size = 16) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 64 64"><rect x="2" y="42" width="14" height="14" rx="1.5" fill="#008AAF"/><path d="${ZERO}" fill-rule="evenodd" fill="#231F20"/></svg>`
 
 const LANE_ICON = { actions: 'footprints', thoughts: 'thoughts', emotions: 'emotions', touchpoints: 'touchpoints', pain: 'pain', opportunities: 'opportunities' }
 /** A label as a coloured pill with an icon, never colour alone. */

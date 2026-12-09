@@ -5,10 +5,10 @@
 //
 // PointZero has no Connections page; this card is that connection.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Wand2, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
-import { TextField } from '../../design/components/Field.jsx'
+import { TextField, SelectField } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
 import { getImageSettings, saveImageSettings, testImageProvider, getImageQuota, listSavedImages } from '../../core/api.js'
 import ImageViewer from '../copilot/ImageViewer.jsx'
@@ -16,7 +16,6 @@ import { useImageUrl } from '../copilot/useImageUrl.js'
 import { resetImageSettings } from '../../core/imageGen.js'
 import { showToast } from '../../ui/toastStore.js'
 
-const SELECT = 'h-9 w-full max-w-sm rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink'
 
 function blankForm(s) {
   return { provider: s.provider, model: s.models?.[s.provider] ?? s.model, accountId: '', apiToken: '', comfyuiUrl: s.comfyuiUrl ?? '', pollinationsToken: '', dailyCap: String(s.dailyCap ?? 20) }
@@ -31,6 +30,7 @@ export default function ImageGenerationSettings() {
   const [testing, setTesting] = useState(false)
   const [report, setReport] = useState(null)
   const [saved, setSaved] = useState([])
+  const providerNote = useId()
   const [viewing, setViewing] = useState(null)
 
   const [loading, setLoading] = useState(false)
@@ -96,13 +96,14 @@ export default function ImageGenerationSettings() {
       )}
       {s && form && (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save() }} noValidate>
-          <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
-            Provider
-            <select data-pz-id="settings.images.provider" value={form.provider} onChange={(e) => chooseProvider(e.target.value)} className={SELECT}>
-              {s.providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
-            {info?.experimental && <span className="flex items-start gap-1.5 font-normal"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-park-accent" aria-hidden="true" />Experimental: Pollinations changes its free access terms without notice, so it may stop working or start needing a token.</span>}
-          </label>
+          <div className="flex flex-col gap-1.5">
+            <div className="max-w-sm">
+              <SelectField pzId="settings.images.provider" label="Provider" value={form.provider} onChange={(e) => chooseProvider(e.target.value)}
+                aria-describedby={info?.experimental ? providerNote : undefined}
+                options={s.providers.map((p) => ({ value: p.id, label: p.label }))} />
+            </div>
+            {info?.experimental && <p id={providerNote} className="flex items-start gap-1.5 text-caption font-normal text-ink-soft"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-park-accent" aria-hidden="true" />Experimental: Pollinations changes its free access terms without notice, so it may stop working or start needing a token.</p>}
+          </div>
 
           <TextField pzId="settings.images.model" label="Model" value={form.model} onChange={set('model')} list={`pz-image-models-${form.provider}`} spellCheck={false} autoComplete="off"
             hint={form.provider === 'cloudflare' ? 'A Workers AI model ID. FLUX.1 schnell is fast and on the free allowance.' : form.provider === 'comfyui' ? 'The checkpoint file name in ComfyUI\'s models/checkpoints folder; the workflow uses it as {{model}}.' : 'A Pollinations model name, such as flux.'} />

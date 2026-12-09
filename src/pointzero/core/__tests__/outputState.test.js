@@ -146,7 +146,9 @@ describe('older projects (§7 test 12)', () => {
 describe('where an output is shown', () => {
   it('in an idea project, stages, the scorecard and documents have a phase; most client sections do not yet; personas and the interview are in Research', () => {
     const idea = { projectMode: 'idea' }
-    expect(homeOf(idea, 'painMap')).toBe('analyse')
+    expect(homeOf(idea, 'painMap')).toBe('define')
+    expect(homeOf(idea, 'concepts')).toBe('ideate')
+    expect(homeOf(idea, 'competitive')).toBe('research')
     expect(homeOf(idea, 'scorecard')).toBe('decide')
     expect(homeOf(idea, 'prd')).toBe('build')
     expect(homeOf(idea, 'stakeholders')).toBeNull()
@@ -157,10 +159,12 @@ describe('where an output is shown', () => {
   it('in a client project, sections have their phase, the framing is in Define and the analysis in its own phases', () => {
     const client = { projectMode: 'client_discovery' }
     expect(homeOf(client, 'tracker')).toBe('frame')
-    expect(homeOf(client, 'journey')).toBe('research')
+    expect(homeOf(client, 'journey')).toBe('define')
+    expect(homeOf(client, 'intents')).toBe('research')
+    expect(homeOf(client, 'researchPlan')).toBe('validate')
     expect(homeOf(client, 'register')).toBe('validate')
     expect(homeOf(client, 'framing')).toBe('define')
-    expect(homeOf(client, 'painMap')).toBe('analyse')
+    expect(homeOf(client, 'painMap')).toBe('define')
   })
 
   it('the content an output is made of', () => {

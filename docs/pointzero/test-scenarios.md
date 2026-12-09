@@ -48,7 +48,7 @@ added.
 
 **Quick questions:**
 
-- What do you already know, and what is fixed? *"Controllers stream MTConnect alarms to a historian we own. No new hires; maintenance is 4 technicians per shift. Must run on the plant network, no cloud. Budget under $120k for year one."*
+- What do you already know? *"Controllers stream MTConnect alarms to a historian we own. No new hires; maintenance is 4 technicians per shift. Must run on the plant network, no cloud. Budget under $120k for year one."*
 - Who will see the result? My team
 - How much time do you have now? About an hour
 - Can PointZero search the web? No
@@ -84,7 +84,7 @@ added.
 
 **Quick questions:**
 
-- What do you already know, and what is fixed? *"Known: churn rates and reschedule rate above, from their Q3 board pack. Unknown: why customers really leave, what care agents see. No access to raw CRM data yet."*
+- What do you already know? *"Known: churn rates and reschedule rate above, from their Q3 board pack. Unknown: why customers really leave, what care agents see. No access to raw CRM data yet."*
 - Who will see the result? A client
 - How much time do you have now? As long as it takes
 - Can PointZero search the web? Yes
@@ -121,7 +121,7 @@ added.
 
 **Quick questions:**
 
-- What do you already know, and what is fixed? *"Five TMF managers I interviewed all re-check documents by hand. Must meet 21 CFR Part 11 and GxP validation. I am a solo founder with one engineer."*
+- What do you already know? *"Five TMF managers I interviewed all re-check documents by hand. Must meet 21 CFR Part 11 and GxP validation. I am a solo founder with one engineer."*
 - Who will see the result? Investors
 - How much time do you have now? About an hour
 - Can PointZero search the web? Yes
@@ -156,7 +156,7 @@ added.
 
 **Quick questions:**
 
-- What do you already know, and what is fixed? *"Scanner logs and metrology data sit in our MES and a SQL historian. No new metrology tools this year. Changes to the recipe need a formal change control (2 weeks)."*
+- What do you already know? *"Scanner logs and metrology data sit in our MES and a SQL historian. No new metrology tools this year. Changes to the recipe need a formal change control (2 weeks)."*
 - Who will see the result? My team
 - How much time do you have now? 15 minutes
 - Can PointZero search the web? No
@@ -190,7 +190,7 @@ added.
 
 **Quick questions:**
 
-- What do you already know, and what is fixed? *"Our claims system is Guidewire ClaimCenter; any intake must post into it through its API. 1,900 fleet policyholders, 14,000 vehicles. Drivers often have poor coverage at the scene."*
+- What do you already know? *"Our claims system is Guidewire ClaimCenter; any intake must post into it through its API. 1,900 fleet policyholders, 14,000 vehicles. Drivers often have poor coverage at the scene."*
 - Who will see the result? My team
 - How much time do you have now? As long as it takes
 - Can PointZero search the web? Yes
@@ -223,7 +223,7 @@ added.
 
 **Quick questions:**
 
-- What do you already know, and what is fixed? *"Known: wait times and cancellation rate from their scheduling system. Unknown: where in the process time is lost, payer mix by centre. HIPAA applies; no patient data leaves the client."*
+- What do you already know? *"Known: wait times and cancellation rate from their scheduling system. Unknown: where in the process time is lost, payer mix by centre. HIPAA applies; no patient data leaves the client."*
 - Who will see the result? A client
 - How much time do you have now? About an hour
 - Can PointZero search the web? No
@@ -258,7 +258,7 @@ added.
 
 **Quick questions:**
 
-- What do you already know, and what is fixed? *"Two vegetation managers told me cycle trimming wastes money on slow-growth spans. Regulators in some states require cycle-based trimming. Imagery costs about $8 per square km."*
+- What do you already know? *"Two vegetation managers told me cycle trimming wastes money on slow-growth spans. Regulators in some states require cycle-based trimming. Imagery costs about $8 per square km."*
 - Who will see the result? Investors
 - How much time do you have now? About an hour
 - Can PointZero search the web? Yes
@@ -291,7 +291,7 @@ added.
 
 **Quick questions:**
 
-- What do you already know, and what is fixed? *"Core banking is Jack Henry Symitar. BSA/AML rules require beneficial ownership for anyone with 25% or more. Unknown: where in the 38 minutes people give up."*
+- What do you already know? *"Core banking is Jack Henry Symitar. BSA/AML rules require beneficial ownership for anyone with 25% or more. Unknown: where in the 38 minutes people give up."*
 - Who will see the result? A client
 - How much time do you have now? As long as it takes
 - Can PointZero search the web? No
@@ -322,7 +322,7 @@ added.
 **Quick questions:**
 
 - What's the situation? I want to improve a product I already have (or "explore a problem", your choice; note which one you pick)
-- What do you already know, and what is fixed? *"Vibration sensors on 3 fillers only. CMMS is SAP PM. Unionised maintenance team; changes to shift patterns need consultation."*
+- What do you already know? *"Vibration sensors on 3 fillers only. CMMS is SAP PM. Unionised maintenance team; changes to shift patterns need consultation."*
 - What do you want to walk away with? Not sure, recommend for me
 - Who will see the result? My team
 - How much time do you have now? About an hour
@@ -331,6 +331,7 @@ added.
 **What you should see:**
 
 - Unlike scenarios 1 to 8, "What's the situation?" and "What do you want to walk away with?" **are** asked.
+- "What do you want to walk away with?" shows only the options that fit your situation. For "improve a product", the options are Understand my users (marked Recommended and pre-selected by Agent .0), Solve a problem, Should I build this?, then Not sure. Each option says what it makes.
 - A "Looks like" type with its reasons, and Change intent to override it.
 - A path proposed from your answers; check that it changes when you change the situation answer.
 - The card reads "Your own goal".
@@ -357,7 +358,7 @@ added.
 
 **Quick questions:**
 
-- What do you already know, and what is fixed? *"Epic EHR. Many patients are over 75 and some have no smartphone. Nurse staffing is fixed for this year. Reimbursement codes for remote monitoring exist but billing rules are strict."*
+- What do you already know? *"Epic EHR. Many patients are over 75 and some have no smartphone. Nurse staffing is fixed for this year. Reimbursement codes for remote monitoring exist but billing rules are strict."*
 - Who will see the result? A client
 - How much time do you have now? As long as it takes
 - Can PointZero search the web? Yes

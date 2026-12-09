@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Copy, Check, ExternalLink } from 'lucide-react'
 import { Highlight, themes } from 'prism-react-renderer'
 import { safeExternalUrl, isAppPath } from './safeUrl.js'
+import Button from '../design/components/Button.jsx'
 
 const lightTheme = themes.github
 
@@ -257,25 +258,13 @@ function CodeBlock({ lang, code }) {
       <div className="flex items-center justify-between border-b border-line bg-page px-4 py-2">
         <span className="font-data text-caption font-normal text-ink-soft">{lang || 'code'}</span>
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleCopy}
-            data-pz-id="content.markdown.copy-code"
-            className="flex items-center gap-1 text-caption font-normal text-ink-soft hover:text-primary"
-          >
-            {copied ? <Check size={12} strokeWidth={1.5} /> : <Copy size={12} strokeWidth={1.5} />}
+          <Button pzId="content.markdown.copy-code" variant="quiet" size="xs" icon={copied ? Check : Copy} onClick={handleCopy}>
             {copied ? 'Copied' : 'Copy'}
-          </button>
+          </Button>
           {showPreview && (
-            <button
-              type="button"
-              onClick={handlePreview}
-              data-pz-id="content.markdown.preview-code"
-              className="flex items-center gap-1 text-caption font-normal text-ink-soft hover:text-primary"
-            >
-              <ExternalLink size={12} strokeWidth={1.5} />
+            <Button pzId="content.markdown.preview-code" variant="quiet" size="xs" icon={ExternalLink} onClick={handlePreview}>
               Preview
-            </button>
+            </Button>
           )}
         </div>
       </div>

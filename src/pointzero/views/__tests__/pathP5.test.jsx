@@ -95,6 +95,6 @@ describe('Your path says each thing once (P6, PZ-UX-020)', () => {
     expect(screen.queryByText(/a first pass to react to/i)).toBeNull()           // nothing to explain while folded (F10)
     fireEvent.click(screen.getAllByRole('button', { name: /^Change: / })[0])   // in a modal (user, 2026-12-03)
     expect(screen.getAllByText(/A first pass to react to|a first pass to react to/)).toHaveLength(1)
-    expect(screen.getAllByRole('radiogroup', { name: /^Depth: / })).toHaveLength(1)
+    expect(screen.getAllByRole('group', { name: /^Depth: / })).toHaveLength(1)   // a fieldset since the library RadioCards (2026-12-09)
   })
 })

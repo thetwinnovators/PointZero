@@ -7,8 +7,10 @@
 // simulated. Nothing here computes a score: core/whatif.js and decision.js do.
 
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, ArrowUp, ArrowDown, FlaskConical, RotateCcw } from 'lucide-react'
+import { ChevronDown, ChevronRight, ArrowUp, ArrowDown, FlaskConical, Gauge, RotateCcw } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
+import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import EvidencePanel from './EvidencePanel.jsx'
 import { pillarBenchmark, AVERAGE_MIN } from '../../core/decision.js'
 import { loadItems } from '../../core/storage.js'
@@ -24,8 +26,9 @@ function freshnessLine(f) {
 }
 
 // Radar geometry: five axes, 0 at the centre, 10 at the rim.
-const R = { cx: 180, cy: 150, r: 100 }
-const VB = { x: -60, y: 0, w: 480, h: 300 }
+// Larger since 2026-12-09 (user: "make the graph larger"): a bigger radius in a wider column.
+const R = { cx: 180, cy: 170, r: 130 }
+const VB = { x: -70, y: 0, w: 500, h: 320 }
 const pct = (x, y) => ({ left: `${((x - VB.x) / VB.w) * 100}%`, top: `${((y - VB.y) / VB.h) * 100}%` })
 const angle = (i, n) => -Math.PI / 2 + (i * 2 * Math.PI) / n
 const point = (i, n, v, r = R.r) => [R.cx + Math.cos(angle(i, n)) * (r * v) / 10, R.cy + Math.sin(angle(i, n)) * (r * v) / 10]
@@ -98,7 +101,12 @@ function Radar({ rows, bench, tries, setTry }) {
   )
 }
 
-/** One click on the number you want (user, 2026-12-08: "more frictionless"). */
+/**
+ * One click on the number you want (user, 2026-12-08: "more frictionless").
+ * Not the library's Segmented (rollout, 2026-12-09): eleven options where it
+ * takes two to four, every option shares the pillar as its entity id, and the
+ * real score carries a title and an underline that Segmented has no room for.
+ */
 function Picker({ row, value, setTry }) {
   return (
     <div role="radiogroup" aria-label={`Try a score for ${row.name}`} className="flex min-w-0 items-center gap-0.5">
@@ -152,8 +160,8 @@ function PillarRow({ s, row, now, bench, trying, value, setTry, RerunScorecard }
         </span>
         <span className="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption font-normal text-ink-soft @min-[560px]:col-span-1">
           {row.qualifying
-            ? <span className="inline-flex h-5 items-center rounded-pill border border-build-accent bg-build-tint px-2 text-build">Backed</span>
-            : <span className="inline-flex h-5 items-center rounded-pill bg-note-blush px-2 font-semibold text-heading">Not backed</span>}
+            ? <Chip tone="build">Backed</Chip>
+            : <Chip tone="drop" className="font-semibold">Not backed</Chip>}
           <span>{row.counts.discovery} yours, {row.counts.web} confirmed web, {row.counts.drafts} to review</span>
         </span>
       </button>
@@ -204,21 +212,16 @@ export default function PillarsPanel({ s, rows, now, tries, setTries, RerunScore
     <div className="flex flex-col gap-4 @container/pillars">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="text-caption font-normal text-ink-soft">Compare with</span>
-        <div role="radiogroup" aria-label="Compare with" className="inline-flex gap-0.5 bg-subtle p-0.5">
-          {Object.entries(BENCH).map(([k, b]) => (
-            <button key={k} type="button" role="radio" aria-checked={kind === k} data-pz-id="decide.benchmark" data-pz-entity-id={k}
-              onClick={() => setKind(k)}
-              className={`h-8 px-3 text-caption ${kind === k ? 'bg-page font-semibold text-heading shadow-card' : 'text-ink hover:text-heading'}`}>{b.label}</button>
-          ))}
-        </div>
+        <Segmented pzId="decide.benchmark" label="Compare with" value={kind} onChange={setKind}
+          options={Object.entries(BENCH).map(([k, b]) => ({ value: k, label: b.label }))} />
         {tryable && (
           <Button pzId="decide.whatif.toggle" variant={trying ? 'agent' : 'secondary'} size="sm" icon={FlaskConical} aria-pressed={trying}
             className="ml-auto" onClick={() => setTries(trying ? null : {})}>Try other scores</Button>
         )}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 @min-[760px]/pillars:grid-cols-[340px_minmax(0,1fr)] @min-[760px]/pillars:gap-8">
-        <figure className="mx-auto flex w-full max-w-96 flex-col gap-2 @min-[760px]/pillars:sticky @min-[760px]/pillars:top-[calc(var(--pz-sprint-top,8rem)+1rem)] @min-[760px]/pillars:mx-0">
+      <div className="grid grid-cols-1 items-start gap-6 @min-[840px]/pillars:grid-cols-[420px_minmax(0,1fr)] @min-[840px]/pillars:gap-8">
+        <figure className="mx-auto flex w-full max-w-[420px] flex-col gap-2 @min-[840px]/pillars:sticky @min-[840px]/pillars:top-[calc(var(--pz-sprint-top,8rem)+1rem)] @min-[840px]/pillars:mx-0">
           <Radar rows={axes} bench={bench} tries={tries} setTry={setTry} />
           <figcaption className="flex flex-col gap-1 text-caption font-normal text-ink-soft">
             <span className="inline-flex items-center gap-2"><span className="w-5 border-t-2 border-primary" aria-hidden="true" />This project</span>
@@ -227,18 +230,28 @@ export default function PillarsPanel({ s, rows, now, tries, setTries, RerunScore
                 {bench.kind === 'build' ? 'The Build line: 7 on every pillar, a score of 70' : `Your other projects: the average of ${bench.count} scored projects, a score of ${bench.score}`}
               </span>
             )}
-            {kind === 'average' && !bench && (
-              <span>{loading ? 'Reading your other projects…' : `Nothing to compare with yet: this needs at least ${AVERAGE_MIN} other projects with all five pillars scored. Choose The Build line above meanwhile.`}</span>
-            )}
+            {kind === 'average' && !bench && (loading ? <span>Reading your other projects…</span> : (
+              // Never a dead end (user, 2026-12-09): The Build line is one click away.
+              <span className="flex flex-col items-start gap-1">
+                <span>{`Nothing to compare with yet: this needs at least ${AVERAGE_MIN} other projects with all five pillars scored.`}</span>
+                <Button pzId="decide.benchmark.use-build" variant="inline" onClick={() => setKind('build')}>Compare with The Build line</Button>
+              </span>
+            ))}
             {trying && <span className="inline-flex items-center gap-2"><span className="w-5 border-t-2 border-dashed border-copilot" aria-hidden="true" />Your try (not saved)</span>}
           </figcaption>
         </figure>
 
-        <ul className="overflow-hidden rounded-md border border-line bg-page @container" aria-label="Pillars">
-          {rows.map((r) => (
-            <PillarRow key={r.name} s={s} row={r} now={now} bench={bench} trying={trying} value={tries?.[r.key] ?? r.score} setTry={setTry} RerunScorecard={RerunScorecard} />
-          ))}
-        </ul>
+        {rows.length ? (
+          <ul className="overflow-hidden rounded-md border border-line bg-page @container" aria-label="Pillars">
+            {rows.map((r) => (
+              <PillarRow key={r.name} s={s} row={r} now={now} bench={bench} trying={trying} value={tries?.[r.key] ?? r.score} setTry={setTry} RerunScorecard={RerunScorecard} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState icon={Gauge} title="No pillars to show" action={<RerunScorecard s={s} entity="pillars" />}>
+            The scorecard came back without its pillars. Run stage 5 again to score the five pillars from what you have.
+          </EmptyState>
+        )}
       </div>
 
       {trying && (

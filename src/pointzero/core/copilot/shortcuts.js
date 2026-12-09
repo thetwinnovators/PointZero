@@ -12,8 +12,10 @@ export const BINDINGS = [
   { id: 'shortcut.show-me', keys: 'Mod+Shift+S' },
   { id: 'shortcut.menu', keys: 'Shift+F10' },
   { id: 'shortcut.cheat-sheet', keys: '?' },
+  { id: 'shortcut.comment', keys: 'C' },
+  { id: 'shortcut.comment-typing', keys: 'Mod+Alt+M' },
   { id: 'shortcut.go-define', keys: 'G D' },
-  { id: 'shortcut.go-analyse', keys: 'G A' },
+  { id: 'shortcut.go-ideate', keys: 'G E' },
   { id: 'shortcut.go-decide', keys: 'G C' },
   { id: 'shortcut.go-build', keys: 'G B' },
   { id: 'shortcut.go-ideas', keys: 'G I' },
@@ -40,6 +42,8 @@ const typingIn = (target) => {
 export function matchShortcut(e, { pendingG = false } = {}) {
   const mod = e.ctrlKey || e.metaKey
   const key = String(e.key ?? '').toLowerCase()
+  // Comment, also while typing (the shortcut Word and Google Docs use; user, 2026-12-09).
+  if (mod && e.altKey && !e.shiftKey && key === 'm') return { id: 'shortcut.comment-typing', pendingG: false }
   if (mod && !e.altKey) {
     if (key === 'k' && !e.shiftKey) return { id: 'shortcut.copilot', pendingG: false }
     if (key === 'e' && e.shiftKey) return { id: 'shortcut.explain', pendingG: false }
@@ -49,10 +53,12 @@ export function matchShortcut(e, { pendingG = false } = {}) {
   if ((key === 'f10' && e.shiftKey) || key === 'contextmenu') return { id: 'shortcut.menu', pendingG: false }
   if (typingIn(e.target) || e.altKey) return { id: null, pendingG: false }
   if (pendingG) {
-    const go = { d: 'shortcut.go-define', a: 'shortcut.go-analyse', c: 'shortcut.go-decide', b: 'shortcut.go-build', i: 'shortcut.go-ideas', r: 'shortcut.go-report', s: 'shortcut.go-settings' }[key]
+    const go = { d: 'shortcut.go-define', e: 'shortcut.go-ideate', c: 'shortcut.go-decide', b: 'shortcut.go-build', i: 'shortcut.go-ideas', r: 'shortcut.go-report', s: 'shortcut.go-settings' }[key]
     return { id: go ?? null, pendingG: false }
   }
   if (e.key === '?') return { id: 'shortcut.cheat-sheet', pendingG: false }
+  // C, not Ctrl+C: that stays Copy (user, 2026-12-09).
+  if (key === 'c' && !e.shiftKey && !mod) return { id: 'shortcut.comment', pendingG: false }
   if (key === 'g' && !e.shiftKey) return { id: null, pendingG: true }
   return { id: null, pendingG: false }
 }

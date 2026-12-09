@@ -5,14 +5,19 @@
 import { CircleDashed } from 'lucide-react'
 import { BASIS } from '../../core/clientDiscovery.js'
 import { BASIS_ICON } from './basisIcons.js'
+import { Chip } from '../../design/components/Badge.jsx'
+import { Tag } from '../../design/components/Tag.jsx'
+
+// The library Chip's tone for each state: the same tints as BASIS[...].cls.
+// Unknown has no tint (white with a field edge), so it is the outline Tag.
+const TONE = { 'known-client': 'build', 'known-public': 'primary', assumed: 'provisional', unavailable: 'neutral' }
 
 export default function BasisBadge({ state, short = false }) {
   const b = BASIS[state] ?? BASIS.unknown
   const Icon = BASIS_ICON[state] ?? CircleDashed
-  return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-pill border h-5 px-2 text-caption font-normal text-ink-soft ${b.cls}`}>
-      <Icon size={11} strokeWidth={1.5} aria-hidden="true" />
-      {short ? b.short : b.label}
-    </span>
-  )
+  const text = short ? b.short : b.label
+  const tone = TONE[state]
+  return tone
+    ? <Chip tone={tone} icon={Icon} className="font-normal">{text}</Chip>
+    : <Tag icon={Icon}>{text}</Tag>
 }

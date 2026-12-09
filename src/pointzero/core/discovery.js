@@ -18,6 +18,7 @@ import { addReviewItems, decide, newReviewItem } from './review.js'
 import { INTAKE_FIELDS, intakeField, maskClient, maskItem, projectTitle } from './clientDiscovery.js'
 import { STATUS, register, isPending, statusForBasis, addHypothesis, sortedRegister, OPEN_STATUSES, typeLabel } from './hypotheses.js'
 import { METHOD_OPTIONS, AUDIENCE_OPTIONS, AUDIENCES } from './researchMethods.js'
+import { isProtectedEntry } from './protect.js'
 
 const iso = () => new Date().toISOString()
 let seq = 0
@@ -252,9 +253,9 @@ export const SECTIONS = {
       { key: 'heard', label: 'Have you heard from them?', kind: 'select', options: HEARD },
     ],
   },
-  intents: { key: 'intents', store: 'intents', phase: 'users', title: 'Intents', noun: 'intent', anchor: 'users.entry' },
+  intents: { key: 'intents', store: 'intents', phase: 'research', title: 'Intents', noun: 'intent', anchor: 'users.entry' },
   valueProp: {
-    key: 'valueProp', store: 'valueProposition', phase: 'research', title: 'Value proposition', noun: 'card', hypothesisType: 'user', anchor: 'research.entry',
+    key: 'valueProp', store: 'valueProposition', phase: 'ideate', title: 'Value proposition', noun: 'card', hypothesisType: 'user', anchor: 'research.entry',
     fields: [
       { key: 'block', label: 'Canvas block', kind: 'select', options: VALUE_CANVAS.blocks.map((b) => ({ value: b.key, label: b.label })), required: true },
       { key: 'text', label: 'What you think', kind: 'textarea', required: true, min: 3, placeholder: 'Example: Patients want to stop chasing the pharmacy.' },
@@ -262,7 +263,7 @@ export const SECTIONS = {
   },
   personas: {
     // In Business & users (user, 2026-12-08: "move personas here").
-    key: 'personas', store: 'personas', phase: 'business', title: 'Personas', noun: 'persona', hypothesisType: 'user', anchor: 'business.entry',
+    key: 'personas', store: 'personas', phase: 'research', title: 'Personas', noun: 'persona', hypothesisType: 'user', anchor: 'business.entry',
     fields: [
       { key: 'text', label: 'Who they are', kind: 'text', required: true, min: 3, placeholder: 'Example: Shift worker on repeat medication' },
       { key: 'goals', label: 'What they are trying to do', kind: 'text', placeholder: 'Example: Collect a refill without taking time off' },
@@ -274,7 +275,7 @@ export const SECTIONS = {
       { key: 'feels', label: 'Feels', kind: 'text', placeholder: 'Example: Anxious about running out, annoyed at wasted calls' },
     ],
   },
-  journeys: { key: 'journeys', store: 'journeys', phase: 'research', title: 'Journey maps', noun: 'cell', anchor: 'research.entry', kinds: JOURNEY_KINDS },
+  journeys: { key: 'journeys', store: 'journeys', phase: 'define', title: 'Journey maps', noun: 'cell', anchor: 'research.entry', kinds: JOURNEY_KINDS },
   heuristics: {
     key: 'heuristics', store: 'uxFindings', phase: 'research', title: 'Heuristic review', noun: 'finding', hypothesisType: 'ux', anchor: 'research.entry',
     fields: [
@@ -285,7 +286,7 @@ export const SECTIONS = {
     ],
   },
   questions: {
-    key: 'questions', store: 'researchPlan', phase: 'research', title: 'Research plan', noun: 'question', hypothesisType: 'business', anchor: 'research.entry',
+    key: 'questions', store: 'researchPlan', phase: 'validate', title: 'Research plan', noun: 'question', hypothesisType: 'business', anchor: 'research.entry',
     fields: [
       { key: 'text', label: 'What we need to learn', kind: 'textarea', required: true, min: 8, placeholder: 'Example: How patients find out a refill is ready today' },
       { key: 'audience', label: 'Who to ask', kind: 'select', optional: true, options: AUDIENCE_OPTIONS },
@@ -501,7 +502,35 @@ export function acceptEntry(item, section, id, { text = null, at = iso() } = {})
   return next
 }
 
-export const discardEntry = (item, section, id, opts) => removeEntry(item, section, id, opts)
+/**
+ * Reject a draft. Only a pending draft is rejected, and it takes only its
+ * other drafts with it: a journey stage or cell you accepted, wrote or edited
+ * under it stays (user, 2026-12-09: a reject never deletes what a person
+ * entered). Delete (removeEntry) is yours to use on anything.
+ */
+export function discardEntry(item, section, id, opts) {
+  const e = findEntry(item, section, id)
+  if (!e || !isPending(e)) return item
+  const cascades = section === 'personas' || e.kind === 'stage' || (section === 'journeys' && e.kind === 'lane')
+  if (!cascades) return removeEntry(item, section, id, opts)
+  const at = opts?.at ?? iso()
+  const J = entries(item, 'journeys')
+  let under
+  if (e.kind === 'lane') {
+    const stages = new Set(J.filter((j) => j.kind === 'stage' && j.personaId === e.personaId).map((j) => j.id))
+    under = J.filter((j) => j.kind === 'cell' && j.lane === customLaneKey(e.text) && stages.has(j.stageId))
+  } else {
+    const stages = section === 'personas' ? J.filter((j) => j.kind === 'stage' && j.personaId === id).map((j) => j.id) : [id]
+    under = J.filter((j) => stages.includes(j.id) || (j.kind === 'cell' && stages.includes(j.stageId)))
+  }
+  // A stage you kept keeps its cells too.
+  const keptStages = new Set(under.filter((j) => j.kind === 'stage' && isProtectedEntry(j)).map((j) => j.id))
+  const gone = new Set([id, ...under.filter((j) => !isProtectedEntry(j) && !keptStages.has(j.stageId)).map((j) => j.id)])
+  let next = section === 'personas' ? withList(item, 'personas', entries(item, 'personas').filter((p) => p.id !== id)) : item
+  next = withList(next, 'journeys', entries(next, 'journeys').filter((j) => !gone.has(j.id)))
+  for (const g of gone) { const rv = reviewItemFor(next, g); if (rv) next = decide(next, rv.id, 'reject', { at }).item }
+  return next
+}
 
 /** Link or unlink a register hypothesis to an entry. */
 export function linkHypothesis(item, section, id, hypothesisId, on = true) {
@@ -724,12 +753,12 @@ export function valueSummary(item) {
 
 export const USERS_SECTIONS = ['intents', 'valueProp', 'personas']
 
-/** Drafts waiting, per phase: { business, users, research }. */
-export const pendingByPhase = (item) => ({
-  business: BUSINESS_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0),
-  users: USERS_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0),
-  research: RESEARCH_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0),
-})
+/** Drafts waiting, per tab a section lives in: { business, research, define, ideate, validate } (user, 2026-12-08). */
+export const pendingByPhase = (item) => {
+  const out = { business: 0, research: 0, define: 0, ideate: 0, validate: 0 }
+  for (const sec of Object.values(SECTIONS)) if (sec.phase in out) out[sec.phase] += entries(item, sec.key).filter(isPending).length
+  return out
+}
 
 /** Phases 2 and 3 as Copilot reads them (CD-18): labelled, masked, short. */
 export function discoveryFacts(item, { limit = 6 } = {}) {

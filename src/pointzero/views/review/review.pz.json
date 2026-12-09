@@ -25,7 +25,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -41,7 +41,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -57,12 +57,28 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
       "help": "Select Close, or press Esc.",
       "explain": "It closes the window only; what is waiting for you stays in Review."
+    },
+    {
+      "id": "review.hub.empty.close",
+      "label": "Back to your work",
+      "description": "In the Review panel, when nothing is waiting for you.",
+      "does": "Closes Review.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it, or press Esc.",
+      "explain": "The Review count in the top bar shows when something new waits for you."
     },
     {
       "id": "review.hub.filter",
@@ -73,12 +89,92 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
       "help": "Select one to narrow the list.",
       "explain": "All shows everything for the chosen project."
+    },
+    {
+      "id": "review.hub.search",
+      "label": "Search",
+      "description": "Search box at the top of Review.",
+      "does": "Shows only what has every word you type, in its text, its kind or its project.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Clear it to see everything again.",
+      "explain": "Search only narrows the list; nothing is approved or dismissed by it."
+    },
+    {
+      "id": "review.hub.search.clear",
+      "label": "Clear the search",
+      "description": "Button when nothing waiting matches the search.",
+      "does": "Empties the search box so everything waiting shows again.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Try fewer words.",
+      "explain": "Nothing is changed by searching."
+    },
+    {
+      "id": "review.hub.nav",
+      "label": "Review sections",
+      "description": "The list of projects beside Review.",
+      "does": "Jumps to a project; while you are in one, its kinds of item show under it.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "It stays in place while the list scrolls.",
+      "explain": "The counts are what is waiting in each project."
+    },
+    {
+      "id": "review.hub.nav.link",
+      "label": "Section",
+      "description": "One project, or one kind of item in it, beside Review.",
+      "does": "Scrolls to that part of the list.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "The part you are in is marked.",
+      "explain": "It moves focus to the part's heading."
+    },
+    {
+      "id": "review.hub.show-all",
+      "label": "Show everything waiting",
+      "description": "In the Review panel, when the filter or project chosen has nothing.",
+      "does": "Shows every item waiting, from every source and every project.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it when a filter hides everything.",
+      "explain": "Filtering changes only what is shown; nothing was approved or dismissed."
     },
     {
       "id": "review.hub.approve-all",
@@ -89,7 +185,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -105,7 +201,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -121,7 +217,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -137,7 +233,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -153,7 +249,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -169,7 +265,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -183,7 +279,7 @@
       "does": "Opens the Review panel on this project: Agent .0’s items and Claude’s proposals.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
@@ -211,7 +307,7 @@
       "does": "Opens the item in the review queue.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review"
@@ -229,6 +325,17 @@
       ],
       "help": "J and K move between items.",
       "explain": "Items are grouped: decisions waiting, provisional choices, content to verify, errors and gaps."
+    },
+    {
+      "id": "review.item.first",
+      "label": "Open the first item",
+      "description": "In a project's review, when no item is chosen.",
+      "does": "Opens the first item waiting for you.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Select it, or choose an item in the list.",
+      "explain": "J and K move through the items once one is open."
     },
     {
       "id": "review.item.approve",
@@ -297,6 +404,61 @@
       "explain": "The verdict stays Provisional."
     },
     {
+      "id": "review.approve-all",
+      "label": "Approve all",
+      "description": "Approve every draft and provisional choice in the review queue at once.",
+      "does": "Approves each draft and provisional choice as it is, as Approve does one by one.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Decisions, errors you flagged and stale stages are left for you one by one.",
+      "explain": "Approved drafts count in the project from then on."
+    },
+    {
+      "id": "review.page.count",
+      "label": "Items on this page",
+      "description": "How many items one page of the project has waiting in the review queue.",
+      "does": "Shows the count; the row opens the page's first item.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "A page with several items is one row.",
+      "explain": "Previous and Next step through the page's items."
+    },
+    {
+      "id": "review.page.position",
+      "label": "Position on the page",
+      "description": "Which of a page's waiting items is open, as 2 of 12.",
+      "does": "Shows where you are among the page's items.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Previous and Next move through them.",
+      "explain": "J and K move through every item."
+    },
+    {
+      "id": "review.page.previous",
+      "label": "Previous",
+      "description": "The page's previous item in the review queue.",
+      "does": "Opens the previous item on the same page.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Off on the page's first item.",
+      "explain": "Nothing is decided by moving."
+    },
+    {
+      "id": "review.page.next",
+      "label": "Next",
+      "description": "The page's next item in the review queue.",
+      "does": "Opens the next item on the same page.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Off on the page's last item.",
+      "explain": "Nothing is decided by moving."
+    },
+    {
       "id": "review.item.show-me",
       "label": "Show me",
       "description": "Show me, for an item in the review queue.",
@@ -352,6 +514,17 @@
       "explain": "The project then shows Reviewed on {date} by you; reports are no longer labelled."
     },
     {
+      "id": "review.back",
+      "label": "Back to the project",
+      "description": "In a project's review, when nothing is waiting.",
+      "does": "Closes the review and goes back to the project tab you were on.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Select it to carry on with the project.",
+      "explain": "Items come back here whenever Agent .0 drafts, assumes or chooses something for you."
+    },
+    {
       "id": "review.activity.session",
       "label": "Session",
       "description": "One Do it for me session in Activity.",
@@ -369,7 +542,7 @@
       "does": "Records what the detail should say.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review"
@@ -384,7 +557,7 @@
       "does": "Adds the detail to the review queue, with what depends on it.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review"
@@ -399,7 +572,7 @@
       "does": "Closes the dialog.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review"
@@ -414,7 +587,7 @@
       "does": "Shows the passage, asks for the correction and says what depends on it.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review"

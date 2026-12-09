@@ -30,9 +30,9 @@ function Handshake({ active, done }) {
       </span>
       <span className="relative h-0.5 flex-1 overflow-hidden bg-page/25">
         {active && <span className="pz-sso-pulse absolute inset-y-0 left-0 w-1/3 bg-action" />}
-        {done && <span className="absolute inset-0 bg-focus" />}
+        {done && <span className="absolute inset-0 bg-signal" />}
       </span>
-      <span className={`inline-flex h-14 w-14 items-center justify-center rounded-md border transition-colors duration-300 ${done ? 'border-focus bg-focus' : 'border-page/30 bg-page/10'}`}>
+      <span className={`inline-flex h-14 w-14 items-center justify-center rounded-md border transition-colors duration-300 ${done ? 'border-signal bg-signal' : 'border-page/30 bg-page/10'}`}>
         <Lightbulb size={26} strokeWidth={1.75} className={`pz-bulb ${done ? 'pz-bulb-on' : ''}`} />
       </span>
     </div>

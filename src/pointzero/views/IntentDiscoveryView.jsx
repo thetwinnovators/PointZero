@@ -12,10 +12,14 @@
 // Every renderer falls back to plain markdown when parsing fails, so a
 // hand-edited document is never hidden.
 
+import { StepNumber } from '../design/components/StepNumber.jsx'
 import { createContext, useContext } from 'react'
 import { AlertTriangle, Check, Circle, Quote, Lightbulb, HelpCircle } from 'lucide-react'
 import Button from '../design/components/Button.jsx'
 import { PointIcon } from '../design/components/Logo.jsx'
+import { Card } from '../design/components/Misc.jsx'
+import { Chip } from '../design/components/Badge.jsx'
+import { Tag } from '../design/components/Tag.jsx'
 import ChatMessage from '../ui/Markdown.jsx'
 import CopyButton from '../ui/CopyButton.jsx'
 import {
@@ -35,7 +39,7 @@ const plain = (s) => String(s ?? '')
 /** Section shell — number, title, caption. */
 function Exercise({ n, title, caption, children }) {
   return (
-    <section className="overflow-hidden rounded-xl bg-page shadow-card">
+    <Card as="section" className="overflow-hidden">
       <header className="border-b border-line px-5 pb-3 pt-4">
         <div className="flex items-baseline gap-2">
           <span className="flex-shrink-0 rounded-pill bg-primary-tint px-1.5 py-0.5 text-caption font-medium tabular-nums text-ink">
@@ -46,7 +50,7 @@ function Exercise({ n, title, caption, children }) {
         <p className="mt-1 text-caption font-normal text-ink-soft">{caption}</p>
       </header>
       <div className="p-5">{children}</div>
-    </section>
+    </Card>
   )
 }
 
@@ -133,9 +137,9 @@ function Rungs({ rungs, direction = 'up' }) {
  *  measure, so splitting the columns is what makes it readable. */
 function MeasureCard({ m, n }) {
   return (
-    <article className="overflow-hidden rounded-xl bg-page shadow-card">
+    <Card as="article" className="overflow-hidden">
       <div className="flex items-baseline gap-2 border-b border-line px-4 py-2.5">
-        <span className="text-caption font-normal tabular-nums text-ink-soft">{String(n).padStart(2, '0')}</span>
+        <StepNumber n={n} size="md" />
         <h5 className="text-body font-semibold text-ink">{plain(m.title)}</h5>
       </div>
       <div className="grid sm:grid-cols-2">
@@ -160,7 +164,7 @@ function MeasureCard({ m, n }) {
           </ul>
         </div>
       </div>
-    </article>
+    </Card>
   )
 }
 
@@ -225,7 +229,7 @@ function LadderCard({ body }) {
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {d.outcomeMeasures.map((m, i) => (
               <div key={i} className="rounded-md border border-line bg-subtle px-3 py-2.5">
-                <div className="mb-1 text-caption font-normal tabular-nums text-ink-soft">{String(i + 1).padStart(2, '0')}</div>
+                <StepNumber n={i + 1} size="md" className="mb-1 block" />
                 <div className="text-caption font-normal text-ink-soft">{m}</div>
               </div>
             ))}
@@ -279,7 +283,7 @@ function PairHalf({ id, label, tint, children }) {
   return (
     <div className={`px-4 py-3.5 ${tint}`}>
       <div className="mb-1.5 flex items-center gap-2">
-        <span className="flex-shrink-0 rounded-pill border border-line bg-page px-1.5 py-0.5 text-caption font-medium tabular-nums text-ink">{id}</span>
+        <Tag className="flex-shrink-0 tabular-nums">{id}</Tag>
         <span className="text-caption font-medium text-ink">{label}</span>
       </div>
       {children}
@@ -297,7 +301,7 @@ function AntiGoalCards({ body }) {
     return (
       <div className="space-y-3">
         {rows.map((r, i) => (
-          <article key={i} className="overflow-hidden rounded-xl bg-page shadow-card">
+          <Card as="article" key={i} className="overflow-hidden">
             <div className="grid md:grid-cols-2">
               <PairHalf id={`AG-${r.n || i + 1}`} label="Must not happen" tint="bg-drop-tint/35">
                 <p className="text-caption font-normal text-ink-soft">{plain(r.antiGoal)}</p>
@@ -311,7 +315,7 @@ function AntiGoalCards({ body }) {
                 <p className="text-caption font-normal text-ink-soft">{plain(r.note)}</p>
               </div>
             )}
-          </article>
+          </Card>
         ))}
       </div>
     )
@@ -332,7 +336,7 @@ function AntiGoalCards({ body }) {
           two separate facts. Stacks below md. */}
       <div className="space-y-3">
         {ex.cards.map((c) => (
-          <article key={c.agId} className="overflow-hidden rounded-xl bg-page shadow-card">
+          <Card as="article" key={c.agId} className="overflow-hidden">
             <div className="grid md:grid-cols-2">
               {/* Left — what must not happen */}
               <PairHalf id={c.agId} label="Must not happen" tint="bg-drop-tint/35">
@@ -370,7 +374,7 @@ function AntiGoalCards({ body }) {
                 )}
               </div>
             )}
-          </article>
+          </Card>
         ))}
       </div>
     </div>
@@ -388,13 +392,13 @@ function Branch({ s }) {
   return (
     <div className={`mt-2 ${breach ? 'rounded-sm border border-drop-accent bg-drop-tint px-3 py-2' : 'border-l border-line pl-3'}`}>
       <div className="flex items-start gap-2">
-        <span className="flex-shrink-0 rounded-pill bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">2nd</span>
+        <Chip className="flex-shrink-0">2nd</Chip>
         <p className="text-caption font-normal text-ink-soft">{plain(s.second)}</p>
       </div>
       {s.thirds.map((t, k) => (
         <div key={k} className="ml-3 mt-1.5 border-l border-line pl-3">
           <div className="flex items-start gap-2">
-            <span className="flex-shrink-0 rounded-pill bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">3rd</span>
+            <Chip className="flex-shrink-0">3rd</Chip>
             <p className="text-caption font-normal text-ink-soft">{plain(t)}</p>
           </div>
         </div>
@@ -428,11 +432,11 @@ function FuturesCards({ body }) {
         <Field label={d.legacy ? 'Consequence branches' : `First-order effects (${d.effects.length})`}>
           <div className="grid gap-3 lg:grid-cols-2">
             {d.effects.map((e, i) => (
-              <article key={i} className="overflow-hidden rounded-xl bg-page shadow-card">
+              <Card as="article" key={i} className="overflow-hidden">
                 {e.title && (
                   <div className="border-b border-line bg-validate-tint px-4 py-2.5">
                     <div className="flex items-baseline gap-2">
-                      <span className="text-caption font-normal tabular-nums text-ink-soft">{String(i + 1).padStart(2, '0')}</span>
+                      <StepNumber n={i + 1} size="md" />
                       <h5 className="text-body font-semibold text-ink">{plain(e.title)}</h5>
                     </div>
                     {e.intro && <p className="mt-1 text-caption font-normal text-ink-soft">{plain(e.intro)}</p>}
@@ -442,14 +446,14 @@ function FuturesCards({ body }) {
                   {e.branches.map((b, j) => (
                     <div key={j} className={j > 0 ? 'mt-3 border-t border-line pt-3' : ''}>
                       <div className="flex items-start gap-2">
-                        <span className="flex-shrink-0 rounded-pill bg-validate-tint px-1.5 py-0.5 text-caption font-medium text-ink">1st</span>
+                        <Chip tone="validate" className="flex-shrink-0">1st</Chip>
                         <p className="text-body font-normal text-ink">{plain(b.first)}</p>
                       </div>
                       {b.seconds.map((s, k) => <Branch key={k} s={s} />)}
                     </div>
                   ))}
                 </div>
-              </article>
+              </Card>
             ))}
           </div>
         </Field>

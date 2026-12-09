@@ -121,5 +121,6 @@ export async function readFileIntoProject(sprintId, a, { chat, onProgress = () =
   const rest = fileNotes(sprintId).filter((n) => n.id !== a.id)
   cache.set(sprintId, [...rest, { id: a.id, name: a.name, notes: final }])
   emit()
-  return saved ?? { ...a, notes: final }
+  // The whole text too, for the conflict check (core/conflictCheck.js); not saved.
+  return { ...(saved ?? { ...a, notes: final }), text: passages.map((p) => p.text).join('\n\n') }
 }

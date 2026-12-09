@@ -6,6 +6,8 @@ import { useState } from 'react'
 import { ArrowRight, Copy } from 'lucide-react'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import Button from '../../design/components/Button.jsx'
+import { Card } from '../../design/components/Misc.jsx'
+import { TextArea } from '../../design/components/Field.jsx'
 import { researchPrompt } from '../../core/researchPrompt.js'
 import { showToast } from '../../ui/toastStore.js'
 
@@ -34,14 +36,15 @@ export default function GroupResearch({ item, title, items, onShow, headingId })
       </GroupHeading>
 
       {open && (
-        <div className="flex flex-col gap-3 rounded-xs bg-page p-4 shadow-card">
+        <Card radius="xs" className="flex flex-col gap-3 p-4">
           <p className="text-body text-ink">Paste this into any research assistant. It asks for the data that would confirm or rule out each item, where to find it, and a source for every figure.</p>
-          <textarea data-pz-id="client.assumptions.prompt.text" readOnly value={prompt} aria-label="Research prompt" rows={12}
-            className="w-full resize-y rounded-xs border border-line-field bg-canvas p-3 font-data text-caption text-ink" />
+          {/* Read-only: it keeps the canvas fill and the plain edge, not the teal "filled in" look. */}
+          <TextArea pzId="client.assumptions.prompt.text" readOnly value={prompt} aria-label="Research prompt" rows={12} dictate={false}
+            className="resize-y border-line-field! bg-canvas font-data text-caption!" />
           <div className="flex flex-wrap gap-2">
             <Button pzId="client.assumptions.prompt.copy" variant="primary" size="sm" icon={Copy} onClick={copy}>Copy prompt</Button>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   )

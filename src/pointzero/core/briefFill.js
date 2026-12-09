@@ -9,8 +9,9 @@
 // model guess is, since the brief is better evidence. The problem in your
 // words is yours: the brief's version is offered, not written over it.
 
-import { INTAKE_FIELDS } from './clientDiscovery.js'
+import { INTAKE_FIELDS, intakeField } from './clientDiscovery.js'
 import { BAD_SHAPE } from './intakeGuess.js'
+import { addConflict, figuresClash } from './conflicts.js'
 
 /** How much of the files the model is sent: about 2,500 tokens, so the prompt and the answer fit a 4,096-token window. */
 export const MAX_BRIEF_CHARS = 10000
@@ -90,10 +91,77 @@ export function parseBrief(raw, files) {
   return { values, problem, error: Object.keys(values).length || problem ? null : 'The model found nothing in the files to fill in.' }
 }
 
-/** True when a field may take the brief's value: empty, or still the model's guess. */
+// ── Several files: read one at a time, so a disagreement shows (user, 2026-12-08) ──
+
+const normText = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+/**
+ * Facts code compares by their figures: the short ones (size, dates, where).
+ * Long answers such as the problem tell a story with many numbers, so code
+ * does not judge them.
+ */
+export const figureField = (key) => { const f = intakeField(key); return !!f && !f.multiline }
+
+/**
+ * The sentence in a file that holds the value's first figure, word for word,
+ * or null. Found by code, so it is always a real quote.
+ */
+export function sentenceWith(text, value) {
+  const raw = String(value ?? '').match(/\d[\d,.]*/)
+  if (!raw) return null
+  const digits = raw[0].replace(/[.,]$/, '')
+  const forms = [...new Set([digits, digits.replace(/,/g, ''), Number(digits.replace(/,/g, '')).toLocaleString('en-GB')])].filter((f) => f && f !== 'NaN')
+  const sentences = String(text ?? '').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z"'(])/)
+  const hit = sentences.find((s) => forms.some((f) => new RegExp(`(^|[^\\d,.])${f.replace(/[.,]/g, (c) => `\\${c}`)}([^\\d]|$)`).test(s)))
+  return hit ? hit.trim().slice(0, 300) : null
+}
+
+/**
+ * What each file says, merged: { values, problem, conflicts }. Where files
+ * agree (or one adds detail) the values are kept; where their figures clash
+ * (core/conflicts.js figuresClash) the field is left out of `values` and
+ * returned as a conflict with both sides, each quoted from its file.
+ */
+export function mergeFiles(perFile) {
+  const byKey = new Map()
+  for (const f of perFile) for (const [key, value] of Object.entries(f.values ?? {})) {
+    if (!byKey.has(key)) byKey.set(key, [])
+    byKey.get(key).push({ file: f.name, text: f.text, value })
+  }
+  const values = {}
+  const conflicts = []
+  for (const [key, said] of byKey) {
+    const clash = figureField(key) ? said.slice(1).find((x) => figuresClash(said[0].value, x.value)) : null
+    if (clash) {
+      conflicts.push({ key, sides: [said[0], clash].map((x) => ({ label: x.file, file: x.file, value: x.value, quote: sentenceWith(x.text, x.value) })) })
+      continue
+    }
+    // Same or contained: the fuller one. Different words: both, each once.
+    const kept = []
+    for (const x of said) {
+      const n = normText(x.value)
+      if (kept.some((k) => normText(k).includes(n))) continue
+      for (let i = kept.length - 1; i >= 0; i--) if (n.includes(normText(kept[i]))) kept.splice(i, 1)
+      kept.push(x.value)
+    }
+    values[key] = kept.join('; ').slice(0, 600)
+  }
+  const problem = perFile.map((f) => f.problem).find(Boolean) ?? ''
+  return { values, problem, conflicts }
+}
+
+const namesIn = (source) => [...String(source ?? '').matchAll(/"([^"]+)"/g)].map((m) => m[1])
+
+/**
+ * True when a field may take the brief's value: empty, or still the model's
+ * unedited guess. Never a field you filled or marked Can't find out (user,
+ * 2026-12-09: a fill never overrides what a person entered).
+ */
 export function fillable(item, key) {
   const v = String(item?.clientProfile?.[key] ?? '').trim()
-  return !v || item?.knownUnknown?.[key]?.by === 'model'
+  const ku = item?.knownUnknown?.[key]
+  if (ku?.by === 'model') return true
+  return !v && ku?.state !== 'unavailable'
 }
 
 /** The source line on a fact taken from the files. */
@@ -105,7 +173,35 @@ export const briefSource = (names, at) => `From ${names.map((n) => `"${n}"`).joi
  * your words is filled only when it is empty; otherwise it is returned as
  * `offer`, for you to use or not.
  */
-export function applyBrief(item, { values, problem }, names, { at = new Date().toISOString() } = {}) {
+export function applyBrief(item, { values, problem, conflicts = [] }, names, { at = new Date().toISOString(), texts = {} } = {}) {
+  // Conflicts first (user, 2026-12-08): two files that disagree fill nothing;
+  // a file that disagrees with a fact already taken from another file leaves
+  // that fact as it is. Each is flagged on the fact, with both sides quoted.
+  let base = item
+  const flagged = []
+  const flag = (key, sides) => {
+    const r = addConflict(base, { kind: 'fact', key, about: intakeField(key)?.label ?? key, sides, found: 'code' }, { at })
+    base = r.item
+    if (r.added) flagged.push(key)
+  }
+  for (const c of conflicts) flag(c.key, c.sides)
+  const clean = { ...(values ?? {}) }
+  for (const [key, v] of Object.entries(clean)) {
+    const ku0 = item.knownUnknown?.[key]
+    const was = String(item.clientProfile?.[key] ?? '').trim()
+    const from = namesIn(ku0?.source)
+    if (!was || ku0?.state !== 'known-client' || !from.length) continue
+    const theirs = names.find((n) => !from.includes(n))       // a file other than the one the fact came from
+    if (theirs && figureField(key) && figuresClash(was, v)) {
+      flag(key, [
+        { label: from[0], file: from[0], value: was, quote: sentenceWith(texts[from[0]], was) },
+        { label: theirs, file: theirs, value: v, quote: sentenceWith(texts[theirs], v) },
+      ])
+      delete clean[key]
+    }
+  }
+  values = clean
+  item = base
   const profile = { ...(item.clientProfile ?? {}) }
   const ku = { ...(item.knownUnknown ?? {}) }
   const filled = []
@@ -127,7 +223,7 @@ export function applyBrief(item, { values, problem }, names, { at = new Date().t
     if (!String(profile.problemYours ?? '').trim()) { set('problemYours', problem); next = { ...next, clientProfile: profile, knownUnknown: ku, problemStatement: problem } }
     else if (problem !== profile.problemYours.trim()) offer = problem
   }
-  return { item: filled.length ? { ...next, updatedAt: at } : item, filled, offer }
+  return { item: filled.length || flagged.length ? { ...next, updatedAt: at } : item, filled, offer, flagged }
 }
 
 /** Use the brief's problem statement as the problem in your words (and the project's problem statement). */

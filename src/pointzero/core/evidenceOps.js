@@ -135,12 +135,38 @@ export function addDiscoveryEvidence(item, pillar, { claim, kind = 'note', date 
 
 export const DISPOSITIONS = ['validated', 'parked', 'dropped']
 
-/** The person's decision after the verdict (FR-20). `null` clears it. The run status is not touched. */
-export function setDisposition(item, value, reason = '', now = new Date()) {
+/** A short ID for a signed decision, from its choice, reason, signer and time (FNV-1a). */
+export function signatureOf(d) {
+  const text = [d.value, d.reason ?? '', d.by?.name ?? '', d.by?.role ?? '', d.decidedAt].join('|')
+  let h = 0x811c9dc5
+  let g = 0x01000193
+  for (let i = 0; i < text.length; i++) {
+    h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0
+    g = Math.imul(g ^ text.charCodeAt(text.length - 1 - i), 0x811c9dc5) >>> 0
+  }
+  const hex = (h.toString(16).padStart(8, '0') + g.toString(16).padStart(8, '0')).toUpperCase()
+  return `PZ-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`
+}
+
+/**
+ * The person's decision after the verdict (FR-20). `null` clears it. The run
+ * status is not touched. `by` is who made it ({ id, name }; user, 2026-12-09:
+ * "records who made the decision"). Every save and clear is added to
+ * `dispositionHistory`, so an earlier decision and its reason are never lost.
+ */
+export function setDisposition(item, value, reason = '', now = new Date(), by = null) {
   if (value != null && !DISPOSITIONS.includes(value)) throw new Error(`Unknown disposition ${value}`)
+  const who = by && String(by.name ?? '').trim() ? { id: by.id ?? null, name: String(by.name).trim().slice(0, 80), role: by.role ? String(by.role).slice(0, 80) : null } : null
+  const entry = { value: value ?? null, reason: value ? String(reason ?? '').trim() || null : null, decidedAt: iso(now), by: who }
+  // A signature ID from what was signed, so a changed record no longer matches it.
+  if (value && who) entry.signature = signatureOf(entry)
+  const earlier = Array.isArray(item.dispositionHistory) ? item.dispositionHistory
+    // A decision saved before there was a history becomes its first entry.
+    : item.disposition ? [{ by: null, ...item.disposition }] : []
   return {
     ...item,
-    disposition: value ? { value, reason: String(reason ?? '').trim() || null, decidedAt: iso(now) } : null,
+    disposition: value ? entry : null,
+    dispositionHistory: [...earlier, entry],
     updatedAt: iso(now),
   }
 }

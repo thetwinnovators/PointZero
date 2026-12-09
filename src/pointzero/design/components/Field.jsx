@@ -130,8 +130,12 @@ export function TextArea({ pzId, label, hint, error, counter, required, action, 
   )
 }
 
-/** A native select with the same label, hint and error as the text fields. `options` are { value, label }. */
-export function SelectField({ pzId, label, hint, error, required, options, className = '', ...rest }) {
+/**
+ * A native select with the same label, hint and error as the text fields. `options` are { value, label }.
+ * `size="sm"` is 32 px with 14 px text, for dense rows and filters. With no visible
+ * label, pass `aria-label`. Set its width on a wrapper: the box fills it.
+ */
+export function SelectField({ pzId, label, hint, error, required, options, size = 'md', className = '', ...rest }) {
   const id = useId()
   return (
     <Frame id={id} label={label} hint={hint} error={error} required={required}>
@@ -141,7 +145,7 @@ export function SelectField({ pzId, label, hint, error, required, options, class
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? `${id}-msg` : undefined}
         aria-required={required || undefined}
-        className={`${CONTROL} h-9 cursor-pointer bg-page ${error ? 'border-drop-accent' : 'border-line-field'} ${className}`}
+        className={`${CONTROL} ${size === 'sm' ? 'h-8 text-caption!' : 'h-9'} cursor-pointer bg-page ${error ? 'border-drop-accent' : 'border-line-field'} ${className}`}
         {...rest}
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -150,7 +154,8 @@ export function SelectField({ pzId, label, hint, error, required, options, class
   )
 }
 
-export function Checkbox({ pzId, label, description, className = '', ...rest }) {
+// size "sm": a 14 px label, for a dense list such as the Outputs panel (user, 2026-12-09).
+export function Checkbox({ pzId, label, description, size = 'md', className = '', ...rest }) {
   const id = useId()
   return (
     <div className={`flex items-start gap-2 ${className}`}>
@@ -159,10 +164,10 @@ export function Checkbox({ pzId, label, description, className = '', ...rest }) 
         type="checkbox"
         data-pz-id={pzId}
         aria-describedby={description ? `${id}-desc` : undefined}
-        className="mt-[3px] h-4 w-4 flex-shrink-0 cursor-pointer rounded-xs accent-primary"
+        className={`${size === 'sm' ? 'mt-[2px]' : 'mt-[3px]'} h-4 w-4 flex-shrink-0 cursor-pointer rounded-xs accent-primary`}
         {...rest}
       />
-      <label htmlFor={id} className="cursor-pointer select-none text-body text-ink">
+      <label htmlFor={id} className={`cursor-pointer select-none ${size === 'sm' ? 'text-caption' : 'text-body'} text-ink`}>
         {label}
         {description && <span id={`${id}-desc`} className="block text-caption font-normal text-ink-soft">{description}</span>}
       </label>

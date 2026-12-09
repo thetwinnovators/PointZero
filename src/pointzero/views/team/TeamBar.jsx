@@ -5,7 +5,8 @@
 // permission, change it, or remove them.
 
 import { useRef, useState } from 'react'
-import { UserPlus, X, Eye, Info, Camera, ChevronDown, SlidersHorizontal } from 'lucide-react'
+import { UserPlus, X, Eye, Info, Camera, ChevronDown, SlidersHorizontal, Users } from 'lucide-react'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { TextField, SelectField } from '../../design/components/Field.jsx'
@@ -68,7 +69,7 @@ function PhotoPicker({ member, onPhoto }) {
       </button>
       <input ref={input} data-pz-id="team.member.photo-input" type="file" accept="image/*" className="hidden" onChange={chosen} tabIndex={-1} aria-hidden="true" />
       {member.photo && (
-        <button type="button" data-pz-id="team.member.photo.remove" onClick={() => onPhoto(null)} className="text-caption text-primary hover:underline">Remove</button>
+        <Button pzId="team.member.photo.remove" variant="inline" onClick={() => onPhoto(null)}>Remove</Button>
       )}
     </div>
   )
@@ -196,8 +197,15 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
     recordTeam(projectId, { actor: 'you', title: `Changed what Claude can do via ${m.name}`, body: connectedNote(next.find((x) => x.id === m.id)), where: 'Share' })
   }
 
+  // The empty lists' way on: the invite field at the top, ready to type in.
+  const focusInvite = () => {
+    const el = document.querySelector('[data-pz-id="team.invite.who"]')
+    el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    el?.focus({ preventScroll: true })
+  }
+
   return (
-    <Dialog open={open} onClose={onClose} pzId="team.panel" width="max-w-[640px]" title="Share this project"
+    <Dialog open={open} onClose={onClose} pzId="team.panel" width="max-w-[880px]" title="Share this project"
       close={<Button pzId="team.panel.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}>
       {/* Collapsed (user, 2026-12-06): one line until opened. */}
       <details className="group rounded-md bg-primary-tint px-4 py-2 text-caption font-normal text-ink">
@@ -267,7 +275,12 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
             )
           })}
         </ul>
-        {!members.length && <p className="text-caption font-normal text-ink-soft">Nobody yet. Invite someone above.</p>}
+        {!members.length && (
+          <EmptyState icon={Users} title="Nobody else on this project yet"
+            action={<Button pzId="team.empty.invite" variant="secondary" size="sm" icon={UserPlus} onClick={focusInvite}>Invite someone</Button>}>
+            Invite someone by name or email. In this simulation they join a moment later and never change anything.
+          </EmptyState>
+        )}
       </div>
 
       <section data-pz-id="team.claude" aria-labelledby="team-claude-title" className="flex flex-col gap-2 border-t border-line pt-4 [&_label]:text-caption">
@@ -310,7 +323,12 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
               </>
             )}
           </div>
-        ) : !members.length && <p className="text-caption font-normal text-ink-soft">Invite someone first. Claude connects through their account.</p>}
+        ) : !members.length && (
+          <EmptyState icon={UserPlus} title="Invite someone first"
+            action={<Button pzId="team.claude.empty.invite" variant="tertiary" size="sm" icon={UserPlus} onClick={focusInvite}>Go to the invite</Button>}>
+            Claude connects through an invited person&apos;s account.
+          </EmptyState>
+        )}
         {connected.length > 0 && (
           <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
             {connected.map((m) => (

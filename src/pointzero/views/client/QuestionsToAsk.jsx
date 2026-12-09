@@ -10,12 +10,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import { useSearchParams } from 'react-router-dom'
-import { CheckCheck, Download, MessagesSquare, PenLine, Plus, Printer, Square, X } from 'lucide-react'
+import { CheckCheck, Download, MessagesSquare, PenLine, Plus, Printer, SearchX, Square, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { SelectField } from '../../design/components/Field.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
-import { EmptyState, Segmented } from '../../design/components/Misc.jsx'
+import { Card, EmptyState, Segmented } from '../../design/components/Misc.jsx'
+import { ChoiceChips, FilterChip } from '../../design/components/Tag.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import { hypothesisRefs, withRefs } from '../../core/hypotheses.js'
 import {
@@ -31,23 +33,20 @@ import { meetingHtml, downloadMeetingPdf, printMeetingSheet } from './meetingShe
 
 const SHOWN = 4
 
-function Pill({ pzId, value, pressed, onClick, label, children }) {
-  return (
-    <button type="button" data-pz-id={pzId} data-pz-entity-id={value} aria-pressed={pressed} aria-label={label} onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-pill border px-3 text-caption transition-colors duration-150 ${pressed ? 'border-primary bg-primary-tint font-semibold text-heading' : 'border-line-field bg-page text-ink hover:bg-subtle'}`}>
-      {children}
-    </button>
-  )
+/** A chip's label: what a screen reader hears in `name`, what you see in `children`. */
+function Named({ name, children }) {
+  return <><span className="sr-only">{name}</span><span aria-hidden="true">{children}</span></>
 }
 
-const SELECT = 'h-8 cursor-pointer rounded-xs border border-line-field bg-page px-2 text-caption text-ink'
-
 /** `onAddHypothesis()` opens the register's add form, for a project with nothing to link a question to. */
+// The filters as the tab opens: every question still to ask.
+const NO_FILTERS = { audience: 'all', type: 'all', priority: 'all', status: 'active', supports: 'all' }
+
 export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, onAddHypothesis = null }) {
   const { item } = s
   const [, setParams] = useSearchParams()
   const refs = useMemo(() => hypothesisRefs(item), [item])
-  const [filters, setFilters] = useState({ audience: 'all', type: 'all', priority: 'all', status: 'active', supports: 'all' })
+  const [filters, setFilters] = useState(NO_FILTERS)
   const [by, setBy] = useState('audience')
   const [adding, setAdding] = useState(false)       // false, true, or the audience a new question starts with
   const addForm = useRef(null)
@@ -156,17 +155,17 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
     )
   }
 
-  const emptyGroup = (g) => (gaps[g.key] > 0 ? (
-    <div className="flex flex-wrap items-center gap-3">
-      <p className="text-body text-ink-soft">No questions for {g.title} yet. {gaps[g.key]} {gaps[g.key] === 1 ? 'gap' : 'gaps'} in the project could become {gaps[g.key] === 1 ? 'one' : 'questions'}.</p>
-      {!drafting && <Button pzId="validate.questions.draft-audience" data-pz-entity-id={g.key} variant="tertiary" size="sm" icon={PointIcon} onClick={() => draft(g.key)}>Draft for {g.title}</Button>}
-    </div>
+  const emptyGroup = (g) => (gaps[g.key] > 0 && !drafting ? (
+    <EmptyState icon={MessagesSquare} title={`No questions for ${g.title} yet`}
+      action={<Button pzId="validate.questions.draft-audience" data-pz-entity-id={g.key} variant="agent" size="sm" icon={PointIcon} onClick={() => draft(g.key)}>Draft for {g.title}</Button>}>
+      {gaps[g.key]} {gaps[g.key] === 1 ? 'gap' : 'gaps'} in the project could become {gaps[g.key] === 1 ? 'one' : 'questions'}.
+    </EmptyState>
   ) : (
-    <div className="flex flex-wrap items-center gap-3">
-      <p className="text-body text-ink-soft">No open gaps for {g.title}. Add your own question if you know of one.</p>
-      <Button pzId="validate.questions.add-audience" data-pz-entity-id={g.key} variant="tertiary" size="sm" icon={Plus}
-        onClick={() => { setAdding(g.key); setEditing(null) }}>Add a question for {g.title}</Button>
-    </div>
+    <EmptyState icon={MessagesSquare} title={`No questions for ${g.title} yet`}
+      action={<Button pzId="validate.questions.add-audience" data-pz-entity-id={g.key} variant="secondary" size="sm" icon={Plus}
+        onClick={() => { setAdding(g.key); setEditing(null) }}>Add a question for {g.title}</Button>}>
+      {gaps[g.key] > 0 ? 'Agent .0 is drafting; you can add your own meanwhile.' : `No open gaps for ${g.title}. Add your own question if you know of one.`}
+    </EmptyState>
   ))
 
   return (
@@ -208,11 +207,11 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
       )}
 
       {adding && (
-        <div ref={addForm} className="rounded-md bg-page p-4 shadow-card">
+        <Card ref={addForm} radius="md" className="p-4">
           <QuestionForm key={String(adding)} item={item} initial={typeof adding === 'string' ? { audience: adding } : {}} onCancel={() => setAdding(false)}
             onAddHypothesis={onAddHypothesis ? () => { setAdding(false); onAddHypothesis() } : null}
             onSave={async (fields) => { await save((it) => addQuestion(it, fields).item); setAdding(false) }} />
-        </div>
+        </Card>
       )}
 
       {!hasBrief && !all.length ? (
@@ -224,7 +223,13 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
         </EmptyState>
       ) : !all.length ? (
         <EmptyState icon={MessagesSquare} title={totalGaps ? 'No questions yet' : 'No open gaps found'}
-          action={!totalGaps && onAddHypothesis ? <Button pzId="validate.questions.add-hypothesis" variant="secondary" icon={Plus} onClick={onAddHypothesis}>Add a hypothesis</Button> : null}>
+          action={(
+            <div className="flex flex-wrap gap-2">
+              {totalGaps > 0 && !drafting && <Button pzId="validate.questions.empty.draft" variant="agent" icon={PointIcon} onClick={() => draft()}>Draft them from the gaps</Button>}
+              {!totalGaps && onAddHypothesis && <Button pzId="validate.questions.add-hypothesis" variant="secondary" icon={Plus} onClick={onAddHypothesis}>Add a hypothesis</Button>}
+              {!adding && <Button pzId="validate.questions.empty.add" variant={totalGaps ? 'tertiary' : 'secondary'} icon={Plus} onClick={() => { setAdding(true); setEditing(null) }}>Write one yourself</Button>}
+            </div>
+          )}>
           {totalGaps
             ? `${totalGaps} ${totalGaps === 1 ? 'gap' : 'gaps'} in this project could become questions: ${openGaps(item).slice(0, 2).map((g) => g.about.replace(/[.:]$/, '')).join('; ')}. Draft them with Agent .0, or add your own.`
             : 'Add hypotheses or brief facts, or add your own question.'}
@@ -233,35 +238,36 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
         <div role="group" aria-label="Filter the questions" className="flex flex-col gap-3 rounded-xs bg-tray p-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="w-20 text-caption font-semibold text-heading">Audience</span>
-            <Pill pzId="validate.questions.filter.audience" value="all" pressed={filters.audience === 'all'} label={`All audiences, ${list.length} ${list.length === 1 ? 'question' : 'questions'}`} onClick={() => setFilter('audience', 'all')}>All <span className="font-data">{list.length}</span></Pill>
-            {AUDIENCES.map((a) => (
-              <Pill key={a.value} pzId="validate.questions.filter.audience" value={a.value} pressed={filters.audience === a.value} label={`Audience: ${a.label}, ${counts[a.value]} ${counts[a.value] === 1 ? 'question' : 'questions'}`} onClick={() => setFilter('audience', a.value)}>
-                {a.label} <span className="font-data">{counts[a.value]}</span>
-              </Pill>
-            ))}
+            {/* One audience at a time, All included: a radio group (component library, 2026-12-09). */}
+            <ChoiceChips pzId="validate.questions.filter.audience" label="Audience" value={filters.audience} onChange={(v) => setFilter('audience', v)}
+              options={[
+                { value: 'all', label: <Named name={`All audiences, ${list.length} ${list.length === 1 ? 'question' : 'questions'}`}>All <span className="font-data font-normal tabular-nums">{list.length}</span></Named> },
+                ...AUDIENCES.map((a) => ({
+                  value: a.value,
+                  label: <Named name={`Audience: ${a.label}, ${counts[a.value]} ${counts[a.value] === 1 ? 'question' : 'questions'}`}>{a.label} <span className="font-data font-normal tabular-nums">{counts[a.value]}</span></Named>,
+                })),
+              ]} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="w-20 text-caption font-semibold text-heading">Type</span>
-            {Q_TYPES.map((t) => (
-              <Pill key={t.value} pzId="validate.questions.filter.type" value={t.value} pressed={filters.type === t.value} label={`Type: ${t.label}`} onClick={() => setFilter('type', filters.type === t.value ? 'all' : t.value)}>
-                {t.label}
-              </Pill>
-            ))}
+            {/* At most one type; select it again to show every type. */}
+            <div role="group" aria-label="Type" className="flex flex-wrap items-center gap-2">
+              {Q_TYPES.map((t) => (
+                <FilterChip key={t.value} pzId="validate.questions.filter.type" entityId={t.value} pressed={filters.type === t.value}
+                  onPressedChange={() => setFilter('type', filters.type === t.value ? 'all' : t.value)}>
+                  <Named name={`Type: ${t.label}`}>{t.label}</Named>
+                </FilterChip>
+              ))}
+            </div>
             <span className="flex-1" />
-            <select data-pz-id="validate.questions.filter.priority" aria-label="Priority" className={SELECT} value={filters.priority} onChange={(e) => setFilter('priority', e.target.value)}>
-              <option value="all">Any priority</option>
-              {PRIORITY_ORDER.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-            <select data-pz-id="validate.questions.filter.status" aria-label="Status" className={SELECT} value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
-              <option value="active">Open and asked</option>
-              <option value="answered">Answered</option>
-              <option value="not-needed">Not needed</option>
-              <option value="all">All</option>
-            </select>
-            <select data-pz-id="validate.questions.filter.supports" aria-label="Supports" className={`${SELECT} max-w-64`} value={filters.supports} onChange={(e) => setFilter('supports', e.target.value)}>
-              <option value="all">Supports anything</option>
-              {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
+            <SelectField pzId="validate.questions.filter.priority" size="sm" aria-label="Priority" value={filters.priority} onChange={(e) => setFilter('priority', e.target.value)}
+              options={[{ value: 'all', label: 'Any priority' }, ...PRIORITY_ORDER.map((p) => ({ value: p, label: p }))]} />
+            <SelectField pzId="validate.questions.filter.status" size="sm" aria-label="Status" value={filters.status} onChange={(e) => setFilter('status', e.target.value)}
+              options={[{ value: 'active', label: 'Open and asked' }, { value: 'answered', label: 'Answered' }, { value: 'not-needed', label: 'Not needed' }, { value: 'all', label: 'All' }]} />
+            <div className="max-w-64">
+              <SelectField pzId="validate.questions.filter.supports" size="sm" aria-label="Supports" value={filters.supports} onChange={(e) => setFilter('supports', e.target.value)}
+                options={[{ value: 'all', label: 'Supports anything' }, ...choices.map((c) => ({ value: c.value, label: c.label }))]} />
+            </div>
             <Segmented pzId="validate.questions.group-by" label="Group by" value={by} onChange={setBy}
               options={[{ value: 'audience', label: 'By audience' }, { value: 'hypothesis', label: 'By hypothesis' }]} />
           </div>
@@ -274,7 +280,12 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
           </div>
         )}
 
-        {groups.length === 0 && <p className="text-body text-ink-soft">No questions match these filters.</p>}
+        {groups.length === 0 && (
+          <EmptyState icon={SearchX} title="No questions match these filters"
+            action={<Button pzId="validate.questions.filter.reset" variant="secondary" size="sm" icon={X} onClick={() => setFilters(NO_FILTERS)}>Reset the filters</Button>}>
+            {all.length} {all.length === 1 ? 'question is' : 'questions are'} hidden by the filters. Reset them to see every question still to ask.
+          </EmptyState>
+        )}
         {groups.map((g) => {
           const open = expanded[g.key]
           const shown = open ? g.questions : g.questions.slice(0, SHOWN)
@@ -287,8 +298,8 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
               {g.questions.length > SHOWN && (
                 <p className="text-caption text-ink-soft">
                   {open ? null : `${g.questions.length - SHOWN} more in ${g.title}. `}
-                  <button type="button" data-pz-id="validate.questions.show-all" data-pz-entity-id={g.key} className="font-semibold text-primary underline-offset-2 hover:underline"
-                    onClick={() => setExpanded((cur) => ({ ...cur, [g.key]: !open }))}>{open ? 'Show fewer' : `Show all ${g.questions.length}`}</button>
+                  <Button pzId="validate.questions.show-all" variant="inline" data-pz-entity-id={g.key}
+                    onClick={() => setExpanded((cur) => ({ ...cur, [g.key]: !open }))}>{open ? 'Show fewer' : `Show all ${g.questions.length}`}</Button>
                 </p>
               )}
             </div>

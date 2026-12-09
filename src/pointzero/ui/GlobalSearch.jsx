@@ -5,7 +5,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, FolderOpen, CircleHelp } from 'lucide-react'
+import { Search, FolderOpen, CircleHelp, X } from 'lucide-react'
+import Button from '../design/components/Button.jsx'
 import { loadItems } from '../core/storage.js'
 import { searchProjects } from '../core/globalSearch.js'
 
@@ -75,11 +76,16 @@ export default function GlobalSearch() {
         className={`h-10 cursor-pointer rounded-xs border border-transparent bg-bar-control pl-10 pr-3 text-body transition-[width,border-color] duration-200 ease-out-soft hover:border-page/40 focus:w-72 focus:cursor-text focus:text-page focus:placeholder:text-page/60 ${q ? 'w-72 text-page' : 'w-10 text-transparent placeholder:text-transparent'} focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus [&::-webkit-search-cancel-button]:hidden`}
       />
       {shown && (
-        <ul id={listId} role="listbox" aria-label="Search results"
-          className="absolute right-0 top-full z-40 mt-1 w-[min(440px,90vw)] overflow-hidden rounded-xs border border-line bg-page py-1 shadow-raised">
-          {projects.length === 0 && (
-            <li role="presentation" className="px-3 py-2 text-caption text-ink-soft">No projects match.</li>
-          )}
+        <div className="absolute right-0 top-full z-40 mt-1 w-[min(440px,90vw)] overflow-hidden rounded-xs border border-line bg-page py-1 shadow-raised">
+        {/* No match: say so, with a way out (user, 2026-12-09: no dead ends); Help is still offered below. */}
+        {projects.length === 0 && (
+          <div className="flex items-center justify-between gap-2 px-3 py-1">
+            <p className="text-caption text-ink-soft">No projects match.</p>
+            <Button pzId="shell.search.clear" variant="tertiary" size="sm" icon={X} onPointerDown={(e) => e.preventDefault()}
+              onClick={() => { setQ(''); setActive(0); input.current?.focus() }}>Clear search</Button>
+          </div>
+        )}
+        <ul id={listId} role="listbox" aria-label="Search results">
           {options.map((o, i) => (
             <li key={o.key} id={`${id}-opt-${i}`} role="option" aria-selected={i === active}
               data-pz-id="shell.search.result" data-pz-entity-id={o.kind}
@@ -95,6 +101,7 @@ export default function GlobalSearch() {
             </li>
           ))}
         </ul>
+        </div>
       )}
     </div>
   )

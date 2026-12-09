@@ -17,7 +17,7 @@ import { ideaName } from './buildKit.js'
 export const TOOLS = [
   { value: 'claude-code', label: 'Claude Code', file: 'CLAUDE.md' },
   { value: 'cursor', label: 'Cursor', file: '.cursor/rules/project.mdc' },
-  { value: 'copilot', label: 'GitHub Agent .0', file: '.github/copilot-instructions.md' },
+  { value: 'copilot', label: 'GitHub coding agent', file: '.github/copilot-instructions.md' },
   { value: 'other', label: 'Another IDE or agent', file: 'AGENTS.md' },
 ]
 export const toolOf = (value) => TOOLS.find((t) => t.value === value) ?? TOOLS[0]
@@ -51,7 +51,7 @@ function painPoints(item) {
 /** Whether there is anything to build. The reason says what is missing. */
 export function handoffReadiness(item) {
   const lead = list(item?.stage3).find((s) => str(s?.title))
-  if (!lead) return { ok: false, reason: 'The analysis has no solution concept yet (Analyze, stage 3), so there is nothing to build. Run the analysis first.' }
+  if (!lead) return { ok: false, reason: 'The analysis has no solution concept yet (Ideate, stage 3), so there is nothing to build. Run the analysis first.' }
   // Local models often leave v1 scope out; then the prompts have the coding
   // tool propose one and wait for your yes, rather than refusing.
   return { ok: true, lead, scoped: !!str(lead.v1Scope) }

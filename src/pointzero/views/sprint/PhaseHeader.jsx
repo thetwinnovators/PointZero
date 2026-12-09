@@ -6,13 +6,15 @@
 // buttons, so the content starts higher ("so much wasted space before the
 // actual content").
 
-export default function PhaseHeader({ title, description, download = null, actions = null, note = null }) {
+// level 3: a sub-tab's own header inside a tab (user, 2026-12-08), under the tab's h2.
+export default function PhaseHeader({ title, description, download = null, actions = null, note = null, level = 2 }) {
+  const H = level === 3 ? 'h3' : 'h2'
   return (
     <header className="flex flex-col gap-2">
       <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-3">
         {/* Wider than a reading column (user, 2026-12-08: "make this wider for all of the pages"). */}
         <div className="flex min-w-0 max-w-[120ch] flex-1 basis-[40rem] flex-col gap-1.5">
-          <h2 className="text-h2 text-heading">{title}</h2>
+          <H className={level === 3 ? 'text-h3 text-heading' : 'text-h2 text-heading'}>{title}</H>
           {description && <p className="text-body text-ink">{description}</p>}
         </div>
         {(download || actions) && (

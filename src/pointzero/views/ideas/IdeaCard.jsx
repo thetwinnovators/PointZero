@@ -60,16 +60,16 @@ export function ScoreBlock({ row, compact = false }) {
 }
 
 /**
- * Not scored yet: a link to Analyze, where the scorecard is run (user,
- * 2026-12-08: never a dead end). Only where the project has Analyze: a client
- * project without it on its path has no scorecard to run. It sits above the
+ * Not scored yet: a link to Decide, where the scorecard is built (user,
+ * 2026-12-08: never a dead end). Only where the project has Decide: a client
+ * project without it on its path has no scorecard to build. It sits above the
  * card's stretched link, beside it, never inside it.
  */
 function ScoreLink({ row }) {
-  const hasAnalyse = !row.client || clientPhases(row.item).some((p) => p.key === 'analyse')
-  if (!hasAnalyse || row.status === 'running') return null
-  // Analyze waits for an answer in Problem definition; then the link goes there instead.
-  const phase = phaseStates(row.item).analyse?.state === 'locked' ? (row.client ? 'define' : 'research') : 'analyse'
+  const hasDecide = !row.client || clientPhases(row.item).some((p) => p.key === 'decide')
+  if (!hasDecide || row.status === 'running') return null
+  // The analysis waits for an answer in Research (a client's problem in Problem definition); then the link goes there instead.
+  const phase = phaseStates(row.item).analyse?.state === 'locked' ? (row.client ? 'define' : 'research') : 'decide'
   const label = phase === 'define' && row.client ? 'Problem definition' : PHASE_LABELS[phase]
   return (
     <Link to={`/sprints/${row.id}?phase=${phase}`} data-pz-id="ideas.card.score-link" data-pz-entity-id={row.id}
@@ -80,10 +80,13 @@ function ScoreLink({ row }) {
 }
 
 /** One of the card's three numbers: a label, then the value. */
+// The card's metric labels: small, uppercase and light (user, 2026-12-09).
+const CARD_LABEL = 'text-card-label uppercase tracking-[0.05em] text-ink-faint'
+
 function Metric({ label, children }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-caption font-normal text-ink-soft">{label}</span>
+      <span className={CARD_LABEL}>{label}</span>
       {children}
     </div>
   )
@@ -129,9 +132,9 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
           and the time and Open below stay on the frame. */}
       <div className="flex min-h-5 items-center gap-2 px-2 pt-1.5">
         {row.client ? <Building2 size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" /> : item.researchSettings?.enabled ? <Globe size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" /> : <Laptop size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" />}
-        <span className="text-eyebrow uppercase tracking-wider text-ink-soft">
+        <span className="text-overline text-ink-soft">
           {/* What the project is for (user, 2026-12-06), then whether it searches the web.
-              Stays 10 px (user, 2026-12-05; confirmed 2026-12-08). */}
+              The 14 px overline since the component library (user, 2026-12-09). */}
           {intentsLabel(intentsOf(item))}{!row.client && item.researchSettings?.enabled ? ' · Web research' : ''}
         </span>
         <div className="relative z-10 -my-1.5 ml-auto flex items-center gap-1">
@@ -222,7 +225,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
           <div className="grid grid-cols-2 gap-x-4">
             {/* The verdict score on every card (user, 2026-12-07). */}
             <div className="flex min-w-0 flex-col gap-1" data-pz-role="verdict-score">
-              <span className="text-caption font-normal text-ink-soft">Verdict score</span>
+              <span className={CARD_LABEL}>Verdict score</span>
               {row.score == null
                 ? (
                   <span className="flex min-h-7 flex-col items-start justify-center">
@@ -233,7 +236,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
                 : <span className="flex min-h-7 items-baseline gap-0.5" data-numeric><span className="font-data text-h3 font-normal text-heading">{row.score}</span><span className="text-caption font-normal text-ink-soft">/100</span></span>}
             </div>
             <div className="flex min-w-0 flex-col gap-1">
-              <span className="text-caption font-normal text-ink-soft">What you know</span>
+              <span className={CARD_LABEL}>What you know</span>
               <span className="flex min-h-7 flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span className="font-data text-h3 font-normal text-heading" data-numeric>{row.known}%</span>
                 <UnitMeter units={factUnits(item)} cols={6} pct={row.known} label="How much of the intake is known" valueText={`${row.known}% known`} />

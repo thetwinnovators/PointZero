@@ -26,7 +26,9 @@
 @import "@fontsource-variable/public-sans/wght.css";
 @import "@fontsource-variable/hanken-grotesk/wght.css";
 
-@theme {
+/* static: every token becomes a CSS variable, used or not, so the component
+   library can show ramps by name and var(--token) works anywhere (2026-12-09). */
+@theme static {
   /* ── Type ─────────────────────────────────────────────────────────────── */
   /* Clear Tailwind's own families (its mono and serif stacks) so only these exist. */
   --font-*: initial;
@@ -72,14 +74,36 @@
   --text-caption: 14px;
   --text-caption--line-height: 20px;
   --text-caption--font-weight: 500;
-  /* The exceptions to the 14 px floor: the start page's starter chips (user, 2026-12-03)
-     and the Project audit list and its filters (user, 2026-12-08). */
+  /* The exception to the 14 px floor: the start page's starter chips (user, 2026-12-03)
+     and the Project audit list and its filters (user, 2026-12-08), and the
+     project cards' metric labels, now 12 px (--text-card-label below). The 10 px
+     eyebrow was retired by the component library (user, 2026-12-09); its label
+     uses the overline style below. */
   --text-chip: 13px;
   --text-chip--line-height: 18px;
   --text-chip--font-weight: 500;
-  --text-eyebrow: 10px;               /* the project card's label, e.g. LOCAL RESEARCH ONLY (user, 2026-12-05; kept 2026-12-08) */
-  --text-eyebrow--line-height: 14px;
-  --text-eyebrow--font-weight: 600;
+  /* The project cards' metric labels, uppercase (user, 2026-12-09: "a bit
+     smaller and lighter"): the one 12 px size, named so the check allows it. */
+  --text-card-label: 12px;
+  --text-card-label--line-height: 16px;
+  --text-card-label--font-weight: 600;
+  /* Component library levels (2026-12-09). Defined: the sizes above. Derived:
+     h4 to h6, label and overline, which fill gaps in the hierarchy. */
+  --text-h4: 18px;                    /* Derived */
+  --text-h4--line-height: 26px;
+  --text-h4--font-weight: 600;
+  --text-h5: 16px;                    /* Derived */
+  --text-h5--line-height: 24px;
+  --text-h5--font-weight: 600;
+  --text-h6: 14px;                    /* Derived */
+  --text-h6--line-height: 20px;
+  --text-h6--font-weight: 600;
+  --text-label: 14px;                 /* Derived: field labels and button text */
+  --text-label--line-height: 20px;
+  --text-label--font-weight: 600;
+  --text-overline: 14px;              /* Derived: sentence case, soft text, above a group */
+  --text-overline--line-height: 20px;
+  --text-overline--font-weight: 600;
 
   /* ── Colour: brand and neutrals (PRD §7.3–7.4) ────────────────────────── */
   --color-page: #FFFFFF;
@@ -89,6 +113,8 @@
      captions, help and details. At least 4.8:1 on every background. */
   --color-ink-soft: #5C6670;
   --color-ink-muted: #939192;    /* placeholder and disabled only, never essential text */
+  /* Lighter small labels on white (user, 2026-12-09): 4.7:1 on white only. */
+  --color-ink-faint: #6B7580;
   --color-line: #EBEBEB;         /* borders and dividers */
   /* Text fields and the Unknown pill (user, 2026-12-05: "light the outlines on
      the textfields and pills"): lighter than #939192. About 1.5:1 on white, so
@@ -99,23 +125,31 @@
   --color-canvas: #F3F7F7;       /* the page behind the white cards: a light teal-grey */
   --color-bar: #171D2E;          /* the app bar (user, 2026-12-05, mockup) */
   --color-bar-control: #2E3341;  /* square buttons and search on the bar */
-  --color-open: #038EA1;         /* "Open project" on the project cards (user, 2026-12-05); 3.9:1 on white */
+  --color-open: #006E74;         /* "Open project" on the project cards; primary teal since 2026-12-09 (was #038EA1, 3.9:1, under 4.5:1 for text) */
   --color-tray: #F9FBFB;         /* a soft hover and inset fill, lighter than the canvas (user, 2026-12-05) */
 
   --color-primary: #006E74;
-  --color-title: #0193A9;             /* headings and titles (user, 2026-12-06); 3.6:1 on white, so headings only, never body text */
+  /* Headings and section titles (user, 2026-12-06). Darkened 2026-12-09 to
+     cyan-600 (Derived, same hue as the old #0193A9): 5.8:1 on white and 5.3:1
+     on the canvas, so 16 px semibold titles pass 4.5:1. */
+  --color-title: #027081;
   --color-primary-hover: #005974;
   --color-primary-pressed: #002F35;
   --color-primary-tint: #E8F6F7; /* selected rows, active step */
   --color-primary-soft: #BFDBDC;
-  --color-focus: #0097AC;        /* links and the focus ring */
-  /* Filled (primary) buttons (user, 2026-12-04): #0097AC with white text, by
-     the user's choice. White on it is about 3.5:1, under WCAG AA's 4.5:1 for
-     16 px text; a known exception in the design check. Hover and pressed are
-     darker, which raises the contrast. */
-  --color-action: #0097AC;
-  --color-action-hover: #00869A;
-  --color-action-pressed: #007586;
+  /* The focus ring (2026-12-09): 4.3:1 on white, 3.7:1 on the Agent .0 pill
+     fill and 3.9:1 on the dark bar, so it passes 3:1 everywhere. */
+  --color-focus: #00869A;
+  /* The brand's bright teal: the logo dot, the active-tab marker on the dark
+     bar and the decorative squares (was --color-focus until 2026-12-09; #008AAF since 2026-12-09, user). */
+  --color-signal: #008AAF;
+  /* Filled (primary) buttons: #008AAF with white text (user, 2026-12-09;
+     was #006E74). White on it is 4.0:1, under the 4.5:1 AA minimum for 16 px
+     semibold text: a known exception the user chose. Hover and pressed step
+     down the same hue and pass 4.5:1. */
+  --color-action: #008AAF;
+  --color-action-hover: #007A9B;
+  --color-action-pressed: #006A87;
 
   /* ── Colour: Copilot (Copilot update §7) ─────────────────────────────── */
   --color-copilot: #881E87;
@@ -133,7 +167,7 @@
   --color-validate: #005974;
   --color-validate-tint: #E8F6F7;
   --color-validate-accent: #0097AC;
-  --color-park-tint: #EDE9DF;
+  --color-park-tint: #F7F5EF;
   --color-park-accent: #BCAF8C;
   --color-drop-tint: #FFF2F0;
   --color-drop-accent: #F92C1F;  /* also errors and the destructive action */
@@ -167,7 +201,128 @@
   --color-claude: #B4532F;       /* the Claude mark (user, 2026-12-04) */
 
   /* ── Colour: review states (unattended update §2.7) ──────────────────── */
-  --color-provisional-tint: #EDE9DF;
+  --color-provisional-tint: #F7F5EF;
+
+  /* ── Agent .0 aliases (2026-12-09): the names the component library shows.
+     Same values as the copilot tokens, so nothing changes on screen. ── */
+  --color-agent: var(--color-copilot);
+  --color-agent-tint: var(--color-copilot-tint);
+  --color-agent-soft: var(--color-copilot-soft);
+  --color-agent-line: var(--color-copilot-line);
+  --color-agent-dark: var(--color-copilot-dark);
+
+  /* ── Colour: semantic (2026-12-09). Each points at a ramp step below and is
+     always shown with an icon and a word. ── */
+  --color-success: #007C3C;        /* Defined (same as build) */
+  --color-success-tint: #E5FFEB;   /* Derived (green-50) */
+  --color-warning: #8A5300;        /* Defined (amber-600) */
+  --color-warning-tint: #FEF5EC;   /* Derived (amber-50) */
+  --color-error: #B42318;          /* Defined (red-600, approved 2026-12-09): error text, 6.6:1 */
+  --color-error-tint: #FFF4F2;     /* Derived (red-50) */
+  --color-error-accent: #F92C1F;   /* Defined (drop-accent): error icons and borders only */
+  --color-info: #005974;           /* Defined (same as validate) */
+  --color-info-tint: #EDF9FF;      /* Derived (blue-50) */
+
+  /* ── Colour: charts (2026-12-09). Passes the palette check for lightness,
+     chroma, colour-blind and normal-vision separation, and 3:1 on white.
+     Series are always labelled too; status colours are never series. ── */
+  --color-data-1: #0193A9;         /* Defined (the old section-title teal) */
+  --color-data-2: #881E87;         /* Defined (Agent .0) */
+  --color-data-3: #5B6BD6;         /* Derived (indigo) */
+  --color-data-4: #B5791A;         /* Derived (ochre) */
+  --color-data-other: #7A858E;     /* Derived (neutral-500): a fifth series and beyond, as "Other" */
+
+  /* ── Colour ramps, 50 (lightest) to 900 (darkest), 2026-12-09. Even steps
+     in OKLCH lightness, each keeping the hue of its defined colour, which is
+     pinned at its natural step. ── */
+  /* teal (primary) */
+  --color-teal-50: #E8F6F7;    /* Defined */
+  --color-teal-100: #D9F3F4;   /* Derived */
+  --color-teal-200: #C0E0E3;   /* Derived */
+  --color-teal-300: #9CC7CA;   /* Derived */
+  --color-teal-400: #76ADB1;   /* Derived */
+  --color-teal-500: #4A9095;   /* Derived */
+  --color-teal-600: #006E74;   /* Defined */
+  --color-teal-700: #05585D;   /* Derived */
+  --color-teal-800: #024347;   /* Derived */
+  --color-teal-900: #002F35;   /* Defined */
+  /* section-title teal (hue of #0193A9) */
+  --color-cyan-50: #E9FAFE;    /* Derived */
+  --color-cyan-100: #D4F3FB;   /* Derived */
+  --color-cyan-200: #B9E1EB;   /* Derived */
+  --color-cyan-300: #92C8D4;   /* Derived */
+  --color-cyan-400: #68AEBD;   /* Derived */
+  --color-cyan-500: #0193A9;   /* Defined */
+  --color-cyan-600: #027081;   /* Derived */
+  --color-cyan-700: #005765;   /* Derived */
+  --color-cyan-800: #04424D;   /* Derived */
+  --color-cyan-900: #022F37;   /* Derived */
+  /* magenta (Agent .0) */
+  --color-magenta-50: #F4EBF4;    /* Defined */
+  --color-magenta-100: #FFE2FD;   /* Derived */
+  --color-magenta-200: #F6C8F2;   /* Derived */
+  --color-magenta-300: #E2A7DE;   /* Derived */
+  --color-magenta-400: #CC84C9;   /* Derived */
+  --color-magenta-500: #B45CB1;   /* Derived */
+  --color-magenta-600: #963294;   /* Derived */
+  --color-magenta-700: #881E87;   /* Defined */
+  --color-magenta-800: #5D165C;   /* Derived */
+  --color-magenta-900: #490447;   /* Defined */
+  /* neutral (hue of #333E48) */
+  --color-neutral-50: #F3F7FB;    /* Derived */
+  --color-neutral-100: #E9EDF1;   /* Derived */
+  --color-neutral-200: #D4DADF;   /* Derived */
+  --color-neutral-300: #B7BFC5;   /* Derived */
+  --color-neutral-400: #9AA3AB;   /* Derived */
+  --color-neutral-500: #7A858E;   /* Derived */
+  --color-neutral-600: #59656F;   /* Derived */
+  --color-neutral-700: #454E57;   /* Derived */
+  --color-neutral-800: #333E48;   /* Defined */
+  --color-neutral-900: #232A2F;   /* Derived */
+  /* red (error) */
+  --color-red-50: #FFF4F2;    /* Derived */
+  --color-red-100: #FEE7E3;   /* Derived */
+  --color-red-200: #FECBC2;   /* Derived */
+  --color-red-300: #F8A598;   /* Derived */
+  --color-red-400: #E68172;   /* Derived */
+  --color-red-500: #D05748;   /* Derived */
+  --color-red-600: #B42318;   /* Defined */
+  --color-red-700: #8E1910;   /* Derived */
+  --color-red-800: #700D07;   /* Derived */
+  --color-red-900: #530201;   /* Derived */
+  /* amber (warning) */
+  --color-amber-50: #FEF5EC;    /* Derived */
+  --color-amber-100: #FDE9D5;   /* Derived */
+  --color-amber-200: #EED4BA;   /* Derived */
+  --color-amber-300: #D9B795;   /* Derived */
+  --color-amber-400: #C2996E;   /* Derived */
+  --color-amber-500: #A97842;   /* Derived */
+  --color-amber-600: #8A5300;   /* Defined */
+  --color-amber-700: #6E4102;   /* Derived */
+  --color-amber-800: #553100;   /* Derived */
+  --color-amber-900: #3D2201;   /* Derived */
+  /* green (success) */
+  --color-green-50: #E5FFEB;    /* Derived */
+  --color-green-100: #D8F6DF;   /* Derived */
+  --color-green-200: #BFE4C7;   /* Derived */
+  --color-green-300: #9ACCA6;   /* Derived */
+  --color-green-400: #73B384;   /* Derived */
+  --color-green-500: #46975F;   /* Derived */
+  --color-green-600: #007C3C;   /* Defined */
+  --color-green-700: #025D2C;   /* Derived */
+  --color-green-800: #024720;   /* Derived */
+  --color-green-900: #003315;   /* Derived */
+  /* blue-teal (info) */
+  --color-blue-50: #EDF9FF;    /* Derived */
+  --color-blue-100: #DBF1FB;   /* Derived */
+  --color-blue-200: #C2DEEB;   /* Derived */
+  --color-blue-300: #9FC4D5;   /* Derived */
+  --color-blue-400: #7BA9BE;   /* Derived */
+  --color-blue-500: #528CA5;   /* Derived */
+  --color-blue-600: #256C87;   /* Derived */
+  --color-blue-700: #005974;   /* Defined */
+  --color-blue-800: #0D4153;   /* Derived */
+  --color-blue-900: #032E3C;   /* Derived */
 
   /* ── Shape and elevation ─────────────────────────────────────────────── */
   /* Softer corners (user, 2026-12-05: "ignore the design rules, just make the
@@ -219,6 +374,55 @@
   /* Copilot control mode (Do it for me, DF-2): a 3 px Copilot border inside
      the window with a soft glow. */
   --shadow-control: inset 0 0 0 3px #881E87, inset 0 0 24px rgba(136, 30, 135, 0.28);
+}
+
+/* Scales named by the component library (2026-12-09). Defined: the values the
+   app already uses through Tailwind classes. Derived: the layer order and the
+   compact row height. Plain custom properties, so they never change a class. */
+:root {
+  /* Spacing (Defined: the Tailwind steps in use; 8, 12, 4, 6 and 16 px most of all). */
+  --space-0: 0px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  /* Density (Derived): comfortable is today's look; compact is for tables only. */
+  --row-comfortable: 48px;
+  --row-compact: 36px;
+  /* Breakpoints (Defined: the Tailwind defaults in use; 399 and 560 px are documented one-offs).
+     For reference and scripts; media queries use Tailwind's sm, md, lg, xl and 2xl. */
+  --pz-breakpoint-sm: 640px;
+  --pz-breakpoint-md: 768px;
+  --pz-breakpoint-lg: 1024px;
+  --pz-breakpoint-xl: 1280px;
+  --pz-breakpoint-2xl: 1536px;
+  /* Layers (Derived order, mapped from the values in use). */
+  --z-raised: 10;
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-dropdown: 40;
+  --z-popover: 50;
+  --z-panel: 60;
+  --z-menu: 70;
+  --z-dialog: 90;
+  --z-splash: 100;
+  --z-toast: 1000;
+  /* Motion (Defined: the durations in use). */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --duration-progress: 500ms;    /* progress bars only */
+  /* Borders (Defined: base.css). */
+  --border-hairline: 1px;
+  --border-focus: 2px;
+  --focus-offset: 2px;
 }
 
 /* Card depth, read through --shadow-card. Soft depth instead of outlines on the

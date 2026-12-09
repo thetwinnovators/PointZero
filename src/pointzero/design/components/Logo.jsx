@@ -23,7 +23,7 @@ function Mark({ tone = 'dark', brightDot = false }) {
   }
   return (
     <>
-      <rect x="2" y="42" width="14" height="14" rx="1.5" className={tone === 'light' || brightDot ? 'fill-focus' : 'fill-primary'} />
+      <rect x="2" y="42" width="14" height="14" rx="1.5" className={tone === 'light' || brightDot ? 'fill-signal' : 'fill-primary'} />
       <path d={ZERO} fillRule="evenodd" className={tone === 'light' ? 'fill-page' : 'fill-heading'} />
     </>
   )

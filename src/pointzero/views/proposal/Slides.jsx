@@ -47,6 +47,16 @@ export function Ed({ field, value, editValue, as: Tag = 'span', multiline = fals
   )
 }
 
+/**
+ * A note for the person editing, never for the client: shown in the editor
+ * only, so the PDF has no placeholder (user, 2026-12-09: no dead ends).
+ */
+function EditorNote({ children }) {
+  const ctx = useContext(EditContext)
+  if (!ctx || ctx.locked) return null
+  return <p className="muted">{children}</p>
+}
+
 /** The running header and footer of an inside page, as in the project report. */
 function Footer({ p, n, of }) {
   return (
@@ -86,6 +96,9 @@ function Head({ p, id, n }) {
   )
 }
 
+// The cover title's size by its length, so a long one stays on the slide (user, 2026-12-09).
+const coverFit =(t) => { const n = String(t ?? '').length; return n > 110 ? 'fit-xl' : n > 75 ? 'fit-l' : n > 40 ? 'fit-m' : '' }
+
 const BODY = {
   cover: ({ p }) => {
     const s = p.slides.cover
@@ -100,7 +113,7 @@ const BODY = {
           <span className="sub">Client proposal</span>
         </div>
         <span className="kicker">Proposal for {p.client?.name}</span>
-        <Ed as="h2" field="slides.cover.title" value={s.title} label="Cover title" />
+        <Ed as="h2" field="slides.cover.title" value={s.title} label="Cover title" className={coverFit(s.title)} />
         <Ed as="p" field="slides.cover.body" value={s.body} multiline label="Cover line" className="lead" />
         {price != null || weeks ? (
           <div className="figure">
@@ -195,7 +208,7 @@ const BODY = {
         </div>
         {p.clientTasks?.length ? (
           <div className="box"><h3>What we need from you</h3><ul className="ticks tasks">{p.clientTasks.slice(0, 4).map((c) => <li key={c.id}>{c.text}</li>)}</ul></div>
-        ) : null}
+        ) : <EditorNote>Nothing is asked of the client yet. Add it under What we need from you, below the slide.</EditorNote>}
       </>
     )
   },
@@ -207,7 +220,7 @@ const BODY = {
           <thead><tr><th>Measure</th><th>Today</th><th>Target</th></tr></thead>
           <tbody>{p.measures.map((m) => <tr key={m.id}><td>{m.metric}</td><td>{m.baseline || 'Set in the first phase'}</td><td>{m.target || 'Agreed in the first phase'}</td></tr>)}</tbody>
         </table>
-      ) : null}
+      ) : <EditorNote>No measures yet. Add them under Measures, below the slide.</EditorNote>}
     </>
   ),
   team: ({ p, n }) => (

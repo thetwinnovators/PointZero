@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FileSignature, Download } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Card } from '../../design/components/Misc.jsx'
 import { Section } from '../sprint/parts.jsx'
 import { proposalStateText } from '../../core/proposal.js'
 import ProposalModal from './ProposalModal.jsx'
@@ -30,14 +31,14 @@ function CoverThumb({ p }) {
     return () => ro.disconnect()
   }, [])
   return (
-    <div ref={box} className="aspect-video w-full overflow-hidden border border-line bg-page shadow-card" aria-hidden="true">
+    <Card ref={box} radius="none" className="aspect-video w-full overflow-hidden border border-line" aria-hidden="true">
       <style>{css}</style>
       {w > 0 && (
         <div className="pzp" style={{ width: 1280, transform: `scale(${w / 1280})`, transformOrigin: 'top left' }}>
           <EditContext.Provider value={null}><Slide p={p} id="cover" n={1} of={1} /></EditContext.Provider>
         </div>
       )}
-    </div>
+    </Card>
   )
 }
 

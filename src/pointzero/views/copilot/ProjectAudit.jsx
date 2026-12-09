@@ -4,9 +4,13 @@
 // events were decisions or validations. Past comments still show; the box to
 // add one was removed (user, 2026-12-04).
 
+import { startCommentMode } from '../comments/commentStore.js'
 import { useEffect, useMemo, useState, useSyncExternalStore, useCallback } from 'react'
-import { Bot, User, Cpu, MessageSquare, Check, Flag, FolderOpen, RefreshCw } from 'lucide-react'
+import { Bot, User, Cpu, MessageSquare, MessageSquarePlus, Check, Flag, FolderOpen, RefreshCw, History } from 'lucide-react'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import Button from '../../design/components/Button.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
+import { ChoiceChips } from '../../design/components/Tag.jsx'
 import { projectTitle } from '../../core/clientDiscovery.js'
 import { projectName } from '../../core/projectName.js'
 import { listCopilotAudit } from '../../core/api.js'
@@ -47,8 +51,8 @@ function Event({ e }) {
         {/* 13 px through the audit list, tags without an outline (user, 2026-12-08). */}
         <p className="flex flex-wrap items-center gap-1.5 text-chip font-semibold text-heading">
           <span>{e.title}</span>
-          {e.actor === 'agent' && <span className="rounded-pill bg-copilot-tint px-2 text-chip font-semibold text-copilot">Agent .0</span>}
-          {KIND_TAG[e.kind] && <span className="rounded-pill bg-subtle px-2 text-chip font-normal text-ink-soft">{KIND_TAG[e.kind]}</span>}
+          {e.actor === 'agent' && <Chip tone="agent" className="text-chip!">Agent .0</Chip>}
+          {KIND_TAG[e.kind] && <Chip className="text-chip!">{KIND_TAG[e.kind]}</Chip>}
         </p>
         {e.body && <p className={`break-words text-chip font-normal text-ink/80 ${e.kind === 'comment' ? 'whitespace-pre-wrap' : ''}`}>{e.body}</p>}
         {e.tool && <p className="text-chip font-normal text-ink-soft">MCP tool: <code className="font-data">{e.tool}</code></p>}
@@ -88,10 +92,10 @@ export default function ProjectAudit({ host }) {
 
   if (!item) {
     return (
-      <div className="flex flex-col items-start gap-2">
-        <p className="text-body text-ink">Open a project to see its audit: what Agent .0, you and PointZero did, and who decided or validated what, and when.</p>
-        <Button pzId="audit.open-projects" variant="secondary" size="sm" icon={FolderOpen} to="/ideas">Open Projects</Button>
-      </div>
+      <EmptyState icon={History} title="No project open"
+        action={<Button pzId="audit.open-projects" variant="secondary" size="sm" icon={FolderOpen} to="/ideas">Open Projects</Button>}>
+        Open a project to see its audit: what Agent .0, you and PointZero did, and who decided or validated what, and when.
+      </EmptyState>
     )
   }
 
@@ -102,14 +106,8 @@ export default function ProjectAudit({ host }) {
         <FolderOpen size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
         <span><span className="sr-only">Project: </span>{projectTitle({ ...item, title: projectName(item) })}</span>
       </p>
-      <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
-        {AUDIT_FILTERS.map((f) => (
-          <button key={f.id} type="button" data-pz-id="audit.filter" data-pz-entity-id={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}
-            className={`h-7 rounded-sm border px-2.5 text-chip ${filter === f.id ? 'border-heading bg-heading font-semibold text-page' : 'border-line bg-page text-ink hover:border-primary'}`}>
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <ChoiceChips pzId="audit.filter" label="Show" size="sm" value={filter} onChange={setFilter}
+        options={AUDIT_FILTERS.map((f) => ({ value: f.id, label: f.label }))} />
 
       {offline && (
         <div role="note" className="flex flex-col items-start gap-2 rounded-md border border-park-accent bg-provisional-tint px-3 py-2">
@@ -120,16 +118,29 @@ export default function ProjectAudit({ host }) {
 
       {shown.length === 0
         ? (
-          <div className="flex flex-col items-start gap-2">
-            <p className="text-body text-ink">{filter === 'comments' ? 'No comments yet.' : 'Nothing recorded for this filter yet.'}</p>
-            {filter !== 'all' && events.length > 0 && <Button pzId="audit.show-all" variant="secondary" size="sm" onClick={() => setFilter('all')}>Show all events</Button>}
-          </div>
+          // Never a dead end (user, 2026-12-09): a filter offers all events; an empty log, a fresh read.
+          filter === 'comments' ? (
+            <EmptyState icon={MessageSquare} title="No comments yet"
+              action={<Button pzId="audit.comment" variant="secondary" size="sm" icon={MessageSquarePlus} onClick={startCommentMode}>Add a comment</Button>}>
+              Every comment, reply and resolve on this project is listed here. Press C, or Add a comment, then select what it is about.
+            </EmptyState>
+          ) : filter !== 'all' ? (
+            <EmptyState icon={History} title="Nothing of this kind yet"
+              action={<Button pzId="audit.show-all" variant="secondary" size="sm" onClick={() => setFilter('all')}>Show all events</Button>}>
+              Nothing recorded on this project matches this filter. All shows every event, newest first.
+            </EmptyState>
+          ) : (
+            <EmptyState icon={History} title="Nothing recorded yet"
+              action={<Button pzId="audit.check-again" variant="secondary" size="sm" icon={RefreshCw} onClick={() => setAttempt((n) => n + 1)}>Check again</Button>}>
+              What Agent .0, you and PointZero do on this project is logged here as it happens. Check again after your next change.
+            </EmptyState>
+          )
         )
         : byDay(shown).map((g) => (
           <section key={g.day} aria-label={dayLabel(g.day)} className="flex flex-col gap-3">
             <h3 className="flex items-center gap-2 text-caption font-semibold text-heading">
               <span aria-hidden="true" className="h-2 w-2 rounded-pill bg-primary" />{dayLabel(g.day)}
-              <span className="rounded-pill bg-subtle px-2 text-chip font-normal text-ink-soft">{g.events.length}</span>
+              <Chip className="text-chip!">{g.events.length}</Chip>
             </h3>
             <ol className="relative flex flex-col pl-0.5 before:absolute before:bottom-3 before:left-[12px] before:top-3 before:w-px before:bg-line">
               {g.events.map((e) => <Event key={e.id} e={e} />)}

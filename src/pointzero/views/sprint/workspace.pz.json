@@ -6,7 +6,7 @@
       "description": "The primary button in the bar at the bottom of a phase.",
       "does": "Does the most useful next step for this project: run, retry failed stages, gather evidence, generate the PRD, record your decision, or export.",
       "appearsOn": [
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -15,25 +15,36 @@
     },
     {
       "id": "define.continue",
-      "label": "Continue to Analyse",
-      "description": "The button in the bar at the bottom of Problem definition.",
-      "does": "Opens Analyse, where you run the analysis on your answers.",
+      "label": "Back to Problem definition",
+      "description": "The button at the end of Research in an idea project, once there is an answer and the problem is not framed yet.",
+      "does": "Opens Problem framing in Problem definition, where the analysis frames the problem from your answers.",
       "appearsOn": [
         "page.sprint.research"
       ],
-      "help": "It unlocks once at least one discovery question has an answer, live or simulated.",
-      "explain": "The analysis reads the answers, so it waits for them."
+      "help": "Run the analysis there; its framing and pain points appear in Problem definition.",
+      "explain": "Problem definition comes before Research, but its framing reads the interview answers, so you go back once they are in."
     },
     {
       "id": "define.continue.interview",
       "label": "Go to User interview",
-      "description": "Beside Continue to Analyse while the analysis waits for an answer.",
-      "does": "Opens the User interview part of Problem definition, with the questions and their answer boxes.",
+      "description": "The button at the end of Research in an idea project while the analysis waits for an answer.",
+      "does": "Scrolls to the User interview, with the questions and their answer boxes.",
       "appearsOn": [
         "page.sprint.research"
       ],
-      "help": "Answer one question, live or simulated, and Continue to Analyse unlocks.",
+      "help": "Answer one question, live or simulated, and the analysis can run.",
       "explain": "The analysis reads the answers, so it waits for at least one."
+    },
+    {
+      "id": "research.continue",
+      "label": "Continue to Ideate",
+      "description": "The button at the end of Research in an idea project, once the problem is framed.",
+      "does": "Opens Solution concepts in Ideate.",
+      "appearsOn": [
+        "page.sprint.research"
+      ],
+      "help": "It opens once the analysis has framed the problem.",
+      "explain": "Ideate follows Research in the order: Define, Problem definition, Research, Ideate."
     },
     {
       "id": "sprint.stepper.phase",
@@ -42,7 +53,7 @@
       "does": "Opens that phase. Each step shows whether it is done, in progress, needs attention, or is locked, and why.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -56,7 +67,7 @@
       "does": "Hides the message.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -70,7 +81,7 @@
       "does": "Runs the generation that failed once more.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -84,7 +95,7 @@
       "does": "Opens Settings, where you choose the model and check the connection to Ollama.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -98,7 +109,7 @@
       "does": "Opens the Projects list.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -112,7 +123,7 @@
       "does": "Holds the text. You can edit it; changes save as you type.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -129,7 +140,7 @@
       "does": "Stops the model. What it wrote so far is kept.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -143,7 +154,7 @@
       "does": "Shows or hides the text formatted as headings, lists and tables.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -171,6 +182,17 @@
       ],
       "help": "Select Edit, change the text, then Save.",
       "explain": "The problem statement is what every stage analyses. Changing it re-runs nothing unless you choose to."
+    },
+    {
+      "id": "define.problem.empty.write",
+      "label": "Add the problem statement",
+      "description": "In the problem panel, when there is no statement yet.",
+      "does": "Opens the editor for the title and the problem statement.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Select it, write what is broken and for whom, then save.",
+      "explain": "The analysis, the questions and Agent .0 all start from the statement."
     },
     {
       "id": "define.problem.write",
@@ -345,6 +367,17 @@
       "explain": "Framing first lets you check the model read the problem the way you meant it."
     },
     {
+      "id": "define.framing.empty.run",
+      "label": "Frame it with Agent .0",
+      "description": "In Problem statement and framing, when it is not framed yet.",
+      "does": "Runs stage 1, which frames the problem: what is broken, for whom, and why.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select it, then edit the framing if you need to.",
+      "explain": "You can also write the framing yourself with Write it yourself."
+    },
+    {
       "id": "define.framing.stop",
       "label": "Stop",
       "description": "Button in the framing section's title bar while the problem is being framed.",
@@ -514,6 +547,17 @@
       "explain": "The model drafts kinds of people, never real or named ones. The answer stays on this computer."
     },
     {
+      "id": "define.personas.empty.draft",
+      "label": "Draft personas",
+      "description": "In Personas, when there are none yet.",
+      "does": "Has Agent .0 draft personas from the problem and the answers.",
+      "appearsOn": [
+        "page.sprint.research"
+      ],
+      "help": "Select it, then accept, edit or discard each draft.",
+      "explain": "Drafts count for nothing until you accept them."
+    },
+    {
       "id": "define.personas.stop",
       "label": "Stop",
       "description": "Button in the Personas section's title bar while personas are being drafted.",
@@ -580,6 +624,39 @@
       ],
       "help": "Use it when you have no interview yet. Replace the simulated answers with real ones when you can.",
       "explain": "Simulated answers are the model’s inference, not evidence; live answers outweigh them in the analysis."
+    },
+    {
+      "id": "define.answers.empty.number",
+      "label": "Number the questions",
+      "description": "Under Answers in Live interview, when the questions have no numbers.",
+      "does": "Opens the questions box to number them.",
+      "appearsOn": [
+        "page.sprint.research"
+      ],
+      "help": "Put 1., 2. and so on before each question, then save.",
+      "explain": "Each numbered question gets its own answer box."
+    },
+    {
+      "id": "define.answers.empty.write",
+      "label": "Write them yourself",
+      "description": "Under Answers, when there are no questions yet.",
+      "does": "Opens the questions box to write your own.",
+      "appearsOn": [
+        "page.sprint.research"
+      ],
+      "help": "Number them (1., 2., ...) to get an answer box under each.",
+      "explain": "Your own questions are kept as you wrote them."
+    },
+    {
+      "id": "define.answers.empty.generate",
+      "label": "Generate the questions",
+      "description": "Under Answers, when there are no questions yet.",
+      "does": "Writes the follow-up questions from the problem.",
+      "appearsOn": [
+        "page.sprint.research"
+      ],
+      "help": "Select it, then answer them live or simulate the answers.",
+      "explain": "The questions wait for the problem statement."
     },
     {
       "id": "define.interview.generate",
@@ -662,11 +739,14 @@
     {
       "id": "analyse.run.start",
       "label": "Run analysis",
-      "description": "Button above the analysis results.",
+      "description": "In the Analysis menu, opened from the project header.",
       "does": "Runs all six stages. If there are results already, it re-runs them all.",
       "affects": "Replaces the stage output.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Run once discovery is answered. To redo one stage only, use Retry this stage.",
       "explain": "Six model calls, one per stage; each is saved as soon as it finishes. A failed stage does not stop the others."
@@ -678,7 +758,10 @@
       "does": "Runs again only the stages that failed or produced nothing usable; the other results stay.",
       "affects": "Replaces the output of those stages only.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Use it when a stage failed. Re-run all stages redoes everything instead.",
       "explain": "The same stages as the run, limited to the ones that need work."
@@ -689,7 +772,10 @@
       "description": "Button shown while the analysis runs.",
       "does": "Stops the run.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Cancel if you need the model for something else.",
       "explain": "Stages already finished are kept."
@@ -701,7 +787,10 @@
       "does": "Runs only that stage again; the others keep their output.",
       "affects": "Replaces that stage's output.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Retry a failed or empty stage. A retry that fails leaves the project as it was.",
       "explain": "Per-stage retry uses the other stages' output as context.",
@@ -715,7 +804,10 @@
       "description": "Disclosure under a stage in the Analysis stages dialog.",
       "does": "Shows exactly what the model wrote for that stage.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Open it when a stage failed, to see why.",
       "explain": "PointZero keeps every stage's full raw answer for checking."
@@ -724,9 +816,12 @@
       "id": "analyse.run.view",
       "label": "Stage name",
       "description": "Each stage's name in the Analysis stages dialog.",
-      "does": "Closes the dialog and opens the result that stage produced (Problem, Pain points & solutions, Feasibility or Report).",
+      "does": "Closes the dialog and opens the tab and sub-tab where that stage's result is shown.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Select a stage's name to read what it produced.",
       "explain": "The stages behind the result you are reading are marked in teal. The scorecard (stage 5) is read in Decide."
@@ -734,10 +829,13 @@
     {
       "id": "analyse.stages.open",
       "label": "Stages",
-      "description": "The button beside Run analysis, with how many stages are done.",
-      "does": "Opens the Analysis stages dialog: each stage, how it went, and its retry and raw output.",
+      "description": "Button in the project header: Analysis, with how many stages are done.",
+      "does": "Opens the Analysis dialog: run or cancel the analysis, follow its progress, and open each stage where its result is shown.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Select it to see how each stage went, retry one, or open its result.",
       "explain": "The count is worked out from the saved stage output."
@@ -748,7 +846,10 @@
       "description": "The dialog opened by Stages.",
       "does": "Lists the six stages in order with their state, retry, re-run and raw output.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Escape or Close closes it.",
       "explain": "A failed stage never hides the others; retry it here."
@@ -759,7 +860,10 @@
       "description": "The X at the top of the Analysis stages dialog.",
       "does": "Closes the dialog.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Select it, or press Escape.",
       "explain": "Nothing changes when you close it."
@@ -770,7 +874,10 @@
       "description": "The tabs under Analysis results: Problem, Pain points & solutions, Feasibility, Report, Competitors.",
       "does": "Shows that part of the analysis.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Select a tab to read that stage's results.",
       "explain": "Each tab shows one or two stages' output, or why it is missing."
@@ -781,7 +888,7 @@
       "description": "Button on Competitive research.",
       "does": "Searches the web through your search service, then writes a cited map of competitors.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.research"
       ],
       "help": "The map is notes. To make a source count as evidence, confirm it in Decide.",
       "explain": "Claims cite numbered web results; anything from the model's memory is labelled unverified.",
@@ -825,6 +932,20 @@
         "page.sprint.decide"
       ],
       "help": "Use Stale or undated to find sources that need a reason to count.",
+      "explain": "Filtering changes only what is shown.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.show-all",
+      "label": "Show all evidence",
+      "description": "Inside an open pillar, when the evidence filter hides everything.",
+      "does": "Switches the evidence filter back to All.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Select it to see every piece of evidence on the pillar.",
       "explain": "Filtering changes only what is shown.",
       "reveal": {
         "click": "decide.pillar.toggle"
@@ -1351,17 +1472,6 @@
       "explain": "Shown on the project and in exports."
     },
     {
-      "id": "decide.disposition.clear",
-      "label": "Clear",
-      "description": "Button in Leadership decision.",
-      "does": "Removes the recorded decision.",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "Use it to undecide.",
-      "explain": "The verdict is unaffected."
-    },
-    {
       "id": "build.readiness.item",
       "label": "Readiness check",
       "description": "A line in Readiness on Build: the verdict, evidence, decision, PRD or specification, done or not.",
@@ -1371,6 +1481,61 @@
       ],
       "help": "Select a check to go to it.",
       "explain": "The check mark is worked out from the project; going there changes nothing."
+    },
+    {
+      "id": "build.prd.generate",
+      "label": "Generate PRD",
+      "description": "The Generate button on the product requirements document in Build.",
+      "does": "Drafts personas, v1 features and a launch checklist from the project into the document.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Select Generate PRD, then read and edit the draft.",
+      "explain": "A draft from the model, for you to read and edit."
+    },
+    {
+      "id": "build.techspec.generate",
+      "label": "Generate specification",
+      "description": "The Generate button on the technical specification in Build.",
+      "does": "Drafts the stack, data model, API endpoints and build phases from the project.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Select Generate specification, then read and edit the draft.",
+      "explain": "A draft from the model, for you to read and edit."
+    },
+    {
+      "id": "build.usertest.generate",
+      "label": "Simulate a session",
+      "description": "The Generate button on virtual user testing in Build.",
+      "does": "Writes a simulated test session. It is the model imagining users, not evidence.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Record real test sessions in Decide as your own evidence.",
+      "explain": "A draft from the model, for you to read and edit."
+    },
+    {
+      "id": "build.concept.generate",
+      "label": "Critique the concept",
+      "description": "The Generate button on the concept critique in Build.",
+      "does": "Writes what is strong, what is weak and what to change in the concept.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Select Critique the concept, then read and edit the notes.",
+      "explain": "A draft from the model, for you to read and edit."
+    },
+    {
+      "id": "build.export.cover",
+      "label": "PDF",
+      "description": "Export button.",
+      "does": "Downloads the project report as a PDF made by the PointZero server.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "What the first page of the PDF looks like: the project name, the verdict and the score.",
+      "explain": "Drawn from the same fields the PDF uses. Download the PDF to get the whole report."
     },
     {
       "id": "build.export.pdf",
@@ -1496,12 +1661,12 @@
     {
       "id": "build.handoff.tool",
       "label": "Coding tool",
-      "description": "Select in Build it.",
+      "description": "One of the coding tool selection buttons, with its icon, in Launch readiness tasks.",
       "does": "Chooses the coding tool the prompts are written for, which sets the name of the brief file.",
       "appearsOn": [
         "page.sprint.build"
       ],
-      "help": "Claude Code reads CLAUDE.md, Cursor a rules file, GitHub Agent .0 its instructions file, others AGENTS.md.",
+      "help": "Claude Code reads CLAUDE.md, Cursor a rules file, the GitHub coding agent its instructions file, others AGENTS.md.",
       "explain": "Only the file name and the tool's name change; the steps are the same."
     },
     {
@@ -1643,13 +1808,12 @@
       "does": "Downloads the full project report as a PDF in one click: every section, with a contents page, the cover labels and the appendices.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1663,13 +1827,12 @@
       "does": "Opens what the report holds: how many sections it includes, which are not completed yet, the pages every report carries, and the PDF and Markdown downloads.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1683,13 +1846,12 @@
       "does": "Lists the report sections with a tick or Not completed, and offers PDF, HTML and Markdown downloads.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1703,13 +1865,12 @@
       "does": "Downloads the full report as a PDF made by the PointZero server.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1723,13 +1884,12 @@
       "does": "Downloads the report as Markdown. A client project's comes from the server in the PDF's order; otherwise it is made in the browser.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1744,7 +1904,6 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1758,7 +1917,7 @@
       "does": "Puts the section in the PDF, or leaves it out when unticked. Your choice is kept for this project in this browser.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review"
@@ -1773,7 +1932,7 @@
       "does": "Closes the panel and opens the phase where that section is made.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review"
@@ -1788,7 +1947,7 @@
       "does": "Ticks every section again, so the PDF holds the full report.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review"
@@ -1803,13 +1962,12 @@
       "does": "Lists the report sections your path's outputs make, in the order of your path. The report prints them first.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1823,13 +1981,12 @@
       "does": "Lists the other report sections, in the usual order, after the path's.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1865,7 +2022,7 @@
       "does": "Copies the section's text to the clipboard, as it reads on the page, without its buttons.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings"
@@ -2012,7 +2169,7 @@
       "does": "Opens the panel where you invite teammates, set their permission and remove them.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2026,7 +2183,7 @@
       "does": "Shows the owner and each teammate with their permission and whether they are here now.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2040,7 +2197,7 @@
       "does": "Closes the panel. Your changes to the team are already saved.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2054,12 +2211,40 @@
       "does": "Takes the name or email address of the person to invite.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
       "help": "Type a name, or an address such as kel.a@example.com, then select Invite.",
       "explain": "An address gives a name from its first part. Nobody receives a message."
+    },
+    {
+      "id": "team.claude.empty.invite",
+      "label": "Go to the invite",
+      "description": "Under Connect Claude, when nobody is invited yet.",
+      "does": "Puts the cursor in Name or email at the top.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Invite someone first; Claude connects through their account.",
+      "explain": "Claude never gets more than that person's own permission."
+    },
+    {
+      "id": "team.empty.invite",
+      "label": "Invite someone",
+      "description": "Under People on this project, when nobody else is on it.",
+      "does": "Puts the cursor in Name or email at the top.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it, type a name or email, then Invite.",
+      "explain": "A simulation: nobody is emailed."
     },
     {
       "id": "team.invite.role",
@@ -2068,7 +2253,7 @@
       "does": "Sets what the invited person may do: view, comment or edit.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2082,7 +2267,7 @@
       "does": "Adds the person to the project with the permission you picked.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2096,7 +2281,7 @@
       "does": "Invites that test person straight away with the permission picked above.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2110,7 +2295,7 @@
       "does": "Shows the person's avatar, email, whether they are here and which phase they are on.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2124,7 +2309,7 @@
       "does": "Changes that person's permission straight away.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2138,7 +2323,7 @@
       "does": "Closes the panel and follows that teammate around the project.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2152,7 +2337,7 @@
       "does": "Removes the person from the project. Their avatar and cursor leave at once.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2166,7 +2351,7 @@
       "does": "Follows that teammate: the page moves to their phase and keeps their cursor in view.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2180,7 +2365,7 @@
       "does": "Says whom you are following, their permission and their phase.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2194,7 +2379,7 @@
       "does": "Stops following the teammate. The page stays where it is.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2208,7 +2393,7 @@
       "does": "Shows which teammates are on that phase right now.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2222,7 +2407,7 @@
       "does": "Opens a file picker to add or change that teammate's photo.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2236,7 +2421,7 @@
       "does": "Removes the photo; their initials show again.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2250,7 +2435,7 @@
       "does": "Receives the picture you choose for the teammate.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2264,7 +2449,7 @@
       "does": "Opens and closes the explanation.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2278,7 +2463,7 @@
       "does": "Shows or hides the settings to copy.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2292,7 +2477,7 @@
       "does": "Connects Claude to this project through an invited person's account, using a simulated MCP connector.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2306,7 +2491,7 @@
       "does": "Chooses whose account Claude signs in through.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2320,7 +2505,7 @@
       "does": "Connects Claude through the chosen account and notes it in the Project audit.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2334,7 +2519,7 @@
       "does": "Copies the example MCP settings for the chosen account.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2348,7 +2533,7 @@
       "does": "Shows whose account Claude uses, with their permission and how many tools it can call.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2362,7 +2547,7 @@
       "does": "Ends Claude's connection through that account and notes it in the Project audit.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2376,7 +2561,7 @@
       "does": "Chooses what Claude may do through the account: that person's own permission or a lower one.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2390,7 +2575,7 @@
       "does": "Opens Settings at the MCP connector, where each tool can be turned on or off for Claude.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2404,7 +2589,7 @@
       "does": "Changes what Claude may do through that account and notes it in the Project audit.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -2417,7 +2602,10 @@
       "description": "Panel above a result tab when one of its stages failed on the last run.",
       "does": "Says which stage failed and why, so an incomplete result is not read as a real one.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Retry the stage, or shorten the problem statement when the prompt was too long for the model.",
       "explain": "Anything shown under it is from an earlier or incomplete run."
@@ -2429,10 +2617,27 @@
       "does": "Runs only that stage again; the others keep their output.",
       "affects": "Replaces that stage's output.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Retrying usually fixes a stage that stopped part-way.",
       "explain": "A retry that fails leaves the project as it was."
+    },
+    {
+      "id": "analyse.stage.failed.release",
+      "label": "Stop that run",
+      "description": "Button on the Stage did not finish panel, shown when the project is marked as running but no run is going in this tab.",
+      "does": "Releases the interrupted run so Retry this stage works; what the run finished stays.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Stop a run that was interrupted or is going in another tab, then retry here.",
+      "explain": "A run lives in the tab that started it; closing or reloading that tab leaves the project marked as running."
     },
     {
       "id": "analyse.stage.failed.shorten",
@@ -2440,21 +2645,13 @@
       "description": "Link on the Stage did not finish panel, shown when the prompt overflowed the model.",
       "does": "Opens Problem definition, where you can shorten the problem statement.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "A shorter statement leaves the model room to answer.",
       "explain": "Keep the full document as an uploaded file; Agent .0 still reads it."
-    },
-    {
-      "id": "analyse.status.define",
-      "label": "Go to Problem definition",
-      "description": "Shown in Analyze while Problem definition has no answer yet. Reads Go to Problem definition in a client project.",
-      "does": "Opens Problem definition, where you answer the discovery questions the analysis reads.",
-      "appearsOn": [
-        "page.sprint.analyse"
-      ],
-      "help": "Answer at least one question there, live or simulated, then come back and run the analysis.",
-      "explain": "The analysis reads the problem and the answers, so it cannot run before them."
     },
     {
       "id": "analyse.stages.define",
@@ -2462,21 +2659,13 @@
       "description": "In the Analysis stages dialog while Problem definition has no answer yet.",
       "does": "Opens Problem definition, where you answer the discovery questions.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Answer at least one question there, then run the stages.",
       "explain": "No stage can run before the analysis has answers to read."
-    },
-    {
-      "id": "analyse.run.edit-path",
-      "label": "Edit path",
-      "description": "Beside Run analysis when no analysis stage is on your path.",
-      "does": "Opens Edit your path, where you can add outputs the analysis makes.",
-      "appearsOn": [
-        "page.sprint.analyse"
-      ],
-      "help": "Add an output such as the Pain point map, save the path, then run the analysis.",
-      "explain": "Run analysis runs only the stages your path needs; with none it has nothing to do."
     },
     {
       "id": "analyse.stages.edit-path",
@@ -2484,7 +2673,10 @@
       "description": "Beside a stage marked Not in your path, in the Analysis stages dialog.",
       "does": "Closes the dialog and opens Edit your path, where you can add the output that stage makes.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Add the output, save the path, then run the stage.",
       "explain": "A stage runs only when an output on your path needs it."
@@ -2495,7 +2687,10 @@
       "description": "Under a stage whose prompt nearly filled the model's context, in the Analysis stages dialog.",
       "does": "Opens Problem definition, where you can shorten the problem statement.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "A shorter statement leaves the model room to answer.",
       "explain": "Keep the full document as an uploaded file; Agent .0 still reads it."
@@ -2506,7 +2701,10 @@
       "description": "In an empty result in Analyze. Reads Retry this stage after a failed or empty run.",
       "does": "Runs the stages this result needs that are not done yet.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Select it and the result appears here when the stage finishes.",
       "explain": "An empty result always offers the step that fills it."
@@ -2517,7 +2715,10 @@
       "description": "In a result marked Not in your path.",
       "does": "Opens Edit your path, where you can add the output that makes this result.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
       ],
       "help": "Add the output, save the path, then run the stage.",
       "explain": "A stage runs only when an output on your path needs it."
@@ -2528,10 +2729,21 @@
       "description": "In the Report tab's Executive summary when the report stage came back empty.",
       "does": "Runs the report stage (stage 6) again.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.build"
       ],
       "help": "Select it, then read the summary when the stage finishes.",
       "explain": "Nothing is shown as a summary until the stage returns one."
+    },
+    {
+      "id": "analyse.report.open",
+      "label": "Open Analysis",
+      "description": "In the executive summary, when the report is empty and stage 6 cannot be run from here.",
+      "does": "Opens the Analysis menu.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Select it to run the report stage.",
+      "explain": "Stage 6 writes the summary from the analysis."
     },
     {
       "id": "define.problem.too-long",
@@ -2566,6 +2778,59 @@
       ],
       "help": "You approve the suggestion before it replaces anything.",
       "explain": "Runs on the local model."
+    },
+    {
+      "id": "analyse.slot.open",
+      "label": "Open Analysis",
+      "description": "In an empty result before the analysis has run, in Problem definition, Ideate, Decide or Build.",
+      "does": "Opens the Analysis dialog, which says what the analysis needs and runs it.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Answer a discovery question first if it asks; then select Run analysis.",
+      "explain": "Before the first run the six stages run together, each reading the one before."
+    },
+    {
+      "id": "analyse.map.solutions.open",
+      "label": "Open Analysis",
+      "description": "In the solutions column, when no solution is defined.",
+      "does": "Opens the Analysis menu.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it to run stage 3.",
+      "explain": "Stage 3 writes a solution for each pain point."
+    },
+    {
+      "id": "analyse.map.empty.open",
+      "label": "Open Analysis",
+      "description": "In the pain point and solution map, when it has neither.",
+      "does": "Opens the Analysis menu.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it to run stages 2 and 3.",
+      "explain": "Stage 2 finds the pain points; stage 3 writes the solutions."
+    },
+    {
+      "id": "research.intents.go-discovery",
+      "label": "Go to Intent discovery",
+      "description": "In Research, Intent map, while the project has no intents yet.",
+      "does": "Opens Problem definition at Intent discovery, which drafts the intents.",
+      "appearsOn": [
+        "page.sprint.research"
+      ],
+      "help": "Run intent discovery there; the intents then show in the Intent map.",
+      "explain": "Intent discovery reads the problem and the interview answers."
     }
   ]
 }

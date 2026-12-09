@@ -11,7 +11,7 @@
 // (`by: 'copilot'`), using the rule in decideFor() so it works with Copilot
 // off. The project type is inferred by code and can be overridden.
 
-import { PRESETS, presetOf } from './outputs.js'
+import { PRESETS, presetOf, outputOf } from './outputs.js'
 
 /** An answer: { value, by: 'you' | 'copilot' | 'skipped', at }. */
 export const answered = (a) => !!a && a.by !== 'skipped' && a.value != null && a.value !== ''
@@ -24,7 +24,7 @@ export const QUESTIONS = [
       { value: 'product', label: 'I want to improve a product I already have', text: 'Understand how it is used and where it falls short.' },
       { value: 'exploring', label: 'I want to explore a problem in a specific domain', text: 'No idea or client yet: find what is worth solving.' },
     ] },
-  { key: 'known', round: 1, kind: 'text', optional: true, title: 'What do you already know, and what is fixed?', why: 'PointZero researches what you do not know, and keeps its suggestions inside your limits.',
+  { key: 'known', round: 1, kind: 'text', optional: true, title: 'What do you already know?', why: 'PointZero researches what you do not know, and keeps its suggestions inside your limits.',
     placeholder: 'Example: Five interviews say people hate waiting. Fixed: UK only, no new hires.', none: 'Very little' },
   { key: 'outputs', round: 1, title: 'What do you want to walk away with?', why: 'Your path is built from this; you can change it before anything runs.',
     options: [
@@ -197,7 +197,54 @@ export const projectTypeOf = (item) => (PROJECT_TYPES[item?.projectType] ? item.
 
 // ── Recommendation ("Recommend for me", CP-4) ─────────────────────────────────
 
-const BY_TYPE = { idea: 'shouldIBuild', client: 'clientMeeting', mixed: 'understandUsers' }
+// The preset each type starts from; a client starts from Understand a client's needs (user, 2026-12-09).
+const BY_TYPE = { idea: 'shouldIBuild', client: 'clientNeeds', mixed: 'understandUsers' }
+
+// The presets that fit each type, the recommended one first (user, 2026-12-09):
+// near-duplicates meant for another situation are left out of question 3.
+const FITS = {
+  client: ['clientNeeds', 'clientMeeting', 'understandUsers'],
+  idea: ['shouldIBuild', 'solveProblem', 'understandUsers'],
+  mixed: ['understandUsers', 'solveProblem', 'shouldIBuild'],
+}
+
+/** The preset recommended for these answers: the one "Not sure, recommend for me" starts from. */
+export const recommendedPreset = (answers = {}) => BY_TYPE[inferProjectType(answers).type]
+
+/** True once the answers say what kind of project it is: question 1, or a type you chose. */
+const typeKnown = (answers) => answered(answers.situation) || answers.projectType?.by === 'you'
+
+/** What a preset makes, by name: "Known vs unknown tracker, Stakeholder map, …". */
+export const presetMakes = (key) => (presetOf(key)?.outputs ?? []).map((k) => outputOf(k)?.name).filter(Boolean).join(', ')
+
+/**
+ * The options of "What do you want to walk away with?" for these answers
+ * (user, 2026-12-09): once the situation is known, only the presets that fit
+ * it, the recommended one first and marked; before that, all of them. Each
+ * says what it makes. A preset you picked that no longer fits stays listed.
+ */
+export function outputChoices(answers = {}) {
+  // Nothing is marked Recommended on a guess: only once the situation is known.
+  const known = typeKnown(answers)
+  const rec = known ? recommendedPreset(answers) : null
+  const keys = known ? [rec, ...FITS[inferProjectType(answers).type].filter((k) => k !== rec)] : PRESETS.map((p) => p.key)
+  const picked = answers.outputs?.value
+  if (picked && picked !== 'recommend' && presetOf(picked) && !keys.includes(picked)) keys.push(picked)
+  return [
+    ...keys.map((k) => { const p = presetOf(k); return { value: k, label: p.name, text: p.text, makes: presetMakes(k), recommended: k === rec } }),
+    { value: 'recommend', label: 'Not sure, recommend for me', text: rec ? `Starts from ${presetOf(rec).name} and adds what your answers need.` : 'PointZero proposes outputs from your answers.' },
+  ]
+}
+
+/**
+ * The answers with question 3 pre-selected (user, 2026-12-09): once the
+ * situation is known and question 3 has no answer, the recommended preset,
+ * marked as Agent .0's choice, never as yours. A skip is kept.
+ */
+export function withOutputsDefault(answers = {}) {
+  if (answers.outputs || !typeKnown(answers)) return answers
+  return { ...answers, outputs: { value: recommendedPreset(answers), by: 'copilot' } }
+}
 
 /**
  * Outputs to propose from the answers, by rule. A preset you picked is used
@@ -207,7 +254,8 @@ const BY_TYPE = { idea: 'shouldIBuild', client: 'clientMeeting', mixed: 'underst
 export function recommend(answers = {}) {
   const picked = answers.outputs?.value
   const type = inferProjectType(answers).type
-  if (picked && picked !== 'recommend' && presetOf(picked)) return { outputs: [...presetOf(picked).outputs], from: presetOf(picked).name }
+  // A preset you picked is used as it is; one pre-selected for you is the recommendation itself.
+  if (picked && picked !== 'recommend' && presetOf(picked) && answers.outputs?.by !== 'copilot') return { outputs: [...presetOf(picked).outputs], from: presetOf(picked).name }
   const base = [...presetOf(BY_TYPE[type]).outputs]
   const add = (k) => { if (!base.includes(k)) base.push(k) }
   const audience = answers.audience?.value

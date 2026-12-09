@@ -92,7 +92,7 @@ function forPhase(phase, item, { running = false } = {}) {
       if (!has('followUpQuestions')) return ['What should I ask the target users?']
       return item.stage1 ? ['Which answer matters most, and why?'] : ['/run', 'Which answer matters most, and why?']
     }
-    case 'analyse': {
+    case 'ideate': {
       if (running || item.status === 'running') return ['What is the analysis doing now?']
       const states = stageStates(item)
       if (states.some((s) => s.state === 'failed' || s.state === 'empty')) return ['/retry', 'Why did a stage fail?']

@@ -10,12 +10,12 @@ import { pathStagesOf, STAGE_KEYS } from '../stageMeta.js'
 import { buildStageMessages } from '../prompts.js'
 
 vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn() }))
-vi.mock('../storage.js', () => ({ saveItem: vi.fn(async () => {}) }))
+vi.mock('../storage.js', () => ({ saveItem: vi.fn(async () => {}), loadItem: vi.fn(async () => null) }))
 
 const here = dirname(fileURLToPath(import.meta.url))
 const raw = (n) => readFileSync(join(here, 'fixtures', 'stage-raw', `stage${n}.txt`), 'utf8')
 const { streamChat } = await import('../../lib/llm/ollama.js')
-const { saveItem } = await import('../storage.js')
+const { saveItem, loadItem } = await import('../storage.js')
 const { runSprint } = await import('../runner.js')
 
 // Each stage's system prompt, to tell from a call which stage it is.
@@ -90,7 +90,7 @@ describe('the path decides which stages run (§7 test 6)', () => {
     expect(stage3Prompt).not.toMatch(/pp_1/)
   })
 
-  it('a full run keeps a stage you wrote yourself; only its own rerun replaces it (user, 2026-12-08)', async () => {
+  it('never replaces a stage you wrote, on a full run or its own retry (user, 2026-12-09)', async () => {
     const mine = { what: 'Written by hand', who: { primary: 'Riders' } }
     const item = { ...base, stage1: mine, provenance: { stage1: { by: 'you', at: '2026-12-08T00:00:00Z' } } }
     const asked = replyPerStage()
@@ -101,8 +101,34 @@ describe('the path decides which stages run (§7 test 6)', () => {
     expect(last.provenance.stage1.by).toBe('you')
     saveItem.mockClear()
     const again = replyPerStage()
-    await runSprint(item, null, null, { only: ['stage1'] })
-    expect([...again]).toEqual([1])
+    await expect(runSprint(item, null, null, { only: ['stage1'] })).rejects.toThrow(/Problem framing has your writing or edits, so PointZero kept it/)
+    expect([...again]).toEqual([])
+    expect(saveItem).not.toHaveBeenCalled()
+  })
+
+  it('never replaces an AI stage you edited, and a retry of several runs only the others', async () => {
+    const edited = { what: 'AI framing, then my changes', who: { primary: 'Riders' } }
+    const item = { ...base, stage1: edited, provenance: { stage1: { by: 'ai-edited', at: '2026-12-08T00:00:00Z', editedAt: '2026-12-09T00:00:00Z' } } }
+    const asked = replyPerStage()
+    await runSprint(item, null, null, { only: ['stage1', 'stage2'] })
+    expect([...asked]).toEqual([2])
+    const last = saveItem.mock.calls.at(-1)[0]
+    expect(last.stage1).toEqual(edited)
+    expect(last.provenance.stage1.by).toBe('ai-edited')
+    expect(last.provenance.stage2.by).toBe('ai')
+  })
+
+  it('saves onto the latest copy: what you change during a run is kept', async () => {
+    const latest = { ...base, stage4: { mine: 'my feasibility scores' }, provenance: { stage4: { by: 'ai-edited', at: '2026-12-09T00:00:00Z' } }, disposition: { value: 'Parked' } }
+    loadItem.mockImplementation(async () => latest)
+    const asked = replyPerStage()
+    await runSprint(base)
+    // Stage 4 became yours during the run: the model's stage 4 is not written over it.
+    const last = saveItem.mock.calls.at(-1)[0]
+    expect(asked).toContain(4)
+    expect(last.stage4).toEqual({ mine: 'my feasibility scores' })
+    expect(last.disposition).toEqual({ value: 'Parked' })
+    loadItem.mockReset()
   })
 
   it('a project with no saved path (made before paths) still runs all six', async () => {

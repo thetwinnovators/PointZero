@@ -30,11 +30,12 @@ vi.mock('../../core/api.js', () => ({
 }))
 
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
+import ReviewRepository from '../review/ReviewRepository.jsx'
 
 function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output> }
 const open = (path) => render(
   <MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><Where /></>} /></Routes>
+    <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><Where /><ReviewRepository /></>} /></Routes>
   </MemoryRouter>,
 )
 
@@ -164,8 +165,8 @@ describe('drafting from Define (CD-20, tests 4, 5 and 6)', () => {
     open('/sprints/c1?phase=validate')
     fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Review (2)' }))
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/view=review/))
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Approve' }))[0])
+    const hub = await screen.findByRole('dialog', { name: /^Review \(/ })
+    fireEvent.click((await within(hub).findAllByRole('button', { name: 'Approve' }))[0])
     await waitFor(() => expect(store.items[0].hypotheses.filter((h) => h.review === 'accepted')).toHaveLength(1))
   })
 

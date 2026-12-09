@@ -50,7 +50,7 @@ export function runPlan(item) {
     if (step.section === 'journeys') continue // decided once personas exist, during the run
     if (has(item, step.section)) continue
     if (step.section === 'heuristics' && !String(item?.uxSource?.text ?? '').trim()) {
-      needs.push({ ...step, need: 'Describe the interface in CX & UX research, under Heuristic review, or add screenshots there.' })
+      needs.push({ ...step, need: 'Describe the interface in Research, under Experience review, or add screenshots there.' })
       continue
     }
     todo.push(step)

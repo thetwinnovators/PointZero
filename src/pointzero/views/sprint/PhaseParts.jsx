@@ -1,0 +1,65 @@
+// src/pointzero/views/sprint/PhaseParts.jsx — a tab's sub-tabs (user, 2026-12-08:
+// the navigation follows the discovery and ideation process). The page title,
+// the dark bar of sub-tabs that stays under the project header, and each sub-tab
+// as its own page. The open sub-tab is in the address (?part=), so links, the
+// Analysis menu and Agent .0 can open it. Every sub-tab stays mounted, the
+// others hidden, so the guide and Show me still reach their controls; reaching
+// one ('pz:reveal') opens its sub-tab.
+
+import { useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import PhaseHeader from './PhaseHeader.jsx'
+import { TabList } from '../../design/components/Tabs.jsx'
+import { useGeneratingTabs } from './useGeneratingTabs.js'
+
+export default function PhaseParts({ phase, title = null, description = null, actions = null, parts, children = null }) {
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('part')
+  const part = parts.some((p) => p.id === requested) ? requested : parts[0]?.id
+  const root = useRef(null)
+  // A part that is generating shows a spinner on its tab (user, 2026-12-09).
+  const generating = useGeneratingTabs()
+  const choose = (id, { scroll = true } = {}) => {
+    setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', id); return n }, { replace: true })
+    if (!scroll) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo?.({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  }
+  useEffect(() => {
+    const el = root.current
+    if (!el) return undefined
+    const onReveal = (e) => {
+      const id = e.target.closest?.('[data-phase-part]')?.dataset.phasePart
+      if (id && id !== part) choose(id, { scroll: false })
+    }
+    el.addEventListener('pz:reveal', onReveal)
+    return () => el.removeEventListener('pz:reveal', onReveal)
+  })
+  const label = title ?? 'this tab'
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      {title && <PhaseHeader title={title} description={description} actions={actions} />}
+      {parts.length > 1 && (
+        // A click scrolls to the top; the arrow keys move without scrolling.
+        <TabList pzId="phase.part.tab" label={`Parts of ${label}`} look="bar"
+          tabs={parts.map((p) => ({ id: p.id, label: p.label, entityId: `${phase}:${p.id}`, busy: generating.parts.has(`${phase}:${p.id}`) }))}
+          value={part} onChange={(id, how) => choose(id, { scroll: how === 'click' })}
+          idFor={(id) => `${phase}-tab-${id}`} panelFor={(id) => `${phase}-part-${id}`}
+          className="sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] mx-auto shadow-raised" />
+      )}
+      {children}
+      <div ref={root} className="contents">
+        {parts.map((p) => {
+          const on = p.id === part
+          return (
+            <div key={p.id} id={`${phase}-part-${p.id}`} data-phase={phase} data-phase-part={p.id} role={parts.length > 1 ? 'tabpanel' : undefined}
+              aria-labelledby={parts.length > 1 ? `${phase}-tab-${p.id}` : undefined} hidden={!on}
+              className={on ? 'pz-cascade flex min-w-0 flex-col gap-4' : undefined}>
+              {p.node}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

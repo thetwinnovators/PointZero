@@ -641,7 +641,8 @@ export const EXECUTORS = {
     return { result: `Intent-driven discovery written (${out.steps} of ${out.of} exercises).`, undo: out.undo }
   },
   'run-analysis': async (s) => {
-    let h = await goPhase('analyse')
+    // The analysis is run from the header's Analysis menu, on any tab; its first results are in Problem definition.
+    let h = await goPhase('define')
     const states = stageStates(h.latest())
     const failedNow = states.filter(needsWork).map((x) => x.key)
     // Some stages on the path are done (a retry, or a project Copilot took
@@ -875,7 +876,7 @@ function gateCard(s) {
     case 'run-analysis': {
       const n = analysisLabel(s.plan?.path).n
       return { step, kind: 'hard', title: `Start the analysis (${n} ${n === 1 ? 'stage' : 'stages'})?`, proposes: `Run the ${n === 1 ? 'stage' : `${n} stages`} your path needs with ${OLLAMA_CONFIG.model}.`, why: step.why,
-        alternatives: 'Skip it and run it yourself later from Analyze.', consequences: 'It takes a few minutes with a local model. Agent .0 waits and shows the progress; Cancel run stops it.' }
+        alternatives: 'Skip it and run it yourself later from the Analysis menu.', consequences: 'It takes a few minutes with a local model. Agent .0 waits and shows the progress; Cancel run stops it.' }
     }
     case 'research':
       return { step, kind: 'hard', title: 'Search the web for this project?', proposes: 'Turn on web research for this project and send search queries for the pillars without backed evidence.', why: step.why,

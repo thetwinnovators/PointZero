@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: project navigation aligned to the discovery and ideation process</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Mockup only. Colours copied from src/pointzero/design/tokens.css. Fake projects. */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --line:#EBEBEB; --line-field:#D3D8DC;
+    --canvas:#F3F7F7; --tray:#F9FBFB; --bar:#171D2E; --primary:#006E74; --primary-soft:#B3DCDE; --title:#0193A9; --primary-tint:#E8F6F7;
+    --copilot:#881E87; --copilot-tint:#FBF7FB; --build:#007C3C; --build-tint:#E8F8F3; --warn:#9A5B00; --warn-tint:#FFF6E5;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 "Hanken Grotesk","Segoe UI",sans-serif; }
+  h1,h2,h3 { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  button { font-family:inherit; }
+  .note { background:var(--heading); color:#fff; padding:10px 32px; font-size:14px; display:flex; flex-wrap:wrap; gap:12px 24px; align-items:center; }
+  .note b { font-weight:600; }
+  .note .seg { background:#3A4150; }
+  .note .seg button { color:#fff; }
+  .note .seg button[aria-checked="true"] { background:var(--page); color:var(--heading); }
+  .seg { display:inline-flex; flex-wrap:wrap; gap:2px; padding:2px; border-radius:4px; }
+  .seg button { border:0; background:transparent; height:32px; padding:0 12px; font-size:14px; cursor:pointer; border-radius:2px; }
+  .seg button[aria-checked="true"] { font-weight:600; }
+
+  /* Project header, as in the app */
+  .head { position:sticky; top:0; z-index:20; background:var(--page); box-shadow:0 1px 3px rgba(23,29,46,.08); padding:16px 40px 12px; display:flex; flex-direction:column; gap:12px; }
+  .titlerow { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .titlerow h1 { font-size:20px; flex:1; min-width:200px; }
+  .chip { font-size:14px; padding:2px 10px; border-radius:20px; background:var(--canvas); color:var(--ink); }
+  .btn { font-size:14px; font-weight:600; height:40px; padding:0 14px; border:1px solid var(--line-field); background:var(--page); color:var(--heading); cursor:pointer; display:inline-flex; align-items:center; gap:8px; }
+  .btn.dark { background:var(--bar); color:#fff; border-color:var(--bar); }
+  .btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+  .outputs { position:relative; }
+  .pop { position:absolute; right:0; top:46px; width:min(460px,90vw); background:var(--page); border:1px solid var(--line); box-shadow:0 8px 24px rgba(23,29,46,.16); padding:16px; display:none; flex-direction:column; gap:12px; z-index:40; border-radius:4px; }
+  .pop.open { display:flex; }
+  .pop h3 { font-size:16px; }
+  .stage { display:grid; grid-template-columns:20px minmax(0,1fr) auto; gap:4px 10px; align-items:start; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
+  .stage:first-of-type { border-top:0; }
+  .stage a { color:var(--primary); font-weight:600; text-decoration:none; cursor:pointer; }
+  .stage .where { grid-column:2 / 4; color:var(--ink-soft); }
+
+  /* Process strip: mockup annotation, lines each tab up with its step */
+  .process { display:flex; gap:4px; padding:0 4px; }
+  .process span { font-size:14px; color:var(--ink-soft); text-align:center; border-bottom:2px solid var(--primary-soft); padding-bottom:2px; }
+  .process span.diverge { border-bottom-style:dashed; }
+
+  /* Main tabs, as in the app: light teal tray, the active tab dark */
+  .stepper { display:flex; flex-wrap:wrap; gap:4px; padding:4px; background:var(--primary-tint); border-radius:4px; margin:0; list-style:none; }
+  .stepper li { flex:1; display:flex; }
+  .stepper button { flex:1; height:40px; border:0; background:transparent; font-size:14px; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0 12px; white-space:nowrap; cursor:pointer; border-radius:2px; }
+  .stepper button:hover { background:var(--page); }
+  .stepper button[aria-selected="true"] { background:var(--bar); color:#fff; }
+  .stepper button[disabled] { color:var(--ink-soft); cursor:not-allowed; background:transparent; }
+  .stepper .new { font-size:14px; font-weight:600; color:var(--copilot); }
+  .stepper button[aria-selected="true"] .new { color:#F3C8F2; }
+  .ico { width:16px; height:16px; flex:0 0 16px; }
+
+  main { padding:32px 40px 120px; display:flex; flex-direction:column; gap:20px; max-width:1400px; }
+  .phasehead { display:flex; flex-direction:column; gap:6px; }
+  .phasehead h2 { font-size:28px; }
+  .phasehead p { margin:0; max-width:72ch; }
+  .stepline { font-size:14px; color:var(--ink-soft); }
+  .stepline b { color:var(--primary); font-weight:600; }
+
+  /* Sub-tabs, as in the app: the dark bar, the active tab teal */
+  .subtabs { display:flex; flex-wrap:wrap; gap:4px; padding:4px; background:var(--bar); border-radius:4px; align-self:flex-start; max-width:100%; }
+  .subtabs button { height:40px; min-width:9.5rem; padding:0 24px; border:0; background:transparent; color:#fff; font-size:16px; cursor:pointer; border-radius:2px; }
+  .subtabs button[aria-checked="true"] { background:var(--title); font-weight:600; }
+
+  .panel { background:var(--page); border-radius:10px; padding:24px; box-shadow:0 1px 3px rgba(23,29,46,.08); display:flex; flex-direction:column; gap:16px; }
+  .panel header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .panel header h3 { font-size:16px; color:var(--title); flex:1; }
+  .moved { font-size:14px; padding:2px 10px; border-radius:20px; background:var(--copilot-tint); color:var(--copilot); font-weight:600; }
+  .holds { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:4px; }
+  .sk { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; }
+  .sk div { height:96px; background:var(--tray); border:1px solid var(--line); border-radius:4px; }
+  .soft { color:var(--ink-soft); font-size:14px; }
+
+  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--page); border-top:1px solid var(--line); padding:12px 40px; display:flex; justify-content:flex-end; align-items:center; gap:12px; flex-wrap:wrap; z-index:15; }
+
+  @media (max-width:900px) {
+    .head, main, .bar, .note { padding-left:16px; padding-right:16px; }
+    .process { display:none; }
+    .stepper li { flex:0 0 auto; }
+    .subtabs button { min-width:0; padding:0 14px; font-size:14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="note" role="region" aria-label="Mockup controls">
+  <span><b>Mockup:</b> the proposed navigation. Fake projects; nothing here is built.</span>
+  <span>Project type <span class="seg" role="radiogroup" aria-label="Project type" id="kind"></span></span>
+  <span id="pathwrap">Path chosen on Home <span class="seg" role="radiogroup" aria-label="Path" id="path"></span></span>
+  <span id="verdictwrap">Decide <span class="seg" role="radiogroup" aria-label="Decide" id="verdict"></span></span>
+</div>
+
+<div class="head">
+  <div class="titlerow">
+    <span aria-hidden="true">&#9638;</span>
+    <h1 id="ptitle">Gym churn</h1>
+    <span class="chip">Partial</span>
+    <div class="outputs">
+      <button class="btn" id="outbtn" aria-expanded="false" aria-controls="outpop">Analysis: 4 of 6 stages</button>
+      <div class="pop" id="outpop" role="dialog" aria-label="Analysis">
+        <h3>The analysis</h3>
+        <p class="soft" style="margin:0">The six stages still run in order, each reading the one before. Run and follow them here; each result is shown in the tab of its step.</p>
+        <div id="stages"></div>
+        <button class="btn primary" style="align-self:flex-start">Run the next stage</button>
+      </div>
+    </div>
+    <button class="btn">PDF</button>
+    <button class="btn dark">Share</button>
+  </div>
+  <div class="process" id="process" aria-hidden="true"></div>
+  <ol class="stepper" role="tablist" aria-label="Project phases" id="stepper"></ol>
+</div>
+
+<main id="main"></main>
+
+<div class="bar"><span class="soft" id="nextwhy"></span><button class="btn primary" id="next"></button></div>
+
+<script>
+const DONE = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#007C3C" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>'
+const OPEN = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>'
+const LOCK = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+
+// Each sub-tab: what it holds, and where it moves from (null when it stays).
+const S = (label, holds, from = null) => ({ label, holds, from })
+const TABS = {
+  define:  { label: 'Define', step: 'Brief', diverge: false, intro: 'Say what you want to do and add any files that help.',
+    idea:   [S('What you want to do', ['The problem statement, with Edit and Improve with Agent .0']), S('Files', ['Briefs, notes and research, each marked whether Agent .0 may read it'])],
+    client: [S('Client intake', ['About the client, The problem, Goals and limits, People and channels', 'Where each fact came from, and Anonymize']), S('Files', ['Briefs, notes and research, each marked whether Agent .0 may read it'])] },
+  business:{ label: 'Business context', step: 'Discover', diverge: true, intro: 'Learn how the client’s business works before looking at its users.',
+    client: [S('Business model', ['The Business Model Canvas, customers first']), S('Operations', ['How the work gets done today']), S('Stakeholders', ['Who decides, who is affected'])] },
+  research:{ label: 'Research', step: 'Discover', diverge: true, intro: 'Hear from the people who have the problem, and see what already exists.',
+    idea:   [S('User interview', ['The questions, and live or simulated answers', 'The analysis waits for one answer']), S('Personas & empathy maps', ['Drafted from the answers']), S('Intent map', ['The intent map: what each persona is trying to do'], 'Problem definition: Intent discovery, Intents'), S('Competitors & market', ['Who already solves this, and how'], 'Analyze: Competitors')],
+    client: [S('User interview', ['The questions, and live or simulated answers'], 'CX & UX research: User interview'), S('Personas & empathy maps', ['Drafted from the answers'], 'Business & users: Personas'), S('Intent map', ['The intent map: what each persona is trying to do', 'The screen inventory, linked to those intents'], 'Intent discovery tab: Intent map, Screen inventory'), S('Experience review', ['Likely usability issues from a heuristic review'], 'CX & UX research: Heuristic review'), S('Competitors & market', ['Who already solves this, and how'], 'Analyze: Competitors')] },
+  problem: { label: 'Problem definition', step: 'Define', diverge: false, intro: 'Narrow down to the problem worth solving, the pains that matter, and what success means.',
+    idea:   [S('Problem framing', ['Problem deconstruction (stage 1) and the framing'], 'Analyze: stage 1'), S('Pain points', ['The pain point map (stage 2)'], 'Analyze: Pain points & solutions'), S('Intent discovery', ['Intent ladder, anti-goals and guardrails, futures wheel, discovery verdict', 'The intents themselves are in Research, Intent map'])],
+    client: [S('Problem framing', ['Problem deconstruction (stage 1) and the framing'], 'Analyze: stage 1'), S('Pain points', ['Journey maps with their pains, and the pain point map'], 'CX & UX research: Journey maps, Pain points'), S('Intent discovery', ['The request’s intent ladder, when on the path'])] },
+  ideate:  { label: 'Ideate', step: 'Ideate', diverge: true, isNew: true, intro: 'Open up again: the solution concepts, and the value each one offers.',
+    idea:   [S('Solution concepts', ['Concepts drafted against the pains (stage 3)'], 'Analyze: Pain points & solutions'), S('Value proposition', ['When on the path'])],
+    client: [S('Solution concepts', ['Concepts drafted against the pains (stage 3)'], 'Analyze: Pain points & solutions'), S('Value proposition', ['Gains, pain relievers and fit'], 'CX & UX research: Value proposition')] },
+  validate:{ label: 'Hypotheses & validation plan', step: 'Validate', diverge: false, intro: 'Turn what you believe into hypotheses, and plan how to test them.',
+    idea:   [S('Hypotheses', ['We believe that ... statements, with their status']), S('Questions to ask', ['What to ask, and of whom']), S('Research sources', ['Outside evidence for and against'])],
+    client: [S('Hypotheses', ['We believe that ... statements, with their status']), S('Questions to ask', ['What to ask, and of whom']), S('Research plan', ['How each question will be answered'], 'CX & UX research: Research plan'), S('Research sources', ['Outside evidence for and against'])] },
+  decide:  { label: 'Decide', step: 'Decide', diverge: false, intro: 'Score the idea, check what backs it, and make the call.',
+    idea:   [S('Score and verdict', ['The gauge, the verdict and what it means']), S('Pillars and evidence', ['Each pillar once, against the benchmark; Try other scores']), S('Feasibility', ['The feasibility matrix (stage 4)'], 'Analyze: Feasibility'), S('Assumptions', ['What the verdict rests on, to review']), S('Leadership decision', ['What you will do with it'])] },
+  build:   { label: 'Build', step: 'Deliver', diverge: false, intro: 'Hand over what is needed to build version 1.',
+    idea:   [S('Launch readiness tasks', ['Tasks with purpose, subtasks and an AI prompt; download as .md']), S('Complete PRD', ['The product requirements']), S('Report', ['The project report (stage 6)'], 'Analyze: Report'), S('Export', ['PDF and files'])] },
+}
+TABS.decide.client = TABS.decide.idea
+TABS.build.client = TABS.build.idea
+
+// Which tabs and sub-tabs each path shows (curated, as today).
+const PATHS = {
+  idea: [{ key: 'evaluate', label: 'Evaluate an idea', tabs: ['define', 'research', 'problem', 'ideate', 'validate', 'decide', 'build'] }],
+  client: [
+    { key: 'understand', label: 'Understand a client', tabs: ['define', 'business', 'research', 'problem', 'validate'],
+      hide: { research: ['Competitors & market'], problem: ['Problem framing', 'Intent discovery'] } },
+    { key: 'solve', label: '+ Solve a problem', tabs: ['define', 'business', 'research', 'problem', 'ideate', 'validate', 'build'] },
+    { key: 'validate', label: '+ Validate an idea', tabs: ['define', 'business', 'research', 'problem', 'ideate', 'validate', 'decide'] },
+  ],
+}
+const STATE = { define: 'done', business: 'done', research: 'done', problem: 'done', ideate: 'open', validate: 'open', decide: 'open', build: 'locked' }
+const STAGES = [
+  ['Problem deconstruction', 'done', 'problem', 'Problem framing'],
+  ['Pain point map', 'done', 'problem', 'Pain points'],
+  // Fake run state: stages 1 to 4 done.
+  ['Solution concepts', 'done', 'ideate', 'Solution concepts'],
+  ['Feasibility matrix', 'done', 'decide', 'Feasibility'],
+  ['Idea scorecard', 'next', 'decide', 'Score and verdict'],
+  ['Project report', 'next', 'build', 'Report'],
+]
+
+let kind = 'idea', path = 'evaluate', tab = 'research', sub = 0, verdict = true
+const pathOf = () => PATHS[kind].find((p) => p.key === path)
+// Build waits for Decide only on a path that has Decide.
+const stateOf = (t) => {
+  if (t === 'decide') return verdict ? 'done' : 'open'
+  if (t === 'build') return !pathOf().tabs.includes('decide') || verdict ? 'open' : 'locked'
+  return STATE[t]
+}
+const subsOf = (t) => (TABS[t][kind] || []).filter((s) => !(pathOf().hide?.[t] || []).includes(s.label))
+
+function seg(el, opts, value, onPick) {
+  el.innerHTML = ''
+  opts.forEach((o) => {
+    const b = document.createElement('button')
+    b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', o.value === value); b.textContent = o.label
+    b.onclick = () => onPick(o.value)
+    el.append(b)
+  })
+}
+
+function go(t, s = 0) { tab = t; sub = s; render(); window.scrollTo({ top: 0 }) }
+
+function render() {
+  const p = pathOf()
+  if (!p.tabs.includes(tab)) tab = p.tabs[0]
+  const subs = subsOf(tab)
+  if (sub >= subs.length) sub = 0
+  document.getElementById('ptitle').textContent = kind === 'idea' ? 'Gym churn' : 'Northwind: refills'
+  seg(document.getElementById('kind'), [{ value: 'idea', label: 'Idea' }, { value: 'client', label: 'Client' }], kind, (v) => { kind = v; path = PATHS[v][0].key; go('research') })
+  document.getElementById('verdictwrap').style.display = pathOf().tabs.includes('decide') ? '' : 'none'
+  seg(document.getElementById('verdict'), [{ value: true, label: 'Verdict given' }, { value: false, label: 'No verdict yet' }], verdict, (v) => { verdict = v; if (!v && tab === 'build') tab = 'decide'; render() })
+  seg(document.getElementById('path'), PATHS[kind].map((x) => ({ value: x.key, label: x.label })), path, (v) => { path = v; render() })
+
+  // Process strip and main tabs share one row model, so each step sits over its tabs.
+  const proc = document.getElementById('process'); proc.innerHTML = ''
+  const step = document.getElementById('stepper'); step.innerHTML = ''
+  p.tabs.forEach((t) => {
+    const T = TABS[t]
+    const sp = document.createElement('span'); sp.style.flex = '1'; sp.textContent = T.step; if (T.diverge) sp.className = 'diverge'; proc.append(sp)
+    const li = document.createElement('li'); const b = document.createElement('button')
+    const st = stateOf(t)
+    b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab)
+    if (st === 'locked') { b.disabled = true; b.title = 'Opens when Decide gives a verdict' }
+    b.innerHTML = (st === 'done' ? DONE : st === 'locked' ? LOCK : OPEN) + T.label + (T.isNew ? ' <span class="new">New</span>' : '')
+    b.onclick = () => go(t)
+    li.append(b); step.append(li)
+  })
+
+  // Analysis, from the Outputs menu: each stage links to where its result is shown.
+  // A path with no analysis (Understand a client) has no Analysis menu.
+  const analysed = p.tabs.includes('ideate')
+  document.querySelector('.outputs').style.display = analysed ? '' : 'none'
+  if (!analysed) closePop()
+  const stagesEl = document.getElementById('stages'); stagesEl.innerHTML = ''
+  STAGES.forEach(([name, st, t, s], i) => {
+    const shown = p.tabs.includes(t) && subsOf(t).some((x) => x.label === s)
+    const row = document.createElement('div'); row.className = 'stage'
+    row.innerHTML = (st === 'done' ? DONE : OPEN) + `<span>${i + 1}. ${name}</span>` + (shown ? `<a role="link" tabindex="0">Open</a>` : '<span class="soft">Not on this path</span>')
+      + `<span class="where">${shown ? `Shown in ${TABS[t].label}, ${s}` : `${TABS[t].label} is not a tab on this path`}</span>`
+    if (shown) row.querySelector('a').onclick = () => { closePop(); go(t, subsOf(t).findIndex((x) => x.label === s)) }
+    stagesEl.append(row)
+  })
+
+  const T = TABS[tab]; const cur = subs[sub]
+  const main = document.getElementById('main')
+  main.innerHTML = `
+    <div class="phasehead">
+      <h2>${T.label}</h2>
+      <span class="stepline">Process step: <b>${T.step}</b>, ${T.diverge ? 'opening up' : 'narrowing down'}</span>
+      <p>${T.intro}</p>
+    </div>
+    ${subs.length > 1 ? '<div class="subtabs" role="radiogroup" aria-label="Show" id="subtabs"></div>' : ''}
+    <section class="panel">
+      <header><h3>${cur.label}</h3>${cur.from ? `<span class="moved">Moved from ${cur.from}</span>` : ''}</header>
+      <ul class="holds">${cur.holds.map((h) => `<li>${h}</li>`).join('')}</ul>
+      <div class="sk" aria-hidden="true"><div></div><div></div><div></div></div>
+    </section>`
+  if (subs.length > 1) seg(document.getElementById('subtabs'), subs.map((s, i) => ({ value: i, label: s.label })), sub, (v) => { sub = v; render() })
+
+  const i = p.tabs.indexOf(tab); const nxt = p.tabs[i + 1]
+  const nb = document.getElementById('next'), why = document.getElementById('nextwhy')
+  nb.style.display = nxt ? '' : 'none'
+  if (nxt) {
+    nb.textContent = `Continue to ${TABS[nxt].label}`
+    nb.disabled = stateOf(nxt) === 'locked'
+    why.textContent = stateOf(nxt) === 'locked' ? 'Build opens when Decide gives a verdict.' : `Next, ${TABS[nxt].step.toLowerCase()}: ${TABS[nxt].intro.charAt(0).toLowerCase()}${TABS[nxt].intro.slice(1)}`
+    nb.onclick = () => go(nxt)
+  } else why.textContent = 'This is the last step on this path.'
+}
+
+const pop = document.getElementById('outpop'), ob = document.getElementById('outbtn')
+function closePop() { pop.classList.remove('open'); ob.setAttribute('aria-expanded', 'false') }
+ob.onclick = () => { const o = !pop.classList.contains('open'); pop.classList.toggle('open', o); ob.setAttribute('aria-expanded', String(o)) }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop() })
+render()
+</script>
+</body>
+</html>

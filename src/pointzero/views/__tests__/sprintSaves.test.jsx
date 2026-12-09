@@ -102,3 +102,41 @@ describe('opening a project', () => {
     expect(result.current.missing).toBe(true)
   })
 })
+
+describe('regenerate never replaces your writing (user, 2026-12-09)', () => {
+  it('Generate on a PRD you wrote or edited keeps it, calls no model, and says why', async () => {
+    const { streamChat } = await import('../../lib/llm/ollama.js')
+    for (const by of ['you', 'ai-edited']) {
+      streamChat.mockClear(); store.saved = []; resetToasts()
+      store.items = [project({ prdNotes: 'My PRD', provenance: { prdNotes: { by } } })]
+      const { result, unmount } = await openHook()
+      let r
+      await act(async () => { r = await result.current.generate('prdNotes', { systemOverride: 's', message: 'm' }) })
+      expect(r).toMatchObject({ kept: true })
+      expect(streamChat).not.toHaveBeenCalled()
+      expect(store.saved).toEqual([])
+      expect(result.current.item.prdNotes).toBe('My PRD')
+      expect(toastTitles()).toContain('Kept as it is')
+      unmount()
+    }
+  })
+
+  it('Generate on an AI PRD nobody touched writes the new one', async () => {
+    store.items = [project({ prdNotes: 'Old AI PRD', provenance: { prdNotes: { by: 'ai' } } })]
+    const { result } = await openHook()
+    await act(async () => { await result.current.generate('prdNotes', { systemOverride: 's', message: 'm' }) })
+    expect(store.saved.at(-1)).toMatchObject({ prdNotes: 'text' })
+    expect(store.saved.at(-1).provenance.prdNotes.by).toBe('ai')
+  })
+
+  it('the questions are reworded only while they are the model\'s own', async () => {
+    const { streamChat } = await import('../../lib/llm/ollama.js')
+    streamChat.mockClear()
+    store.items = [project({ followUpQuestions: '1. Pricing\n2. The onboarding flow', provenance: { followUpQuestions: { by: 'ai-edited' } } })]
+    const { result } = await openHook()
+    let r
+    await act(async () => { r = await result.current.rewriteQuestions() })
+    expect(r).toMatchObject({ rewritten: 0, kept: true })
+    expect(streamChat).not.toHaveBeenCalled()
+  })
+})

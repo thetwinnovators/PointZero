@@ -3,7 +3,7 @@
 // discovery interview, and intent-driven discovery.
 
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
+import { OriginChip } from '../../design/components/Origin.jsx'
 import { originOf, isAI } from '../../core/provenance.js'
 import { needsRewrite } from '../../core/questionRewrite.js'
 import { markEdited } from '../../core/provenance.js'
@@ -24,7 +24,8 @@ import ChatMessage from '../../ui/Markdown.jsx'
 import { SectionLook } from './sectionLook.js'
 import { TrayCard } from '../../design/components/TrayPanel.jsx'
 import { Section, GeneratedField, GeneratedActions, SubBlock } from './parts.jsx'
-import { Segmented } from '../../design/components/Misc.jsx'
+import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
+import { TabList } from '../../design/components/Tabs.jsx'
 import { interviewView } from '../../core/interviewAnswers.js'
 import { DiscoveryExercise, DiscoveryFraming } from '../IntentDiscoveryView.jsx'
 import { DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext, discoverySections, discoveryPreamble, parseIntents, formatIntents, withIntents } from '../../core/intentDiscovery.js'
@@ -33,8 +34,12 @@ import { downloadDiscoverySvg } from '../../core/intentDiscoverySvg.js'
 import { buildProblemDiscoveryBatches, mdText } from '../../core/sprintDocs.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { validateNewSprint, problemLength } from '../../core/newSprint.js'
-import { hasOutput, discoveryDone } from '../../core/sprintFlow.js'
+import { hasOutput } from '../../core/sprintFlow.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
+import { outputsInUse } from '../../core/outputState.js'
+import { partsFor } from '../../core/navigation.js'
+import PhaseParts from './PhaseParts.jsx'
+import { StagePains, Competitors } from './AnalysePhase.jsx'
 import { askCopilot } from '../../core/copilot/host.js'
 
 /** The word count under the statement box, with the model's comfortable limit. */
@@ -118,9 +123,18 @@ function ProblemCard({ s, heading = 'Problem discovery' }) {
     return (
       <Section id="define-problem" title={heading} actions={actions} cards>
         <ProblemTooLong text={item.problemStatement} onEdit={startEdit} />
+        {/* No statement yet: the step that writes it (user, 2026-12-09: no dead ends). */}
+        {!blocks.length && (
+          <TrayCard data-pz-review-target="problemStatement">
+            <EmptyState icon={FileText} title="No problem statement yet"
+              action={!s.running && <Button pzId="define.problem.empty.write" variant="secondary" size="sm" icon={Pencil} onClick={startEdit}>Add the problem statement</Button>}>
+              Say what is broken and for whom. The analysis, the questions and Agent .0 all start from it.
+            </EmptyState>
+          </TrayCard>
+        )}
         {/* Two columns on wide screens (user, 2026-12-06); a lone card spans both. */}
-        <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2" data-pz-review-target="problemStatement">
-          {(blocks.length ? blocks : ['No problem statement yet. Select Edit to add one.']).map((b, i, all) => {
+        {blocks.length > 0 && <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2" data-pz-review-target="problemStatement">
+          {blocks.map((b, i, all) => {
             const [head, ...rest] = b.split('\n')
             const titled = i > 0 && rest.length > 0
             return (
@@ -130,7 +144,7 @@ function ProblemCard({ s, heading = 'Problem discovery' }) {
               </TrayCard>
             )
           })}
-        </div>
+        </div>}
       </Section>
     )
   }
@@ -141,8 +155,7 @@ function ProblemCard({ s, heading = 'Problem discovery' }) {
       title="Problem"
       icon={FileText}
     >
-      {editing ? (
-        <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
           <TextField pzId="define.problem.title" label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} error={check.errors.title} />
           <TextArea pzId="define.problem.statement" label="Problem statement" required rows={6} value={statement} onChange={(e) => setStatement(e.target.value)} error={check.errors.statement}
             hint={lengthHint(statement)} />
@@ -151,16 +164,7 @@ function ProblemCard({ s, heading = 'Problem discovery' }) {
             {hasOutput(item) && <Button pzId="define.problem.save-run" variant="tertiary" size="sm" disabled={!check.ok || s.running} onClick={() => saveEdit(true)}>Save and re-run the analysis</Button>}
             <Button pzId="define.problem.cancel" variant="tertiary" size="sm" onClick={() => setEditing(false)}>Cancel</Button>
           </div>
-        </div>
-      ) : (
-        <>
-          <ReviewBadge item={item} target="problemStatement" />
-          <OriginChip origin={originOf(item, 'problemStatement')} />
-          <AIContent origin={originOf(item, 'problemStatement')}>
-            <p className="whitespace-pre-wrap text-body text-ink" data-pz-review-target="problemStatement">{item.problemStatement || 'No problem statement yet. Select Edit to add one.'}</p>
-          </AIContent>
-        </>
-      )}
+      </div>
     </Section>
   )
 }
@@ -168,8 +172,6 @@ function ProblemCard({ s, heading = 'Problem discovery' }) {
 function IntentDiscovery({ s, onInterview }) {
   const { item } = s
   const busy = s.generating === 'intentDiscovery'
-  // Competitors is a result tab in Analyze, so it opens once Analyze does.
-  const analyseOpen = discoveryDone(item) || hasOutput(item)
   return (
     <>
       <GeneratedField
@@ -207,9 +209,7 @@ function IntentDiscovery({ s, onInterview }) {
             No competitive research or interview on file yet. Discovery will run on the problem alone; both make it sharper.
           </p>
           <Button pzId="define.intent.go-interview" variant="tertiary" size="sm" iconRight={ArrowRight} onClick={onInterview}>Go to User interview</Button>
-          {analyseOpen && (
-            <Button pzId="define.intent.go-competitors" variant="tertiary" size="sm" iconRight={ArrowRight} to={`/sprints/${item.id}?phase=analyse&tab=competitors`}>Go to Competitors</Button>
-          )}
+          <Button pzId="define.intent.go-competitors" variant="tertiary" size="sm" iconRight={ArrowRight} to={`/sprints/${item.id}?phase=research&part=competitors`}>Go to Competitors</Button>
         </div>
       )}
       {!busy && <DiscoveryResults md={item.intentDiscovery ?? ''} s={s} />}
@@ -226,14 +226,9 @@ function DiscoveryResults({ md, s }) {
   const parsed = parseIntentDiscovery(md)
   const framing = discoveryPreamble(md)
   const exercises = discoverySections(md)
-  const intents = parseIntents(md)
   const reads = !!parsed && !!(parsed.coreIntent || parsed.antiGoalPairs.length || parsed.reframedRequest)
-  const any = reads || framing.length > 0 || exercises.length > 0 || !!intents
+  // The intents are in Research, Intent map (user, 2026-12-08), with the people they serve.
   const tabs = [
-    // Intents (user, 2026-12-04): first, and shown whenever there is a
-    // discovery, with a way to draft them when this one was written before
-    // the step existed.
-    any && { id: 'intents', label: 'Intents' },
     reads && { id: 'reads', label: 'What the analysis reads' },
     framing.length > 0 && { id: 'framing', label: 'Request and assumptions' },
     ...exercises.map((e) => ({ id: e.id, label: `${e.n}. ${e.title}` })),
@@ -241,35 +236,15 @@ function DiscoveryResults({ md, s }) {
   const [tab, setTab] = useState(null)
   if (!tabs.length) return null
   const cur = tabs.some((t) => t.id === tab) ? tab : tabs[0].id
-  const move = (e, i) => {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (!step) return
-    e.preventDefault()
-    const next = tabs[(i + step + tabs.length) % tabs.length].id
-    setTab(next)
-    document.getElementById(`discovery-tab-${next}`)?.focus()
-  }
   const exercise = exercises.find((e) => e.id === cur)
   return (
     <Section title="Discovery results" icon={Compass} id="define-discovery-results">
-      <div role="tablist" aria-label="Discovery results" className="flex flex-wrap gap-1 border-b border-line">
-        {tabs.map((t, i) => {
-          const on = t.id === cur
-          return (
-            <button key={t.id} id={`discovery-tab-${t.id}`} type="button" role="tab" aria-selected={on} aria-controls="discovery-tabpanel"
-              tabIndex={on ? 0 : -1} data-pz-id="define.intent.tab" data-pz-entity-id={t.id}
-              onClick={() => setTab(t.id)} onKeyDown={(e) => move(e, i)}
-              className={`-mb-px inline-flex h-10 items-center rounded-t-sm border-b-2 px-3 text-body transition-[background-color,border-color,color] duration-150 ease-out-soft ${on ? 'border-primary bg-page font-medium text-ink' : 'border-transparent text-ink hover:border-ink-muted hover:bg-canvas'}`}>
-              {t.label}
-            </button>
-          )
-        })}
-      </div>
+      <TabList pzId="define.intent.tab" label="Discovery results" look="underline" tabs={tabs} value={cur} onChange={setTab}
+        idFor={(id) => `discovery-tab-${id}`} panelFor={() => 'discovery-tabpanel'} />
       <div id="discovery-tabpanel" role="tabpanel" aria-labelledby={`discovery-tab-${cur}`} tabIndex={0} className="flex flex-col gap-4 pt-2 outline-none focus-visible:ring-2 focus-visible:ring-focus">
         {cur === 'reads' && <DiscoveryReads parsed={parsed} />}
         {cur === 'framing' && <DiscoveryFraming sections={framing} />}
         {exercise && <DiscoveryExercise section={exercise} onRegenerate={s.generateIntentDiscovery} regenerateDisabled={!!s.generating} />}
-        {cur === 'intents' && <DiscoveryIntents intents={intents} s={s} />}
       </div>
     </Section>
   )
@@ -615,11 +590,28 @@ export function QuestionsAndAnswers({ s }) {
       />
 
       <div className="border-t border-line pt-5">
+        {/* Never a dead end (user, 2026-12-09): each empty case offers the step that fills it. */}
         {!questions.trim() ? (
-          <SubBlock title="Answers" icon={MessageSquare} description="Write or generate the questions first; the answers go under them." />
+          <SubBlock title="Answers" icon={MessageSquare}>
+            <EmptyState icon={MessageSquare} title="No questions to answer yet"
+              action={(
+                <div className="flex flex-wrap gap-2">
+                  <Button pzId="define.answers.empty.generate" variant="agent" size="sm" icon={PointIcon} disabled={questionsDisabled} onClick={generateQuestions}>Generate the questions</Button>
+                  <Button pzId="define.answers.empty.write" variant="tertiary" size="sm" icon={Pencil} onClick={() => setEditingQuestions(true)}>Write them yourself</Button>
+                </div>
+              )}>
+              Write or generate the questions first; the answers go under them.
+            </EmptyState>
+          </SubBlock>
         ) : mode === 'live' ? (
-          live.rows.length ? <InterviewAnswers s={s} />
-            : <SubBlock title="Answers" icon={MessageSquare} description="Number the questions (1., 2., …) to get an answer box under each one." />
+          live.rows.length ? <InterviewAnswers s={s} /> : (
+            <SubBlock title="Answers" icon={MessageSquare}>
+              <EmptyState icon={MessageSquare} title="No numbered questions"
+                action={<Button pzId="define.answers.empty.number" variant="secondary" size="sm" icon={Pencil} onClick={() => setEditingQuestions(true)}>Number the questions</Button>}>
+                Number the questions (1., 2., …) to get an answer box under each one.
+              </EmptyState>
+            </SubBlock>
+          )
         ) : (
           <GeneratedField
             bare
@@ -651,16 +643,6 @@ export function QuestionsAndAnswers({ s }) {
   )
 }
 
-/*
- * Problem definition in the concept's format (user, 2026-12-06): the page title, a
- * centred switcher, and each part as its own page (not anchors on one long
- * page): the part's title, then its content as white cards on a grey tray.
- */
-const DEFINE_PARTS = [
-  { id: 'problem', label: 'Problem framing' },
-  { id: 'intent', label: 'Intent discovery' },
-]
-
 /**
  * The problem statement laid out like a slide (user, 2026-12-06): a line on
  * its own that ends in a colon is a subheader; "Label: text" lines put the
@@ -678,7 +660,8 @@ function Formatted({ text }) {
   const columns = paras.length > 4
   return (
     <div className="flex flex-col gap-3">
-      <div className={columns ? 'gap-x-12 xl:columns-2 [&>*]:mb-3 [&>h4]:break-after-avoid' : 'flex max-w-[110ch] flex-col gap-3'}>
+      {/* Full width (user, 2026-12-09): the statement uses the whole card. */}
+      <div className={columns ? 'gap-x-12 xl:columns-2 [&>*]:mb-3 [&>h4]:break-after-avoid' : 'flex flex-col gap-3'}>
         {shown.map((p, i) => {
           if (!p.includes('\n') && /:\s*$/.test(p)) return <h4 key={i} className="mt-2 text-lead text-heading">{p.replace(/:\s*$/, '')}</h4>
           const m = !p.includes('\n') && p.match(/^([^:]{2,40}):\s+(.+)$/)
@@ -687,22 +670,10 @@ function Formatted({ text }) {
         })}
       </div>
       {long && (
-        <button type="button" data-pz-id="define.problem.more" aria-expanded={all} onClick={() => setAll((v) => !v)}
-          className="self-start text-body font-semibold text-primary hover:underline">
+        <Button pzId="define.problem.more" variant="inline" aria-expanded={all} onClick={() => setAll((v) => !v)} className="self-start">
           {all ? 'Show less' : `Show the rest (${paras.length - FIRST_PARAS} more paragraphs)`}
-        </button>
+        </Button>
       )}
-    </div>
-  )
-}
-
-/** One part's page: its sections, each a white panel. Hidden unless chosen. */
-function Page({ id, part, children }) {
-  const on = id === part
-  return (
-    <div id={`define-part-${id}`} data-define-part={id} role="tabpanel" aria-labelledby={`define-tab-${id}`} hidden={!on}
-      className={on ? 'pz-cascade flex flex-col gap-4' : undefined}>
-      {children}
     </div>
   )
 }
@@ -726,96 +697,105 @@ export function DefineStart({ s }) {
 }
 
 /**
- * Research, in an idea project (user, 2026-12-08: "if CX & UX research isn't
- * part of the project but the user wants user interviews, place it under a
- * tab called Research"): the interview, with the personas and their empathy maps.
+ * The intents, in Research (user, 2026-12-08: an Intent map in both project
+ * types): what each user is trying to do, from intent discovery.
+ */
+function IdeaIntentMap({ s }) {
+  const { item } = s
+  const [, setParams] = useSearchParams()
+  const md = item.intentDiscovery ?? ''
+  if (!md.trim()) {
+    return (
+      <Section title="Intent map" icon={Crosshair} description="What each user is trying to do, the outcome they expect and the guardrails that must hold. Intent discovery drafts them from the problem and the interview.">
+        {/* Never a dead end (user, 2026-12-08): intent discovery is one click away. */}
+        <EmptyState icon={Crosshair} title="No intents yet"
+          action={<Button pzId="research.intents.go-discovery" variant="secondary" size="sm" iconRight={ArrowRight}
+            onClick={() => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'define'); n.set('part', 'intent'); return n })}>Go to Intent discovery</Button>}>
+          Run intent discovery in Problem definition; it reads your interview answers.
+        </EmptyState>
+      </Section>
+    )
+  }
+  return (
+    <Section title="Intent map" icon={Crosshair} id="research-intents" description="What each user is trying to do, the outcome they expect and the guardrails that must hold. Edit any of them; the analysis reads them.">
+      <DiscoveryIntents intents={parseIntents(md)} s={s} />
+    </Section>
+  )
+}
+
+/**
+ * Research, in an idea project (user, 2026-12-08): the discover step. The
+ * interview, the personas with their empathy maps, the intent map and the
+ * competitors, each its own sub-tab, curated to the project's path.
  */
 export function ResearchStart({ s }) {
+  const { item } = s
+  const node = {
+    interview: <QuestionsAndAnswers s={s} />,
+    // Personas with their empathy maps (user, 2026-12-03).
+    personas: <SprintPersonas s={s} />,
+    intents: <IdeaIntentMap s={s} />,
+    competitors: <Competitors s={s} />,
+  }
+  const parts = partsFor('research', { inUse: outputsInUse(item), client: false }).map((p) => ({ ...p, node: node[p.id] }))
   return (
     <SectionLook.Provider value="panel">
-      <div className="flex flex-col gap-4">
-        <h2 className="text-h2 text-heading">Research</h2>
-        <QuestionsAndAnswers s={s} />
-        {/* Personas with their empathy maps (user, 2026-12-03). */}
-        <SprintPersonas s={s} />
-      </div>
+      <PhaseParts phase="research" title="Research" parts={parts}
+        description="Hear from the people who have the problem, and see what already exists. The analysis reads your interview answers." />
     </SectionLook.Provider>
   )
 }
 
-export default function DefinePhase({ s }) {
+/**
+ * Problem definition (user, 2026-12-08: the define step): narrow down to the
+ * problem worth solving. Problem framing, the pain points (the analysis's
+ * pain point map, and a client's journey maps, passed in as `pains`), and an
+ * idea's intent discovery. Curated to the path.
+ */
+export default function DefinePhase({ s, journeys = null, pains = null }) {
   const { item } = s
-  // In a client project (user, 2026-12-07: "Problem definition" tab) only the
-  // problem and the interview, and of those only what the path uses
-  // ("customize the sub tabs to the user's intentions"): personas, intents
-  // and files have their own tabs there.
   const client = isClientProject(item)
-  const parts = client
-    // The interview is in CX & UX research there (user, 2026-12-08).
-    ? DEFINE_PARTS.filter((p) => p.id === 'problem')
-    : DEFINE_PARTS
-  const [params, setParams] = useSearchParams()
-  const [part, setPart] = useState(() => parts.some((p) => p.id === params.get('part')) ? params.get('part') : parts[0].id)
-  const root = useRef(null)
-  // The guide or Agent .0 reached a control on another part: open that part.
+  const [, setParams] = useSearchParams()
+  const inUse = outputsInUse(item)
+  const node = {
+    problem: (
+      <>
+        {/* An idea's statement is in Define (user, 2026-12-08); a client's stays here. */}
+        {client && <ProblemCard s={s} />}
+        {/* The framing, moved from Analyse to sit with the earlier steps (user, 2026-12-03). */}
+        <ProblemFraming s={s} />
+      </>
+    ),
+    journeys,
+    pains: (
+      <>
+        {pains}
+        {(!client || inUse.has('painMap')) && <StagePains s={s} />}
+      </>
+    ),
+    intent: <IntentDiscovery s={s} onInterview={() => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'research'); n.set('part', 'interview'); return n })} />,
+  }
+  const parts = partsFor('define', { inUse, client }).map((p) => ({ ...p, node: node[p.id] }))
+  // "Write the problem statement" opens Problem framing; its card opens the editor.
   useEffect(() => {
-    const el = root.current
-    if (!el) return
-    const onReveal = (e) => { const id = e.target.closest?.('[data-define-part]')?.dataset.definePart; if (id) setPart(id) }
-    el.addEventListener('pz:reveal', onReveal)
-    return () => el.removeEventListener('pz:reveal', onReveal)
-  }, [])
-  // "Write the problem statement" opens the Problem discovery part; its card opens the editor.
-  useEffect(() => {
-    const open = () => setPart('problem')
+    const open = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', 'problem'); return n }, { replace: true })
     window.addEventListener(EDIT_PROBLEM_EVENT, open)
     return () => window.removeEventListener(EDIT_PROBLEM_EVENT, open)
-  }, [])
-  const choose = (id) => {
-    setPart(id)
-    // A new page starts at its top.
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    window.scrollTo?.({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
-  }
+  }, [setParams])
   return (
     <SectionLook.Provider value="panel">
-    <div className="flex flex-col gap-4">
-      <h2 className="text-h2 text-heading">Problem definition</h2>
-      {parts.length > 1 && <div role="tablist" aria-label="Parts of Problem definition" className="sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-bar p-1 shadow-raised">
-        {parts.map((p) => {
-          const on = part === p.id
-          return (
-            <button key={p.id} type="button" role="tab" id={`define-tab-${p.id}`} aria-selected={on} aria-controls={`define-part-${p.id}`}
-              data-pz-id="define.part.tab" data-pz-entity-id={p.id} onClick={() => choose(p.id)}
-              className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center rounded-xs px-6 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-title font-semibold text-page' : 'text-page hover:bg-page/10'}`}>
-              {p.label}
-            </button>
-          )
-        })}
-      </div>}
-      {item.legacy && (
-        <Section title="Imported from the previous release" icon={Archive} description="This project was run before the six-stage analysis. Run the analysis to rebuild every stage.">
-          {/* The rebuild, here (user, 2026-12-08: never a dead end). */}
-          <Button pzId="define.legacy.run" variant="agent" size="sm" icon={Play} className="self-start" disabled={s.running || !!s.generating}
-            onClick={() => { setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'analyse'); n.delete('view'); n.delete('item'); return n }); s.run() }}>
-            Run analysis
-          </Button>
-          {item.legacy.markdownOutput && <div className="rounded-md border border-line p-4 bg-page"><ChatMessage content={item.legacy.markdownOutput} /></div>}
-        </Section>
-      )}
-
-      {/* Every part stays mounted, the others hidden, so the guide, Show me and
-          Agent .0 still reach their controls; reaching one opens its page. */}
-      <div ref={root} className="contents">
-        <Page id="problem" part={part}>
-          {/* An idea's statement is in Define (user, 2026-12-08); a client's stays here. */}
-          {client && <ProblemCard s={s} />}
-          {/* The framing, moved from Analyse to sit with the earlier steps (user, 2026-12-03). */}
-          <ProblemFraming s={s} />
-        </Page>
-        {!client && <Page id="intent" part={part}><IntentDiscovery s={s} onInterview={() => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'research'); n.delete('part'); return n })} /></Page>}
-      </div>
-    </div>
+      <PhaseParts phase="define" title="Problem definition" parts={parts}
+        description="Narrow down to the problem worth solving: how it is framed, the pains that matter, and the intent behind the request.">
+        {item.legacy && (
+          <Section title="Imported from the previous release" icon={Archive} description="This project was run before the six-stage analysis. Run the analysis to rebuild every stage.">
+            {/* The rebuild, here (user, 2026-12-08: never a dead end). */}
+            <Button pzId="define.legacy.run" variant="agent" size="sm" icon={Play} className="self-start" disabled={s.running || !!s.generating} onClick={() => s.run()}>
+              Run analysis
+            </Button>
+            {item.legacy.markdownOutput && <div className="rounded-md border border-line p-4 bg-page"><ChatMessage content={item.legacy.markdownOutput} /></div>}
+          </Section>
+        )}
+      </PhaseParts>
     </SectionLook.Provider>
   )
 }

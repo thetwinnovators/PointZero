@@ -7,6 +7,7 @@
 
 import { ArrowLeft, Plus } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Card } from '../../design/components/Misc.jsx'
 import { VALUE_CANVAS, accepted, valueSummary } from '../../core/discovery.js'
 
 const BLOCK = Object.fromEntries(VALUE_CANVAS.blocks.map((b) => [b.key, b]))
@@ -30,20 +31,29 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
     const b = BLOCK[key]
     const cards = list.filter((e) => e.block === key)
     return (
-      <section key={key} role="listitem" aria-labelledby={`vp-${key}`} data-pz-id="research.value.block" data-pz-entity-id={key}
-        className={`flex flex-col gap-3 rounded-md bg-page p-4 shadow-card ${tall ? 'min-h-[16rem]' : 'min-h-[8rem]'} ${AREA[key]}`}>
+      <Card as="section" key={key} radius="md" role="listitem" aria-labelledby={`vp-${key}`} data-pz-id="research.value.block" data-pz-entity-id={key}
+        className={`flex flex-col gap-3 p-4 ${tall ? 'min-h-[16rem]' : 'min-h-[8rem]'} ${AREA[key]}`}>
         <div className="flex items-start gap-2">
           <div className="flex min-w-0 flex-1 flex-col">
             <h4 id={`vp-${key}`} className="text-body font-semibold text-ink">{b.label}</h4>
             <p className="text-caption font-normal text-ink-soft">{b.ask}</p>
           </div>
-          <Button pzId="research.value.add" data-pz-entity-id={key} variant="tertiary" size="icon" icon={Plus} aria-label={`Add to ${b.label}`} title={`Add to ${b.label}`}
-            disabled={adding === key} onClick={() => setAdding(key)} />
+          {/* An empty block asks with its own button instead (one button per action; user, 2026-12-09: no dead ends). */}
+          {(cards.length > 0 || adding === key) && (
+            <Button pzId="research.value.add" data-pz-entity-id={key} variant="tertiary" size="icon" icon={Plus} aria-label={`Add to ${b.label}`} title={`Add to ${b.label}`}
+              disabled={adding === key} onClick={() => setAdding(key)} />
+          )}
         </div>
         {adding === key && form({ block: key })}
         {cards.map((e) => card(e, { compact: true }))}
-        {!cards.length && adding !== key && <p className="text-caption font-normal text-ink-soft">Nothing yet.</p>}
-      </section>
+        {!cards.length && adding !== key && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="text-caption font-normal text-ink-soft">Nothing yet.</p>
+            <Button pzId="research.value.add" data-pz-entity-id={key} variant="tertiary" size="sm" icon={Plus} aria-label={`Add the first card to ${b.label}`}
+              onClick={() => setAdding(key)}>Add the first card</Button>
+          </div>
+        )}
+      </Card>
     )
   }
 
@@ -51,7 +61,7 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
     <div className="flex flex-col gap-8">
       {/* One summary panel (user, 2026-12-08): counts in the title row, then what
           is missing beside how to read the canvas, instead of three loose blocks. */}
-      <section aria-label="What the canvas holds" data-pz-id="research.value.summary" className="flex flex-col rounded-md bg-page shadow-card">
+      <Card as="section" radius="md" aria-label="What the canvas holds" data-pz-id="research.value.summary" className="flex flex-col">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-6 pb-4 pt-5">
           <div className="flex flex-col gap-1">
             <h3 className="text-h3 text-heading">What the canvas holds</h3>
@@ -86,7 +96,7 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
             <p className="max-w-[80ch] text-caption font-normal text-ink">The customer side, on the right, is what the client&apos;s customers want, need and fear, and what they use today instead. The product side, on the left, is what the client offers in answer. Where a want, need or fear has nothing on the product side to answer it, there is a question to ask the client.</p>
           </div>
         </div>
-      </section>
+      </Card>
 
       <div className="grid items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" aria-label={VALUE_CANVAS.label}>
         <section aria-labelledby="vp-side-product" className="flex flex-col gap-4">

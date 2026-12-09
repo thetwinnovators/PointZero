@@ -26,9 +26,9 @@ export const modeOf = (item) => (isClientProject(item) ? MODES.client_discovery 
 /** The five phases of Understand a client (§3). `ready` marks those built so far. */
 export const CD_PHASES = [
   { key: 'frame', n: 1, label: 'Define', who: 'You', purpose: 'Say what you know about the client and the problem, and where each fact came from.', ready: true },
-  { key: 'business', n: 2, label: 'Business & users', who: 'PointZero', purpose: 'Hypotheses about how the client works: the business model as Canvas cards, how work flows, who has a say, and the personas.', ready: true },
+  { key: 'business', n: 2, label: 'Business context', who: 'PointZero', purpose: 'Hypotheses about how the client works: the business model as Canvas cards, how work flows, and who has a say.', ready: true },
   { key: 'users', n: 3, label: 'Intent discovery', who: 'PointZero', purpose: 'What the business, its users and each screen are trying to do, linked in an intent map with its gaps, and a screen inventory.', ready: true },
-  { key: 'research', n: 4, label: 'CX & UX research', who: 'PointZero', purpose: 'Journey maps per persona, a pain point map, likely usability issues from a heuristic review, and the research plan, as hypotheses.', ready: true },
+  { key: 'research', n: 4, label: 'Research', who: 'PointZero', purpose: 'The people: the user interview, personas with their empathy maps, the intent map, an experience review and the competitors, as hypotheses.', ready: true },
   { key: 'validate', n: 5, label: 'Hypotheses & validation plan', who: 'You', purpose: 'A register of hypotheses with what backs each one, how to check it and what you learned; later, an interview guide.', ready: true },
 ]
 
@@ -242,6 +242,11 @@ export function clientFacts(item, { phase } = {}) {
   ]
   for (const f of INTAKE_FIELDS) {
     if (f.key === 'clientName') continue
+    // A fact two sources disagree on is not told as known until you resolve it (core/conflicts.js; kept here, not imported, to avoid a cycle).
+    if ((item?.conflicts ?? []).some((c) => c.state === 'open' && c.kind === 'fact' && c.key === f.key)) {
+      lines.push(`- ${f.label}: in conflict, two sources disagree. Do not use either value; it is being checked.`)
+      continue
+    }
     const v = String(m.clientProfile?.[f.key] ?? '').trim()
     lines.push(`- ${f.label} (${BASIS[basisOf(item, f.key)].label}): ${v ? v.slice(0, 400) : 'not known'}`)
   }

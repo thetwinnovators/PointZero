@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { Check, X, Undo2, Pencil, AlertTriangle, Wand2, Square, Lock, RotateCcw } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { TextArea } from '../../design/components/Field.jsx'
 import ImageResults from './ImageResults.jsx'
 import { getImageQuota } from '../../core/api.js'
 
@@ -26,9 +27,8 @@ function ImagePreview({ p, editing, value, setValue, done }) {
       {p.original && p.original !== value && <p className="text-caption font-normal text-ink-soft"><span className="font-medium">You asked for: </span>{p.original}</p>}
       <p className="text-caption text-ink-soft">Prompt{p.style ? ` · style: ${p.style}` : ''} · {p.aspect_ratio} · {p.count} image{p.count === 1 ? '' : 's'}</p>
       {editing ? (
-        <textarea data-pz-id="copilot.image.edit-prompt" aria-label="Edit the image prompt" value={value} maxLength={1000}
-          onChange={(e) => setValue(e.target.value)} rows={Math.min(8, Math.max(3, Math.ceil(value.length / 50)))}
-          className="w-full rounded-none border border-line-field bg-page px-2 py-1 text-body text-ink" />
+        <TextArea pzId="copilot.image.edit-prompt" aria-label="Edit the image prompt" value={value} maxLength={1000} dictate={false}
+          onChange={(e) => setValue(e.target.value)} rows={Math.min(8, Math.max(3, Math.ceil(value.length / 50)))} />
       ) : (
         <p className="whitespace-pre-wrap rounded-sm pz-ai-wash p-2 text-body text-ink">{value}</p>
       )}
@@ -66,13 +66,13 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
         <>
           <p className="text-caption text-ink-soft">{p.label}{p.overwrites ? ' (replaces the current text)' : ''}</p>
           {editing ? (
-            <textarea
-              data-pz-id="copilot.draft.edit-text"
+            <TextArea
+              pzId="copilot.draft.edit-text"
               aria-label={`Edit the draft ${p.label}`}
               value={value}
               onChange={(e) => setValue(e.target.value)}
               rows={Math.min(14, Math.max(3, value.split('\n').length + 1))}
-              className="w-full rounded-md border border-ink-muted bg-page px-2 py-1 text-body text-ink"
+              dictate={false}
             />
           ) : (
             <p className="max-h-60 overflow-auto whitespace-pre-wrap rounded-sm pz-ai-wash p-2 text-body text-ink">{value}</p>

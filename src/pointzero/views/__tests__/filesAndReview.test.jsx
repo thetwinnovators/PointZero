@@ -47,7 +47,7 @@ beforeEach(() => {
 describe('Files in Define (AT-1, AT-2, AT-5, AT-11, AT-13)', () => {
   it('every file needs a choice before it uploads; a file to read is read whole, and its notes wait for review', async () => {
     open('/sprints/s1?phase=frame')
-    await screen.findByText('No files yet.')
+    await screen.findByRole('heading', { name: 'No files yet' })
     api.upload.mockImplementation(async (id, body) => { const a = file({ id: 'at_0000000002', name: body.name, permission: body.permission }); store.files.push(a); return { attachment: a } })
     const input = document.querySelector('[data-pz-id="define.files.input"]')
     fireEvent.change(input, { target: { files: [new File(['Lifters copy sets by hand.'], 'interview.txt', { type: 'text/plain' }), new File(['x'], 'other.md')] } })

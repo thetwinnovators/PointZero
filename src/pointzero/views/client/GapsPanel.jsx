@@ -4,8 +4,9 @@
 // you marked, and the untested note on its own.
 
 import { useState } from 'react'
-import { AlertTriangle, ArrowRight, FlaskConical, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowRight, FlaskConical, Network, Plus, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Card, EmptyState } from '../../design/components/Misc.jsx'
 
 const KIND_LABEL = { business: 'Business', user: 'User', ui: 'Screen or step' }
 const FIRST = 6
@@ -31,8 +32,9 @@ function Stat({ label, value, tone }) {
  * `renderConflict(entry)` draws a conflict's own card (status, copy, delete).
  * `onOpen(id)` opens an intent's dialog, where you mark a conflict or add a
  * check: the empty notes each offer it (user, 2026-12-08: no dead ends).
+ * `onAddIntent()` starts the first intent when there is none.
  */
-export default function GapsPanel({ map, onShow, renderConflict = null, onOpen = null }) {
+export default function GapsPanel({ map, onShow, renderConflict = null, onOpen = null, onAddIntent = null }) {
   const [all, setAll] = useState(false)
   const gaps = map.gaps.filter((g) => g.severity === 'gap')
   const shown = all ? gaps : gaps.slice(0, FIRST)
@@ -44,25 +46,32 @@ export default function GapsPanel({ map, onShow, renderConflict = null, onOpen =
   // nothing in it is one line under the heading; the others are stacked, each
   // the full width, so a tall conflict card leaves no hole beside the gaps.
   const empty = [
-    !hasGaps && (intents ? 'No gaps: every intent is linked.' : 'Add intents to see the gaps.'),
+    !hasGaps && intents > 0 && 'No gaps: every intent is linked.',
   ].filter(Boolean)
   const firstIntent = [...map.business, ...map.user, ...map.ui][0] ?? null
   const firstUntested = map.gaps.find((g) => g.severity === 'untested') ?? null
 
   return (
-    <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col rounded-md bg-page shadow-card">
+    <Card as="aside" radius="md" aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-6 pb-4 pt-5">
         <div className="flex flex-col gap-1">
           <h3 className="text-h3 text-heading">Gaps and conflicts</h3>
           <p className="text-caption font-normal text-ink-soft">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
           {empty.map((t) => <p key={t} className="text-body text-ink">{t}</p>)}
+          {/* No intents: nothing to link, so the step is the first intent (user, 2026-12-09: no dead ends). */}
+          {!intents && onAddIntent && (
+            <EmptyState icon={Network} title="No gaps to show yet"
+              action={<Button pzId="users.gaps.add-intent" variant="secondary" size="sm" icon={Plus} onClick={() => onAddIntent()}>Add an intent</Button>}>
+              Gaps are the links missing between intents. Add intents to see them.
+            </EmptyState>
+          )}
           {!hasConflicts && intents > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className="text-body text-ink">No conflicts marked. Open an intent and use Mark a conflict when two pull against each other.</p>
-              {onOpen && firstIntent && (
-                <Button pzId="users.gaps.first-intent" data-pz-entity-id={firstIntent.id} variant="tertiary" size="sm" iconRight={ArrowRight} onClick={() => onOpen(firstIntent.id)}>Open the first intent</Button>
-              )}
-            </div>
+            <EmptyState icon={Zap} title="No conflicts marked"
+              action={onOpen && firstIntent && (
+                <Button pzId="users.gaps.first-intent" data-pz-entity-id={firstIntent.id} variant="secondary" size="sm" iconRight={ArrowRight} onClick={() => onOpen(firstIntent.id)}>Open the first intent</Button>
+              )}>
+              Open an intent and use Mark a conflict when two pull against each other.
+            </EmptyState>
           )}
         </div>
         <dl className="flex flex-wrap gap-x-6 gap-y-1">
@@ -95,10 +104,9 @@ export default function GapsPanel({ map, onShow, renderConflict = null, onOpen =
                 ))}
               </ul>
               {gaps.length > FIRST && (
-                <button type="button" data-pz-id="users.gaps.more" onClick={() => setAll((v) => !v)}
-                  className="self-start text-caption font-semibold text-primary hover:underline">
+                <Button pzId="users.gaps.more" variant="inline" onClick={() => setAll((v) => !v)} className="self-start">
                   {all ? 'Show fewer' : `Show all ${gaps.length} gaps`}
-                </button>
+                </Button>
               )}
             </>
           ) : null}
@@ -147,6 +155,6 @@ export default function GapsPanel({ map, onShow, renderConflict = null, onOpen =
           </div>
         </section>
       )}
-    </aside>
+    </Card>
   )
 }

@@ -12,7 +12,7 @@
 // left out always; the rest is masked when Anonymize is on. Pure.
 
 import { isClientProject, maskClient } from './clientDiscovery.js'
-import { register, isPending, priorityOf, OPEN_STATUSES, hypothesisRefs } from './hypotheses.js'
+import { register, isPending, priorityOf, OPEN_STATUSES, hypothesisRefs, disputedIds } from './hypotheses.js'
 
 /**
  * The fixed list. `topics` are words that match a project's industry or
@@ -168,9 +168,10 @@ export function searchesToRun(item, { now = new Date() } = {}) {
   const subject = subjectOf(item)
   const quoted = subject ? `"${subject}"` : ''
   const refs = hypothesisRefs(item)
+  const disputed = disputedIds(item)
   const open = register(item)
     .filter((h) => !isPending(h) && OPEN_STATUSES.includes(h.status))
-    .map((h) => ({ h, p: priorityOf(h, now) }))
+    .map((h) => ({ h, p: priorityOf(h, now, disputed.has(h.id)) }))
     .sort((a, b) => b.p.score - a.p.score)
     .slice(0, 3)
   const out = []

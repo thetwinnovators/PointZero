@@ -7,6 +7,9 @@
 import { useState } from 'react'
 import { ChevronDown, Plus } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Card } from '../../design/components/Misc.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
+import { Tag } from '../../design/components/Tag.jsx'
 
 const OPEN_KEY = 'pz_business_summary_open'
 const readOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== '0' } catch { return true } }
@@ -24,7 +27,7 @@ export default function BusinessSummary({ sum, onBlock = null, onAdd = () => nul
   const counts = [['Cards', sum.cards], ['Steps', sum.steps], ['People', sum.stakeholders]]
 
   return (
-    <section aria-labelledby="bsum-h" data-pz-id="business.summary" className="rounded-md bg-page shadow-card">
+    <Card as="section" radius="md" aria-labelledby="bsum-h" data-pz-id="business.summary">
       <h3 id="bsum-h" className="text-h3 text-heading">
         <button
           type="button"
@@ -68,7 +71,7 @@ export default function BusinessSummary({ sum, onBlock = null, onAdd = () => nul
                         className="inline-flex items-center gap-1 rounded-pill border border-line px-2.5 py-0.5 text-caption font-normal text-primary transition-colors duration-150 hover:border-primary hover:bg-primary-tint">
                         <Plus size={14} strokeWidth={1.5} aria-hidden="true" />{b.label}
                       </button>
-                    ) : <span className="rounded-pill border border-line px-2.5 py-0.5 text-caption font-normal text-ink-soft">{b.label}</span>}
+                    ) : <Tag>{b.label}</Tag>}
                   </li>
                 ))}
               </ul>
@@ -93,7 +96,7 @@ export default function BusinessSummary({ sum, onBlock = null, onAdd = () => nul
           </Column>
         </div>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -112,7 +115,7 @@ function Column({ title, n, children }) {
     <div className="flex flex-col gap-2">
       <h4 className="flex items-center gap-2 text-body font-semibold text-ink">
         {title}
-        <span className="rounded-pill bg-subtle px-2 font-data text-caption font-normal text-ink-soft">{n}</span>
+        <Chip className="font-data font-normal">{n}</Chip>
       </h4>
       {children}
     </div>

@@ -74,13 +74,13 @@ function Reading({ reading, onPick }) {
         </li>
         {riskiest && (
           <li>Biggest drag on the total:{' '}
-            <button type="button" data-pz-id="analyse.feasibility.reading-factor" data-pz-entity-id={riskiest.f.name} onClick={() => onPick(riskiest.index)} className="font-semibold text-primary hover:underline">{riskiest.f.name}</button>
+            <Button pzId="analyse.feasibility.reading-factor" variant="inline" data-pz-entity-id={riskiest.f.name} onClick={() => onPick(riskiest.index)}>{riskiest.f.name}</Button>
             {' '}({riskiest.score}/10 at {riskiest.f.weightPct}%).
           </li>
         )}
         {strongest && (
           <li>Strongest support:{' '}
-            <button type="button" data-pz-id="analyse.feasibility.reading-factor" data-pz-entity-id={strongest.f.name} onClick={() => onPick(strongest.index)} className="font-semibold text-primary hover:underline">{strongest.f.name}</button>
+            <Button pzId="analyse.feasibility.reading-factor" variant="inline" data-pz-entity-id={strongest.f.name} onClick={() => onPick(strongest.index)}>{strongest.f.name}</Button>
             {' '}({strongest.score}/10 at {strongest.f.weightPct}%).
           </li>
         )}
@@ -182,7 +182,7 @@ export default function FeasibilityBoard({ factors, onOpen, onMove, onReevaluate
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,720px)_minmax(280px,1fr)]">
-    <figure className="flex flex-col gap-2" aria-label="Feasibility matrix: importance against feasibility">
+    <figure className="flex flex-col gap-2" aria-label="Priority matrix: importance against feasibility">
       <div className="grid grid-cols-[auto_auto_1fr] gap-x-2">
         {/* The feasibility axis, bottom to top (vertical text: a row runs down the page). */}
         <div className="flex flex-row justify-between py-1 text-caption font-normal text-ink-soft [writing-mode:vertical-rl] rotate-180" aria-hidden="true">

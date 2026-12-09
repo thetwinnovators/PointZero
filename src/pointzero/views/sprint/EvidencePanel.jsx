@@ -6,9 +6,11 @@
 
 import { useFocusOnOpen } from '../../ui/arrival.js'
 import { useState } from 'react'
-import { Check, X, Undo2, Plus, User, FileSearch, Ban } from 'lucide-react'
+import { Check, X, Undo2, Plus, User, FileSearch, Ban, SearchX } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
-import { TextField, TextArea } from '../../design/components/Field.jsx'
+import { TextField, TextArea, SelectField } from '../../design/components/Field.jsx'
+import { RadioGroup } from '../../design/components/RadioGroup.jsx'
+import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SourceChip } from './parts.jsx'
 import { classifyFreshness, evidenceQualifies, DEFAULT_FRESHNESS } from '../../core/freshness.js'
 import {
@@ -44,14 +46,10 @@ function AgeReason({ s, pillar, e }) {
   }
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle p-3">
-      <fieldset className="flex flex-wrap gap-4 text-body text-ink">
-        <legend className="sr-only">Why it still holds</legend>
-        {[['evergreen', 'Timeless (for example a law or standard)'], ['override', 'My judgement']].map(([k, l]) => (
-          <label key={k} className="flex items-center gap-1.5">
-            <input type="radio" name={`age-${e.id}`} data-pz-id="decide.evidence.age-kind" data-pz-entity-id={k} checked={kind === k} onChange={() => setKind(k)} className="accent-primary" />{l}
-          </label>
-        ))}
-      </fieldset>
+      <RadioGroup pzId="decide.evidence.age-kind" legend="Why it still holds" hideLegend inline value={kind} onChange={setKind} options={[
+        { value: 'evergreen', label: 'Timeless (for example a law or standard)' },
+        { value: 'override', label: 'My judgement' },
+      ]} />
       <TextField pzId="decide.evidence.age-text" label="Reason (required; stored with the source)" value={reason} onChange={(ev) => setReason(ev.target.value)} />
       <div className="flex gap-2">
         <Button
@@ -111,10 +109,9 @@ function EvidenceItem({ s, pillar, e, now, th }) {
   )
 }
 
-function AddDiscovery({ s, pillar }) {
-  const [open, setOpen] = useState(false)
+// The panel holds whether it is open, so an empty pillar can offer the same Add button.
+function AddDiscovery({ s, pillar, setOpen }) {
   const [f, setF] = useState({ kind: 'interview', claim: '', date: '', detail: '' })
-  if (!open) return <Button pzId="decide.evidence.add" variant="secondary" size="sm" icon={Plus} onClick={() => setOpen(true)}>Add your own evidence</Button>
   return <DiscoveryForm s={s} pillar={pillar} f={f} setF={setF} setOpen={setOpen} />
 }
 
@@ -128,11 +125,8 @@ function DiscoveryForm({ s, pillar, f, setF, setOpen }) {
       onSubmit={async (ev) => { ev.preventDefault(); if (!f.claim.trim()) return; await s.apply(addDiscoveryEvidence(s.latest.current, pillar, f)); setF({ kind: 'interview', claim: '', date: '', detail: '' }); setOpen(false) }}
     >
       <p className="text-caption font-normal text-ink-soft md:col-span-2">Evidence you gathered yourself counts toward BUILD. Record what you actually found.</p>
-      <label className="flex flex-col gap-1.5 text-body font-semibold text-ink">Kind
-        <select data-pz-id="decide.evidence.add-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="h-9 rounded-none border border-line-field bg-page px-2 text-body font-normal text-ink">
-          {DISCOVERY_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-        </select>
-      </label>
+      <SelectField pzId="decide.evidence.add-kind" label="Kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}
+        options={DISCOVERY_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
       <TextField pzId="decide.evidence.add-date" label="When" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
       <TextArea pzId="decide.evidence.add-claim" label="What you found" required rows={3} value={f.claim} onChange={(e) => setF({ ...f, claim: e.target.value })} placeholder="Example: 14 of 20 gym owners we interviewed track lapsed members by hand." />
       <TextArea pzId="decide.evidence.add-detail" label="Details (optional)" rows={3} value={f.detail} onChange={(e) => setF({ ...f, detail: e.target.value })} />
@@ -146,6 +140,8 @@ function DiscoveryForm({ s, pillar, f, setF, setOpen }) {
 
 export default function EvidencePanel({ s, pillar, now = new Date() }) {
   const [filter, setFilter] = useState('all')
+  const [adding, setAdding] = useState(false)
+  const addButton = <Button pzId="decide.evidence.add" variant="secondary" size="sm" icon={Plus} onClick={() => setAdding(true)}>Add your own evidence</Button>
   const item = s.item
   const th = item.researchSettings ?? DEFAULT_FRESHNESS
   const all = Array.isArray(item.stage5?.pillars?.[pillar]?.evidence) ? item.stage5.pillars[pillar].evidence.filter(Boolean) : []
@@ -159,20 +155,24 @@ export default function EvidencePanel({ s, pillar, now = new Date() }) {
   })
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label={`Show ${pillar} evidence`} className="flex flex-wrap gap-1">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id} type="button" role="radio" aria-checked={filter === f.id}
-            data-pz-id="decide.evidence.filter" data-pz-entity-id={f.id}
-            onClick={() => setFilter(f.id)}
-            className={`h-8 rounded-sm border px-2 text-caption ${filter === f.id ? 'border-primary bg-primary-tint text-heading' : 'border-line text-ink-soft hover:border-primary-soft'}`}
-          >{f.label}</button>
-        ))}
+      {/* A block wrapper, so the column does not stretch the track to full width. */}
+      <div>
+        <Segmented pzId="decide.evidence.filter" label={`Show ${pillar} evidence`} value={filter} onChange={setFilter}
+          options={FILTERS.map((f) => ({ value: f.id, label: f.label }))} />
       </div>
-      {shown.length === 0
-        ? <p className="text-body text-ink">{all.length ? 'Nothing matches this filter.' : 'No evidence on this pillar yet.'}</p>
-        : <ul className="flex flex-col gap-2">{shown.map((e) => <EvidenceItem key={e.id ?? e.claim} s={s} pillar={pillar} e={e} now={now} th={th} />)}</ul>}
-      <AddDiscovery s={s} pillar={pillar} />
+      {/* Never a dead end (user, 2026-12-09): a filter that hides everything offers all; an empty pillar, your own evidence. */}
+      {shown.length > 0 ? <ul className="flex flex-col gap-2">{shown.map((e) => <EvidenceItem key={e.id ?? e.claim} s={s} pillar={pillar} e={e} now={now} th={th} />)}</ul>
+        : all.length ? (
+          <EmptyState icon={SearchX} title="Nothing matches this filter"
+            action={<Button pzId="decide.evidence.show-all" variant="secondary" size="sm" onClick={() => setFilter('all')}>Show all evidence</Button>}>
+            {all.length} {all.length === 1 ? 'piece of evidence is' : 'pieces of evidence are'} on this pillar under another filter.
+          </EmptyState>
+        ) : !adding && (
+          <EmptyState icon={FileSearch} title="No evidence on this pillar yet" action={addButton}>
+            Web research adds sources here. Add what you found yourself, such as interviews or figures; it counts toward BUILD.
+          </EmptyState>
+        )}
+      {adding ? <AddDiscovery s={s} pillar={pillar} setOpen={setAdding} /> : all.length > 0 && <div>{addButton}</div>}
     </div>
   )
 }

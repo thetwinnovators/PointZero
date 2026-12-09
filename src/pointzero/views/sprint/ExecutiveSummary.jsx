@@ -10,8 +10,11 @@
 
 import { executiveSummary } from '../../core/executiveSummary.js'
 import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
-import { RotateCcw } from 'lucide-react'
+import { FileText, RotateCcw } from 'lucide-react'
+import { EmptyState } from '../../design/components/Misc.jsx'
+import { openAnalysis } from './reveal.js'
 import Button from '../../design/components/Button.jsx'
+import { Tag } from '../../design/components/Tag.jsx'
 
 /** The shared container (user, 2026-12-06): a white panel over a grey tray of cards. */
 const Panel = ({ title, children }) => <TrayPanel as="h3" title={title} aria-label={title}>{children}</TrayPanel>
@@ -53,8 +56,12 @@ export default function ExecutiveSummary({ item, onRerun = null, rerunDisabled =
       <Panel title="Executive summary">
       {empty && (
         <TrayCard className="items-start gap-3">
-          <p className="text-body text-ink">The report stage came back empty, so there is no summary to show.</p>
-          {onRerun && <Button pzId="analyse.report.rerun" variant="agent" size="sm" icon={RotateCcw} disabled={rerunDisabled} onClick={onRerun}>Run stage 6 again</Button>}
+          <EmptyState icon={FileText} title="No summary to show"
+            action={onRerun
+              ? <Button pzId="analyse.report.rerun" variant="agent" size="sm" icon={RotateCcw} disabled={rerunDisabled} onClick={onRerun}>Run stage 6 again</Button>
+              : <Button pzId="analyse.report.open" variant="secondary" size="sm" onClick={openAnalysis}>Open Analysis</Button>}>
+            The report stage came back empty. Run it again to write the summary from the analysis you have.
+          </EmptyState>
         </TrayCard>
       )}
       {rec && (
@@ -63,7 +70,7 @@ export default function ExecutiveSummary({ item, onRerun = null, rerunDisabled =
             <p className="text-caption font-semibold text-heading">Recommendation</p>
             <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-h3 text-heading">{rec.headline}</span>
-              {verdict?.score != null && <span className="rounded-pill border border-line bg-page px-2 text-caption text-ink">Score {verdict.score} of 100</span>}
+              {verdict?.score != null && <Tag>Score {verdict.score} of 100</Tag>}
             </p>
           </div>
           <p className="max-w-[110ch] text-body text-ink">{rec.why}</p>

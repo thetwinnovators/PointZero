@@ -10,14 +10,14 @@
 // PointZero inferred, and lets you choose another.
 
 import { useId, useState } from 'react'
-import { Lightbulb, Briefcase, Package, Compass, CalendarCheck, Scale, Users, User, TrendingUp, Timer, Clock, Hourglass, Globe, HardDrive } from 'lucide-react'
+import { Lightbulb, Briefcase, Package, Compass, CalendarCheck, ClipboardList, Target, Scale, Users, User, TrendingUp, Timer, Clock, Hourglass, Globe, HardDrive } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Skeleton } from '../../design/components/Misc.jsx'
 import { ZERO } from '../../design/components/logoPaths.js'
 import { LogoMark } from '../../design/components/Logo.jsx'
 import { TextArea } from '../../design/components/Field.jsx'
 import { AiPill } from '../../design/components/Origin.jsx'
-import { PROJECT_TYPES, decideFor, optionLabel } from '../../core/questionnaire.js'
+import { PROJECT_TYPES, decideFor, optionLabel, outputChoices } from '../../core/questionnaire.js'
 
 /** "Looks like: Evaluating an idea. Change" (CP-10). `brief`: the explanation only when you open Change (it was on the screen before). */
 export function TypeTag({ inferred, value, onChange, brief = false, glass = false, why = null }) {
@@ -61,7 +61,7 @@ export function PeekPanel({ mark = null, children }) {
   const order = mark === 'zero' ? 0 : Number(mark) || 0
   return (
     <div className="pz-stagger relative" style={{ '--pz-i': order }}>
-      <span aria-hidden="true" className="pointer-events-none absolute -bottom-3 -left-3 hidden h-10 w-10 bg-focus md:block" />
+      <span aria-hidden="true" className="pointer-events-none absolute -bottom-3 -left-3 hidden h-10 w-10 bg-signal md:block" />
       {mark === 'zero' ? (
         <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pointer-events-none absolute -right-5 -top-5 hidden h-[64px] w-[53px] fill-page md:block">
           <path d={ZERO} fillRule="evenodd" />
@@ -113,7 +113,8 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
       <p aria-hidden="true" className="pz-panel-heading text-h3 text-primary">{q.title}{q.optional && <span className="ml-2 text-body font-normal text-ink">(Optional)</span>}</p>
       <p id={`${id}-why`} className="-mt-1 text-caption text-ink-soft">Why we ask: {q.why}</p>
       {q.options ? (
-        <ChoiceGroup pzId="home.questions.option" icons={OPTION_ICONS[q.key]} legend={q.title} describedBy={`${id}-why`} options={q.options} value={answer?.by === 'skipped' ? null : answer?.value} onChange={(v) => set(v)} bare aiPicked={answer?.by === 'copilot'} />
+        // Question 3 lists the presets that fit the situation, the recommended one first (user, 2026-12-09).
+        <ChoiceGroup pzId="home.questions.option" icons={OPTION_ICONS[q.key]} legend={q.title} describedBy={`${id}-why`} options={q.key === 'outputs' ? outputChoices(answers) : q.options} value={answer?.by === 'skipped' ? null : answer?.value} onChange={(v) => set(v)} bare aiPicked={answer?.by === 'copilot'} />
       ) : (
         <TextArea
           pzId="home.questions.text"
@@ -143,7 +144,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
 // An icon on each answer (user, 2026-12-03), by question and value. "Not sure, recommend" shows the .0 mark: PointZero decides (never sparkles).
 const OPTION_ICONS = {
   situation: { idea: Lightbulb, client: Briefcase, product: Package, exploring: Compass },
-  outputs: { clientMeeting: CalendarCheck, shouldIBuild: Scale, understandUsers: Users, recommend: LogoMark },
+  outputs: { clientMeeting: CalendarCheck, clientNeeds: ClipboardList, shouldIBuild: Scale, solveProblem: Target, understandUsers: Users, recommend: LogoMark },
   audience: { me: User, team: Users, client: Briefcase, investors: TrendingUp },
   time: { '15m': Timer, '1h': Clock, deep: Hourglass },
   research: { yes: Globe, no: HardDrive },
@@ -168,8 +169,10 @@ export function ChoiceGroup({ pzId, legend, options, value, onChange, describedB
             </span>
             {Icon && <Icon size={20} strokeWidth={1.5} aria-hidden="true" className={`mt-0.5 shrink-0 ${on ? 'text-primary' : 'text-ink'}`} />}
             <span className="flex min-w-0 flex-col">
-              <span className="flex flex-wrap items-center gap-x-2 text-body font-semibold text-ink">{o.label}{on && <span className="text-caption font-semibold text-primary">Selected</span>}{on && aiPicked && <AiPill detail="Chosen by Agent .0. Pick an answer to replace it." />}</span>
+              <span className="flex flex-wrap items-center gap-x-2 text-body font-semibold text-ink">{o.label}{o.recommended && <span className="text-caption font-semibold text-ink-soft">Recommended</span>}{on &&<span className="text-caption font-semibold text-primary">Selected</span>}{on && aiPicked && <AiPill detail="Chosen by Agent .0. Pick an answer to replace it." />}</span>
               {o.text && <span className="text-caption text-ink-soft">{o.text}</span>}
+              {/* What the option makes, by name (user, 2026-12-09). */}
+              {o.makes && <span className="mt-1 text-caption text-ink"><span className="font-semibold">Makes:</span> {o.makes}</span>}
             </span>
           </label>
         )

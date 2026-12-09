@@ -79,7 +79,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "terms": [
         "hypothesis"
@@ -96,7 +96,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Pick the area the hypothesis is about.",
       "explain": "Types show which areas of the client you have thought about and which you have not."
@@ -110,7 +110,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Choose High when a wrong belief would send the work in the wrong direction.",
       "explain": "Priority is high risk and low confidence first. You set the risk; PointZero computes the rest."
@@ -124,7 +124,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "terms": [
         "where it came from"
@@ -140,7 +140,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Name the report, page or article.",
       "explain": "A named source can be checked later; an unnamed one cannot."
@@ -154,7 +154,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Enter the date the source was published, or leave it empty if it has none.",
       "explain": "Fresh means within the last 24 months, the same rule the evidence in an idea project uses."
@@ -167,7 +167,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "For example: said by the operations director on the first call.",
       "explain": "The note is shown under Based on, so anyone reading the register knows where the belief started."
@@ -180,7 +180,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Write the one question you would ask the client, or the one thing you would look at.",
       "explain": "Later, the interview guide is built from these for the highest-priority hypotheses."
@@ -193,7 +193,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Say what you would expect to hear if you were wrong.",
       "explain": "Knowing what would disprove a belief keeps you from reading every answer as a yes."
@@ -206,7 +206,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select it when the statement says who, what and why.",
       "explain": "Saving records the change in the hypothesis's history."
@@ -219,7 +219,7 @@
       "appearsOn": [
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select Cancel to leave the hypothesis as it was.",
       "explain": "Nothing you typed in the form is kept."
@@ -466,6 +466,17 @@
       "explain": "Whatever Agent .0 can draft, you can write yourself."
     },
     {
+      "id": "validate.questions.empty.add",
+      "label": "Write one yourself",
+      "description": "In Questions to ask, when there are no questions yet.",
+      "does": "Opens the form to add your own question.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it, write the question, then save.",
+      "explain": "Your own questions count at once; they are not drafts."
+    },
+    {
       "id": "validate.questions.draft",
       "label": "Draft with Agent .0",
       "description": "The button at the top of Questions to ask.",
@@ -476,6 +487,17 @@
       ],
       "help": "Select it, then accept, edit or discard each draft.",
       "explain": "PointZero checks every question: one question, under 25 words, linked to a real gap, no invented figure, no repeat. Anything that fails is refused, never padded."
+    },
+    {
+      "id": "validate.questions.empty.draft",
+      "label": "Draft them from the gaps",
+      "description": "In Questions to ask, when there are no questions yet but there are gaps.",
+      "does": "Has Agent .0 draft questions from the open gaps.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it, then accept, edit or discard each draft.",
+      "explain": "Drafts count for nothing until you accept them."
     },
     {
       "id": "validate.questions.stop",
@@ -509,6 +531,17 @@
       ],
       "help": "Pick the people you are meeting.",
       "explain": "The meeting sheet follows the filter."
+    },
+    {
+      "id": "validate.questions.filter.reset",
+      "label": "Reset the filters",
+      "description": "In Questions to ask, when the filters hide every question.",
+      "does": "Sets every filter back: all audiences, types and priorities, open and asked.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it to see every question still to ask.",
+      "explain": "Filtering changes only what is shown."
     },
     {
       "id": "validate.questions.filter.type",
@@ -729,6 +762,17 @@
       ],
       "help": "Change the wording, audience, links or anything else.",
       "explain": "Edits are yours; the history records them."
+    },
+    {
+      "id": "validate.question.relink",
+      "label": "Link it again",
+      "description": "On a question whose links are no longer in the project.",
+      "does": "Opens the question to edit, so you can choose what it supports.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it, choose a hypothesis or fact, then save.",
+      "explain": "A question with nothing to support has no priority from it."
     },
     {
       "id": "validate.question.discard",
@@ -1086,6 +1130,17 @@
       "explain": "An area with none is a gap in what you plan to check."
     },
     {
+      "id": "validate.readiness.disputed",
+      "label": "Disputed hypotheses",
+      "description": "A note in Readiness to validate when a client document disputes a hypothesis.",
+      "does": "Says how many are disputed and how they are counted.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Settle each conflict on the hypothesis card: keep its status with a reason, or change it.",
+      "explain": "While disputed, a hypothesis counts as open with Low confidence and is not counted under its status."
+    },
+    {
       "id": "validate.questions.add-audience",
       "label": "Add a question for this audience",
       "description": "In an audience group with no questions and no open gaps.",
@@ -1218,6 +1273,17 @@
       "explain": "The pages it finds show on this tab."
     },
     {
+      "id": "validate.sources.to-define",
+      "label": "Go to Define",
+      "description": "Under Searches to run, when there is not enough to build searches from.",
+      "does": "Opens Define (Problem definition on an idea project), where the industry is added.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it, add the industry, then come back.",
+      "explain": "PointZero builds the searches from Define and the open high-priority hypotheses."
+    },
+    {
       "id": "validate.sources.behind",
       "label": "Behind a fact or hypothesis",
       "description": "A list on Research sources.",
@@ -1315,6 +1381,270 @@
       ],
       "help": "Select the file name to read the passage it came from.",
       "explain": "PointZero records the files the model says it used when drafting; a card you wrote yourself names no file."
+    },
+    {
+      "id": "conflict.card",
+      "label": "Conflict",
+      "description": "A flagged conflict: two sources give different values for one fact, or a client document says otherwise about a checked hypothesis. Shown under the field in Define, on the hypothesis, and on a source accepted from another project.",
+      "does": "Shows both sides word for word, where each came from and what the conflict changes while it is open.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "help": "Read both sides, open the files if you need to, then choose: ask the client, use one value, or say both are right.",
+      "explain": "While it is open, the fact or hypothesis is left out of the analysis, the scorecard and the proposal, so neither value can quietly shape them. Nothing is chosen for you."
+    },
+    {
+      "id": "conflict.ask",
+      "label": "Ask the client",
+      "description": "On a conflict, before it has been asked.",
+      "does": "Adds a clarification to Questions to ask with both quotes, linked to the fact or hypothesis. The conflict stays open until you resolve it.",
+      "affects": "Questions to ask",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "help": "Use it when only the client can say which is right.",
+      "explain": "The question records why it is asked, so the answer can be traced back to the conflict."
+    },
+    {
+      "id": "conflict.use-side",
+      "label": "Use this value",
+      "description": "On a fact conflict: one button per side, named after its file.",
+      "does": "Uses that value for the fact, marked From client with its file as the source, and closes the conflict.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Choose it when you know which file is right.",
+      "explain": "Your choice is recorded on the conflict."
+    },
+    {
+      "id": "conflict.both",
+      "label": "Both are right: different scope",
+      "description": "On a fact conflict.",
+      "does": "Keeps both values, each labelled with its file, with your note on how they differ.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Say how they differ, for example different dates or what each one counts, then Save.",
+      "explain": "A note is required, so the difference is clear to anyone who reads the fact later."
+    },
+    {
+      "id": "conflict.keep",
+      "label": "Keep it validated",
+      "description": "On a disputed hypothesis. Reads Keep it sourced for a sourced one.",
+      "does": "Keeps its status and records your reason in its history; the conflict is closed.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Say why the document does not change it, then Save.",
+      "explain": "A reason is required: a status that a document disputes is only kept on purpose."
+    },
+    {
+      "id": "conflict.status",
+      "label": "Change its status",
+      "description": "On a disputed hypothesis.",
+      "does": "Opens a status picker; the new status is recorded with the document's quote, or your note.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Choose the new status, add what you learned if you like, then Save.",
+      "explain": "Only you change a status; a conflict never does it for you."
+    },
+    {
+      "id": "conflict.status-choice",
+      "label": "New status",
+      "description": "The status picker under Change its status.",
+      "does": "Chooses the hypothesis's new status.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick one, then Save.",
+      "explain": "Validated and Invalidated record what you learned."
+    },
+    {
+      "id": "conflict.note",
+      "label": "Note",
+      "description": "The note under Both are right, Keep it or Change its status.",
+      "does": "Records how the values differ, why the status stays, or what you learned.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "help": "Write a sentence, then Save.",
+      "explain": "Kept with the conflict, and in the hypothesis's history when it is one."
+    },
+    {
+      "id": "conflict.save",
+      "label": "Save",
+      "description": "Under the note on a conflict.",
+      "does": "Resolves the conflict with your choice.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "help": "Select it once the note is written.",
+      "explain": "The conflict is closed and the item counts again."
+    },
+    {
+      "id": "conflict.cancel",
+      "label": "Cancel",
+      "description": "Under the note on a conflict.",
+      "does": "Closes the note without resolving anything.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "help": "Select it to choose something else.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "conflict.open-file",
+      "label": "Open the file",
+      "description": "On a side of a conflict that came from a client file.",
+      "does": "Opens the file in Define, in the file viewer.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "help": "Use it to read the quote in context.",
+      "explain": "The quote was found in the file word for word."
+    },
+    {
+      "id": "conflict.show-question",
+      "label": "Show the question",
+      "description": "On a conflict that was asked in Questions to ask.",
+      "does": "Opens Questions to ask.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "help": "Use it to record the client's answer.",
+      "explain": "Answering the question does not resolve the conflict: resolve it here once you know."
+    },
+    {
+      "id": "validate.sources.reused",
+      "label": "From your other projects",
+      "description": "In Research sources: sources you validated or sourced in other projects that match this one by keywords.",
+      "does": "Lists each with its quote, where and when it was checked, and its age.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Accept the ones that apply here; mark the rest Not relevant here.",
+      "explain": "They count for nothing until you accept one. Matching is done by code, not a model."
+    },
+    {
+      "id": "validate.sources.reused.offer",
+      "label": "Offered source",
+      "description": "One source offered from another project, marked Needs review.",
+      "does": "Shows its quote, where it was checked and how old it is.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Read it, then accept it or mark it not relevant.",
+      "explain": "Older than 24 months is said plainly."
+    },
+    {
+      "id": "validate.sources.reused.link",
+      "label": "Source link",
+      "description": "The name of a public source offered from another project.",
+      "does": "Opens the source in a new tab.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Open it to check it still says what was found.",
+      "explain": "Only web addresses open."
+    },
+    {
+      "id": "validate.sources.reused.accept",
+      "label": "Accept here",
+      "description": "On a source offered from another project.",
+      "does": "Copies it into this project, labelled with where it came from. The copy never updates and the original is not changed. A figure that differs from a fact here is flagged as a conflict.",
+      "affects": "This project's sources and, when figures differ, its conflicts",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it when the source applies to this project.",
+      "explain": "Client work: check your engagement terms before reusing what you learned for another client."
+    },
+    {
+      "id": "validate.sources.reused.dismiss",
+      "label": "Not relevant here",
+      "description": "On a source offered from another project.",
+      "does": "Stops offering it in this project.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it when the source does not apply.",
+      "explain": "The original stays as it is in its project."
+    },
+    {
+      "id": "validate.sources.reused.open",
+      "label": "Open it in its project",
+      "description": "On a source offered from another project.",
+      "does": "Opens the other project's hypothesis register.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Use it to see how it was checked.",
+      "explain": "Nothing is changed in either project."
+    },
+    {
+      "id": "validate.sources.reused.accepted",
+      "label": "Accepted source",
+      "description": "A source accepted from another project, with where it came from.",
+      "does": "Shows the copy and any conflict it has.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Resolve its conflict, if it has one, here.",
+      "explain": "A copy: it does not update when the original changes."
+    },
+    {
+      "id": "validate.sources.reused.remove",
+      "label": "Remove from this project",
+      "description": "On a source accepted from another project.",
+      "does": "Removes the copy, and its open conflict, from this project.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it if it no longer applies.",
+      "explain": "It may be offered again while it matches."
+    },
+    {
+      "id": "validate.sources.reused.terms",
+      "label": "Engagement terms reminder",
+      "description": "Under sources from other projects when any comes from client work.",
+      "does": "Reminds you to check your engagement terms.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Check the terms before accepting.",
+      "explain": "What one client paid for may not be yours to reuse for another."
+    },
+    {
+      "id": "client.assumptions.conflicts",
+      "label": "Conflicts",
+      "description": "The first group in the Info registry when the project has open conflicts.",
+      "does": "Lists each conflict; Go to it opens where it is resolved.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "help": "Resolve these first.",
+      "explain": "Each one is left out of the analysis, the scorecard and the proposal until resolved."
+    },
+    {
+      "id": "client.assumptions.review",
+      "label": "Needs review",
+      "description": "A group in the Info registry: sources from other projects that match this one.",
+      "does": "Lists them; Go to it opens Research sources.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "help": "Accept or dismiss them in Research sources.",
+      "explain": "They count for nothing until accepted."
     }
   ]
 }

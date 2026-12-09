@@ -39,6 +39,9 @@ import { EmptyState } from '../../design/components/Misc.jsx'
 import { PhaseTabs, WorkspaceBody } from '../sprint/parts.jsx'
 import ReviewView from '../review/ReviewView.jsx'
 import { setCopilotHost } from '../../core/copilot/host.js'
+import { openReview as openReviewHub, setReviewHost } from '../review/reviewHubStore.js'
+import { applyOrigin } from '../../core/provenance.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { pendingCount } from '../../core/review.js'
 import { trackerSummary, projectTitle, maskItem, aliasOf } from '../../core/clientDiscovery.js'
 import { readiness } from '../../core/hypotheses.js'
@@ -48,8 +51,7 @@ import { researchSummary } from '../../core/journeys.js'
 import FramePhase from './FramePhase.jsx'
 import ValidatePhase from './ValidatePhase.jsx'
 import BusinessPhase from './BusinessPhase.jsx'
-import UsersPhase from './UsersPhase.jsx'
-import ResearchPhase from './ResearchPhase.jsx'
+import ClientResearchPhase, { ClientDefinePhase } from './ClientResearchPhase.jsx'
 import { focusIntake } from './focusIntake.js'
 import ReportButton from '../sprint/ReportButton.jsx'
 import OutputsPanel from '../path/OutputsPanel.jsx'
@@ -62,14 +64,16 @@ import ClientRunBar from './ClientRunBar.jsx'
 import { useClientRun } from './useClientRun.js'
 import { useTeam } from '../team/presence.js'
 import { clientPhases, IDEA_KEYS } from '../../core/clientIdea.js'
-import { phaseStates as ideaPhaseStates } from '../../core/sprintFlow.js'
-import DefinePhase from '../sprint/DefinePhase.jsx'
-import AnalysePhase from '../sprint/AnalysePhase.jsx'
+import { phaseStates as ideaPhaseStates, stageStates } from '../../core/sprintFlow.js'
+import AnalysisMenu from '../sprint/AnalysePhase.jsx'
+import IdeatePhase from '../sprint/IdeatePhase.jsx'
+import { STAGE_HOME, LEGACY_PHASE } from '../../core/navigation.js'
 import DecidePhase from '../sprint/DecidePhase.jsx'
 import BuildPhase from '../sprint/BuildPhase.jsx'
 
-// Problem definition, Analyse, Decide and Build are tabs on every client project (core/clientIdea.js, user 2026-12-07).
-const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, users: UsersPhase, research: ResearchPhase, validate: ValidatePhase, define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
+// The discovery and ideation process (user, 2026-12-08): Define, Business context, Research,
+// Problem definition, Ideate, the hypotheses, Decide and Build, each on the path that needs it.
+const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, research: ClientResearchPhase, define: ClientDefinePhase, ideate: IdeatePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
 
 /** Each phase's state on the stepper. */
 function phaseStates(item, current, running) {
@@ -80,16 +84,17 @@ function phaseStates(item, current, running) {
   const pend = pendingByPhase(item)
   const rs = researchSummary(item)
   const personas = accepted(item, 'personas').length
-  const researchBits = [rs.journeys && `${rs.journeys} ${rs.journeys === 1 ? 'journey' : 'journeys'}`, rs.findings && `${rs.findings} ${rs.findings === 1 ? 'finding' : 'findings'}`, rs.questions && `${rs.questions} ${rs.questions === 1 ? 'question' : 'questions'}`].filter(Boolean)
+  const n = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : null)
+  // Research is about the people (user, 2026-12-08): personas, intents and the experience review.
+  const researchBits = [n(personas, 'persona', 'personas'), n(m.counts.intents, 'intent', 'intents'), n(m.counts.gaps, 'gap', 'gaps'), n(rs.findings, 'finding', 'findings')].filter(Boolean)
   const review = (n) => (n ? `, ${n} to review` : '')
   const note = {
     frame: `${t.completeness}% known`,
-    business: b.total || personas || pend.business ? `${b.total} ${b.total === 1 ? 'entry' : 'entries'}${personas ? `, ${personas} ${personas === 1 ? 'persona' : 'personas'}` : ''}${review(pend.business)}` : 'Not started',
-    users: m.counts.intents || pend.users ? `${m.counts.intents} ${m.counts.intents === 1 ? 'intent' : 'intents'}, ${m.counts.gaps} ${m.counts.gaps === 1 ? 'gap' : 'gaps'}${review(pend.users)}` : 'Not started',
+    business: b.total || pend.business ? `${b.total} ${b.total === 1 ? 'entry' : 'entries'}${review(pend.business)}` : 'Not started',
     research: researchBits.length || pend.research ? `${researchBits.join(', ') || 'Drafts only'}${review(pend.research)}` : 'Not started',
     validate: r.total || r.pending ? `${r.total} ${r.total === 1 ? 'hypothesis' : 'hypotheses'}${review(r.pending)}` : 'Not started',
   }
-  const done = { frame: t.completeness >= 100, business: false, users: false, research: false, validate: false }
+  const done = { frame: t.completeness >= 100, business: false, research: false, validate: false }
   const idea = ideaPhaseStates(item, { running })
   return Object.fromEntries(clientPhases(item).map((p) => [p.key, IDEA_KEYS.includes(p.key)
     ? (idea[p.key].state === 'open' && current === p.key ? { ...idea[p.key], state: 'current' } : idea[p.key])
@@ -103,14 +108,28 @@ export default function ClientWorkspace({ s, headRef }) {
   // Share and the team, as on every project (user, 2026-12-06: "Where is the dark share button?").
   const [team, saveTeamList] = useTeam(item.id)
   const [params, setParams] = useSearchParams()
+  // Old links (Analyze's result tabs, Intent discovery) open where those are now.
+  const legacy = LEGACY_PHASE[params.get('phase')]
+  useEffect(() => {
+    if (!legacy) return
+    const [ph, part] = legacy[params.get('tab') ?? ''] ?? legacy['']
+    setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', ph); n.set('part', part); n.delete('tab'); return n }, { replace: true })
+  }, [legacy, params, setParams])
   const requested = params.get('phase')
   const reviewing = params.get('view') === 'review'
   const phases = clientPhases(item)
   const PHASE_KEYS = phases.map((p) => p.key)
   const states = phaseStates(item, requested, s.running)
+  // The phase whose analysis stage is running shows a spinner on its tab (user, 2026-12-09).
+  const busy = stageStates(item, { running: s.running }).filter((x) => x.state === 'running').map((x) => STAGE_HOME[x.key]?.[0]).filter(Boolean)
   // A locked phase cannot be opened, even from a link (as on idea projects).
   const phase = PHASE_KEYS.includes(requested) && states[requested]?.state !== 'locked' ? requested : 'frame'
-  const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('view'); return n })
+  // A tab, and optionally its sub-tab (core/navigation.js).
+  const goTo = (p, part = null) => setParams((cur) => {
+    const n = new URLSearchParams(cur); n.set('phase', p); n.delete('view')
+    if (part) n.set('part', part); else if (cur.get('phase') !== p) n.delete('part')
+    return n
+  })
   const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })
   // Another phase starts at the top of the page (usability test, 2026-12-03); see SprintWorkspace.
   const phaseRegion = useRef(null)
@@ -126,13 +145,38 @@ export default function ClientWorkspace({ s, headRef }) {
   // One primary, no button twice (PZ-UX-011): where this screen has the step's own button, the header gives only the reason.
   const headerButton = nba && !(reviewing === false && nba.onScreen === phase)
 
-  // Copilot sees the project only as a masked copy; it has no idea actions here.
+  // Agent .0 sees the project only as a masked copy; it has no idea actions here.
+  // It may draft the problem statement or title, which you apply (user,
+  // 2026-12-09). Only that field is written onto the real project, with the
+  // client's name put back for the alias; Undo restores your exact text.
+  // The Review modal works on this project's live copy, as in an idea project.
+  useEffect(() => {
+    setReviewHost({ projectId: item.id, latest: () => s.latest.current, save: s.save })
+    return () => setReviewHost(null)
+  }, [item.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lastApply = useRef(null)
+  const applyDraft = (field, value, meta = {}) => {
+    if (field !== 'problemStatement' && field !== 'title') return undefined
+    const real = s.latest.current
+    const alias = aliasOf(real)
+    const name = real.clientProfile?.clientName
+    const was = lastApply.current
+    const text = was && was.field === field && value === was.masked
+      ? was.original
+      : alias && name ? String(value).split(alias).join(name) : value
+    lastApply.current = { field, masked: maskItem(real)[field], original: real[field] }
+    return s.save(applyOrigin({ ...real, [field]: text, updatedAt: new Date().toISOString() }, field, meta, OLLAMA_CONFIG.model))
+  }
   useEffect(() => setCopilotHost({
     kind: 'client',
     item: maskItem(item),
     phase,
     latest: () => maskItem(s.latest.current),
     env: {},
+    updateField: applyDraft,
+    // Comments are kept on the real project (not the masked copy); only `comments` changes.
+    commentsItem: () => s.latest.current,
+    saveComments: (fn) => s.save(fn(s.latest.current)),
     navigate: (to) => (PHASE_KEYS.includes(to) ? goTo(to) : undefined),
     // /export and Export the PDF: the client report, masked like the rest (UX review G4).
     exportPdf: async () => {
@@ -144,7 +188,7 @@ export default function ClientWorkspace({ s, headRef }) {
   function doNext() {
     // A draft step starts drafting in its phase, not only opens it (usability test, 2026-12-03).
     if (nba.id?.startsWith('draft')) requestDraft(nba.id)
-    goTo(nba.phase)
+    goTo(nba.phase, nba.part ?? null)
     if (nba.field) setTimeout(() => focusIntake(nba.field), 60)
   }
 
@@ -168,27 +212,31 @@ export default function ClientWorkspace({ s, headRef }) {
             <Chip icon={Building2} tone="primary">{intentsLabel(intentsOf(item))}</Chip>
             {alias && <span title={`The client's name is replaced by "${alias}" in prompts, reports and file names.`}><Chip icon={EyeOff}>Anonymized</Chip></span>}
             {pending > 0 && !reviewing && (
-              <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>
+              <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} aria-haspopup="dialog" onClick={() => openReviewHub(item.id)}>Review ({pending})</Button>
             )}
             <OpenAssumptions item={item} goTo={goTo} save={(fn) => s.save(fn(s.latest.current))} />
-            <OutputsPanel s={s} onShow={goTo} onStart={(row) => { if (START_DRAFT[row.key]) requestDraft(START_DRAFT[row.key]); goTo(row.home) }} onRegenerate={phases.some((p) => p.key === 'analyse') ? (ref) => { goTo('analyse'); s.run({ only: [ref] }) } : null} />
+            {/* The analysis, when the path has it: run it here, each stage opens where its result is (user, 2026-12-08). */}
+            <AnalysisMenu s={s} phases={phases.map((p) => ({ id: p.key, label: p.label }))} goTo={goTo} />
+            <OutputsPanel s={s} onShow={goTo} onStart={(row) => { if (START_DRAFT[row.key]) requestDraft(START_DRAFT[row.key]); goTo(row.home, row.part) }}
+              onRegenerate={phases.some((p) => p.key === 'ideate' || p.key === 'decide') ? (ref) => { goTo(...(STAGE_HOME[ref] ?? ['define'])); s.run({ only: [ref] }) } : null} />
             <ReportButton item={item} latest={s.latest} />
             <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
           </div>
         </div>
         <div className="px-10 pb-3 pt-4">
-          <PhaseTabs phases={phases.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase, s.running)} current={reviewing ? null : phase} onSelect={goTo}
+          <PhaseTabs phases={phases.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase, s.running)} current={reviewing ? null : phase} onSelect={goTo} busy={busy}
             extra={(p) => <PhaseTeam members={team} phase={p} />} />
         </div>
       </div>
 
       {isPractice(item) && <PracticeBanner client />}
-      <ClientRunBar run={run} onReview={openReview} goTo={(p, draft) => { if (draft) requestDraft(draft); goTo(p) }} />
+      <ClientRunBar run={run} onReview={openReview} goTo={(p, draft, part) => { if (draft) requestDraft(draft); goTo(p, part) }} />
       <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${current.label} phase`}>
         {/* The simulated teammates you invited: their cursors and where they are (user, 2026-12-06: as on idea projects). */}
         <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASE_KEYS} goTo={goTo} regionRef={phaseRegion} projectId={item.id} />
         {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
-          <EmptyState icon={Lock} title={current.label}>
+          <EmptyState icon={Lock} title={current.label}
+            action={<Button pzId="client.future.to-define" variant="secondary" iconRight={ArrowRight} onClick={() => goTo('frame')}>Go to Define</Button>}>
             {`${current.purpose} This phase comes in a later update of PointZero. What you record in Define and the register now will be used by it.`}
           </EmptyState>
         )}

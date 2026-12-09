@@ -38,7 +38,7 @@
   }
 
   ::placeholder {
-    color: var(--color-ink-muted);
+    color: var(--color-ink-soft);   /* 5.9:1 (2026-12-09; was ink-muted at 3.1:1) */
     opacity: 1;
   }
 
@@ -209,6 +209,11 @@
     margin-inline: calc(50% - var(--pz-page-w, 100%) / 2);
     padding-inline: 2.5rem;
   }
+
+  /* The library scrollbar (component library, 2026-12-09): thin, in the field
+     edge colour, darker on hover. Opt-in per scrolling panel. */
+  .pz-scroll { scrollbar-width: thin; scrollbar-color: var(--color-line-field) transparent; }
+  .pz-scroll:hover { scrollbar-color: var(--color-ink-soft) transparent; }
 
   /* Loading placeholders: a slow sweep of the page colour across a line-grey block. */
   @keyframes pz-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }

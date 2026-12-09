@@ -70,12 +70,24 @@ export const statusForBasis = (kind) => (kind === 'client' ? 'client-reported' :
 // ── Computed by code ──────────────────────────────────────────────────────────
 
 /**
+ * The hypotheses a client document disputes, by id: their open conflicts
+ * (core/conflicts.js, read here without importing it, which would be a cycle).
+ */
+export const disputedIds = (item) => new Set((item?.conflicts ?? []).filter((c) => c?.state === 'open' && c?.kind === 'hypothesis').map((c) => c.key))
+
+/**
  * Confidence that the hypothesis is true, as Low, Medium or High with the
  * reason (§3.5: from evidence status and source freshness, never the model's).
- * `n` is 1 to 3; a pending draft and an invalidated one count as 1.
+ * `n` is 1 to 3; a pending draft and an invalidated one count as 1. One a
+ * client document disputes counts as Low until you settle the conflict
+ * (user, 2026-12-09); its status is kept.
  */
-export function confidenceOf(h, now = new Date()) {
+export function confidenceOf(h, now = new Date(), disputed = false) {
   if (isPending(h)) return { n: 1, level: 'Low', counted: false, reason: 'Pending review: a model draft adds no confidence until you accept it.' }
+  if (disputed && h?.status !== 'invalidated') {
+    const was = confidenceOf(h, now).level
+    return { n: 1, level: 'Low', counted: true, disputed: true, reason: `Disputed: a client document says otherwise, so it counts as Low until you settle the conflict${was === 'Low' ? '' : ` (${was} without it)`}.` }
+  }
   switch (h?.status) {
     case 'validated': return { n: 3, level: 'High', counted: true, reason: 'You validated it with the client or real users.' }
     case 'invalidated': return { n: 1, level: 'Low', counted: true, reason: 'You found it to be false.' }
@@ -95,38 +107,45 @@ export function confidenceOf(h, now = new Date()) {
 /**
  * Priority (§3.5): high risk and low confidence first. score = risk × (4 −
  * confidence), 1 to 9; High from 6, Medium from 3. A risk you have not set
- * counts as Medium, and says so. A validated or invalidated one is done.
+ * counts as Medium, and says so. A validated or invalidated one is done,
+ * unless a client document disputes it: then it is open again.
  */
-export function priorityOf(h, now = new Date()) {
-  if (isResolved(h) && !isPending(h)) return { score: 0, level: 'Done', riskSet: !!RISK_N[h?.risk], note: 'Checked: nothing left to validate.' }
+export function priorityOf(h, now = new Date(), disputed = false) {
+  if (isResolved(h) && !isPending(h) && !disputed) return { score: 0, level: 'Done', riskSet: !!RISK_N[h?.risk], note: 'Checked: nothing left to validate.' }
   const riskSet = !!RISK_N[h?.risk]
   const r = RISK_N[h?.risk] ?? 2
-  const score = r * (4 - confidenceOf(h, now).n)
+  const score = r * (4 - confidenceOf(h, now, disputed).n)
   return { score, level: score >= 6 ? 'High' : score >= 3 ? 'Medium' : 'Low', riskSet, note: riskSet ? null : 'Risk not set; counted as Medium.' }
 }
 
 /** The register in the order to work through it: drafts to review first, then by priority, then newest. */
 export function sortedRegister(item, now = new Date()) {
+  const disputed = disputedIds(item)
+  const score = (h) => priorityOf(h, now, disputed.has(h.id)).score
   return [...register(item)].sort((a, b) =>
     (isPending(b) - isPending(a))
-    || priorityOf(b, now).score - priorityOf(a, now).score
+    || score(b) - score(a)
     || String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
 }
 
 /**
  * Readiness to validate (§3.5), computed by code; not a go/no-go verdict.
- * Counts accepted hypotheses only; drafts are counted apart.
+ * Counts accepted hypotheses only; drafts are counted apart. One a client
+ * document disputes is open again and counted apart, not under its status.
  */
 export function readiness(item, now = new Date()) {
   const all = register(item)
   const accepted = all.filter((h) => !isPending(h))
-  const open = accepted.filter((h) => !isResolved(h))
-  const high = open.filter((h) => priorityOf(h, now).level === 'High').length
+  const ids = disputedIds(item)
+  const isDisputed = (h) => ids.has(h.id)
+  const open = accepted.filter((h) => !isResolved(h) || isDisputed(h))
+  const high = open.filter((h) => priorityOf(h, now, isDisputed(h)).level === 'High').length
   const gaps = TYPES.filter((t) => !accepted.some((h) => h.type === t.value))
-  const byStatus = Object.fromEntries(STATUS_ORDER.map((s) => [s, accepted.filter((h) => h.status === s).length]))
+  const byStatus = Object.fromEntries(STATUS_ORDER.map((s) => [s, accepted.filter((h) => h.status === s && !isDisputed(h)).length]))
+  const disputed = accepted.filter(isDisputed).length
   const n = accepted.length
-  const text = `Readiness to validate: ${n} ${n === 1 ? 'hypothesis' : 'hypotheses'}, ${high} high priority, ${gaps.length} ${gaps.length === 1 ? 'area' : 'areas'} with no information`
-  return { total: n, open: open.length, high, pending: all.length - n, resolved: n - open.length, gaps, byStatus, text }
+  const text = `Readiness to validate: ${n} ${n === 1 ? 'hypothesis' : 'hypotheses'}, ${high} high priority, ${gaps.length} ${gaps.length === 1 ? 'area' : 'areas'} with no information${disputed ? `, ${disputed} disputed by a client document` : ''}`
+  return { total: n, open: open.length, high, pending: all.length - n, resolved: n - open.length, disputed, gaps, byStatus, text }
 }
 
 // ── Short labels: H-01, H-02… (Questions to ask, approved 2026-12-08) ────────
@@ -362,9 +381,11 @@ export function registerFacts(item, { limit = 8, now = new Date() } = {}) {
   if (!list.length) return 'Hypothesis register: empty.'
   const r = readiness(item, now)
   const refs = hypothesisRefs(item)
+  // Disputed by a client document: said, so it is not relied on.
+  const disputed = disputedIds(item)
   return [
     `Hypothesis register (labels and numbers computed by PointZero): ${r.text}.`,
-    ...list.map((h) => `- ${refs.get(h.id)} [${isPending(h) ? 'Pending review' : STATUS[h.status]?.label}; ${typeLabel(h.type)}; confidence ${confidenceOf(h, now).level}; priority ${priorityOf(h, now).level}] ${maskClient(h.statement, item).slice(0, 220)}`),
+    ...list.map((h) => `- ${refs.get(h.id)} [${isPending(h) ? 'Pending review' : STATUS[h.status]?.label}${disputed.has(h.id) ? ', disputed by a client document: do not rely on it' : ''}; ${typeLabel(h.type)}; confidence ${confidenceOf(h, now, disputed.has(h.id)).level}; priority ${priorityOf(h, now, disputed.has(h.id)).level}] ${maskClient(h.statement, item).slice(0, 220)}`),
   ].join('\n')
 }
 

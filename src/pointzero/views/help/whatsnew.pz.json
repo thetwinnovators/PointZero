@@ -9,7 +9,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -29,7 +29,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -50,6 +50,17 @@
       ],
       "help": "Try it out.",
       "explain": "Nothing changes."
+    },
+    {
+      "id": "whatsnew.empty.topics",
+      "label": "Back to the topics",
+      "description": "In What's new, when nothing is new since the last release.",
+      "does": "Goes back to the help topics.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Select it to browse the help.",
+      "explain": "What's new fills when PointZero is updated."
     },
     {
       "id": "whatsnew.group",
@@ -82,7 +93,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -102,7 +113,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",

@@ -27,7 +27,7 @@ describe('quickReplies', () => {
   it('follows the project: no statement yet asks how to write one; failed stages offer a retry', () => {
     expect(quickReplies({ kind: 'sprint', phase: 'define', item: sprint({ problemStatement: '' }) })[0].label).toBe('How do I write a good problem statement?')
     const failed = sprint({ status: 'partial', stage1: {}, stageErrors: { stage2: 'parse' } })
-    expect(quickReplies({ kind: 'sprint', phase: 'analyse', item: failed })[0]).toEqual({ send: '/retry', label: 'Retry the stages that failed' })
+    expect(quickReplies({ kind: 'sprint', phase: 'ideate', item: failed })[0]).toEqual({ send: '/retry', label: 'Retry the stages that failed' })
   })
 
   it('names the weakest pillar for evidence on Decide', () => {

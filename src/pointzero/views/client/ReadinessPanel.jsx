@@ -24,7 +24,7 @@ function Figure({ label, value }) {
  * The details: figures, areas with none, drafts not counted, and counts by status.
  * `onAdd(type)` starts a hypothesis about an area with none (user, 2026-12-08: no dead ends).
  */
-export function ReadinessDetails({ item, onAdd = null }) {
+export function ReadinessDetails({ item, onAdd }) {
   const r = readiness(item)
   return (
     <section aria-label="Readiness to validate" data-pz-id="validate.readiness" className="flex flex-col gap-5">
@@ -34,7 +34,7 @@ export function ReadinessDetails({ item, onAdd = null }) {
         <Figure label="high priority" value={r.high} />
         <Figure label="areas with none" value={r.gaps.length} />
       </div>
-      {r.gaps.length > 0 && (onAdd ? (
+      {r.gaps.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-body text-ink">No hypothesis yet about:</p>
           <ul className="flex flex-col gap-1">
@@ -47,10 +47,16 @@ export function ReadinessDetails({ item, onAdd = null }) {
             ))}
           </ul>
         </div>
-      ) : <p className="text-body text-ink">No hypothesis yet about: {r.gaps.map((g) => g.label).join(', ')}.</p>)}
+      )}
       {r.pending > 0 && (
         <p className="rounded-md border border-copilot bg-copilot-tint px-4 py-3 text-body text-ink">
           {r.pending} {r.pending === 1 ? 'draft waits' : 'drafts wait'} for review and {r.pending === 1 ? 'is' : 'are'} not counted.
+        </p>
+      )}
+      {/* Disputed by a client document: open again, Low confidence, not counted under their status (user, 2026-12-09). */}
+      {r.disputed > 0 && (
+        <p className="rounded-md bg-drop-tint px-4 py-3 text-body text-ink" data-pz-id="validate.readiness.disputed">
+          {r.disputed} {r.disputed === 1 ? 'is' : 'are'} disputed by a client document: counted as open with Low confidence, and not under {r.disputed === 1 ? 'its' : 'their'} status below, until you settle the conflict.
         </p>
       )}
       <ul aria-label="Hypotheses by evidence status" className="flex flex-col gap-2 border-t border-line pt-4">
@@ -67,7 +73,7 @@ export function ReadinessDetails({ item, onAdd = null }) {
 }
 
 /** The button with the headline numbers, and the dialog it opens. */
-export default function ReadinessButton({ item, onAdd = null }) {
+export default function ReadinessButton({ item, onAdd }) {
   const [open, setOpen] = useState(false)
   const r = readiness(item)
   return (
@@ -79,7 +85,7 @@ export default function ReadinessButton({ item, onAdd = null }) {
       <Dialog open={open} onClose={() => setOpen(false)} pzId="validate.readiness.dialog" width="max-w-[480px]"
         close={<Button pzId="validate.readiness.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setOpen(false)} />}
         title="Readiness to validate" description="How to read this: accepted hypotheses only; high priority means a high risk if wrong and little to back it.">
-        <ReadinessDetails item={item} onAdd={onAdd ? (type) => { setOpen(false); onAdd(type) } : null} />
+        <ReadinessDetails item={item} onAdd={(type) => { setOpen(false); onAdd(type) }} />
       </Dialog>
     </>
   )

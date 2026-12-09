@@ -168,7 +168,7 @@ describe('the next step (CD-2, D3)', () => {
   it('problem, then the business model, intents, hypotheses, drafts to review, then the most useful fact', () => {
     expect(nextClientAction(client({ clientProfile: {} })).id).toBe('problem')
     expect(nextClientAction(client())).toMatchObject({ id: 'draft-business', phase: 'business', onScreen: 'business' })
-    expect(nextClientAction(addEntry(client(), 'canvas', { block: 'value', text: 'Refills without a call.' }).item)).toMatchObject({ id: 'draft-intents', onScreen: 'users' })
+    expect(nextClientAction(addEntry(client(), 'canvas', { block: 'value', text: 'Refills without a call.' }).item)).toMatchObject({ id: 'draft-intents', phase: 'research', part: 'intents', onScreen: 'research' })
     const lone = addEntry(addEntry(client(), 'canvas', { block: 'value', text: 'x' }).item, 'intents', { kind: 'business', text: 'Fewer refill calls.' }).item
     expect(nextClientAction(addHypothesis(lone, { statement: 'We believe that calls are mostly about refills.', type: 'operations' }).item)).toMatchObject({ id: 'gaps', label: 'Close 1 gap in the intent map' })
     const ready = discovered(client())
@@ -177,11 +177,11 @@ describe('the next step (CD-2, D3)', () => {
     expect(nextClientAction(item)).toMatchObject({ id: 'review-drafts', label: 'Review 1 drafted hypothesis' })
     const accepted = acceptDraft(item, register(item)[0].id)
     // D4: personas from the user intents, a journey for one, then research questions.
-    expect(nextClientAction(accepted)).toMatchObject({ id: 'draft-personas', onScreen: 'business' })
+    expect(nextClientAction(accepted)).toMatchObject({ id: 'draft-personas', phase: 'research', part: 'personas', onScreen: 'research' })
     const { item: withP, entry: p } = addEntry(accepted, 'personas', { text: 'Shift worker on repeat medication' })
-    expect(nextClientAction(withP)).toMatchObject({ id: 'draft-journey', phase: 'research', onScreen: 'research' })
+    expect(nextClientAction(withP)).toMatchObject({ id: 'draft-journey', phase: 'define', part: 'pains', onScreen: 'define' })
     const withJ = addEntry(withP, 'journeys', { kind: 'stage', personaId: p.id, text: 'Asks for a refill' }).item
-    expect(nextClientAction(withJ)).toMatchObject({ id: 'draft-questions', phase: 'research' })
+    expect(nextClientAction(withJ)).toMatchObject({ id: 'draft-questions', phase: 'validate', part: 'plan' })
     const withQ = addEntry(withJ, 'questions', { text: 'How patients learn a refill is ready today' }).item
     expect(nextClientAction(withQ)).toMatchObject({ id: 'find', phase: 'frame' })
   })

@@ -32,6 +32,22 @@ import { syncDerived } from '../../core/evidenceOps.js'
 import { markAI, markEdited } from '../../core/provenance.js'
 import { withOutputStatus } from '../../core/outputState.js'
 import { needsRewrite, rewriteAsQuestions } from '../../core/questionRewrite.js'
+import { protectedField, keptText } from '../../core/protect.js'
+
+// What a regenerate refused to replace is called in its message.
+const FIELD_NAME = {
+  followUpQuestions: 'The discovery questions', problemDiscovery: 'The interview answers', competitiveResearch: 'Competitors & market',
+  aiConcept: 'The concept', userTestingNotes: 'The user testing notes', prdNotes: 'The PRD', techSpecNotes: 'The technical specification',
+  intentDiscovery: 'Intent discovery', problemStatement: 'The problem statement',
+}
+
+// Never over what you wrote or edited (user, 2026-12-09): the regenerate is
+// refused and says why; you change it yourself, or clear it to draft again.
+function refuseKept(base, field) {
+  if (!protectedField(base, field)) return false
+  showToast({ severity: 'info', title: 'Kept as it is', body: keptText(FIELD_NAME[field] ?? 'This'), durationMs: 9000 })
+  return true
+}
 
 export const TEXT_FIELDS = [
   'followUpQuestions', 'problemDiscovery', 'competitiveResearch', 'intentDiscovery',
@@ -222,6 +238,7 @@ export function useSprint(id) {
   const generate = useCallback(async (field, payload) => {
     const base = latest.current
     if (!base) return
+    if (refuseKept(base, field)) return { text: '', stopped: false, kept: true }
     genAbort.current?.abort()
     const ctrl = new AbortController()
     genAbort.current = ctrl
@@ -302,6 +319,8 @@ export function useSprint(id) {
   const rewriteQuestions = useCallback(async () => {
     const base = latest.current
     if (!base || !needsRewrite(base.followUpQuestions)) return { ok: true, rewritten: 0 }
+    // Only questions the model wrote are reworded; once you wrote or edited them, they are yours.
+    if (protectedField(base, 'followUpQuestions')) return { ok: true, rewritten: 0, kept: true }
     genAbort.current?.abort()
     const ctrl = new AbortController()
     genAbort.current = ctrl
@@ -364,6 +383,7 @@ export function useSprint(id) {
   const generateIntentDiscovery = useCallback(async () => {
     const base = latest.current
     if (!base) return { ok: false, message: 'Open a project first.' }
+    if (refuseKept(base, 'intentDiscovery')) return { ok: false, stopped: false, kept: true, message: keptText(FIELD_NAME.intentDiscovery) }
     genAbort.current?.abort()
     const ctrl = new AbortController()
     genAbort.current = ctrl
@@ -413,6 +433,7 @@ export function useSprint(id) {
     const base = latest.current
     const prior = String(base?.intentDiscovery ?? '')
     if (!base || !prior.trim()) return { ok: false, message: 'Run the discovery first.' }
+    if (refuseKept(base, 'intentDiscovery')) return { ok: false, stopped: false, kept: true, message: keptText(FIELD_NAME.intentDiscovery) }
     genAbort.current?.abort()
     const ctrl = new AbortController()
     genAbort.current = ctrl

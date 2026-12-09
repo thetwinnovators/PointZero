@@ -11,6 +11,7 @@ import Button from '../../design/components/Button.jsx'
 import { TextField, TextArea } from '../../design/components/Field.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { AiPill } from '../../design/components/Origin.jsx'
+import { Tag } from '../../design/components/Tag.jsx'
 import { splitProposal, joinProposal } from '../../core/proposals.js'
 
 /** "[topic] Followed topic: Agentic UI (query: Agentic UI)" → "Agentic UI"; "[search] Searched "x" (2×)" → "Searched: x". */
@@ -106,7 +107,7 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
             <p className={LABEL}>Inspired by your interests</p>
             <ul className="flex flex-wrap gap-1.5">
               {interests.map((t, i) => (
-                <li key={i} className="inline-flex h-6 max-w-full items-center truncate rounded-pill bg-subtle px-2 text-caption text-ink-soft" title={t}>{t}</li>
+                <li key={i} className="flex max-w-full" title={t}><Tag className="max-w-full overflow-hidden"><span className="truncate">{t}</span></Tag></li>
               ))}
             </ul>
           </div>

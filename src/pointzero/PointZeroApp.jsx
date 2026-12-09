@@ -25,6 +25,7 @@ import HealthBanner from './views/settings/HealthBanner.jsx'
 import GlobalSearch from './ui/GlobalSearch.jsx'
 import CopilotPanel from './views/copilot/CopilotPanel.jsx'
 import GuideLayer from './views/copilot/GuideLayer.jsx'
+import CommentLayer from './views/comments/CommentLayer.jsx'
 import ControlLayer from './views/copilot/ControlLayer.jsx'
 import { togglePanel, toggleHelp } from './core/copilot/host.js'
 import { CircleHelp, Settings as SettingsIcon } from 'lucide-react'
@@ -50,6 +51,7 @@ const PAGES = {
   settings: () => import('./views/settings/SettingsView.jsx'),
   help: () => import('./views/help/HelpView.jsx'),
   review: () => import('./views/review/ReviewIndex.jsx'),
+  designSystem: () => import('./views/design-system/DesignSystemView.jsx'),
 }
 const preload = (page) => () => { PAGES[page]().catch(() => {}) }
 const HomeView    = lazy(PAGES.home)
@@ -59,13 +61,14 @@ const SprintPrint = lazy(() => import('./views/SprintPrint.jsx'))
 const SettingsView = lazy(PAGES.settings)
 const HelpView = lazy(PAGES.help)
 const ReviewIndex = lazy(PAGES.review)
+const DesignSystemView = lazy(PAGES.designSystem)
 
 /** Help and Settings on the dark bar: quiet until hovered; Settings underlined while open. */
 const barButton = ({ isActive }) =>
-  `inline-flex h-10 items-center rounded-xs border bg-bar-control text-body text-page transition-[border-color,background-color] duration-200 ease-out-soft ${isActive ? 'border-focus' : 'border-transparent hover:border-page/40'}`
+  `inline-flex h-10 items-center rounded-xs border bg-bar-control text-body text-page transition-[border-color,background-color] duration-200 ease-out-soft ${isActive ? 'border-signal' : 'border-transparent hover:border-page/40'}`
 
 const navClass = ({ isActive }) =>
-  `inline-flex h-16 items-center border-b-4 px-4 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus font-semibold' : 'border-transparent hover:border-ink-muted'}`
+  `inline-flex h-16 items-center border-b-4 px-4 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-signal font-semibold' : 'border-transparent hover:border-ink-muted'}`
 
 function Header() {
   // On a project page the bar folds to a 16 px strip and opens over the page
@@ -203,6 +206,7 @@ export default function PointZeroApp() {
             <Route path="/settings" element={<SettingsView />} />
             <Route path="/help" element={<HelpView />} />
             <Route path="/review" element={<ReviewIndex />} />
+            <Route path="/design-system" element={<DesignSystemView />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
@@ -213,6 +217,7 @@ export default function PointZeroApp() {
       </div>
       {!copilotHidden() && <CopilotPanel />}
       {!helpHidden() && <GuideLayer />}
+      <CommentLayer />
       <ControlLayer />
       <ReviewRepository />
       <ToastContainer />

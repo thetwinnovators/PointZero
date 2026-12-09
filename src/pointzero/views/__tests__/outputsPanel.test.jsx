@@ -2,7 +2,7 @@
 // and changing the path mid-project from it (CP-14).
 import { describe, it, expect, vi } from 'vitest'
 import { useRef, useState } from 'react'
-import { render, screen, fireEvent, within, act } from '@testing-library/react'
+import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react'
 import OutputsPanel from '../path/OutputsPanel.jsx'
 import { openEditPath } from '../path/editPath.js'
 import { buildPath, pathPlanOf } from '../../core/pathBuilder.js'
@@ -45,8 +45,8 @@ describe('Outputs (CP-13)', () => {
     const onShow = vi.fn()
     render(<Harness item={start()} onShow={onShow} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
-    fireEvent.click(within(row('painMap')).getByRole('button', { name: 'Show me: Analyze' }))
-    expect(onShow).toHaveBeenCalledWith('analyse')
+    fireEvent.click(within(row('painMap')).getByRole('button', { name: 'Show me: Problem definition, Pain points' }))
+    expect(onShow).toHaveBeenCalledWith('define', 'pains')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -79,14 +79,17 @@ describe('Outputs (CP-13)', () => {
   })
 })
 
+// Adding and removing happen in the panel on the left of Outputs (user, 2026-12-09: not a separate page).
+const side = () => within(document.querySelector('[data-pz-id="outputs.side"]'))
+
 describe('changing the path mid-project (CP-14)', () => {
   it('adding an output saves a new version with only the new steps; what was made stays', async () => {
     render(<Harness item={start()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Edit path: add or remove outputs' }))
-    expect(screen.getByRole('dialog', { name: 'Edit your path' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Add Feasibility matrix' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save the path' }))
+    expect(side().getByRole('checkbox', { name: 'Solution concepts' }).checked).toBe(true)
+    expect(side().getByRole('button', { name: 'Save the path' }).disabled).toBe(true)   // nothing changed yet
+    fireEvent.click(side().getByRole('checkbox', { name: 'Feasibility matrix' }))
+    fireEvent.click(side().getByRole('button', { name: 'Save the path' }))
     expect((await screen.findByText(/^Path saved/)).textContent).toBe('Path saved (version 2). Added one step, not started yet.')
     expect(saved()).toMatchObject({ version: 2, steps: ['framing', 'painMap', 'concepts', 'feasibility'], stage3: stage(3) })
     expect(within(row('feasibility')).getByText('Not started')).toBeTruthy()
@@ -96,29 +99,38 @@ describe('changing the path mid-project (CP-14)', () => {
   it('removing an output keeps what it made, and says so', async () => {
     render(<Harness item={start()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Edit path: add or remove outputs' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Add Competitive scan' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Change: Solution concepts' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Remove: Solution concepts' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save the path' }))
+    fireEvent.click(side().getByRole('checkbox', { name: 'Competitive scan' }))
+    fireEvent.click(side().getByRole('checkbox', { name: 'Solution concepts' }))
+    fireEvent.click(side().getByRole('button', { name: 'Save the path' }))
     expect((await screen.findByText(/^Path saved/)).textContent).toBe('Path saved (version 2). Added one step, not started yet. Removed 2 outputs from the path; what they made is kept.')   // Competitive scan in; Solution concepts and the Pain point map it needed out
     expect(saved().stage3).toEqual(stage(3))
   })
 
-  it('Cancel leaves the path as it was', () => {
+  it('Undo these changes puts the ticks back and saves nothing', () => {
     render(<Harness item={start()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Edit path: add or remove outputs' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Add Feasibility matrix' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(side().getByRole('checkbox', { name: 'Feasibility matrix' }))
+    fireEvent.click(side().getByRole('button', { name: 'Undo these changes' }))
+    expect(side().getByRole('checkbox', { name: 'Feasibility matrix' }).checked).toBe(false)
+    expect(side().getByRole('button', { name: 'Save the path' }).disabled).toBe(true)
     expect(saved().version).toBe(1)
-    expect(screen.getByRole('dialog', { name: 'Outputs' })).toBeTruthy()
   })
 
-  it('"Not in your path" elsewhere in the project opens Edit your path here', () => {
+  it('the full editor is one click away, and Cancel comes back to Outputs', () => {
+    render(<Harness item={start()} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
+    fireEvent.click(side().getByRole('button', { name: 'Order, depth and templates' }))
+    expect(screen.getByRole('dialog', { name: 'Edit your path' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('dialog', { name: 'Outputs' })).toBeTruthy()
+    expect(saved().version).toBe(1)
+  })
+
+  it('"Not in your path" elsewhere in the project opens Outputs with the panel focused', async () => {
     render(<Harness item={start()} />)
     expect(screen.queryByRole('dialog')).toBeNull()
     act(() => openEditPath())
-    expect(screen.getByRole('dialog', { name: 'Edit your path' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Outputs' })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Add or remove outputs'))
   })
 })

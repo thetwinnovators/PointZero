@@ -1,0 +1,422 @@
+{
+  "components": [
+    {
+      "id": "comments.mode",
+      "label": "Comment mode bar",
+      "description": "The dark bar at the top while you are commenting.",
+      "does": "Says you are commenting; select a section, a fact or a field to comment on it.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Press Esc or Stop to leave comment mode.",
+      "explain": "Comment mode starts with C, Ctrl+Alt+M, the PointZero menu or Add a comment. It changes nothing on the page."
+    },
+    {
+      "id": "comments.mode.stop",
+      "label": "Stop",
+      "description": "Button on the comment mode bar.",
+      "does": "Leaves comment mode.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Esc does the same.",
+      "explain": "Nothing is posted until you write a comment and select Post comment."
+    },
+    {
+      "id": "comments.composer",
+      "label": "Comment box",
+      "description": "The box beside the thing you are commenting on.",
+      "does": "Holds the comment you are writing, with the name and a quote of what it is about.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Ctrl+Enter posts; Esc closes it.",
+      "explain": "The quote keeps what the thing said when you commented, so a later change shows."
+    },
+    {
+      "id": "comments.composer.text",
+      "label": "Comment",
+      "description": "The comment you are writing.",
+      "does": "Takes the text of the comment. Type @ to mention a teammate.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Comments never change the project.",
+      "explain": "A comment is a note beside the content; it is never evidence, validated or client-reported."
+    },
+    {
+      "id": "comments.composer.mention",
+      "label": "Mention",
+      "description": "A teammate offered after you type @.",
+      "does": "Puts @ and their name in the comment.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Only people invited to this project are offered.",
+      "explain": "Mentions are listed under Mentions you in the Comments tab."
+    },
+    {
+      "id": "comments.composer.post",
+      "label": "Post comment",
+      "description": "Button in the comment box.",
+      "does": "Saves the comment on this project and lists it in Comments and Project audit.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "It stays on this computer with the project.",
+      "explain": "Only the project's comments change; nothing else in the project is touched."
+    },
+    {
+      "id": "comments.composer.cancel",
+      "label": "Cancel",
+      "description": "Button in the comment box.",
+      "does": "Closes the box without posting.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "What you wrote is not kept.",
+      "explain": "Nothing is saved."
+    },
+    {
+      "id": "comments.pin",
+      "label": "Comment pin",
+      "description": "The pin on the corner of anything with open comments.",
+      "does": "Opens the Comments tab at that thread. The number is how many are open.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Resolved comments do not show a pin.",
+      "explain": "Pins follow the thing they are on as the page scrolls."
+    },
+    {
+      "id": "comments.tab",
+      "label": "Comments",
+      "description": "The Comments tab beside Audit, in a project.",
+      "does": "Lists every comment on this project: open first, grouped by where they are.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Press C anywhere on the project to add one.",
+      "explain": "Comments stay inside PointZero; the report and proposal do not include them."
+    },
+    {
+      "id": "comments.add",
+      "label": "Add a comment",
+      "description": "Button at the top of the Comments tab.",
+      "does": "Starts comment mode, so you can select what the comment is about.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "C does the same.",
+      "explain": "Comment mode outlines whatever is under the pointer."
+    },
+    {
+      "id": "comments.filter",
+      "label": "Show",
+      "description": "Chips above the comments.",
+      "does": "Shows open comments, resolved ones, or those that mention you.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Resolved comments are kept.",
+      "explain": "A reply on a resolved comment opens it again."
+    },
+    {
+      "id": "comments.empty.add",
+      "label": "Add a comment",
+      "description": "Button when the project has no comments.",
+      "does": "Starts comment mode, so you can select what the comment is about.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "C does the same.",
+      "explain": "Comments never change the project."
+    },
+    {
+      "id": "comments.empty.all",
+      "label": "Show the other list",
+      "description": "Button when the chosen list has no comments.",
+      "does": "Switches between open and resolved comments.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Every comment is in one of the two.",
+      "explain": "Nothing is deleted when a comment is resolved."
+    },
+    {
+      "id": "comments.thread",
+      "label": "Comment thread",
+      "description": "One comment and its replies.",
+      "does": "Shows what it is about, what it said then, and who wrote what when.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use Show me to find the thing on the page.",
+      "explain": "Each thread is tied to the control and the item it is about."
+    },
+    {
+      "id": "comments.thread.show-me",
+      "label": "Show me",
+      "description": "Button on a comment thread.",
+      "does": "Points at the thing the comment is about.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "If it is on another page, open that page first.",
+      "explain": "Show me uses the same pointer as the rest of Help."
+    },
+    {
+      "id": "comments.thread.reply",
+      "label": "Reply",
+      "description": "Button on a comment thread.",
+      "does": "Opens a box to reply under the comment.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "A reply opens a resolved comment again.",
+      "explain": "Replies are listed in Project audit too."
+    },
+    {
+      "id": "comments.thread.reply.text",
+      "label": "Reply",
+      "description": "The reply you are writing.",
+      "does": "Takes the text of the reply.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Esc closes the box.",
+      "explain": "Replies never change the project."
+    },
+    {
+      "id": "comments.thread.reply.post",
+      "label": "Post reply",
+      "description": "Button under the reply box.",
+      "does": "Adds the reply to the thread.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "It is saved with the project on this computer.",
+      "explain": "Only the project's comments change."
+    },
+    {
+      "id": "comments.thread.reply.cancel",
+      "label": "Cancel",
+      "description": "Button under the reply box.",
+      "does": "Closes the reply box without posting.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "What you wrote is not kept.",
+      "explain": "Nothing is saved."
+    },
+    {
+      "id": "comments.thread.resolve",
+      "label": "Resolve",
+      "description": "Button on an open comment thread.",
+      "does": "Marks the comment as dealt with and moves it to Resolved.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Reopen brings it back.",
+      "explain": "Resolving is listed in Project audit."
+    },
+    {
+      "id": "comments.thread.reopen",
+      "label": "Reopen",
+      "description": "Button on a resolved comment thread.",
+      "does": "Moves the comment back to Open.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "A reply also reopens it.",
+      "explain": "The thread keeps every message."
+    },
+    {
+      "id": "audit.comment",
+      "label": "Add a comment",
+      "description": "Button under the Comments filter in Project audit when there are none.",
+      "does": "Starts comment mode, so you can select what the comment is about.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "C does the same.",
+      "explain": "Every comment, reply and resolve is listed here."
+    }
+  ]
+}

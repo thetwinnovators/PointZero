@@ -13,31 +13,41 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useSearchParams } from 'react-router-dom'
-import { ClipboardList, CheckCircle2, Pencil, RotateCcw, Replace, SkipForward, Crosshair, History, BadgeCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ClipboardList, CheckCircle2, CheckCheck, Pencil, RotateCcw, Replace, SkipForward, Crosshair, History, BadgeCheck, ChevronLeft, ChevronRight } from 'lucide-react'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import Button from '../../design/components/Button.jsx'
 import { TextArea } from '../../design/components/Field.jsx'
-import { PendingReview } from '../../design/components/Badge.jsx'
+import { PendingReview, Chip } from '../../design/components/Badge.jsx'
 import { Section } from '../sprint/parts.jsx'
 import { GROUPS, queue, decide, downstreamOf, impactText, targetLabel, resolveRerun, canSignOff, signOff, signedOff } from '../../core/review.js'
 import { reviewAssumption } from '../../core/assumptions.js'
 import { acceptDraft, discardDraft } from '../../core/hypotheses.js'
 import { acceptEntry, discardEntry } from '../../core/discovery.js'
-import { STAGE_KEYS } from '../../core/stageMeta.js'
+import { STAGE_KEYS, STAGE_LABELS } from '../../core/stageMeta.js'
+import { protectedFields } from '../../core/protect.js'
 import { askCopilot } from '../../core/copilot/host.js'
 import { showMe } from '../copilot/guideStore.js'
 import { continueDecision } from '../copilot/doitStore.js'
 import { auditCopilot } from '../../core/api.js'
 import { showToast } from '../../ui/toastStore.js'
+import { approvable, approveAll, pageOf, pagesOf } from '../../core/reviewRepository.js'
 
 const FIELDS = ['problemStatement', 'followUpQuestions', 'problemDiscovery']
 const STATE_WORD = { pending: 'Pending review', skipped: 'Skipped for now', stale: 'Stale: re-run recommended' }
 const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable)
 
-function Detail({ s, r, onDone }) {
+function Detail({ s, r, onDone, page, onSelect, onFirst = null }) {
   const [mode, setMode] = useState(null)          // 'edit' | 'replace'
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  if (!r) return <p className="text-body text-ink">Nothing selected.</p>
+  if (!r) {
+    return (
+      <EmptyState icon={ClipboardList} title="Nothing selected"
+        action={onFirst && <Button pzId="review.item.first" variant="secondary" size="sm" iconRight={ArrowRight} onClick={onFirst}>Open the first item</Button>}>
+        Choose an item in the list to see what was done, why, and what you can do about it.
+      </EmptyState>
+    )
+  }
 
   const isField = FIELDS.includes(r.target)
   const isStage = STAGE_KEYS.includes(r.target)
@@ -87,15 +97,30 @@ function Detail({ s, r, onDone }) {
   async function rejectAndRedo() {
     await run('reject')
     if (isStage) {
-      const stages = [r.target, ...downstreamOf(r.target).filter((k) => STAGE_KEYS.includes(k))]
+      // Later stages you wrote or edited are never re-run (user, 2026-12-09): they stay as they are.
+      const all = [r.target, ...downstreamOf(r.target).filter((k) => STAGE_KEYS.includes(k))]
+      const kept = protectedFields(s.latest.current, all)
+      const stages = all.filter((k) => !kept.includes(k))
+      const n = (ks) => ks.map((k) => STAGE_LABELS[k]).join(', ')
+      if (!stages.length) { showToast({ severity: 'info', title: 'Kept as it is', body: `${n(kept)}: your writing or edits, so nothing was re-run.`, durationMs: 7000 }); return }
       await s.run({ only: stages })
       await s.save(resolveRerun(s.latest.current, stages))
-      showToast({ severity: 'success', title: 'Stages re-run', body: stages.map((k) => STAGE_KEYS.indexOf(k) + 1).join(', '), durationMs: 5000 })
+      showToast({ severity: 'success', title: 'Re-run', body: `${n(stages)}${kept.length ? `. Kept ${n(kept)}: your writing or edits.` : ''}`, durationMs: 7000 })
     } else if (isField) showMe(r.anchor, { entity: r.entity })
   }
 
   return (
     <div className="flex flex-col gap-3">
+      {page && page.items.length > 1 && (() => {
+        const i = page.items.findIndex((x) => x.id === r.id)
+        return (
+          <div className="flex flex-wrap items-center gap-2 text-caption text-ink-soft">
+            <span data-pz-id="review.page.position">{page.label}: {i + 1} of {page.items.length}</span>
+            <Button pzId="review.page.previous" variant="tertiary" size="sm" icon={ChevronLeft} disabled={i <= 0} onClick={() => onSelect(page.items[i - 1].id)}>Previous</Button>
+            <Button pzId="review.page.next" variant="tertiary" size="sm" icon={ChevronRight} disabled={i >= page.items.length - 1} onClick={() => onSelect(page.items[i + 1].id)}>Next</Button>
+          </div>
+        )
+      })()}
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="flex-1 text-h3 text-heading">{r.title}</h3>
         <PendingReview label={STATE_WORD[r.state] ?? 'Pending review'} />
@@ -172,7 +197,22 @@ export default function ReviewView({ s }) {
   const selectedId = params.get('item')
   const r = ordered.find((x) => x.id === selectedId) ?? ordered[0] ?? null
   const select = (id) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('item', id); return n }, { replace: true })
+  const back = () => setParams((cur) => { const n = new URLSearchParams(cur); n.delete('view'); n.delete('item'); return n })
   const signed = signedOff(item)
+  const many = approvable(q)
+  const [approving, setApproving] = useState(false)
+  // Approve all (user, 2026-12-09): every draft and provisional choice at once; decisions and errors stay one by one.
+  async function approveEverything() {
+    setApproving(true)
+    try {
+      const base = s.latest.current
+      const rs = approvable(queue(base))
+      await s.save({ ...approveAll(base, rs), updatedAt: new Date().toISOString() })
+      auditCopilot({ sprintId: item.id, action: 'review', outcome: 'approved-all', args: { count: rs.length } })
+      const left = queue(s.latest.current).length
+      showToast({ severity: 'success', title: `Approved ${rs.length} ${rs.length === 1 ? 'item' : 'items'}`, body: left ? `${left} still ${left === 1 ? 'needs' : 'need'} you one by one: decisions, errors and stale stages.` : 'Nothing else is waiting.', durationMs: 7000 })
+    } finally { setApproving(false) }
+  }
 
   useEffect(() => {
     const onKey = (e) => {
@@ -193,13 +233,26 @@ export default function ReviewView({ s }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <Section title="Review" icon={ClipboardList} description={q.length ? `${q.length} ${q.length === 1 ? 'item needs' : 'items need'} you. Until they are reviewed the verdict is Provisional, and exports say “Contains unreviewed content”. Keys: J and K move, A approves, E edits, R rejects.` : 'Nothing is waiting for you.'}>
+      <Section title="Review" icon={ClipboardList} description={q.length ? `${q.length} ${q.length === 1 ? 'item needs' : 'items need'} you. Until they are reviewed the verdict is Provisional, and exports say “Contains unreviewed content”. Keys: J and K move, A approves, E edits, R rejects.` : undefined}>
         {signed && <p className="flex items-center gap-1.5 text-body text-ink"><BadgeCheck size={16} strokeWidth={1.5} className="text-build" aria-hidden="true" />{signed}.</p>}
         {!signed && canSignOff(item) && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-body text-ink">Everything is reviewed.</span>
             <Button pzId="review.signoff" variant="primary" size="inner" icon={BadgeCheck} onClick={async () => { await s.save(signOff(s.latest.current)); auditCopilot({ sprintId: item.id, action: 'review', outcome: 'signed-off' }) }}>Sign off the review</Button>
           </div>
+        )}
+        {many.length > 1 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button pzId="review.approve-all" variant="secondary" size="inner" icon={CheckCheck} disabled={approving} onClick={approveEverything}>Approve all {many.length}</Button>
+            <span className="text-caption font-normal text-ink-soft">{many.length === q.length ? 'Every item here is a draft or a provisional choice.' : 'Drafts and provisional choices. Decisions, errors and stale stages stay for you one by one.'}</span>
+          </div>
+        )}
+        {/* Nothing waiting: back to the work (user, 2026-12-09: no dead ends). */}
+        {q.length === 0 && (signed || !canSignOff(item)) && (
+          <EmptyState icon={CheckCircle2} title="Nothing to review"
+            action={<Button pzId="review.back" variant="secondary" size="sm" icon={ArrowLeft} onClick={back}>Back to the project</Button>}>
+            Nothing Agent .0 did or assumed on this project is waiting for you. Items appear here when it drafts, assumes or chooses something for you.
+          </EmptyState>
         )}
         {q.length > 0 && (
           <div className="grid gap-4 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
@@ -211,21 +264,31 @@ export default function ReviewView({ s }) {
                   <div key={g.id} className="flex flex-col gap-1">
                     <h3 className="text-caption text-ink-soft">{g.label} ({items.length})</h3>
                     <ul className="flex flex-col">
-                      {items.map((x) => (
-                        <li key={x.id}>
-                          <button type="button" data-pz-id="review.item.select" data-pz-entity-id={x.id} aria-current={x.id === r?.id ? 'true' : undefined} onClick={() => select(x.id)}
-                            className={`w-full rounded-sm px-2 py-1.5 text-left text-body text-ink ${x.id === r?.id ? 'bg-primary-tint font-medium' : 'hover:bg-subtle'}`}>
-                            {x.title}
-                            {x.state !== 'pending' && <span className="block text-caption font-normal">{STATE_WORD[x.state]}</span>}
-                          </button>
-                        </li>
-                      ))}
+                      {/* One row per page; a page with several items shows how many (user, 2026-12-09). */}
+                      {pagesOf(items).map((pg) => {
+                        const x = pg.items[0]
+                        const on = pg.items.some((y) => y.id === r?.id)
+                        const one = pg.items.length === 1
+                        return (
+                          <li key={pg.key}>
+                            <button type="button" data-pz-id="review.item.select" data-pz-entity-id={one ? x.id : pg.key} aria-current={on ? 'true' : undefined} onClick={() => select(on ? r.id : x.id)}
+                              className={`flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-body text-ink ${on ? 'bg-primary-tint font-medium' : 'hover:bg-subtle'}`}>
+                              <span className="min-w-0 flex-1">
+                                {one ? x.title : pg.label}
+                                {one && x.state !== 'pending' && <span className="block text-caption font-normal">{STATE_WORD[x.state]}</span>}
+                              </span>
+                              {!one && <span data-pz-id="review.page.count" className="inline-flex shrink-0" aria-label={`${pg.items.length} items`}><Chip className="font-semibold">{pg.items.length}</Chip></span>}
+                            </button>
+                          </li>
+                        )
+                      })}
                     </ul>
                   </div>
                 )
               })}
             </nav>
-            <div className="rounded-md border border-line p-3 bg-page"><Detail key={r?.id ?? 'none'} s={s} r={r} onDone={() => {}} /></div>
+            <div className="rounded-md border border-line p-3 bg-page"><Detail key={r?.id ?? 'none'} s={s} r={r} onDone={() => {}} onSelect={select} onFirst={ordered[0] ? () => select(ordered[0].id) : null}
+              page={r ? pagesOf(q.filter((x) => x.group === r.group)).find((pg) => pg.key === pageOf(r).key) : null} /></div>
           </div>
         )}
       </Section>

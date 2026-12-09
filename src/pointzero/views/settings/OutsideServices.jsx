@@ -6,10 +6,9 @@
 import { useEffect, useState } from 'react'
 import { ShieldCheck, AlertTriangle, RefreshCw } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
 import { Section } from '../sprint/parts.jsx'
 import { getOutsideServices } from '../../core/api.js'
-
-const CHIP = 'inline-flex h-6 items-center whitespace-nowrap rounded-pill border px-2 text-caption'
 
 export default function OutsideServices() {
   const [services, setServices] = useState(null)
@@ -39,7 +38,7 @@ export default function OutsideServices() {
             <li key={s.id} className="flex flex-col gap-1 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-body font-semibold text-ink">{s.name}</span>
-                <span className={`${CHIP} ${s.on ? 'border-primary bg-primary-tint text-ink' : 'border-line bg-page text-ink'}`}>{s.on ? 'On' : 'Off'}</span>
+                <Chip tone={s.on ? 'primary' : 'neutral'}>{s.on ? 'On' : 'Off'}</Chip>
               </div>
               <p className="text-body text-ink">{s.state}</p>
               <p className="text-body text-ink"><span className="font-semibold">Sends: </span>{s.sends}</p>

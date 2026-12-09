@@ -19,6 +19,7 @@
     "dev:pointzero": "concurrently -n server,vite -c cyan,magenta \"cd daemon && npm run pointzero\" \"node --use-system-ca node_modules/vite/bin/vite.js --config vite.pointzero.config.js\"",
     "check:pointzero-bundle": "node scripts/pointzero/check-bundle.mjs",
     "check:pointzero-design": "node scripts/pointzero/check-design.mjs",
+    "check:pointzero-reuse": "node scripts/pointzero/check-reuse.mjs",
     "check:pointzero-terms": "node scripts/pointzero/check-terms.mjs",
     "check:pointzero-words": "node scripts/pointzero/check-words.mjs",
     "audit:pointzero-show-me": "node scripts/pointzero/audit-show-me.mjs",
@@ -27,7 +28,7 @@
     "test:pointzero": "vitest run src/pointzero && cd daemon && npx vitest run src/pointzero",
     "check:pointzero-names": "node scripts/pointzero/check-names.mjs && vitest run src/pointzero/core/__tests__/exportNames.test.js && cd daemon && npx vitest run src/pointzero/report/__tests__/exportNames.test.ts",
     "lint:pointzero": "eslint -c eslint.pointzero.config.js src/pointzero vite.pointzero.config.js eslint.pointzero.config.js scripts/pointzero",
-    "ci:pointzero": "npm run build:pointzero && npm run check:pointzero-bundle && npm run check:pointzero-names && npm run check:pointzero-design && npm run check:pointzero-terms && npm run check:pointzero-words && npm run check:pointzero-manifest && npm run lint:pointzero && npm run test:pointzero"
+    "ci:pointzero": "npm run build:pointzero && npm run check:pointzero-bundle && npm run check:pointzero-names && npm run check:pointzero-design && npm run check:pointzero-reuse && npm run check:pointzero-terms && npm run check:pointzero-words && npm run check:pointzero-manifest && npm run lint:pointzero && npm run test:pointzero"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "5.3.0",
@@ -50,6 +51,7 @@
     "react-globe.gl": "^2.37.1",
     "react-router-dom": "^7.14.2",
     "recharts": "^2.15.4",
+    "simple-icons": "^16.40.0",
     "tailwindcss": "^4.2.4",
     "tesseract.js": "^5.1.1",
     "three": "^0.184.0",
@@ -64,6 +66,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "axe-core": "^4.14.1",
     "concurrently": "^9.2.1",
     "eslint": "^10.2.1",
     "eslint-plugin-react-hooks": "^7.1.1",

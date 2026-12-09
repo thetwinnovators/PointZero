@@ -13,8 +13,9 @@ import { loadFileKnowledge } from '../../core/fileKnowledge.js'
 import { ProjectContext } from '../../design/components/classic.js'
 import { useArrival } from '../../ui/arrival.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, AlertOctagon, X, LayoutGrid, RotateCcw, Settings } from 'lucide-react'
+import { ArrowLeft, ArrowRight, AlertOctagon, X, LayoutGrid, RotateCcw, Settings } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { TextLink } from '../../design/components/TextLink.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { AiPill } from '../../design/components/Origin.jsx'
@@ -30,12 +31,16 @@ import { PhaseTabs, WorkspaceBody } from './parts.jsx'
 import { useSprint } from './useSprint.js'
 import DefinePhase, { DefineStart, ResearchStart } from './DefinePhase.jsx'
 import { openProblemEditor } from './problemEditor.js'
-import AnalysePhase from './AnalysePhase.jsx'
+import AnalysisMenu from './AnalysePhase.jsx'
+import IdeatePhase from './IdeatePhase.jsx'
+import { revealById } from './reveal.js'
+import { STAGE_HOME, LEGACY_PHASE } from '../../core/navigation.js'
+import { interviewView } from '../../core/interviewAnswers.js'
 import DecidePhase from './DecidePhase.jsx'
 import BuildPhase from './BuildPhase.jsx'
 import { whyNotBuild } from '../../core/decision.js'
 import { wantsVerdict } from '../../core/intents.js'
-import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates, needsWork } from '../../core/sprintFlow.js'
+import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates, needsWork, discoveryDone } from '../../core/sprintFlow.js'
 import { buildProblemDiscoveryBatches } from '../../core/sprintDocs.js'
 import { DISCOVERY_NOTE } from '../../core/copilot/doit.js'
 import { applyOrigin } from '../../core/provenance.js'
@@ -57,8 +62,8 @@ import { openReview as openReviewHub, setReviewHost, useClaudeWaiting } from '..
 import { useTeam } from '../team/presence.js'
 import PresenceLayer from '../team/PresenceLayer.jsx'
 
-// An idea project gets the client's hypothesis register, drafted from Problem definition (user, 2026-12-08).
-const PHASE_VIEW = { frame: DefineStart, define: DefinePhase, research: ResearchStart, analyse: AnalysePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
+// The discovery and ideation process (user, 2026-12-08): the analysis is not a tab; its results are in Problem definition, Ideate, Decide and Build.
+const PHASE_VIEW = { frame: DefineStart, research: ResearchStart, define: DefinePhase, ideate: IdeatePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
 
 /**
  * One primary per screen, and no button twice (PZ-UX-001, 002, 011). Where
@@ -66,9 +71,8 @@ const PHASE_VIEW = { frame: DefineStart, define: DefinePhase, research: Research
  * primary and the header gives only the reason. Build's own job (the launch
  * kit) keeps the primary, so the header's step is secondary there.
  */
-// Problem definition's questions and answers are their own controls on the page (user, 2026-12-03).
-// Analyse shows Retry beside Re-run, and the run's progress, on the page (user, 2026-12-05).
-const ON_SCREEN = { frame: ['write-problem'], research: ['generate-questions', 'answer-questions'], analyse: ['run', 'retry-failed', 'watch'], decide: ['gather-evidence'] }
+// Research's questions and answers are their own controls on the page (user, 2026-12-03).
+const ON_SCREEN = { frame: ['write-problem'], research: ['generate-questions', 'answer-questions'], decide: ['gather-evidence'] }
 function headerAction(nba, phase, item) {
   if (!nba) return 'none'
   if (nba.phase === phase && ON_SCREEN[phase]?.includes(nba.id)) {
@@ -84,11 +88,14 @@ const DISPOSITION_LABEL = { validated: 'Validated', parked: 'Parked', dropped: '
 async function generated(field, promise) {
   const r = await promise
   if (r?.text?.trim()) return { ok: true }
+  // Your own writing is never replaced (user, 2026-12-09): kept, and that is not a failure.
+  if (r?.kept) return { ok: true, kept: true }
   if (r?.stopped) return { ok: false, message: 'The writing was stopped.' }
   return { ok: false, message: r?.thinking ? 'The model spent its whole answer thinking and wrote nothing. Pick a non-thinking model in Settings.' : `The model sent back nothing for ${field === 'followUpQuestions' ? 'the questions' : 'the answers'}. Ollama may be offline, or the model failed to load.` }
 }
 
-const scrollTo = (id) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+// The control may be on a sub-tab that is not open: revealing it opens that sub-tab first.
+const scrollTo = (id) => revealById(id)
 
 /** The generations Try again can run once more, by the field that failed: the same calls as their buttons. */
 const RETRY = {
@@ -116,6 +123,13 @@ export default function SprintWorkspace() {
   // The simulated team (user, 2026-12-04): invited people, their avatars and cursors.
   const [team, saveTeamList] = useTeam(id)
 
+  // Old links (Analyze's result tabs) open where those results are now.
+  const legacy = LEGACY_PHASE[params.get('phase')]
+  useEffect(() => {
+    if (!legacy) return
+    const [ph, part] = legacy[params.get('tab') ?? ''] ?? legacy['']
+    setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', ph); n.set('part', part); n.delete('tab'); return n }, { replace: true })
+  }, [legacy, params, setParams])
   const requested = params.get('phase')
   // The phases this project's flow uses: Decide only with a verdict on the path (user, 2026-12-06).
   const shown = item && !wantsVerdict(item) ? PHASES.filter((p) => p !== 'decide') : PHASES
@@ -123,7 +137,12 @@ export default function SprintWorkspace() {
   // A locked phase cannot be opened, even from a link: it falls back to the next step.
   const lockedNow = item && shown.includes(requested) && phaseStates(item, { running: s.running })[requested]?.state === 'locked'
   const phase = shown.includes(requested) && !lockedNow ? requested : (nba?.phase ?? 'frame')
-  const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); n.delete('view'); n.delete('item'); return n })
+  // A tab, and optionally its sub-tab (core/navigation.js).
+  const goTo = (p, part = null) => setParams((cur) => {
+    const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); n.delete('view'); n.delete('item')
+    if (part) n.set('part', part); else if (cur.get('phase') !== p) n.delete('part')
+    return n
+  })
   const reviewing = params.get('view') === 'review'
   const claudeWaiting = useClaudeWaiting(id)
   const waiting = (item ? pendingCount(item) : 0) + claudeWaiting
@@ -163,6 +182,9 @@ export default function SprintWorkspace() {
       // meta says who wrote it (provenance.js); Undo passes { restore } to put the old origin back.
       updateField: (field, value, meta = {}) => s.save(applyOrigin({ ...s.latest.current, [field]: value, updatedAt: new Date().toISOString() }, field, meta, OLLAMA_CONFIG.model)),
       saveHistory: (history) => s.save({ ...s.latest.current, copilotHistory: history }),
+      // Comments (core/comments.js): the change function returns the project with only `comments` changed.
+      commentsItem: () => s.latest.current,
+      saveComments: (fn) => s.save(fn(s.latest.current)),
       run: s.run,
       cancelRun: s.cancelRun,
       navigate: (to) => goTo(to),
@@ -208,7 +230,7 @@ export default function SprintWorkspace() {
       <div className="mx-auto mt-24 max-w-lg px-6 text-center" role="alert">
         <h1 className="mb-2 text-h2 text-heading">Project not found</h1>
         <p className="mb-6 text-body text-ink">It may have been deleted, or the PointZero server is not running.</p>
-        <Link to="/ideas" data-pz-id="sprint.missing.ideas" className="text-body text-primary underline underline-offset-2">Go to your projects</Link>
+        <TextLink pzId="sprint.missing.ideas" href="/ideas" className="text-body">Go to your projects</TextLink>
       </div>
     )
   }
@@ -226,11 +248,17 @@ export default function SprintWorkspace() {
 
   const verdict = itemVerdict(item)
   const states = phaseStates(item, { running: s.running })
+  // The phase whose analysis stage is running shows a spinner on its tab (user, 2026-12-09).
+  const busy = stageStates(item, { running: s.running }).filter((x) => x.state === 'running').map((x) => STAGE_HOME[x.key]?.[0]).filter(Boolean)
+  // Asked but not answered: the Research bar says so instead of "Your answers are in" (user, 2026-12-09).
+  // The same test that unlocks the analysis, so simulated and older answers count too.
+  const noAnswers = interviewView(item).rows.length > 0 && !discoveryDone(item)
   const View = PHASE_VIEW[phase]
 
   function doNext() {
     const a = nba
-    goTo(a.phase)
+    const stageHome = a.id === 'retry-failed' ? STAGE_HOME[stageStates(item).find(needsWork)?.key]?.[1] : null
+    goTo(a.phase, stageHome ?? (a.id === 'run' || a.id === 'watch' ? 'pains' : null))
     if (a.id === 'write-problem') setTimeout(openProblemEditor, 60)
     else if (a.id === 'generate-questions') s.generateQuestions()
     else if (a.id === 'answer-questions') scrollTo('define-problem')
@@ -281,7 +309,9 @@ export default function SprintWorkspace() {
                 <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={() => openReviewHub(id)}>Review ({waiting})</Button>
               )}
               {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
-              <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo('analyse'); s.run({ only: [ref] }) }} />
+              {/* The analysis is run from here, and each stage opens where its result is (user, 2026-12-08). */}
+              <AnalysisMenu s={s} phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} goTo={goTo} />
+              <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo(...(STAGE_HOME[ref] ?? ['define'])); s.run({ only: [ref] }) }} />
               <ReportButton item={item} latest={s.latest} onGo={goTo} openPhases={shown.filter((p) => states[p]?.state !== 'locked')} />
               <TeamBar projectId={id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
             </div>
@@ -295,7 +325,7 @@ export default function SprintWorkspace() {
             )}
           </div>
           <div className="px-10 pb-3 pt-4">
-            <PhaseTabs phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo}
+            <PhaseTabs phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo} busy={busy}
               extra={(p) => <PhaseTeam members={team} phase={p} />} />
           </div>
         </div>
@@ -334,23 +364,12 @@ export default function SprintWorkspace() {
               <div aria-hidden="true" className="h-8" />
               <StickyActionBar full>
                 <div className="flex flex-wrap items-center justify-end gap-3">
+                  {/* Problem definition comes right after Define (user, 2026-12-09). */}
                   <span className="text-caption font-normal text-ink-soft" id="frame-next-reason">
-                    {states.frame?.state === 'done' ? 'Next, the discovery questions in Problem definition.' : 'Say what you want to do first.'}
+                    {states.frame?.state === 'done' ? 'Next, the problem and its pain points in Problem definition.' : 'Say what you want to do first.'}
                   </span>
-                  <Button pzId="frame.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('define')} aria-describedby="frame-next-reason">
+                  <Button pzId="frame.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('define', 'problem')} aria-describedby="frame-next-reason">
                     Continue to Problem definition
-                  </Button>
-                </div>
-              </StickyActionBar>
-            </>
-          ) : !reviewing && phase === 'define' ? (
-            <>
-              <div aria-hidden="true" className="h-8" />
-              <StickyActionBar full>
-                <div className="flex flex-wrap items-center justify-end gap-3">
-                  <span className="text-caption font-normal text-ink-soft" id="problem-next-reason">Next, the user interview in Research.</span>
-                  <Button pzId="problem.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('research')} aria-describedby="problem-next-reason">
-                    Continue to Research
                   </Button>
                 </div>
               </StickyActionBar>
@@ -360,16 +379,46 @@ export default function SprintWorkspace() {
               <div aria-hidden="true" className="h-8" />
               <StickyActionBar full>
                 <div className="flex flex-wrap items-center justify-end gap-3">
+                  {/* Research comes after Problem definition (user, 2026-12-09): with answers in, the
+                      framing runs back in Problem definition; once it is framed, Ideate is next. */}
                   <span className="text-caption font-normal text-ink-soft" id="define-next-reason">
-                    {states.analyse?.state === 'locked' ? `${states.analyse.note}. One answer is enough.` : 'Your answers are in. The analysis reads them next.'}
+                    {states.analyse?.state === 'locked'
+                      ? `The analysis ${states.analyse.note.replace(/^Runs/, 'runs')}. One answer is enough.`
+                      : noAnswers
+                        ? 'No answers yet. The analysis reads what people tell you, so answer at least one question.'
+                        : states.define?.state !== 'done'
+                        ? 'Your answers are in. Next, frame the problem and its pain points in Problem definition.'
+                        : states.ideate?.state === 'locked' ? `${states.ideate.note}.` : 'Next, the solution concepts in Ideate.'}
                   </span>
-                  {/* Locked: the answers it waits for are one click away (user, 2026-12-08: never a dead end). */}
-                  {states.analyse?.state === 'locked' && (
-                    <Button pzId="define.continue.interview" variant="secondary" onClick={showInterview}>Go to User interview</Button>
+                  {/* The answers it waits for are one click away (user, 2026-12-08: never a dead end). */}
+                  {states.analyse?.state === 'locked' || noAnswers ? (
+                    <Button pzId="define.continue.interview" variant="primary" onClick={showInterview}>Go to User interview</Button>
+                  ) : states.define?.state !== 'done' ? (
+                    <Button pzId="define.continue" variant="primary" icon={ArrowLeft} onClick={() => goTo('define', 'problem')} aria-describedby="define-next-reason">
+                      Back to Problem definition
+                    </Button>
+                  ) : (
+                    <Button pzId="research.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('ideate', 'concepts')}
+                      disabled={states.ideate?.state === 'locked'} aria-describedby="define-next-reason">
+                      Continue to Ideate
+                    </Button>
                   )}
-                  <Button pzId="define.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('analyse')}
-                    disabled={states.analyse?.state === 'locked'} aria-describedby="define-next-reason">
-                    Continue to Analyse
+                </div>
+              </StickyActionBar>
+            </>
+          ) : !reviewing && phase === 'define' && !['run', 'watch', 'retry-failed'].includes(nba.id) ? (
+            <>
+              <div aria-hidden="true" className="h-8" />
+              <StickyActionBar full>
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                  {/* Research is next in the order (user, 2026-12-09); the framing waits for its answers. */}
+                  <span className="text-caption font-normal text-ink-soft" id="problem-next-reason">
+                    {states.analyse?.state === 'locked'
+                      ? 'The problem framing reads your interview answers. Next, the user interview in Research.'
+                      : 'Next, the people and the market in Research.'}
+                  </span>
+                  <Button pzId="problem.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('research', 'interview')} aria-describedby="problem-next-reason">
+                    Continue to Research
                   </Button>
                 </div>
               </StickyActionBar>

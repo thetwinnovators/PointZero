@@ -14,6 +14,19 @@ export const ROLES = [
 ]
 export const roleLabel = (id) => (id === 'owner' ? 'Owner' : ROLES.find((r) => r.id === id)?.label ?? 'Can view')
 
+/**
+ * Who can make a leadership decision (user, 2026-12-09: "show a list of
+ * fictitious supervisor or manager's names"). Made-up people, for the demo.
+ */
+export const LEADERS = [
+  { id: 'ldr_amara', name: 'Amara Okafor', role: 'Managing Director' },
+  { id: 'ldr_daniel', name: 'Daniel Reyes', role: 'Head of Product' },
+  { id: 'ldr_priya', name: 'Priya Nair', role: 'Operations Manager' },
+  { id: 'ldr_tom', name: 'Tom Becker', role: 'Finance Director' },
+  { id: 'ldr_lena', name: 'Lena Hoffmann', role: 'Engineering Manager' },
+  { id: 'ldr_sam', name: 'Sam Whitfield', role: 'Head of Design' },
+]
+
 /** Five people to test with; example.com addresses are reserved and reach nobody. */
 export const TEST_PEOPLE = [
   { name: 'Kel A.', email: 'kel.a@example.com' },

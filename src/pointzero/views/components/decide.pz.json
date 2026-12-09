@@ -78,6 +78,39 @@
       "explain": "The pillar scores come from the analysis; PointZero computes the score from them."
     },
     {
+      "id": "decide.known",
+      "label": "What you now know",
+      "description": "In Score and verdict, under the verdict: what a person, the client or a source has backed, and how much is still assumed.",
+      "does": "Counts and lists the hypotheses and entries that are Confirmed (Validated), Ruled out (Invalidated), From the client or From a source, strongest first.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Drafts waiting for review are not counted. An entry that a hypothesis tests is counted once, as the hypothesis.",
+      "explain": "Computed by PointZero from the statuses; nothing here is the model's."
+    },
+    {
+      "id": "decide.known.all",
+      "label": "Show all",
+      "description": "Under the first four items in What you now know.",
+      "does": "Shows every known item, or fewer again.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "The list is in order: confirmed, ruled out, from the client, from a source.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "decide.known.ask",
+      "label": "Questions to ask",
+      "description": "In What you now know, when something is still assumed or nothing is known yet.",
+      "does": "Opens Questions to ask in Hypotheses & validation plan, where the open items become questions for real people.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Answers move items from assumed to client-reported, validated or invalidated.",
+      "explain": "Nothing is changed until you record an answer."
+    },
+    {
       "id": "decide.scorecard.drivers",
       "label": "What's driving the score",
       "description": "List of the strongest reasons the score is as high as it is.",
@@ -128,7 +161,7 @@
       "does": "Copies the code in that block to your clipboard.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -143,7 +176,7 @@
       "affects": "Opens a new tab; nothing is saved.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],
@@ -157,7 +190,7 @@
       "does": "Opens the page it points to; outside links open in a new tab.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build"
       ],

@@ -74,11 +74,19 @@ export function parseCommand(text) {
 
 const reply = (text, source = 'none', extra = {}) => ({ role: 'copilot', text, source, proposals: [], refusals: [], refs: [], ...extra })
 
+const CLIENT_DRAFTABLE = new Set(['problemStatement', 'title'])
+// How much of a statement /improve sends: about 2,000 tokens, leaving the model room to answer.
+const IMPROVE_READS = 8000
+
 function propose(out, item, proposal, env) {
   // A client project (Client Discovery D1) has no analysis or idea fields yet:
   // Copilot may only move between its phases.
   // Making images changes nothing in the project, so it is allowed there too.
-  if (isClientProject(item) && proposal.action !== 'navigate' && proposal.action !== 'generateImage' && proposal.action !== IMAGE_TOOL) {
+  // A draft of the problem statement or title is allowed too (user, 2026-12-09:
+  // "Agent .0 should be able to improve or shorten the statement"): it is only a
+  // proposal; you edit it and select Apply, and Apply can be undone.
+  const draftsYourText = proposal.action === 'updateField' && CLIENT_DRAFTABLE.has(proposal.args?.field)
+  if (isClientProject(item) && !draftsYourText && proposal.action !== 'navigate' && proposal.action !== 'generateImage' && proposal.action !== IMAGE_TOOL) {
     out.refusals.push({ action: proposal.action, reason: 'Agent .0 cannot change a client project yet. You fill in Define yourself.' })
     return out
   }
@@ -113,7 +121,7 @@ export function explainStage(item, n) {
   const lines = [`Stage ${n}, ${st.label}: ${st.state}.`, `It should produce: ${STAGE_EXPECTED[key]}`]
   if (st.error) lines.push(STAGE_ERROR_TEXT[st.error] ?? `The model's answer could not be used (${st.error}).`)
   if (item?.contextWarnings?.[key]) lines.push(`Its prompt used about ${item.contextWarnings[key].estimatedTokens} of ${item.contextWarnings[key].numCtx} tokens, so the answer may have been cut short.`)
-  if (item?.stageRaw?.[key]) lines.push('Its raw output is under the stage in Analyze.')
+  if (item?.stageRaw?.[key]) lines.push('Its raw output is under the stage in the Analysis menu, in the project header.')
   return reply(lines.join('\n'), 'code')
 }
 
@@ -273,10 +281,15 @@ export async function respond(o) {
         if (!current && field === 'problemStatement') return reply('There is no problem statement to improve yet. Write a first version, then ask again.', 'none')
         const messages = field === 'title'
           ? [{ role: 'system', content: 'Write a short, specific title (at most 8 words) for this problem. Output only the title.' }, { role: 'user', content: `<data>\n${String(item?.problemStatement ?? env.composer?.problemStatement ?? '').slice(0, 1500)}\n</data>` }]
-          : [{ role: 'system', content: 'Rewrite this problem statement so it is specific: who has the problem, when it happens, what it costs them, and what they do today. Keep every fact it states; add no new facts or numbers. 2 to 4 sentences. Output only the rewritten statement.' }, { role: 'user', content: `<data>\n${current.slice(0, 2500)}\n</data>` }]
+          : [{ role: 'system', content: 'Rewrite this problem statement so it is specific: who has the problem, when it happens, what it costs them, and what they do today. Keep every fact it states; add no new facts or numbers. 2 to 4 sentences. Output only the rewritten statement.' }, { role: 'user', content: `<data>\n${current.slice(0, IMPROVE_READS)}\n</data>` }]
         const draft = (await collect(chat, messages, { num_predict: field === 'title' ? 40 : 300, signal, onToken })).trim().replace(/^["“]|["”]$/g, '')
         if (!draft) return reply('The model returned nothing. Check the model in Settings, then try again.', 'none')
-        return propose(reply(`A sharper ${COPILOT_FIELDS[field].toLowerCase()}. Review, edit if you like, then apply:`, 'model'), item ?? env.composer ?? null, { action: 'updateField', args: { field, value: draft } }, env)
+        // Say so when the model could not read all of a long statement, so the draft is not taken as covering it.
+        const cut = field === 'problemStatement' && current.length > IMPROVE_READS
+          ? ` Your statement is long, so the model read the first ${IMPROVE_READS.toLocaleString('en-GB')} characters of ${current.length.toLocaleString('en-GB')}; check nothing you need from the rest is lost.`
+          : ''
+        // Applying replaces the text only when you select Apply, and Apply can be undone.
+        return propose(reply(`A sharper ${COPILOT_FIELDS[field].toLowerCase()}. Review, edit if you like, then apply; Undo puts yours back.${cut}`, 'model'), item ?? env.composer ?? null, { action: 'updateField', args: { field, value: draft } }, env)
       }
       case 'prd': {
         if (!item) return reply('Open a project first.', 'none')

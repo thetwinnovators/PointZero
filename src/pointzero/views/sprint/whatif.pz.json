@@ -65,6 +65,17 @@
       ],
       "help": "The Build line is 7 on every pillar, a score of exactly 70. Your other projects is the average of your other projects with all five pillars scored.",
       "explain": "Both are worked out by PointZero from fixed rules or your own projects on this computer. Neither is market data."
+    },
+    {
+      "id": "decide.benchmark.use-build",
+      "label": "Compare with The Build line",
+      "description": "Under the pillar chart, when your other projects are too few to average.",
+      "does": "Switches Compare with to The Build line.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Select it to compare with 7 on every pillar.",
+      "explain": "An average needs enough other projects with all five pillars scored."
     }
   ],
   "concepts": [

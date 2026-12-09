@@ -26,13 +26,13 @@ const SKIP_KEY = 'pz_report_skip'
 const readSkip = (id) => { try { const v = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}')[id]; return Array.isArray(v) ? v : [] } catch { return [] } }
 const writeSkip = (id, list) => { try { const all = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}'); all[id] = list; localStorage.setItem(SKIP_KEY, JSON.stringify(all)) } catch { /* this visit only */ } }
 
-// Where an idea project's section is made, so a Not completed one can be reached
+// Where an idea project's section is shown, so a Not completed one can be reached
 // from here (user, 2026-12-08: never a dead end). Client sections, and the launch
 // kit (no screen makes it now), are not mapped.
 const SECTION_PHASE = {
-  recommendation: 'decide', problem: 'define', discovery: 'research', pains: 'analyse', preparation: 'analyse',
-  execution: 'analyse', scoring: 'decide', evidence: 'decide', decision: 'decide', documents: 'build',
-  interview: 'research', solution: 'analyse',
+  recommendation: 'decide', problem: 'define', discovery: 'research', pains: 'define', preparation: 'build',
+  execution: 'build', scoring: 'decide', evidence: 'decide', decision: 'decide', documents: 'build',
+  interview: 'research', solution: 'ideate',
 }
 
 /**
@@ -146,7 +146,7 @@ export default function ReportButton({ item, latest, onGo = null, openPhases = [
           {skip.length > 0 && (
             <p className="text-caption text-ink-soft">
               {chosen} of {sections.length} sections chosen.{' '}
-              <button type="button" data-pz-id="report.sections.all" className="font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setSkip([])}>Include all</button>
+              <Button pzId="report.sections.all" variant="inline" onClick={() => setSkip([])}>Include all</Button>
               {' '}The Markdown always has everything.
             </p>
           )}

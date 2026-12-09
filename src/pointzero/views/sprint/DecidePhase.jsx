@@ -9,16 +9,25 @@ import { OriginChip } from '../../design/components/Origin.jsx'
 import { originOf, isAI } from '../../core/provenance.js'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Gauge, ArrowRight, Play, Scale, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck, Route, RotateCcw } from 'lucide-react'
+import { Gauge, Lock, ArrowRight, Play, Scale, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck, Route, RotateCcw, BookCheck, ChevronDown, ChevronUp, MessageCircleQuestion, BadgeCheck, PenLine } from 'lucide-react'
+import HypothesisBadge from '../client/HypothesisBadge.jsx'
+import { whatYouNowKnow, KNOWN_ORDER } from '../../core/knownNow.js'
 import { openEditPath } from '../path/editPath.js'
 import Button from '../../design/components/Button.jsx'
-import { TextField } from '../../design/components/Field.jsx'
+import { TextField, TextArea, SelectField } from '../../design/components/Field.jsx'
+import { LEADERS } from '../../core/team.js'
+import { RadioGroup } from '../../design/components/RadioGroup.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import { VERDICTS } from '../../design/components/badgeTables.js'
-import { Meter, Term } from '../../design/components/Misc.jsx'
+import { Meter, Term, EmptyState, Card } from '../../design/components/Misc.jsx'
 import { TrayCard } from '../../design/components/TrayPanel.jsx'
 import { Section, ScoreGauge } from './parts.jsx'
 import { SectionLook } from './sectionLook.js'
+import PhaseParts from './PhaseParts.jsx'
+import { StageFeasibility } from './AnalysePhase.jsx'
+import { openAnalysis, revealById } from './reveal.js'
+import { outputsInUse } from '../../core/outputState.js'
+import { partsFor } from '../../core/navigation.js'
 import ResearchPanel from './ResearchPanel.jsx'
 import AllSources from './AllSources.jsx'
 import Scorecard from '../components/Scorecard.jsx'
@@ -54,11 +63,86 @@ function RerunScorecard({ s, entity }) {
 
 const ORIGIN = { assumed: 'Agent .0 assumed', skipped: 'You skipped the question', 'copilot-draft': 'Agent .0 drafted' }
 
+/** How each kind of knowing reads in What you now know. */
+const KNOWN_LABEL = { validated: 'Confirmed', invalidated: 'Ruled out', 'client-reported': 'From the client', sourced: 'From a source' }
+const KNOWN_FIRST = 4
+
+/**
+ * What you now know (user, 2026-12-09): what a person, the client or a source
+ * has backed, strongest first, and how much is still assumed. Computed by code
+ * (core/knownNow.js). Never a dead end: with nothing known it offers Questions to ask.
+ */
+function KnownNow({ item }) {
+  const [, setParams] = useSearchParams()
+  const [all, setAll] = useState(false)
+  const k = whatYouNowKnow(item)
+  const go = (phase, part = null) => setParams((cur) => {
+    const n = new URLSearchParams(cur)
+    n.set('phase', phase)
+    if (part) n.set('part', part); else n.delete('part')
+    n.delete('view'); n.delete('item')
+    return n
+  })
+  const shown = all ? k.known : k.known.slice(0, KNOWN_FIRST)
+  return (
+    <TrayCard className="gap-3!" data-pz-id="decide.known">
+      <h3 className="flex items-center gap-1.5 text-body font-medium text-ink"><BookCheck size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" />What you now know</h3>
+      {k.known.length === 0 ? (
+        <EmptyState icon={BookCheck} title="Nothing is backed yet"
+          action={<Button pzId="decide.known.ask" variant="secondary" size="sm" icon={MessageCircleQuestion} onClick={() => go('validate', 'questions')}>Questions to ask</Button>}>
+          Everything is still a hypothesis until a person, the client or a source confirms it. Questions to ask lists what to check first.
+        </EmptyState>
+      ) : (
+        <>
+          <ul aria-label="What you know, by how you know it" className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+            {KNOWN_ORDER.map((st) => (
+              <li key={st} className="flex items-center justify-between gap-2 text-caption font-normal text-ink">
+                <span>{KNOWN_LABEL[st]}</span>
+                <span className="font-data tabular-nums text-heading">{k.counts[st]}</span>
+              </li>
+            ))}
+          </ul>
+          <ul className="flex flex-col gap-2 border-t border-line pt-3">
+            {shown.map((r) => (
+              <li key={r.id} className="flex flex-col items-start gap-1">
+                <HypothesisBadge status={r.status} />
+                <span className="text-caption font-normal text-ink">{r.text}</span>
+              </li>
+            ))}
+          </ul>
+          {k.known.length > KNOWN_FIRST && (
+            <Button pzId="decide.known.all" variant="tertiary" size="sm" icon={all ? ChevronUp : ChevronDown} className="self-start" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+              {all ? 'Show fewer' : `Show all ${k.known.length}`}
+            </Button>
+          )}
+        </>
+      )}
+      {k.intake && <p className="text-caption font-normal text-ink-soft">Client facts: {k.intake.known} of {k.intake.total} known.</p>}
+      {k.assumed > 0 && <p className="text-caption font-normal text-ink-soft">{k.assumed} still assumed.</p>}
+      {k.assumed > 0 && k.known.length > 0 && (
+        <Button pzId="decide.known.ask" variant="secondary" size="sm" icon={MessageCircleQuestion} className="self-start" onClick={() => go('validate', 'questions')}>Questions to ask</Button>
+      )}
+    </TrayCard>
+  )
+}
+
 /** The assumptions ledger (CF-4): review each to make the verdict final (UA-4). */
 function Assumptions({ s }) {
   const list = Array.isArray(s.item.copilotAssumptions) ? s.item.copilotAssumptions : []
   const [drafts, setDrafts] = useState({})
-  if (!list.length) return null
+  const [, setParams] = useSearchParams()
+  // Never a blank tab (user, 2026-12-09: "no dead ends"): say why it is empty and where to go next.
+  if (!list.length) {
+    const toPart = (id) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', id); return n }, { replace: true })
+    return (
+      <Section id="decide-assumptions" title="Assumptions" icon={ClipboardCheck}>
+        <EmptyState icon={ClipboardCheck} title="Nothing is assumed for you"
+          action={<Button pzId="decide.assumptions.next" variant="primary" iconRight={ArrowRight} onClick={() => toPart('decision')}>Go to Leadership decision</Button>}>
+          Agent .0 has not drafted any answers on this project, so there is nothing to review here. When it does, each draft is listed here to correct and mark reviewed before the verdict is final.
+        </EmptyState>
+      </Section>
+    )
+  }
   const open = list.filter((a) => !a.reviewedAt).length
   return (
     <Section id="decide-assumptions" title="Assumptions" icon={ClipboardCheck} description={open ? `${open} not reviewed yet. Until they are, the verdict is shown as Provisional. Correct any that are wrong, then mark them reviewed; if a correction matters, re-run the stages it affects.` : 'All reviewed. The verdict is final.'}>
@@ -86,29 +170,94 @@ function Assumptions({ s }) {
   )
 }
 
+const stamp = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
+
+/** One signed decision (user, 2026-12-09: "the card with their digital signature will be placed below"). */
+function SignedDecision({ r, current }) {
+  return (
+    <Card as="li" radius="md" data-pz-id="decide.disposition.signed" data-pz-entity-id={r.signature ?? r.decidedAt}
+      className={`flex flex-col gap-4 border p-5 ${current ? 'border-primary-soft' : 'border-line'}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        {r.value ? <Chip>{DISPOSITION_LABEL[r.value]}</Chip> : <Chip>Decision cleared</Chip>}
+        {current && <Chip className="bg-primary-tint text-heading">Current decision</Chip>}
+        <time dateTime={r.decidedAt} className="ml-auto text-caption font-normal text-ink-soft">{stamp(r.decidedAt)}</time>
+      </div>
+      {r.reason && <p className="max-w-[80ch] whitespace-pre-wrap text-body text-ink">{r.reason}</p>}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
+        {r.by ? (
+          <div className="flex flex-col">
+            {/* The signature: the signer's name, written as a signature. */}
+            <span className="font-heading text-h2 font-light italic leading-tight text-heading">{r.by.name}</span>
+            <span className="text-caption font-normal text-ink-soft">{r.by.name}{r.by.role ? `, ${r.by.role}` : ''}</span>
+          </div>
+        ) : <span className="text-caption font-normal text-ink-soft">Recorded before decisions were signed</span>}
+        {r.signature && (
+          <div className="flex flex-col items-end gap-0.5 text-caption font-normal text-ink-soft">
+            <span className="flex items-center gap-1 font-semibold text-primary"><BadgeCheck size={16} strokeWidth={1.5} aria-hidden="true" />Signed digitally</span>
+            <span className="font-data tabular-nums">Signature ID {r.signature}</span>
+          </div>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function Disposition({ s }) {
   const d = s.item.disposition
   const [value, setValue] = useState(d?.value ?? null)
-  const [reason, setReason] = useState(d?.reason ?? '')
-  const changed = value !== (d?.value ?? null) || (reason.trim() || null) !== (d?.reason ?? null)
+  const [reason, setReason] = useState('')
+  // Who decided: one of the (made-up) leaders (user, 2026-12-09).
+  const [whoId, setWhoId] = useState('')
+  const by = LEADERS.find((p) => p.id === whoId) ?? null
+  const ready = !!value && !!by && reason.trim().length > 0
+  const record = [...(Array.isArray(s.item.dispositionHistory) ? s.item.dispositionHistory : d ? [d] : [])].reverse()
+  const [, setParams] = useSearchParams()
+  // Locked until the pillars are scored (user, 2026-12-09): the decision rests on
+  // the score and its evidence. A choice made earlier is kept, never cleared.
+  if (computeCompositeScore(s.item.stage5?.pillars) == null) {
+    const toPillars = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', 'pillars'); return n }, { replace: true })
+    return (
+      <Section id="decide-disposition" title="Leadership decision" icon={Flag}>
+        <EmptyState icon={Lock} title="Opens once there is a score"
+          action={<Button pzId="decide.disposition.locked.go" variant="primary" iconRight={ArrowRight} onClick={toPillars}>Go to Pillars and evidence</Button>}>
+          Your decision rests on the score and the evidence behind each pillar, so you record it once the pillars are scored.
+          {d?.value ? ` Your earlier choice, ${DISPOSITION_LABEL[d.value]}, is kept.` : ''}
+        </EmptyState>
+      </Section>
+    )
+  }
+  const missing = !value ? 'Choose a decision first.' : !by ? 'Choose who decided first.' : !reason.trim() ? 'Write the reason first.' : undefined
+  function sign() {
+    s.apply(setDisposition(s.latest.current, value, reason, new Date(), by))
+    setReason('')
+    setWhoId('')
+  }
   return (
-    <Section id="decide-disposition" title="Leadership decision" icon={Flag} description="What you will do with this idea. The verdict is PointZero's; this is yours. It does not change the score or the verdict.">
-      <div role="radiogroup" aria-label="Decision" className="flex flex-wrap gap-2">
-        {DISPOSITIONS.map((v) => (
-          <button
-            key={v} type="button" role="radio" aria-checked={value === v}
-            data-pz-id="decide.disposition.choice" data-pz-entity-id={v}
-            onClick={() => setValue(v)}
-            className={`h-9 rounded-md border px-3 text-body ${value === v ? 'border-primary bg-primary-tint font-medium text-ink' : 'border-ink-muted text-ink hover:border-primary'}`}
-          >{DISPOSITION_LABEL[v]}</button>
-        ))}
+    <Section id="decide-disposition" title="Leadership decision" icon={Flag} description="What the business will do with this idea, signed by whoever decided. The verdict is PointZero's; this is yours. It does not change the score or the verdict.">
+      {/* Streamlined (user, 2026-12-09): decision and signer side by side, the reason under them, one Save. */}
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+        <RadioGroup pzId="decide.disposition.choice" legend="Decision" inline
+          options={DISPOSITIONS.map((v) => ({ value: v, label: DISPOSITION_LABEL[v] }))}
+          value={value} onChange={setValue} />
+        <SelectField pzId="decide.disposition.by" label="Decided by" required value={whoId} onChange={(e) => setWhoId(e.target.value)}
+          options={[{ value: '', label: 'Choose who decided' }, ...LEADERS.map((p) => ({ value: p.id, label: `${p.name}, ${p.role}` }))]} />
       </div>
-      <TextField pzId="decide.disposition.reason" label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button pzId="decide.disposition.save" variant="secondary" size="sm" disabled={!value || !changed} onClick={() => s.apply(setDisposition(s.latest.current, value, reason))}>Save decision</Button>
-        {d && <Button pzId="decide.disposition.clear" variant="tertiary" size="sm" onClick={() => { setValue(null); setReason(''); s.apply(setDisposition(s.latest.current, null)) }}>Clear</Button>}
-        {d && <span className="text-caption font-normal text-ink-soft">You chose {DISPOSITION_LABEL[d.value]} on {String(d.decidedAt).slice(0, 10)}{d.reason ? `: ${d.reason}` : ''}.</span>}
+      <TextArea pzId="decide.disposition.reason" label="Reason" required rows={3} value={reason}
+        hint="Saved with their name, the time and a signature ID. Earlier decisions stay below."
+        onChange={(e) => setReason(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button pzId="decide.disposition.save" variant="primary" size="sm" icon={PenLine} disabled={!ready} title={missing} onClick={sign}>Save and sign</Button>
+        {!ready && <span className="text-caption font-normal text-ink-soft">{missing}</span>}
       </div>
+      {/* Every decision, newest first, each a signed card; nothing is overwritten. */}
+      {record.length > 0 && (
+        <div data-pz-id="decide.disposition.record" className="flex flex-col gap-3 border-t border-line pt-5">
+          <h4 className="text-body font-semibold text-heading">Signed decisions ({record.length})</h4>
+          <ol className="flex flex-col gap-3">
+            {record.map((r, i) => <SignedDecision key={`${r.decidedAt}-${i}`} r={r} current={i === 0 && !!r.value && d?.decidedAt === r.decidedAt} />)}
+          </ol>
+        </div>
+      )}
     </Section>
   )
 }
@@ -124,30 +273,29 @@ function NoScorecard({ s }) {
   const stages = stageStates(item)
   const st5 = stages.find((x) => x.key === 'stage5')
   const ready = discoveryDone(item) || hasOutput(item)
-  const build = () => { go('analyse'); s.run({ only: stages.filter(needsWork).map((x) => x.key) }) }
+  const build = () => s.run({ only: stages.filter(needsWork).map((x) => x.key) })
   return (
     <Section title="Decision" icon={Gauge}>
       {!ready ? (
-        <>
-          <p className="text-body text-ink">There is no scorecard yet. The analysis builds it, and the analysis needs the problem first.</p>
-          <Button pzId="decide.empty.define" variant="primary" iconRight={ArrowRight} className="self-start" onClick={() => go(isClientProject(item) ? 'define' : 'research')}>Go to {isClientProject(item) ? 'Problem definition' : PHASE_LABELS.research}</Button>
-        </>
+        <EmptyState icon={Gauge} title="No scorecard yet"
+          action={<Button pzId="decide.empty.define" variant="primary" iconRight={ArrowRight} onClick={() => go(isClientProject(item) ? 'define' : 'research')}>Go to {isClientProject(item) ? 'Problem definition' : PHASE_LABELS.research}</Button>}>
+          The analysis builds the scorecard, and the analysis needs the problem first.
+        </EmptyState>
       ) : st5?.state === 'skipped' ? (
-        <>
-          <p className="text-body text-ink">There is no scorecard yet: stage 5, which builds it, is not on your path. Add the Idea scorecard and verdict to your path.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button pzId="decide.empty.edit-path" variant="primary" icon={Route} onClick={openEditPath}>Edit path</Button>
-            <Button pzId="decide.empty.analyse" variant="secondary" iconRight={ArrowRight} onClick={() => go('analyse')}>Go to Analyze</Button>
-          </div>
-        </>
+        <EmptyState icon={Route} title="No scorecard yet"
+          action={<Button pzId="decide.empty.edit-path" variant="primary" icon={Route} onClick={openEditPath}>Edit path</Button>}>
+          Stage 5, which builds the scorecard, is not on your path. Add the Idea scorecard and verdict to your path.
+        </EmptyState>
       ) : (
-        <>
-          <p className="text-body text-ink">There is no scorecard yet. Stage 5 of the analysis builds it from what you have{st5?.state === 'failed' ? '; its last run failed' : ''}.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button pzId="decide.empty.build" variant="agent" icon={Play} disabled={!!s.generating} onClick={build}>{st5?.state === 'failed' ? 'Retry the scorecard' : 'Build the scorecard'}</Button>
-            <Button pzId="decide.empty.analyse" variant="secondary" iconRight={ArrowRight} onClick={() => go('analyse')}>Go to Analyze</Button>
-          </div>
-        </>
+        <EmptyState icon={Gauge} title="No scorecard yet"
+          action={(
+            <div className="flex flex-wrap gap-2">
+              <Button pzId="decide.empty.build" variant="agent" icon={Play} disabled={!!s.generating} onClick={build}>{st5?.state === 'failed' ? 'Retry the scorecard' : 'Build the scorecard'}</Button>
+              <Button pzId="decide.empty.analyse" variant="secondary" icon={ListChecks} onClick={openAnalysis}>Open Analysis</Button>
+            </div>
+          )}>
+          Stage 5 of the analysis builds it from what you have{st5?.state === 'failed' ? '; its last run failed' : ''}.
+        </EmptyState>
       )}
     </Section>
   )
@@ -177,11 +325,16 @@ function VerdictHeadline({ verdict }) {
 export default function DecidePhase({ s, next }) {
   const { item } = s
   const [now] = useState(() => new Date())
-  const [, setParams] = useSearchParams()
   // Try other scores (replaces What if, user 2026-12-08): null when off. Never saved.
   const [tries, setTries] = useState(null)
   const sim = useMemo(() => (tries ? simulate(item, tries, now) : null), [item, tries, now])
-  if (!item.stage5?.pillars) return <NoScorecard s={s} />
+  // Decide's sub-tabs (user, 2026-12-08): the pillars, feasibility, the assumptions and the decision.
+  const partsWith = (pillars) => {
+    const node = { pillars, feasibility: <StageFeasibility s={s} />, assumptions: <Assumptions s={s} />, decision: <Disposition s={s} /> }
+    return partsFor('decide', { inUse: outputsInUse(item), client: isClientProject(item) }).map((p) => ({ ...p, node: node[p.id] }))
+  }
+  const DESC = 'Whether to build: the score and its evidence, how feasible it is, what is still assumed, and what you decide.'
+  if (!item.stage5?.pillars) return <SectionLook.Provider value="panel"><PhaseParts phase="decide" title="Decide" description={DESC} parts={partsWith(<NoScorecard s={s} />)} /></SectionLook.Provider>
 
   // Computed from the pillars by code, as on the Projects list; the stored number only if there is nothing to compute from.
   const stored = Number(item.compositeScore)
@@ -193,12 +346,12 @@ export default function DecidePhase({ s, next }) {
   const why = whyNotBuild(item, now)
   const rows = pillarRows(item, now)
   const unbacked = rows.filter((r) => r.mapped && !r.qualifying).map((r) => r.name)
-  const gather = () => document.getElementById('decide-research')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const go = (phase) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', phase); n.delete('view'); n.delete('item'); return n })
+  // Web research is on Pillars and evidence: revealing it opens that sub-tab.
+  const gather = () => revealById('decide-research')
   const showWhy = why.length > 0 && verdict?.verdict !== 'BUILD'
   // Gather evidence under "Why not Build?" already goes to Web research.
   const gatherShown = showWhy && why.some((w) => w.kind === 'evidence' || w.kind === 'age')
-  // A low score or a weak pillar comes from the analysis, so Analyze is where it changes;
+  // A low score or a weak pillar comes from the analysis, so its menu is where it changes;
   // too few pillars has Run stage 5 again above (user, 2026-12-08: never a dead end).
   const scoreLow = why.some((w) => w.kind === 'score' || w.kind === 'pillar')
 
@@ -207,14 +360,18 @@ export default function DecidePhase({ s, next }) {
     // (user, 2026-12-02); below 1024 px the verdict comes first. Each section
     // is the shared panel (user, 2026-12-06).
     <SectionLook.Provider value="panel">
-    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-6">
       <aside aria-label="Score and verdict" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
       {/* The score, the verdict under it, the coverage and Why not Build, each in
           its own container (user, 2026-12-08: "better visual separation"). */}
       <Section id="decide-verdict" title="Score and verdict" icon={Gauge} cards>
           <TrayCard className="gap-3!" data-pz-id="decide.score">
             <Term concept="concept.composite-score"><span className="text-caption text-ink-soft">Score, computed by PointZero from the five pillars</span></Term>
-            {score != null ? <ScoreGauge score={score} tried={sim?.changed.length ? sim.after.score : null} /> : <p className="text-body text-ink">No score: no pillar has a number.</p>}
+            {score != null ? <ScoreGauge score={score} tried={sim?.changed.length ? sim.after.score : null} /> : (
+              <EmptyState icon={Gauge} title="No score yet" action={<RerunScorecard s={s} entity="score" />}>
+                No pillar has a number, so PointZero has nothing to compute the score from. Run stage 5 again to score the pillars.
+              </EmptyState>
+            )}
             {sim?.changed.length > 0 && (
               <p className="flex flex-col gap-1 bg-copilot-tint px-3 py-2 text-caption font-normal text-ink" role="status" aria-live="polite" data-pz-id="decide.whatif.result">
                 <span>Your try (not saved): <span className="font-semibold tabular-nums">{sim.after.score ?? '—'}</span>{sim.after.verdict ? <>, which PointZero would call <span className="font-semibold">{VERDICTS[sim.after.verdict.verdict]?.label ?? sim.after.verdict.verdict}</span></> : null}.</span>
@@ -265,6 +422,8 @@ export default function DecidePhase({ s, next }) {
           </TrayCard>
         )}
 
+          <KnownNow item={item} />
+
           <TrayCard className="gap-3!" data-pz-id="decide.coverage">
             <Term concept="concept.pillar-coverage">
               <span className="inline-flex items-center gap-1 text-body text-ink tabular-nums">
@@ -296,7 +455,7 @@ export default function DecidePhase({ s, next }) {
                 {gatherShown && (
                   <Button pzId="decide.gather-evidence" variant={next === 'gather-evidence' ? 'primary' : 'secondary'} size="sm" icon={Search} onClick={gather}>Gather evidence</Button>
                 )}
-                {scoreLow && <Button pzId="decide.why.analyse" variant="secondary" size="sm" iconRight={ArrowRight} onClick={() => go('analyse')}>Go to Analyze</Button>}
+                {scoreLow && <Button pzId="decide.why.analyse" variant="secondary" size="sm" icon={ListChecks} onClick={openAnalysis}>Open Analysis</Button>}
               </div>
             )}
           </TrayCard>
@@ -305,6 +464,7 @@ export default function DecidePhase({ s, next }) {
       </aside>
 
       <div className="flex min-w-0 flex-col gap-5 lg:order-1">
+      <PhaseParts phase="decide" title="Decide" description={DESC} parts={partsWith(<>
       {/* Each pillar score shown once (user, 2026-12-08): radar against a benchmark,
           rows with score and evidence, and Try other scores in place of What if. */}
       <Section id="decide-pillars" title="Pillars and evidence" icon={Scale} description="Each pillar once: its shape against the benchmark, then its score and evidence. Open a pillar to review its sources, confirm or reject them, or add your own. Only evidence that is not the model's own counts.">
@@ -312,8 +472,6 @@ export default function DecidePhase({ s, next }) {
       </Section>
 
       <AllSources item={item} />
-
-      <Assumptions s={s} />
 
       <ResearchPanel s={s} suggestPillars={unbacked} />
 
@@ -326,7 +484,7 @@ export default function DecidePhase({ s, next }) {
         <div className="flex flex-col gap-4"><Scorecard scorecard={item.stage5} /><ScoreAudit scoreAudit={item.stage5?.scoreAudit} /></div>
       </Section>
 
-      <Disposition s={s} />
+      </>)} />
       </div>
     </div>
     </SectionLook.Provider>

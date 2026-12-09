@@ -1183,7 +1183,7 @@
       "id": "build.handoff.tool",
       "kind": "components",
       "label": "Coding tool",
-      "text": "Claude Code reads CLAUDE.md, Cursor a rules file, GitHub Agent .0 its instructions file, others AGENTS.md.",
+      "text": "Claude Code reads CLAUDE.md, Cursor a rules file, the GitHub coding agent its instructions file, others AGENTS.md.",
       "page": "page.sprint.build",
       "route": null
     },
@@ -1783,7 +1783,7 @@
       ]
     },
     {
-      "id": "shortcut.go-analyse",
+      "id": "shortcut.go-ideate",
       "fields": [
         "does"
       ]

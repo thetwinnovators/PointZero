@@ -20,6 +20,7 @@ import { SECTIONS, entries } from './discovery.js'
 import { register, isPending } from './hypotheses.js'
 import { openItems } from './review.js'
 import { projectTypeOf } from './questionnaire.js'
+import { OUTPUT_HOME } from './navigation.js'
 import { isClientProject } from './clientDiscovery.js'
 import { stageStates } from './sprintFlow.js'
 
@@ -192,29 +193,25 @@ export const STATUS = {
   stale: { label: 'Stale' },
 }
 
-/** Where an output is shown in this kind of project: a phase, or null (not shown here yet). */
+/**
+ * Where an output is shown in this kind of project: a phase, or null (not
+ * shown here yet). The tabs follow the discovery and ideation process (user,
+ * 2026-12-08): core/navigation.js says where each output lives.
+ */
 export function homeOf(item, key) {
   const o = outputOf(key)
   if (!o) return null
   const { kind, ref } = o.makes
-  if (isClientProject(item)) {
-    if (kind === 'section') return ref === 'clientProfile' ? 'frame' : ref === 'hypotheses' ? 'validate' : SECTIONS[ref]?.phase ?? null
-    // The empathy map is on each persona, in Business & users (user, 2026-12-08).
-    if (kind === 'view') return 'business'
-    // The idea phases are tabs on a client project whose path needs them (user,
-    // 2026-12-07): the framing and the discovery questions in Problem definition the
-    // problem, the analysis outputs in Analyse, Decide and Build.
-    if (kind === 'stage' && ref === 'stage1') return 'define'
-    // The user interview is in CX & UX research (user, 2026-12-08).
-    if (kind === 'generator' && ref === 'followUpQuestions') return 'research'
-  }
-  // An idea project has no CX & UX research: the interview, with the personas
-  // and their empathy maps, is in Research (user, 2026-12-08).
-  if (!isClientProject(item) && (kind === 'view' || (kind === 'section' && ref === 'personas'))) return 'research'
-  if (kind === 'stage') return ref === 'stage5' ? 'decide' : 'analyse'
+  // An idea project has the client's sections only for its personas; its register is always on the Hypotheses tab.
+  if (!isClientProject(item) && kind === 'section' && ref !== 'personas' && key !== 'register') return null
   if (kind === 'research') return 'decide'
-  if (kind === 'generator') return { followUpQuestions: 'research', competitiveResearch: 'analyse', prdNotes: 'build', buildKit: 'build' }[ref] ?? null
-  return null
+  return OUTPUT_HOME[key]?.[0] ?? null
+}
+
+/** The sub-tab an output is on, within homeOf: Show me opens it there (user, 2026-12-09: "this didn't take me to the journey map"). */
+export function partOf(item, key) {
+  const home = homeOf(item, key)
+  return home && OUTPUT_HOME[key]?.[0] === home ? OUTPUT_HOME[key][1] ?? null : null
 }
 
 /**
@@ -236,16 +233,8 @@ export function outputsInUse(item) {
 /** The phases the outputs in use are shown in. */
 export const phasesInUse = (item) => new Set([...outputsInUse(item)].map((k) => homeOf(item, k)).filter(Boolean))
 
-/**
- * A client's CX & UX research phase holds only the user interview: none of
- * its CX & UX outputs is on the path, so the tab is called Research (user,
- * 2026-12-08).
- */
-export function researchOnlyInterview(item) {
-  const here = [...outputsInUse(item)].filter((k) => homeOf(item, k) === 'research')
-  return here.length > 0 && here.every((k) => k === 'interviewGuide')
-}
-export const RESEARCH_ONLY = { label: 'Research', purpose: 'The user interview: the questions, and the answers from the people who have the problem.' }
+/** Whether the project uses any of these outputs (a sub-tab is shown when it does). */
+export const usesAny = (item, keys) => { const used = outputsInUse(item); return keys.some((k) => used.has(k)) }
 
 /**
  * A phase's sub-tabs, curated: the ones whose outputs are in use, in their
@@ -297,7 +286,7 @@ export function outputRows(item, env = {}) {
   const plan = planOf(item)
   return plan.steps.map((s) => ({
     key: s.key, name: s.name, skip: !!s.skip, autoAdded: !!s.autoAdded, reason: s.reason ?? null,
-    home: homeOf(item, s.key), kind: outputOf(s.key)?.makes.kind, ref: outputOf(s.key)?.makes.ref,
+    home: homeOf(item, s.key), part: partOf(item, s.key), kind: outputOf(s.key)?.makes.kind, ref: outputOf(s.key)?.makes.ref,
     ...statusOf(item, s.key, env),
   }))
 }

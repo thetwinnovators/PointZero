@@ -4,6 +4,7 @@
 // 2026-12-08: "remove all repeating data"). Nothing here computes a score.
 import { TrendingUp, TrendingDown } from 'lucide-react'
 
+import { Card } from '../../design/components/Misc.jsx'
 import { normalizeScoreEntry, scoreAnchorFor } from '../../core/shared.js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -38,10 +39,10 @@ function ScoreBar({ label, score, labelWidth = 'w-32' }) {
 
 function Panel({ title, children, ...rest }) {
   return (
-    <section {...rest} className="rounded-xl bg-page p-4 shadow-card">
+    <Card as="section" {...rest} className="p-4">
       <h3 className="mb-3 text-body font-semibold text-title">{title}</h3>
       {children}
-    </section>
+    </Card>
   )
 }
 
@@ -111,7 +112,7 @@ export default function Scorecard({ scorecard }) {
           <h3 className="text-body font-semibold text-title">Sub-factor scores</h3>
           <div className="flex flex-col gap-3">
             {pillarGroups.map((group) => (
-              <div key={group.name} className="rounded-xl bg-page p-4 shadow-card">
+              <Card key={group.name} className="p-4">
                 <h4 className="mb-2 border-b border-line pb-1 text-caption font-semibold text-primary">{group.name}</h4>
                 {group.factors.length > 0 && (
                   <div className="space-y-1.5">
@@ -120,7 +121,7 @@ export default function Scorecard({ scorecard }) {
                     ))}
                   </div>
                 )}
-              </div>
+              </Card>
             ))}
           </div>
         </section>

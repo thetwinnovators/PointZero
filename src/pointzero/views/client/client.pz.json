@@ -21,10 +21,24 @@
         "page.client.frame",
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select the button at the top right; the text beside it says why that field matters.",
       "explain": "The next step is computed by PointZero's code from what you have entered. Agent .0 does not choose it."
+    },
+    {
+      "id": "client.future.to-define",
+      "label": "Go to Define",
+      "description": "On a client project phase that comes in a later update.",
+      "does": "Opens Define.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Select it to record what you know now.",
+      "explain": "What you record in Define and the register is used by the later phase."
     },
     {
       "id": "client.run",
@@ -37,7 +51,7 @@
         "page.client.frame",
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ]
     },
     {
@@ -51,7 +65,7 @@
         "page.client.frame",
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ]
     },
     {
@@ -65,7 +79,7 @@
         "page.client.frame",
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ]
     },
     {
@@ -79,7 +93,7 @@
         "page.client.frame",
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ]
     },
     {
@@ -93,7 +107,7 @@
         "page.client.frame",
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ]
     },
     {
@@ -469,7 +483,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Double-click the name to change it. Press Enter to save or Escape to keep the old name.",
@@ -483,7 +497,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Use it to see what is left to confirm with the client or real users.",
@@ -497,7 +511,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Go to it takes you to where an item lives.",
@@ -511,7 +525,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Hypotheses open the register; other items open their phase.",
@@ -525,7 +539,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Validated and Invalidated take the item off the list, since it is no longer open.",
@@ -539,7 +553,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Press Escape to close it too.",
@@ -553,10 +567,66 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Press Escape to close it too.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.search",
+      "label": "Search the Info registry",
+      "description": "The search field at the top of the Info registry list.",
+      "does": "Shows only the rows that have every word you type, in their text, kind, status or phase.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Type one or more words, in any order. Closing the list clears the search.",
+      "explain": "Nothing is changed; it only hides rows that do not match."
+    },
+    {
+      "id": "client.assumptions.nav",
+      "label": "Info registry sections",
+      "description": "The \"On this page\" list down the left of the Info registry. It stays put while the list scrolls.",
+      "does": "Lists each section of the Info registry with how many items it holds, and marks the one you are looking at.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Shown when the list has two or more sections, on wider screens. It follows the search: sections with no matches drop out.",
+      "explain": "Nothing is changed; it only moves you around the list."
+    },
+    {
+      "id": "client.assumptions.nav.link",
+      "label": "Go to a section",
+      "description": "One section in the Info registry's \"On this page\" list.",
+      "does": "Scrolls the list to that section and moves the focus to its heading.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "The section you are looking at is shown dark.",
+      "explain": "Nothing is changed; it only moves you around the list."
+    },
+    {
+      "id": "client.assumptions.clear-search",
+      "label": "Clear search",
+      "description": "The button shown in the Info registry list when nothing matches the search.",
+      "does": "Empties the search field and shows every row again.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Try fewer or different words.",
       "explain": "Nothing is changed."
     },
     {
@@ -567,7 +637,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Use it to work on a whole group at once.",
@@ -581,7 +651,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Paste it into any research assistant.",
@@ -595,7 +665,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Paste it where you research.",
@@ -609,7 +679,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Select Copy prompt, then paste it into any research assistant.",
@@ -624,7 +694,7 @@
         "page.client.frame",
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select Retry this step when a step failed, for example because the model did not answer.",
       "explain": "A retry adds drafts only; nothing you accepted changes."
@@ -637,11 +707,25 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Accept, edit or reject each draft in the register; accepted ones are listed here until checked.",
       "explain": "Drafts count for nothing until you accept them."
+    },
+    {
+      "id": "client.assumptions.all-checked",
+      "label": "Open the register",
+      "description": "In the Info registry, when every hypothesis and assumption is checked.",
+      "does": "Closes the Info registry and opens the register in Validate.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to see each one with what backs it.",
+      "explain": "Nothing is open, so the Info registry has nothing to list."
     },
     {
       "id": "client.assumptions.to-register",
@@ -651,7 +735,7 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Add a hypothesis there, or describe the problem in Define and draft some.",

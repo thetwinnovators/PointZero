@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { ThumbsUp, ThumbsDown, EyeOff, Copy, Check } from 'lucide-react'
 import { auditCopilot } from '../../core/api.js'
 import { FEEDBACK } from '../../core/guideHealth.js'
+import Button from '../../design/components/Button.jsx'
 
 const ICON = { helpful: ThumbsUp, 'not-helpful': ThumbsDown, mismatch: EyeOff }
 
@@ -17,10 +18,9 @@ export default function AnswerFeedback({ message, sprintId }) {
     try { await navigator.clipboard.writeText(String(message.text ?? '')); setCopied(true); setTimeout(() => setCopied(false), 1600) } catch { /* no clipboard: nothing to do */ }
   }
   const copyButton = (
-    <button type="button" data-pz-id="copilot.answer.copy" onClick={copy} title="Copy the answer" aria-label={copied ? 'Copied' : 'Copy the answer'}
-      className="inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-caption font-normal text-ink-soft hover:bg-subtle">
-      {copied ? <Check size={12} strokeWidth={1.5} aria-hidden="true" /> : <Copy size={12} strokeWidth={1.5} aria-hidden="true" />}{copied ? 'Copied' : 'Copy'}
-    </button>
+    <Button pzId="copilot.answer.copy" variant="quiet" size="xs" icon={copied ? Check : Copy} onClick={copy} title="Copy the answer" aria-label={copied ? 'Copied' : 'Copy the answer'}>
+      {copied ? 'Copied' : 'Copy'}
+    </Button>
   )
   if (given) return <div className="flex flex-wrap items-center gap-1">{copyButton}<p className="text-caption font-normal text-ink-soft" role="status">Thanks: noted as “{FEEDBACK[given]}”.</p></div>
   const send = (outcome) => {
@@ -33,10 +33,9 @@ export default function AnswerFeedback({ message, sprintId }) {
       {Object.entries(FEEDBACK).map(([k, label]) => {
         const Icon = ICON[k]
         return (
-          <button key={k} type="button" data-pz-id="copilot.feedback" data-pz-entity-id={k} onClick={() => send(k)} title={label} aria-label={label}
-            className="inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-caption font-normal text-ink-soft hover:bg-subtle">
-            <Icon size={12} strokeWidth={1.5} aria-hidden="true" />{k === 'mismatch' ? label : null}
-          </button>
+          k === 'mismatch'
+            ? <Button key={k} pzId="copilot.feedback" data-pz-entity-id={k} variant="quiet" size="xs" icon={Icon} onClick={() => send(k)} title={label} aria-label={label}>{label}</Button>
+            : <Button key={k} pzId="copilot.feedback" data-pz-entity-id={k} variant="quiet" size="icon-xs" onClick={() => send(k)} title={label} aria-label={label}><Icon size={16} strokeWidth={1.5} aria-hidden="true" /></Button>
         )
       })}
     </div>

@@ -107,15 +107,17 @@ describe('core tasks with no Agent .0 and no help', () => {
 
   it('5. record your decision', async () => {
     store.items = [finished()]
-    app('/sprints/s1?phase=decide')
+    app('/sprints/s1?phase=decide&part=decision')
     use(await screen.findByRole('radio', { name: 'Go ahead' }))
-    use(screen.getByRole('button', { name: 'Save decision' }))
+    fireEvent.change(screen.getByLabelText(/Decided by/), { target: { value: 'ldr_amara' } })
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'The evidence holds up' } })
+    use(screen.getByRole('button', { name: 'Save and sign' }))
     await waitFor(() => expect(store.saved.at(-1)?.disposition?.value).toBe('validated'))
   })
 
   it('6. make the report', async () => {
     store.items = [finished()]
-    app('/sprints/s1?phase=build')
+    app('/sprints/s1?phase=build&part=export')
     use(await screen.findByRole('button', { name: 'PDF' }))
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1))
   })
@@ -190,7 +192,7 @@ describe('core tasks with no Agent .0 and no help', () => {
   it("13. draw where a persona's journey hurts, and say which stage is worst", async () => {
     const persona = { id: 'dx_p', kind: 'personas', text: 'Shift worker on repeat medication', intentIds: [], basis: { kind: 'you' }, hypothesisIds: [], origin: 'you', review: null, history: [] }
     store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [], personas: [persona], journeys: [] }]
-    app('/sprints/c1?phase=research')
+    app('/sprints/c1?phase=define&part=journeys')
     use(await screen.findByRole('button', { name: 'Add a stage' }))
     fireEvent.change(screen.getByLabelText(/^Stage/), { target: { value: 'Asks for a refill' } })
     use(document.querySelector('[data-pz-id="discovery.form.save"]'))
@@ -199,7 +201,7 @@ describe('core tasks with no Agent .0 and no help', () => {
     fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Nobody says when it will be ready.' } })
     use(document.querySelector('[data-pz-id="discovery.form.save"]'))
     await waitFor(() => expect(store.items[0].journeys[1]).toMatchObject({ kind: 'cell', lane: 'pain', severity: '' }))
-    use(screen.getByRole('radio', { name: 'Pain points' }))
+    // The rating is under the journey map, in the same sub-tab (2026-12-09).
     const sev = await screen.findByLabelText('Severity')
     expect(HIDDEN.has(sev.dataset.pzId)).toBe(false)
     fireEvent.change(sev, { target: { value: 'high' } })
@@ -210,8 +212,7 @@ describe('core tasks with no Agent .0 and no help', () => {
   it('14. plan the research that would check a hypothesis', async () => {
     const base = { id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [], researchPlan: [] }
     store.items = [addHypothesis(base, { statement: 'We believe that patients phone because they cannot see the refill status.', type: 'user' }).item]
-    app('/sprints/c1?phase=research')
-    use(await screen.findByRole('radio', { name: 'Research plan' }))
+    app('/sprints/c1?phase=validate&part=plan')
     expect((await screen.findByRole('heading', { name: /Open hypotheses no question checks yet/ })).textContent).toMatch(/yet\s*1$/)
     use(screen.getByRole('button', { name: 'Add a question' }))
     fireEvent.change(screen.getByLabelText(/What we need to learn/), { target: { value: 'How patients find out today that a refill is ready' } })

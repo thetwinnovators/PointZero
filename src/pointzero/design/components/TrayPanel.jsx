@@ -7,7 +7,7 @@
  * @param {object} p
  * @param {import('react').ReactNode} p.title     the panel's title
  * @param {import('react').ReactNode} [p.actions] pills and buttons, right of the title
- * @param {'h2'|'h3'} [p.as]                     the title's heading level
+ * @param {'h2'|'h3'|'h4'} [p.as]                     the title's heading level
  * @param {string} [p.trayClassName]              the tray's layout (a column by default)
  * @param {import('react').Ref<HTMLDivElement>} [p.trayRef]
  */

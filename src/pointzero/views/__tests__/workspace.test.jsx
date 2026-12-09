@@ -59,27 +59,48 @@ describe('workspace', () => {
     const gather = screen.getAllByRole('button', { name: 'Gather evidence' })
     expect(gather).toHaveLength(1)
     expect(gather[0].className).toMatch(/\bbg-action\b/)
-    fireEvent.click(screen.getByRole('tab', { name: /Analyze/ }))
-    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=analyse')
+    fireEvent.click(screen.getByRole('tab', { name: /Ideate/ }))
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=ideate')
     expect(document.querySelector('[data-pz-id="sprint.next-best-action"]').textContent).toBe('Gather evidence')   // elsewhere, the header leads there
-    expect(screen.getByRole('button', { name: 'Re-run all stages' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Analysis: 6 of 6$/ })).toBeTruthy()   // the analysis is in the header, not a tab
   })
 
-  it('Define is the first tab: what you want to do and the files; Problem definition comes next', async () => {
+  it('Define is the first tab: what you want to do and the files; Problem definition, then Research, come next', async () => {
     store.items = [{ id: 's1', title: 'Gym churn', problemStatement: '', status: 'draft' }]
     open('/sprints/s1')
     await screen.findByText('Gym churn', { selector: 'h1' })
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
     expect(tabs[0]).toMatch(/Define/)
+    // Problem definition right after Define (user, 2026-12-09), then Research.
     expect(tabs[1]).toMatch(/Problem definition/)
-    // No CX & UX research in an idea project: the interview has its own Research tab (user, 2026-12-08).
     expect(tabs[2]).toMatch(/Research/)
     // No statement yet: Define is where the project opens.
     expect(screen.getByRole('tab', { name: /Define/, selected: true })).toBeTruthy()
     expect(await screen.findByRole('heading', { name: 'What you want to do' })).toBeTruthy()
     expect(document.querySelector('[data-pz-id="define.files.attach"], [data-pz-id="define.files.input"]')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Continue to Problem definition/ }))
-    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=define')
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=define&part=problem')
+  })
+
+  it('Problem definition goes on to Research; Research goes back to frame the problem, then on to Ideate', async () => {
+    store.items = [{ id: 's1', title: 'Gym churn', problemStatement: 'Members cancel in month two.', status: 'draft', followUpQuestions: '1. WHO: Who cancels?' }]
+    open('/sprints/s1?phase=define')
+    await screen.findByText('Gym churn', { selector: 'h1' })
+    expect(screen.getByText('The problem framing reads your interview answers. Next, the user interview in Research.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Continue to Research/ }))
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=research&part=interview')
+    // No answer yet: the way forward is the interview itself.
+    expect(await screen.findByRole('button', { name: 'Go to User interview' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Back to Problem definition/ })).toBeNull()
+  })
+
+  it('with an answer in and nothing framed yet, Research goes back to Problem definition', async () => {
+    store.items = [{ id: 's1', title: 'Gym churn', problemStatement: 'Members cancel in month two.', status: 'draft', followUpQuestions: '1. WHO: Who cancels?', problemDiscovery: 'WHO: New members in their second month.' }]
+    open('/sprints/s1?phase=research')
+    await screen.findByText('Gym churn', { selector: 'h1' })
+    expect(await screen.findByText('Your answers are in. Next, frame the problem and its pain points in Problem definition.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Back to Problem definition/ }))
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=define&part=problem')
   })
 
   it('Research has an answer box under each follow-up question, in two columns, saved as you type', async () => {
@@ -123,17 +144,17 @@ describe('workspace', () => {
     expect(within(list).getByText('Choose where it runs, with your yes')).toBeTruthy()
     expect(within(list).getByText('Save the project brief as CLAUDE.md')).toBeTruthy()
     expect(within(list).getByText('Build capability 2 of 2: flag lapsing members')).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Coding tool'), { target: { value: 'cursor' } })
+    fireEvent.click(within(screen.getByRole('group', { name: 'Coding tool' })).getByRole('radio', { name: 'Cursor' }))
     expect(within(list).getByText('Save the project brief as .cursor/rules/project.mdc')).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: 'Complete PRD' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Complete PRD' }))
     expect(screen.getByText(/Scored \d+\/100\. A PRD is only produced at 70 or more/)).toBeTruthy()
   })
 
   it('retries one failed stage only, from the stage list (FR-4) and from the next best action', async () => {
     store.items = [sprint({ status: 'partial', stage4: null, stageErrors: { stage4: 'empty-response' } })]
-    open('/sprints/s1?phase=analyse')
-    // The stages open in a dialog from the Stages button, which says one failed.
-    fireEvent.click(await screen.findByRole('button', { name: /Stages: 5 of 6 done, 1 failed/ }))
+    open('/sprints/s1?phase=analyse')                                      // the old address still opens the project
+    // The stages open in a dialog from the header's Analysis button, which says one failed.
+    fireEvent.click(await screen.findByRole('button', { name: /Analysis: 5 of 6, 1 failed/ }))
     expect(await screen.findByText(/The model answered with nothing/)).toBeTruthy()         // FR-17
     fireEvent.click(screen.getByRole('button', { name: 'Retry this stage' }))
     await waitFor(() => expect(runSprint).toHaveBeenCalledTimes(1))
@@ -169,11 +190,16 @@ describe('workspace', () => {
 
   it('records a disposition without changing the run status', async () => {
     store.items = [sprint()]
-    open('/sprints/s1?phase=decide')
+    open('/sprints/s1?phase=decide&part=decision')
     fireEvent.click(await screen.findByRole('radio', { name: 'Park it' }))
-    fireEvent.change(screen.getByLabelText(/Reason \(optional\)/), { target: { value: 'Waiting for pricing' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save decision' }))
-    await waitFor(() => expect(store.saved.at(-1).disposition).toMatchObject({ value: 'parked', reason: 'Waiting for pricing' }))
+    fireEvent.change(screen.getByLabelText(/Decided by/), { target: { value: 'ldr_priya' } })
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'Waiting for pricing' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save and sign' }))
+    await waitFor(() => expect(store.saved.at(-1).disposition).toMatchObject({ value: 'parked', reason: 'Waiting for pricing', by: { name: 'Priya Nair', role: 'Operations Manager' } }))
+    expect(store.saved.at(-1).disposition.signature).toMatch(/^PZ-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/)
+    // The signed card is placed below, with nothing to clear.
+    expect(await screen.findByText(/Signature ID PZ-/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
     expect(store.saved.at(-1).status).toBe('complete')
   })
 

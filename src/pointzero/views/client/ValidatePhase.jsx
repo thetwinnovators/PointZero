@@ -10,12 +10,13 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useShownHypothesis, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { CheckCheck, Globe, Lightbulb, MessagesSquare, Plus, Square } from 'lucide-react'
+import { CheckCheck, ClipboardList, Globe, Lightbulb, MessagesSquare, Plus, Square } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
-import { EmptyState, Segmented } from '../../design/components/Misc.jsx'
+import { Card, EmptyState, Segmented } from '../../design/components/Misc.jsx'
 import { showToast, dismissToast } from '../../ui/toastStore.js'
 import {
   addHypothesis, updateHypothesis, setStatus, removeHypothesis, acceptDraft, discardDraft, sortedRegister, isPending, hypothesisRefs, withRefs,
@@ -30,6 +31,8 @@ import ResearchSources from './ResearchSources.jsx'
 import { draftFromFrame } from './draftHypotheses.js'
 import PhaseHeader from '../sprint/PhaseHeader.jsx'
 import FrameFirst from './FrameFirst.jsx'
+import ResearchPhase from './ResearchPhase.jsx'
+import { outputsInUse } from '../../core/outputState.js'
 
 export default function ValidatePhase({ s }) {
   const { item } = s
@@ -37,7 +40,6 @@ export default function ValidatePhase({ s }) {
   const [addType, setAddType] = useState(null)       // the type a new hypothesis starts as, from Readiness
   const [editing, setEditing] = useState(null)
   const [drafting, setDrafting] = useState(false)
-  const [tab, setTab] = useState('register')        // Hypotheses, Questions to ask, Research sources
   const abort = useRef(null)
   const lit = useShownHypothesis()
   useEffect(() => () => abort.current?.abort(), [])
@@ -47,6 +49,13 @@ export default function ValidatePhase({ s }) {
   const accepted = list.filter((h) => !isPending(h))
   // A client project drafts from Define; an idea project from Problem definition (user, 2026-12-08).
   const client = isClientProject(item)
+  // The sub-tab is in the address (?part=), so links and the next step can open it (user, 2026-12-08).
+  // A client's research plan is here, with the hypotheses it checks.
+  const withPlan = client && outputsInUse(item).has('researchPlan')
+  const PARTS = ['register', 'questions', ...(withPlan ? ['plan'] : []), 'sources']
+  const [params, setParams] = useSearchParams()
+  const tab = PARTS.includes(params.get('part')) ? params.get('part') : 'register'
+  const setTab = (v) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', v); return n }, { replace: true })
   const source = client
     ? { name: 'Define', first: 'Describe the problem in Define first.' }
     : { name: 'Problem definition', first: 'State the problem in Problem definition first.' }
@@ -97,6 +106,7 @@ export default function ValidatePhase({ s }) {
       onAccept={() => save((it) => acceptDraft(it, h.id))}
       onReject={() => save((it) => discardDraft(it, h.id))}
       onDelete={() => save((it) => removeHypothesis(it, h.id))}
+      saveItem={(next) => save(() => next)}
     />
   )
 
@@ -113,6 +123,7 @@ export default function ValidatePhase({ s }) {
             options={[
               { value: 'register', label: `Hypotheses ${accepted.length + drafts.length}`, icon: Lightbulb },
               { value: 'questions', label: `Questions to ask ${questionsOf(item).length}`, icon: MessagesSquare },
+              ...(withPlan ? [{ value: 'plan', label: 'Research plan', icon: ClipboardList }] : []),
               { value: 'sources', label: 'Research sources', icon: Globe },
             ]} />
         </div>
@@ -120,7 +131,11 @@ export default function ValidatePhase({ s }) {
         {tab === 'questions' && (
           <QuestionsToAsk s={s} onShowHypothesis={show} onEditHypothesis={(id) => { setEditing(id); setAdding(false); show(id) }} onAddHypothesis={() => { setTab('register'); add() }} />
         )}
-        {tab === 'sources' && <ResearchSources item={item} />}
+        {tab === 'plan' && withPlan && (
+          <ResearchPhase s={s} only={['plan']} title="Research plan"
+            description="What you need to learn to check the open hypotheses, and how you will learn it. Each question is a hypothesis until it is answered." />
+        )}
+        {tab === 'sources' && <ResearchSources item={item} save={(next) => save(() => next)} />}
 
         {tab === 'register' && (<>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -145,9 +160,9 @@ export default function ValidatePhase({ s }) {
         )}
 
         {adding && (
-          <div className="rounded-md bg-page p-4 shadow-card">
+          <Card radius="md" className="p-4">
             <HypothesisForm key={addType ?? 'any'} initial={addType ? { type: addType } : null} onCancel={() => setAdding(false)} onSave={async (fields) => { await save((it) => addHypothesis(it, fields).item); setAdding(false) }} />
-          </div>
+          </Card>
         )}
 
         {drafts.length > 0 && (

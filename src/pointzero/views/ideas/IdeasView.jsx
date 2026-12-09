@@ -12,11 +12,13 @@ import { isPractice } from '../../core/practice.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { INTENTS, intentsOf, intentByKey } from '../../core/intents.js'
-import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX, Search, X } from 'lucide-react'
+import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX, Search, X, SlidersHorizontal } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
-import { TextField } from '../../design/components/Field.jsx'
-import { Segmented, EmptyState, Skeleton } from '../../design/components/Misc.jsx'
+import { TextField, SelectField } from '../../design/components/Field.jsx'
+import { Dialog } from '../../design/components/Dialog.jsx'
+import { Segmented, EmptyState, Skeleton, Card } from '../../design/components/Misc.jsx'
+import { ChoiceChips, PickChip } from '../../design/components/Tag.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import IdeaCard from './IdeaCard.jsx'
 import IdeaTable from './IdeaTable.jsx'
@@ -91,23 +93,28 @@ const FILTERS = [
   { key: 'source', label: 'Source', options: [['all', 'Any source'], ['user', 'Yours'], ['scout', 'From Agent .0']] },
 ]
 
-// In the toolbar the first option names the filter ("Any status"), so the label
-// is for screen readers only; a set filter is drawn in the accent.
-function Select({ filterKey, label, value, options, onChange }) {
-  const set = value !== 'all'
+// The four filters are used now and then, so they sit in a dialog behind one
+// Filters button (user, 2026-12-09: "streamline this page"). What is set stays
+// on the page as chips, each removable, so nothing is hidden.
+function FiltersDialog({ open, onClose, filters, setFilter, onClear }) {
+  const set = FILTERS.filter((f) => filters[f.key] !== 'all').length
   return (
-    <label className="flex">
-      <span className="sr-only">{label}</span>
-      <select
-        data-pz-id="ideas.filter"
-        data-pz-entity-id={filterKey}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`h-9 rounded-xs border pl-2 pr-4 text-caption transition-colors duration-150 ease-out-soft hover:border-primary-soft ${set ? 'border-primary bg-primary-tint font-semibold text-heading' : 'border-line-field bg-page font-normal text-ink'}`}
-      >
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-    </label>
+    <Dialog open={open} onClose={onClose} pzId="ideas.filters.dialog" title="Filter your projects"
+      description="Each filter narrows the list; together they combine. They are kept in the page address, so you can bookmark a view."
+      footer={(
+        <>
+          {set > 0 && <Button pzId="ideas.filters.clear" variant="tertiary" onClick={onClear}>Clear filters</Button>}
+          <Button pzId="ideas.filters.done" onClick={onClose}>Done</Button>
+        </>
+      )}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {FILTERS.map((f) => (
+          <SelectField key={f.key} pzId="ideas.filter" data-pz-entity-id={f.key} label={f.label} value={filters[f.key]}
+            onChange={(e) => setFilter(f.key, e.target.value)}
+            options={f.options.map(([value, label]) => ({ value, label }))} />
+        ))}
+      </div>
+    </Dialog>
   )
 }
 
@@ -275,35 +282,43 @@ export default function IdeasView() {
   const showGroups = items !== null && total > 0 && rows.length > 0
   // What each project is for, as pills with counts (user, 2026-12-06).
   const intentPills = (
-    <div role="radiogroup" aria-label="Show projects for" className="flex flex-wrap gap-2">
-      {[{ key: 'all', label: 'All' }, ...INTENTS].map((x) => {
-        const n = x.key === 'all' ? beforeIntent.length : beforeIntent.filter((r) => intentsOf(r.item).includes(x.key)).length
-        const on = filters.intent === x.key
-        return (
-          <button key={x.key} type="button" role="radio" aria-checked={on} data-pz-id="ideas.intent.filter" data-pz-entity-id={x.key} onClick={() => setFilter('intent', x.key)}
-            className={`inline-flex h-9 items-center gap-2 rounded-pill border px-4 text-caption font-semibold transition-colors duration-150 ${on ? 'border-primary bg-primary text-page' : 'border-line bg-page text-heading hover:border-primary hover:bg-primary-tint'}`}>
-            {x.label}<span className={`font-data font-normal ${on ? 'text-page' : 'text-ink-soft'}`}>{n}</span>
-          </button>
-        )
-      })}
-    </div>
+    <ChoiceChips pzId="ideas.intent.filter" label="Show projects for" value={filters.intent} onChange={(v) => setFilter('intent', v)}
+      options={[{ key: 'all', label: 'All' }, ...INTENTS].map((x) => ({
+        value: x.key,
+        label: x.label,
+        count: x.key === 'all' ? beforeIntent.length : beforeIntent.filter((r) => intentsOf(r.item).includes(x.key)).length,
+      }))} />
   )
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const setCount = FILTERS.filter((f) => filters[f.key] !== 'all').length
+  const clearFilters = () => {
+    const next = new URLSearchParams(params)
+    for (const f of FILTERS) next.delete(f.key)
+    setParams(next, { replace: true })
+  }
   // What each project is for, then search and the filters: one block over the projects.
   const toolbar = (
-    <div className="flex flex-col gap-3 rounded-md bg-page px-4 py-3 shadow-card">
+    <Card radius="md" className="flex flex-col gap-3 px-4 py-3">
       {intentPills}
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
         <div className="w-full sm:w-72">
           <TextField pzId="ideas.search" aria-label="Search by title" type="search" icon={Search} className="rounded-xs! hover:border-primary-soft!" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Search by title" />
         </div>
-        {FILTERS.map((f) => (
-          <Select key={f.key} filterKey={f.key} label={f.label} value={filters[f.key]} options={f.options} onChange={(v) => setFilter(f.key, v)} />
+        <Button pzId="ideas.filters" variant="secondary" size="sm" icon={SlidersHorizontal} onClick={() => setFiltersOpen(true)}
+          aria-label={setCount ? `Filters, ${setCount} set` : 'Filters'}>
+          Filters{setCount > 0 && <span className="font-data font-normal tabular-nums" aria-hidden="true">{setCount}</span>}
+        </Button>
+        {FILTERS.filter((f) => filters[f.key] !== 'all').map((f) => (
+          <PickChip key={f.key} pzId="ideas.filter.remove" entityId={f.key}
+            label={`${f.label}: ${f.options.find(([v]) => v === filters[f.key])?.[1] ?? filters[f.key]}`}
+            onRemove={() => setFilter(f.key, 'all')} />
         ))}
         {filtered && (
           <Button pzId="ideas.clear-filters" variant="tertiary" size="sm" icon={X} onClick={() => setParams({}, { replace: true })}>Clear</Button>
         )}
       </div>
-    </div>
+      <FiltersDialog open={filtersOpen} onClose={() => setFiltersOpen(false)} filters={filters} setFilter={setFilter} onClear={clearFilters} />
+    </Card>
   )
 
   return (

@@ -4,8 +4,9 @@
 // they came from, and nothing is filled in until you select Use.
 
 import { useEffect, useRef, useState } from 'react'
-import { Globe, Search, Square, Check, X, ExternalLink, Plus, Trash2, PenLine } from 'lucide-react'
+import { Globe, Search, Square, Check, X, Plus, Trash2, PenLine } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { TextLink } from '../../design/components/TextLink.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { Section } from '../sprint/parts.jsx'
@@ -27,14 +28,7 @@ function focusAnonymize() {
 function PageLink({ r, pzId }) {
   const href = safeExternalUrl(r.url)
   if (!href) return <span className="text-body text-ink">{r.title || r.domain}</span>
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" data-pz-id={pzId} data-pz-entity-id={href}
-      className="inline-flex items-start gap-1 text-body font-semibold text-primary underline underline-offset-2">
-      <span className="break-words">{r.title || r.domain}</span>
-      <ExternalLink size={14} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden="true" />
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
-  )
+  return <TextLink pzId={pzId} href={href} data-pz-entity-id={href}>{r.title || r.domain}</TextLink>
 }
 
 export default function ClientResearch({ s }) {

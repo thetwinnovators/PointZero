@@ -7,7 +7,7 @@
 
 import { FileDown, LayoutList, Plus } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
-import { EmptyState } from '../../design/components/Misc.jsx'
+import { Card, EmptyState } from '../../design/components/Misc.jsx'
 import { screenInventory, inventoryMarkdown, inventoryCsv, COVER_NOTE } from '../../core/discovery.js'
 import { fileName, saveBlob } from '../sprint/downloads.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
@@ -23,8 +23,8 @@ export default function ScreenInventory({ item, onOpen = null, onAdd = null }) {
     <p className="flex flex-wrap items-center gap-x-2">
       {text}
       {onOpen && (
-        <button type="button" data-pz-id="users.inventory.open" data-pz-entity-id={r.id} onClick={() => onOpen(r.id)}
-          aria-label={`${label}: ${r.screen}`} className="font-semibold text-primary underline-offset-2 hover:underline">{label}</button>
+        <Button pzId="users.inventory.open" variant="inline" data-pz-entity-id={r.id} onClick={() => onOpen(r.id)}
+          aria-label={`${label}: ${r.screen}`}>{label}</Button>
       )}
     </p>
   )
@@ -43,7 +43,7 @@ export default function ScreenInventory({ item, onOpen = null, onAdd = null }) {
         <Button pzId="users.inventory.md" variant="secondary" size="sm" icon={FileDown} onClick={() => saveBlob(new Blob([inventoryMarkdown(item)], { type: 'text/markdown' }), `${base}.md`)}>Markdown</Button>
         <Button pzId="users.inventory.csv" variant="secondary" size="sm" icon={FileDown} onClick={() => saveBlob(new Blob([inventoryCsv(item)], { type: 'text/csv' }), `${base}.csv`)}>CSV</Button>
       </div>
-      <div className="overflow-x-auto rounded-md bg-page shadow-card">
+      <Card radius="md" className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-left text-body text-ink">
           <thead className="bg-subtle text-caption">
             <tr>{['Screen or step', 'Must let the user', 'Must tell them', 'Serves', 'Tested by', 'Label'].map((h) => <th key={h} scope="col" className="border-b border-line px-3 py-2 font-medium">{h}</th>)}</tr>
@@ -64,7 +64,7 @@ export default function ScreenInventory({ item, onOpen = null, onAdd = null }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </Card>
     </section>
   )
 }

@@ -9,36 +9,33 @@
 // tab; only http(s) addresses become links.
 
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Copy, ExternalLink, Globe, RotateCcw, Settings2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Copy, Globe, RotateCcw, Search, Settings2 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { TextLink } from '../../design/components/TextLink.jsx'
+import { Card, EmptyState } from '../../design/components/Misc.jsx'
 import { researchHealth, testResearch } from '../../core/api.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import { projectPages, lastSearchProblem } from '../../core/researchSources.js'
 import { whereToLook, searchesToRun } from '../../core/whereToLook.js'
 import { safeExternalUrl } from '../../ui/safeUrl.js'
 import { showToast } from '../../ui/toastStore.js'
+import FromOtherProjects from './FromOtherProjects.jsx'
 
 function PageLink({ p, pzId }) {
   const href = safeExternalUrl(p.url)
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" data-pz-id={pzId} data-pz-entity-id={href}
-      className="inline-flex items-start gap-1 text-body font-semibold text-primary underline underline-offset-2">
-      <span className="break-words">{p.title}</span>
-      <ExternalLink size={14} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden="true" />
-    </a>
-  )
+  return <TextLink pzId={pzId} href={href} data-pz-entity-id={href}>{p.title}</TextLink>
 }
 
 /** A project container: white, soft corners, its heading inside (user, 2026-12-08). */
 function Container({ id, title, note, children, pzId }) {
   return (
-    <section aria-labelledby={id} data-pz-id={pzId} className="flex flex-col gap-4 rounded-md bg-page px-6 py-5 shadow-card">
+    <Card as="section" radius="md" aria-labelledby={id} data-pz-id={pzId} className="flex flex-col gap-4 px-6 py-5">
       <div className="flex flex-col gap-0.5">
         <h3 id={id} className="text-h3 text-heading">{title}</h3>
         {note && <p className="max-w-[120ch] text-caption font-normal text-ink-soft">{note}</p>}
       </div>
       {children}
-    </section>
+    </Card>
   )
 }
 
@@ -102,14 +99,17 @@ function SearchesToRun({ item }) {
           ))}
         </div>
       ) : (
-        <p className="text-body text-ink">There is not enough to build searches from yet: add the industry in Define, or an open hypothesis.</p>
+        <EmptyState icon={Search} title="No searches to suggest yet"
+          action={<Button pzId="validate.sources.to-define" variant="secondary" size="sm" iconRight={ArrowRight} to={isClientProject(item) ? '?phase=frame' : '?phase=define'}>{isClientProject(item) ? 'Go to Define' : 'Go to Problem definition'}</Button>}>
+          There is not enough to build searches from yet: add the industry in Define, or an open hypothesis.
+        </EmptyState>
       )}
       <p className="text-caption font-normal text-ink-soft">When you find something, add it to the hypothesis it backs (Edit, then where it came from) so its confidence goes up.</p>
     </Container>
   )
 }
 
-export default function ResearchSources({ item }) {
+export default function ResearchSources({ item, save = null }) {
   const [health, setHealth] = useState(null)       // null while checking
   const [testing, setTesting] = useState(false)
   const client = isClientProject(item)
@@ -148,6 +148,8 @@ export default function ResearchSources({ item }) {
 
   return (
     <div className="flex flex-col gap-6" data-pz-id="validate.sources">
+      {/* Sources you checked in other projects, for review here (user, 2026-12-08). */}
+      {save && <FromOtherProjects item={item} save={save} />}
       {(down || failed) && (
         <div role="status" data-pz-id="validate.sources.problem" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border border-park-tint bg-note-yellow-light px-6 py-5">
           <div className="flex min-w-0 max-w-[90ch] items-start gap-3">
@@ -166,12 +168,11 @@ export default function ResearchSources({ item }) {
       )}
 
       {!has && !down && !failed && (
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md bg-page px-6 py-5 shadow-card" data-pz-id="validate.sources.none">
-          <p className="max-w-[90ch] text-body text-ink">
-            <span className="block text-lead font-semibold text-heading">No web search has run for this project yet</span>
+        <div data-pz-id="validate.sources.none">
+          <EmptyState icon={Globe} title="No web search has run for this project yet"
+            action={<Button pzId="validate.sources.run" variant="secondary" icon={Globe} to={runLink.to} onClick={goRun}>{runLink.label}</Button>}>
             {client ? 'Research the client in Define searches the web for them by name.' : 'Web research in Decide searches the web for evidence on each pillar.'} Until then, here are places to look and searches to run yourself.
-          </p>
-          <Button pzId="validate.sources.run" variant="secondary" icon={Globe} to={runLink.to} onClick={goRun}>{runLink.label}</Button>
+          </EmptyState>
         </div>
       )}
 

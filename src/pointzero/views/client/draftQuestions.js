@@ -68,7 +68,10 @@ export async function draftQuestions(s, { audience = null, signal, chat } = {}) 
   }
   if (signal?.aborted) return { added: [], reused: [], refused: [], problems: [], empty: [], stopped: true }
   const run = { count: drafts.length, refused: refused.slice(0, 40), problems, raw: raws.join('\n').slice(0, 12000) }
-  const out = addQuestionDrafts(item, drafts, { model: OLLAMA_CONFIG.model, run })
+  // Onto the project as it is now, not as it was before the model calls: what
+  // you changed meanwhile is kept (user, 2026-12-09).
+  const now = reuseResearchQuestions(s.latest.current).item
+  const out = addQuestionDrafts(now, drafts, { model: OLLAMA_CONFIG.model, run })
   await s.save(out.item)
   return { added: out.added, reused: reuse.added, refused, problems, empty, stopped: false }
 }

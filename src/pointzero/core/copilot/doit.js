@@ -524,7 +524,7 @@ export function storedSessions(existing, s) {
 
 // ── Teach-back (Copilot update §6.1): replay a run as a guided tour ──────────
 
-const PHASE_OF_PAGE = { 'page.sprint.frame': 'frame', 'page.sprint.define': 'define', 'page.sprint.research': 'research', 'page.sprint.analyse': 'analyse', 'page.sprint.decide': 'decide', 'page.sprint.build': 'build' }
+const PHASE_OF_PAGE = { 'page.sprint.frame': 'frame', 'page.sprint.define': 'define', 'page.sprint.research': 'research', 'page.sprint.ideate': 'ideate', 'page.sprint.decide': 'decide', 'page.sprint.build': 'build' }
 
 /**
  * A finished run as a tour you step through yourself: each step Copilot did,

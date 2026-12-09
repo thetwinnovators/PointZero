@@ -16,6 +16,7 @@ import { useContext, useState } from 'react'
 import { Section } from './parts.jsx'
 import { SectionLook } from './sectionLook.js'
 import { TrayCard } from '../../design/components/TrayPanel.jsx'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import ProblemFirst from './ProblemFirst.jsx'
 
 function Field({ label, children, big = false }) {
@@ -185,7 +186,15 @@ export default function ProblemFraming({ s }) {
         </Button>
       </>
     )
-  const notYet = 'Not framed yet. Frame the problem with Agent .0, write it yourself, or let the analysis do it as its first stage.'
+  // Never a dead end (user, 2026-12-09): the empty framing offers the step that writes it.
+  const notYet = (
+    <EmptyState icon={FileText} title="Not framed yet"
+      action={ready
+        ? <Button pzId="define.framing.empty.run" variant="agent" size="sm" icon={PointIcon} disabled={busy} onClick={() => s.run({ only: ['stage1'] })}>Frame it with Agent .0</Button>
+        : <ProblemFirst note={null} />}>
+      {`Frame the problem with Agent .0, write it yourself, or let the analysis do it as its first stage. Expected: ${STAGE_EXPECTED.stage1}`}
+    </EmptyState>
+  )
 
   // On a panel: the AI pill and Reframe on the header, the framing as cards (user, 2026-12-06).
   if (panel) {
@@ -198,11 +207,7 @@ export default function ProblemFraming({ s }) {
               // Two columns on wide screens (user, 2026-12-06); the evidence spans both.
               <AIContent origin={originOf(item, 'stage1')} className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2"><ProblemBreakdown stage1={item.stage1} cards byYou={byYou} /></AIContent>
             ) : (
-              <TrayCard className="gap-1">
-                <p className="text-body text-ink">{notYet}</p>
-                <p className="text-caption font-normal text-ink-soft">Expected: {STAGE_EXPECTED.stage1}</p>
-                {!ready && <ProblemFirst className="mt-2" />}
-              </TrayCard>
+              <TrayCard className="gap-1">{notYet}</TrayCard>
             )}
         </div>
       </Section>
@@ -220,11 +225,7 @@ export default function ProblemFraming({ s }) {
               <AIContent origin={originOf(item, 'stage1')}><ProblemBreakdown stage1={item.stage1} byYou={byYou} /></AIContent>
             </div>
           ) : (
-            <div className="flex flex-col items-start gap-1 rounded-md border border-dashed border-ink-muted p-4">
-              <p className="text-body text-ink">{notYet}</p>
-              <p className="text-caption font-normal text-ink-soft">Expected: {STAGE_EXPECTED.stage1}</p>
-              {!ready && <ProblemFirst className="mt-2" />}
-            </div>
+            notYet
           )}
       </div>
     </Section>

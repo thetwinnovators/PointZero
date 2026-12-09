@@ -22,7 +22,7 @@ describe('modes', () => {
     expect(isClientProject(createItem('t', 'p'))).toBe(false)
     expect(isClientProject({ title: 'old', projectMode: undefined })).toBe(false)
     expect(isClientProject(createItem('t', 'p', { mode: 'client_discovery' }))).toBe(true)
-    expect(CD_PHASES.map((p) => p.label)).toEqual(['Define', 'Business & users', 'Intent discovery', 'CX & UX research', 'Hypotheses & validation plan'])
+    expect(CD_PHASES.map((p) => p.label)).toEqual(['Define', 'Business context', 'Intent discovery', 'Research', 'Hypotheses & validation plan'])
   })
 })
 
@@ -152,5 +152,19 @@ describe('Agent .0 in a client project (CD-18)', () => {
     expect(all).not.toMatch(/updateField/)
     expect(all).not.toMatch(/Northwind/)
     expect(all).toMatch(/The client: slow refills/)
+  })
+
+  // User, 2026-12-09: "Agent .0 should be able to improve or shorten the statement."
+  it('/improve proposes a shorter statement to apply; nothing changes until you apply it', async () => {
+    const long = { ...item, problemStatement: `Refills are slow. ${'Background notes. '.repeat(600)}` }
+    const said = () => (async function* () { yield 'Patients wait two days for refills at a busy clinic.' })()
+    const r = await respond({ text: '/improve', item: long, chat: said, manifest })
+    expect(r.refusals).toEqual([])
+    expect(r.proposals[0]).toMatchObject({ action: 'updateField', args: { field: 'problemStatement', value: 'Patients wait two days for refills at a busy clinic.' } })
+    expect(r.text).toMatch(/the model read the first 8,000 characters/)
+    expect(long.problemStatement.startsWith('Refills are slow.')).toBe(true)       // yours is untouched
+    // Other fields stay yours alone.
+    const other = await respond({ text: '/prd', item, chat: said, manifest })
+    expect(other.proposals).toEqual([])
   })
 })

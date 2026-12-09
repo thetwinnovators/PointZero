@@ -7,10 +7,14 @@
 // Redesigned 2026-12-08 (user: "improve the design", "no horizontal bar graphs"):
 // one square per fact instead of a bar, the legend doubles as the counts, and
 // what is worth finding out reads as questions to ask the client.
+// In the shared section container since 2026-12-09 (user: "use the same
+// design pattern" as Score and verdict): the title on the panel, the counts in
+// one card on the tray, what to find out in another.
 
 import { ArrowRight } from 'lucide-react'
 import { BASIS, BASIS_ORDER, trackerSummary, factUnits, INTAKE_FIELDS } from '../../core/clientDiscovery.js'
 import { UnitMeter, UnitMark } from '../../design/components/Misc.jsx'
+import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
 
 const LEGEND = { 'known-client': 'From client', 'known-public': 'Public source', assumed: 'Assumed', unknown: 'Unknown', unavailable: "Can't find out" }
 
@@ -19,14 +23,18 @@ export default function KnownTracker({ item, onFind }) {
   const units = factUnits(item)
   const known = t.counts['known-client'] + t.counts['known-public']
   return (
-    <section aria-labelledby="tracker-h" data-pz-id="frame.tracker" className="flex flex-col gap-5 rounded-md bg-page p-5 shadow-card">
+    <TrayPanel id="tracker" title="What you know" data-pz-id="frame.tracker">
+      <TrayCard>
       <div className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="tracker-h" className="text-h3 text-heading">What you know</h2>
-          <span className="font-data text-h2 font-normal tabular-nums text-heading">{t.completeness}%</span>
+        {/* The number beside the squares it sums up (user, 2026-12-09: "so that there's correlation"). */}
+        <div className="flex items-center gap-5">
+          <UnitMeter units={units} size="lg" cols={6} pct={t.completeness}
+            label="How much of the intake is known" valueText={`${t.completeness}% known`} />
+          <span className="flex flex-col">
+            <span className="font-data text-h2 font-normal tabular-nums text-heading">{t.completeness}%</span>
+            <span className="text-caption font-normal text-ink-soft">known, weighted</span>
+          </span>
         </div>
-        <UnitMeter units={units} size="lg" cols={6} pct={t.completeness}
-          label="How much of the intake is known" valueText={`${t.completeness}% known`} />
         <p className="text-caption font-normal text-ink-soft">{known} of {INTAKE_FIELDS.length} facts known, one square each. Point at a square to see which.</p>
       </div>
 
@@ -42,7 +50,9 @@ export default function KnownTracker({ item, onFind }) {
         ))}
       </ul>
 
-      <div className="-mx-5 -mb-5 flex flex-col gap-2 rounded-b-md border-t border-line bg-tray px-5 pb-5 pt-4">
+      </TrayCard>
+
+      <TrayCard className="gap-2!">
         <div className="flex flex-col">
           <h3 className="text-body font-semibold text-heading">Most worth finding out</h3>
           <p className="text-caption font-normal text-ink-soft">Ask the client these next.</p>
@@ -57,7 +67,7 @@ export default function KnownTracker({ item, onFind }) {
                   data-pz-entity-id={w.key}
                   onClick={() => onFind?.(w.key)}
                   aria-label={`${w.ask ?? w.label} Go to ${w.label}, ${BASIS[w.state].label}`}
-                  className="group flex w-full items-start gap-3 rounded-sm px-2 py-2 text-left transition-colors duration-150 ease-out-soft hover:bg-page"
+                  className="group flex w-full items-start gap-3 rounded-sm px-2 py-2 text-left transition-colors duration-150 ease-out-soft hover:bg-subtle"
                 >
                   <span className="mt-0.5 font-data text-caption font-normal tabular-nums text-ink-soft" aria-hidden="true">{i + 1}</span>
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -83,7 +93,7 @@ export default function KnownTracker({ item, onFind }) {
           The percentage is weighted by how much each fact matters for good hypotheses. Computed by PointZero, not the model.
           {t.unavailable.length > 0 && ` Left out, because you can't find out: ${t.unavailable.map((u) => u.label).join(', ')}.`}
         </p>
-      </div>
-    </section>
+      </TrayCard>
+    </TrayPanel>
   )
 }

@@ -134,8 +134,18 @@ describe('disposition', () => {
   it('records value, reason and date without touching the run status; null clears it', () => {
     const d = setDisposition(sprint(), 'parked', 'Waiting for pricing data', NOW)
     expect(d.status).toBe('complete')
-    expect(d.disposition).toEqual({ value: 'parked', reason: 'Waiting for pricing data', decidedAt: NOW.toISOString() })
-    expect(setDisposition(d, null, '', NOW).disposition).toBeNull()
+    expect(d.disposition).toEqual({ value: 'parked', reason: 'Waiting for pricing data', decidedAt: NOW.toISOString(), by: null })
+    const cleared = setDisposition(d, null, '', NOW)
+    expect(cleared.disposition).toBeNull()
+    expect(cleared.dispositionHistory.map((h) => h.value)).toEqual(['parked', null])   // the earlier decision is kept
+  })
+  // User, 2026-12-09: "records who made the decision and saves their reason ... along with a time stamp".
+  it('records who decided, and keeps every earlier decision with its reason', () => {
+    const legacy = { ...sprint(), disposition: { value: 'parked', reason: 'Old reason', decidedAt: '2026-01-01T00:00:00.000Z' } }
+    const d = setDisposition(legacy, 'validated', 'Pricing came back', NOW, { id: 'owner', name: 'Dana Fake' })
+    expect(d.disposition).toMatchObject({ value: 'validated', reason: 'Pricing came back', by: { id: 'owner', name: 'Dana Fake' }, decidedAt: NOW.toISOString() })
+    expect(d.dispositionHistory).toHaveLength(2)
+    expect(d.dispositionHistory[0]).toMatchObject({ value: 'parked', reason: 'Old reason', by: null })
     expect(() => setDisposition(d, 'shipped')).toThrow()
   })
 })

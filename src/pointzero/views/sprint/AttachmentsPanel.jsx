@@ -12,17 +12,18 @@
 // the text, passage by passage (Show me for citations, AT-6); Delete asks
 // first (AT-11).
 
-import { Skeleton } from '../../design/components/Misc.jsx'
+import { Card, EmptyState, Skeleton } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FileTypeIcon from '../../design/components/FileTypeIcon.jsx'
 import { TrayCard } from '../../design/components/TrayPanel.jsx'
-import { Paperclip, ChevronRight, Eye, Lock, Download, Trash2, X, AlertTriangle, RefreshCw } from 'lucide-react'
+import { Paperclip, ChevronRight, Eye, Lock, Download, Trash2, X, AlertTriangle, RefreshCw, FileText, FolderOpen } from 'lucide-react'
 import FileDropZone from '../../ui/FileDropZone.jsx'
 import UploadGuide from './UploadGuide.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Checkbox } from '../../design/components/Field.jsx'
+import { RadioGroup } from '../../design/components/RadioGroup.jsx'
 import { PendingReview } from '../../design/components/Badge.jsx'
 import { Section } from './parts.jsx'
 import {
@@ -32,7 +33,10 @@ import { readFileIntoProject, rememberFiles } from '../../core/fileKnowledge.js'
 import { addReviewItems, newReviewItem } from '../../core/review.js'
 import { saveBlob } from './downloads.js'
 import { streamChat } from '../../lib/llm/ollama.js'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
+import { isClientProject } from '../../core/clientDiscovery.js'
+import { askCheck, applyCheck } from '../../core/conflictCheck.js'
+import { conflictTitle } from '../../core/conflicts.js'
 import { mb, toBase64 } from '../../ui/fileData.js'
 
 const REMEMBER_KEY = 'pz_attach_choice'
@@ -134,10 +138,10 @@ export function Viewer({ s, a, passage, onClose, onDownload }) {
             </div>
           )}
           {parts && parts.length === 0 && (
-            <div className="flex flex-col items-start gap-3">
-              <p className="text-body text-ink">{a.message ?? 'There is no text to show. Download the file to open it.'}</p>
-              <Button pzId="define.files.viewer-download" variant="secondary" size="sm" icon={Download} onClick={() => onDownload(a)}>Download</Button>
-            </div>
+            <EmptyState icon={FileText} title="No text to show"
+              action={<Button pzId="define.files.viewer-download" variant="secondary" size="sm" icon={Download} onClick={() => onDownload(a)}>Download</Button>}>
+              {a.message ?? 'PointZero found no text in this file. Download the file to open it.'}
+            </EmptyState>
           )}
           {parts?.map((t, i) => (
             <section key={i} id={`file-passage-${i}`} aria-label={`Passage ${i + 1}`} className={`border-b border-line py-2 last:border-0 ${i === passage ? 'bg-copilot-tint' : ''}`}>
@@ -177,6 +181,12 @@ export default function AttachmentsPanel({ s }) {
   /** Agent .0 reads a file and keeps its notes, pending your review (AT-13). */
   const readInto = useCallback(async (a) => {
     if (queue.current.has(a.id)) return
+    // Notes you edited or replaced are yours: reading the file again never writes over them (user, 2026-12-09).
+    const mine = (s.latest.current?.reviewItems ?? []).find((r) => r.id === `rv_file_${a.id}` && (r.state === 'edited' || r.state === 'replaced'))
+    if (mine) {
+      showToast({ severity: 'info', title: 'Kept as it is', body: `The notes on “${a.name}” have your edits, so PointZero kept them as they are.`, durationMs: 9000 })
+      return
+    }
     queue.current.add(a.id)
     setReading((cur) => ({ ...cur, [a.id]: { done: 0, total: 0 } }))
     try {
@@ -187,13 +197,25 @@ export default function AttachmentsPanel({ s }) {
         what: "Agent .0 read the whole file and wrote these notes. They go with every answer and draft about this project.", why: 'Check that they say what the file says before relying on them.',
         alternatives: 'Read the file again, or set it to stored only to take it out of the project.', sources: [{ name: a.name, passages: a.passages }], anchor: 'define.files.open', entity: a.id, risk: 'low',
       })]))
+      // Does it say otherwise about what was validated? Flagged, never decided (core/conflictCheck.js).
+      if (isClientProject(s.latest.current)) {
+        const file = { id: a.id, name: a.name, text: saved.text }
+        const raw = await askCheck(s.latest.current, file, { chat: streamChat })
+        const { item: checked, added } = applyCheck(s.latest.current, file, raw)
+        if (added.length) {
+          await s.save(checked)
+          showToast({ severity: 'warning', title: added.length === 1 ? `${conflictTitle(checked, added[0])}` : `${added.length} hypotheses disputed by “${a.name}”`,
+            body: 'They keep their status but stop counting as evidence until you review them.', durationMs: 10000,
+            actions: [{ label: 'Review in Hypotheses', onClick: (tid) => { dismissToast(tid); setParams(new URLSearchParams({ phase: 'validate', part: 'register' })) } }] })
+        }
+      }
     } catch (e) {
       setReading((cur) => ({ ...cur, [a.id]: { error: String(e?.message ?? e) } }))
     } finally {
       queue.current.delete(a.id)
       await refresh()
     }
-  }, [id, refresh, s])
+  }, [id, refresh, s, setParams])
 
   // Every file Agent .0 may read, and has no notes on yet, is read once, one at a time.
   useEffect(() => {
@@ -259,7 +281,12 @@ export default function AttachmentsPanel({ s }) {
       )}
       <input ref={input} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" data-pz-id="define.files.input"
         onChange={(e) => { if (e.target.files?.length) choose(e.target.files); e.target.value = '' }} />
-      {files && files.length === 0 && !pending && <p className="text-body text-ink">No files yet.</p>}
+      {files && files.length === 0 && !pending && (
+        <EmptyState icon={Paperclip} title="No files yet"
+          action={<Button pzId="define.files.empty.browse" variant="secondary" size="sm" icon={FolderOpen} disabled={busy} onClick={() => input.current?.click()}>Choose files</Button>}>
+          Add a brief, notes or research. For each file you choose whether Agent .0 may read it.
+        </EmptyState>
+      )}
 
       {pending && (
         <div role="group" aria-label="Choose for each file" className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3">
@@ -270,17 +297,11 @@ export default function AttachmentsPanel({ s }) {
               Your model server is on another computer. When Agent .0 reads a file, passages from it are sent there.</p>
           )}
           {pending.map((p, i) => (
-            <fieldset key={`${p.file.name}-${i}`} className="flex flex-col gap-1 border-t border-line pt-2">
-              <legend className="text-body font-medium text-ink">{p.file.name} <span className="font-normal">· {mb(p.file.size)}</span></legend>
-              {info && p.file.size > info.maxBytes && <p className="text-caption font-normal text-ink-soft">Too large: it will not be uploaded.</p>}
-              {CHOICES.map((c) => (
-                <label key={c.id} className="flex items-start gap-2 text-body text-ink">
-                  <input type="radio" name={`choice-${i}`} data-pz-id="define.files.choice" data-pz-entity-id={c.id} checked={p.choice === c.id}
-                    onChange={() => setPending((cur) => cur.map((x, j) => (j === i ? { ...x, choice: c.id } : x)))} className="mt-1 accent-primary" />
-                  <span><span className="font-medium">{c.label}</span><span className="block text-caption font-normal">{c.hint}</span></span>
-                </label>
-              ))}
-            </fieldset>
+            <RadioGroup key={`${p.file.name}-${i}`} pzId="define.files.choice" className="border-t border-line pt-2"
+              legend={<>{p.file.name} <span className="font-normal">· {mb(p.file.size)}</span></>}
+              hint={info && p.file.size > info.maxBytes ? 'Too large: it will not be uploaded.' : null}
+              value={p.choice} onChange={(v) => setPending((cur) => cur.map((x, j) => (j === i ? { ...x, choice: v } : x)))}
+              options={CHOICES.map((c) => ({ value: c.id, label: c.label, description: c.hint }))} />
           ))}
           {pending.length > 1 && (
             <div className="flex flex-wrap gap-2">
@@ -315,7 +336,7 @@ export default function AttachmentsPanel({ s }) {
           {files.map((a) => {
             const sum = summaryOf(a)
             return (
-              <li key={a.id} className="flex flex-col gap-3 rounded-md border border-line bg-page px-4 pb-2 pt-4 shadow-card" data-pz-entity="attachment" data-pz-entity-id={a.id}>
+              <Card as="li" radius="md" key={a.id} className="flex flex-col gap-3 border border-line px-4 pb-2 pt-4" data-pz-entity="attachment" data-pz-entity-id={a.id}>
                 <div className="flex flex-wrap items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-tray">
                     <FileTypeIcon name={a.name} ext={a.ext} size={20} />
@@ -347,7 +368,7 @@ export default function AttachmentsPanel({ s }) {
                     <Button pzId="define.files.delete" data-pz-entity-id={a.id} variant="tertiary" size="sm" icon={Trash2} onClick={() => setConfirm(a.id)}>Delete</Button>
                   )}
                 </div>
-              </li>
+              </Card>
             )
           })}
         </ul>

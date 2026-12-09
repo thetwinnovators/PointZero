@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FileText, Square } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../design/components/Button.jsx'
+import { Card } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { guessableFields, isGuess } from '../../core/intakeGuess.js'
@@ -26,6 +27,8 @@ import {
   INTAKE_GROUPS, INTAKE_FIELDS, basisOf, canBeUnavailable, clientProjectTitle, DEFAULT_ALIAS, maskClient, isNonAnswer,
 } from '../../core/clientDiscovery.js'
 import { SourcePicker, SourceLine } from './SourcePicker.jsx'
+import ConflictCard, { ConflictPill } from './ConflictCard.jsx'
+import { factConflict } from '../../core/conflicts.js'
 import KnownTracker from './KnownTracker.jsx'
 import ClientResearch from './ClientResearch.jsx'
 import BasisBadge from './BasisBadge.jsx'
@@ -52,7 +55,18 @@ export default function FramePhase({ s }) {
   useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => { attachmentInfo().then((i) => setRemote(!!i?.ollamaRemote)).catch(() => {}) }, [])
 
-  const setValue = (key, value) => s.editField('clientProfile', { ...(s.latest.current.clientProfile ?? {}), [key]: value })
+  const setValue = (key, value) => {
+    const cur = s.latest.current
+    const profile = { ...(cur.clientProfile ?? {}), [key]: value }
+    // Typing over the model's guess makes it yours: no later fill or guess replaces it (user, 2026-12-09).
+    if (cur.knownUnknown?.[key]?.by === 'model') {
+      const rest = { ...cur.knownUnknown[key] }
+      delete rest.by
+      delete rest.at
+      return s.save({ ...cur, clientProfile: profile, knownUnknown: { ...cur.knownUnknown, [key]: rest }, updatedAt: now() })
+    }
+    return s.editField('clientProfile', profile)
+  }
   const setState = (key, patch) => {
     const cur = s.latest.current.knownUnknown ?? {}
     // Choosing where it came from is the review: the model's mark goes.
@@ -97,7 +111,9 @@ export default function FramePhase({ s }) {
           : { label: 'Try again', onClick: (id) => { dismissToast(id); fillBrief() } }] })
       else {
         if (r.offer) setOffer({ text: r.offer, names: r.names })
-        showToast({ severity: 'success', title: r.filled.length ? `${r.filled.length} ${r.filled.length === 1 ? 'field' : 'fields'} filled from the brief` : 'The brief has a problem statement for you',
+        if (r.flagged?.length) showToast({ severity: 'warning', title: `${r.flagged.length} ${r.flagged.length === 1 ? 'fact is' : 'facts are'} in conflict`,
+          body: 'The files give different values. Each is flagged on its field with both quotes, and left out of the analysis until you resolve it.', durationMs: 10000 })
+        if (r.filled.length || r.offer) showToast({ severity: 'success', title: r.filled.length ? `${r.filled.length} ${r.filled.length === 1 ? 'field' : 'fields'} filled from the brief` : 'The brief has a problem statement for you',
           body: `Marked From client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Define.' : ''}`, durationMs: 8000 })
       }
       return r
@@ -154,7 +170,7 @@ export default function FramePhase({ s }) {
   }
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
       <div className="flex min-w-0 flex-col gap-8 lg:order-1">
         {/* Agent .0's buttons on the right, as on every phase (user, 2026-12-08). */}
         <PhaseHeader title="Define"
@@ -171,7 +187,7 @@ export default function FramePhase({ s }) {
         )}
 
         {offer && (
-          <div data-pz-id="frame.brief-problem" role="region" aria-label="The problem, as the brief describes it" className="flex flex-col gap-3 rounded-md bg-page px-4 py-4 shadow-card">
+          <Card radius="md" data-pz-id="frame.brief-problem" role="region" aria-label="The problem, as the brief describes it" className="flex flex-col gap-3 px-4 py-4">
             <p className="text-body font-semibold text-heading">The problem, as the brief describes it</p>
             <p className="max-w-[80ch] text-body text-ink">{offer.text}</p>
             <p className="text-caption font-normal text-ink-soft">From {offer.names.join(', ')}. Use it as the problem in your words, or keep yours.</p>
@@ -179,7 +195,7 @@ export default function FramePhase({ s }) {
               <Button pzId="frame.brief-problem.use" variant="primary" size="inner" onClick={() => { s.save(takeBriefProblem(s.latest.current, offer.text, offer.names)); setOffer(null) }}>Use it</Button>
               <Button pzId="frame.brief-problem.keep" variant="tertiary" size="inner" onClick={() => setOffer(null)}>Keep mine</Button>
             </div>
-          </div>
+          </Card>
         )}
 
         {guessing && (
@@ -210,15 +226,19 @@ export default function FramePhase({ s }) {
                 const cannot = state === 'unavailable'
                 // Can't find out shows only while there is no answer (core/clientDiscovery.js basisOf).
                 const chosen = cannot ? 'unavailable' : isGuess(item, f.key) ? 'assumed-ai' : (stored && stored !== 'unknown' && stored !== 'unavailable' ? stored : 'assumed')
+                // Two sources disagree: flagged on the field, both sides shown, nothing chosen for you (core/conflicts.js).
+                const clash = factConflict(item, f.key)
                 return (
-                  <div key={f.key} className={`flex min-w-0 flex-col gap-2 ${f.multiline ? 'col-span-full' : ''}`}>
+                  <div key={f.key} className={`flex min-w-0 flex-col gap-2 ${f.multiline || clash ? 'col-span-full' : ''}`}>
                     <Input
                       pzId="frame.intake.field"
                       data-pz-entity-id={f.key}
                       label={f.label}
                       // Where it came from: one chip beside the label (UX review X1, user 2026-12-08).
                       // An empty fact keeps a chip too, so it can be marked Can't find out (user, 2026-12-08).
-                      aside={empty && f.required
+                      aside={clash
+                        ? <ConflictPill />
+                        : empty && f.required
                         ? <BasisBadge state="unknown" short />
                         : <SourcePicker pzId="frame.intake.basis" fieldLabel={f.label} value={chosen} unknown={(empty || missing) && !cannot} allowUnavailable={canBeUnavailable(f.key)} onChange={(v) => setBasis(f.key, v)} />}
                       required={!!f.required}
@@ -232,6 +252,7 @@ export default function FramePhase({ s }) {
                       onBlur={() => settle(f.key)}
                       className={f.multiline ? 'resize-y' : ''}
                     />
+                    {clash && <ConflictCard item={item} conflict={clash} save={(next) => s.save({ ...next, updatedAt: now() })} />}
                     {cannot && (
                       <p data-pz-id="frame.intake.unavailable" data-pz-entity-id={f.key} className="text-caption font-normal text-ink-soft">Marked Can&apos;t find out. PointZero leaves it out of what you know and stops suggesting it. If you learn it, write it here and say where it came from.</p>
                     )}

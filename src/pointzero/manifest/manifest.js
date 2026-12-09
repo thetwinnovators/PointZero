@@ -26,7 +26,7 @@
 
 export const KINDS = ['pages', 'components', 'concepts', 'rules', 'actions', 'shortcuts', 'tours', 'tasks']
 export const GATE_CLASSES = ['hard', 'soft', 'human']
-export const PHASES = ['Home', 'Define', 'Analyse', 'Decide', 'Build', 'Settings', 'Review', 'Frame']
+export const PHASES = ['Home', 'Define', 'Ideate', 'Analyse', 'Decide', 'Build', 'Settings', 'Review', 'Frame']
 const ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/
 
 const REQUIRED = {
@@ -140,7 +140,9 @@ export function checkAnchors(manifest, anchors) {
 
 /** Anchor ids written as string literals in a source file. */
 export function anchorsIn(source) {
-  return [...source.matchAll(/(?:data-pz-id|pzId)\s*=\s*["']([^"']+)["']/g)].map((m) => m[1])
+  // data-pz-id="…" and pzId="…" on elements; pzId: '…' on library menu items
+  // and backdropPzId="…" on context menus (rollout, 2026-12-09).
+  return [...source.matchAll(/(?:data-pz-id|\bpzId|PzId)\s*[=:]\s*["']([^"']+)["']/g)].map((m) => m[1])
 }
 
 /** Lookups for the running app. */

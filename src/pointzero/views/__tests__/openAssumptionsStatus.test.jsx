@@ -6,6 +6,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn(async function* () {}) }))
 
 const { default: OpenAssumptions } = await import('../client/OpenAssumptions.jsx')
+const { matcher } = await import('../../core/searchMatch.js')
 const { addHypothesis } = await import('../../core/hypotheses.js')
 const { addEntry, accepted } = await import('../../core/discovery.js')
 
@@ -38,5 +39,32 @@ describe('Info registry: change the status in the list', () => {
     render(<OpenAssumptions item={project()} goTo={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: /Info registry/ }))
     expect(within(screen.getByRole('dialog')).queryAllByRole('combobox')).toHaveLength(0)
+  })
+})
+
+describe('Info registry: search', () => {
+  it('matches every word, in any order and case', () => {
+    const hit = matcher('BOOKING advance')
+    expect(hit('Advance booking would cut missed crossings.')).toBe(true)
+    expect(hit('Advance tickets', 'Hypothesis')).toBe(false)
+    expect(matcher('  ')('anything')).toBe(true)
+  })
+
+  it('filters the rows, counts the matches, and offers Clear search when nothing matches', () => {
+    render(<OpenAssumptions item={project()} goTo={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /Info registry/ }))
+    const dialog = within(screen.getByRole('dialog'))
+    const search = dialog.getByRole('searchbox', { name: 'Search the Info registry' })
+
+    fireEvent.change(search, { target: { value: 'kiosk' } })
+    expect(dialog.getByText('Kiosk staff')).toBeTruthy()
+    expect(dialog.queryByText('Advance booking would cut missed crossings.')).toBeNull()
+    expect(dialog.getByRole('status').textContent).toMatch(/^1 of \d+ items match$/)
+
+    fireEvent.change(search, { target: { value: 'zeppelin' } })
+    expect(dialog.getByText('Nothing matches')).toBeTruthy()
+    fireEvent.click(dialog.getByRole('button', { name: 'Clear search' }))
+    expect(dialog.getByText('Kiosk staff')).toBeTruthy()
+    expect(dialog.getByText('Advance booking would cut missed crossings.')).toBeTruthy()
   })
 })

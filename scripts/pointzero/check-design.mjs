@@ -253,9 +253,10 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
     for (const m of line.matchAll(/font-size\s*:\s*(\d+(?:\.\d+)?)px/g)) {
       if (Number(m[1]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
     }
-    for (const m of line.matchAll(/--text-([a-z0-9]+)\s*:\s*(\d+(?:\.\d+)?)px/g)) {
-      // Named exceptions: starter chips 13 px; the project card's label 10 px (user, 2026-12-05).
-      const fixed = { chip: 13, eyebrow: 10 }[m[1]]
+    for (const m of line.matchAll(/--text-([a-z0-9-]+?)\s*:\s*(\d+(?:\.\d+)?)px/g)) {
+      // Named exceptions: starter chips 13 px (the 10 px eyebrow was retired
+      // 2026-12-09); the project cards' metric labels 12 px (user, 2026-12-09).
+      const fixed = { chip: 13, 'card-label': 12 }[m[1]]
       if (fixed != null ? Number(m[2]) !== fixed : Number(m[2]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
     }
 
@@ -329,27 +330,41 @@ export function contrast(a, b) {
 
 /** The pairs the components actually use: [foreground, background, minimum, where]. */
 export const PAIRS = [
-  ...['page', 'subtle', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
+  ...['page', 'subtle', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint', 'success-tint', 'warning-tint', 'error-tint', 'info-tint']
     .map((bg) => ['ink', bg, 4.5, 'body text']),
   ...['page', 'subtle', 'canvas', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
     .map((bg) => ['ink-soft', bg, 4.5, 'secondary text']),
   ...['primary', 'primary-hover', 'primary-pressed', 'copilot', 'build'].map((bg) => ['page', bg, 4.5, 'white text on a fill']),
-  // White on the filled-button colour (user, 2026-12-04): a known exception at 3:1, below AA's 4.5:1.
-  ...['action', 'action-hover'].map((bg) => ['page', bg, 3, 'white text on a filled button (known exception)']),
-  ['page', 'action-pressed', 4.5, 'white text on a pressed button'],
+  // White on the filled-button colour. #008AAF (user, 2026-12-09) is 4.0:1, a
+  // known exception the user chose; hover and pressed still meet 4.5:1.
+  ['page', 'action', 3.95, 'white text on a filled button (user exception)'],
+  ...['action-hover', 'action-pressed'].map((bg) => ['page', bg, 4.5, 'white text on a filled button']),
+  // The selected tab on the dark bar of a section's parts (user, 2026-12-09): same exception.
+  ['page', 'signal', 3.95, 'selected part tab and selected project filter (user exception)'],
   ['primary', 'page', 4.5, 'link text'],
+  ['open', 'page', 4.5, 'Open project link'],
   ['ink', 'canvas', 4.5, 'text on the page background'],
   ['primary', 'canvas', 4.5, 'links on the page background'],
-  ['title', 'page', 3, 'teal headings and titles (user, 2026-12-06)'],
+  // Section titles are 16 px semibold, not large text, so 4.5:1 (2026-12-09).
+  ...['page', 'canvas', 'tray'].map((bg) => ['title', bg, 4.5, 'teal section titles']),
+  ['ink-soft', 'page', 4.5, 'placeholder text'],
+  ['ink-faint', 'page', 4.5, 'project card labels (white cards only)'],
+  // Component library semantic colours (2026-12-09): text on its own tint and on white.
+  ...['success', 'warning', 'error', 'info'].flatMap((c) => [[c, 'page', 4.5, `${c} text`], [c, `${c}-tint`, 4.5, `${c} text on its tint`]]),
+  ['error-accent', 'page', 3, 'error icons and borders'],
+  // Chart series marks on white (3:1, graphics).
+  ...[1, 2, 3, 4].map((n) => [`data-${n}`, 'page', 3, `chart series ${n}`]),
+  ['data-other', 'page', 3, 'chart Other series'],
   ['primary', 'primary-tint', 4.5, 'selected-row text'],
   ['build', 'build-tint', 4.5, 'BUILD label'],
   ['validate', 'validate-tint', 4.5, 'VALIDATE label'],
   ['copilot', 'copilot-tint', 4.5, 'Copilot label'],
   ['copilot-dark', 'copilot-tint', 4.5, 'Copilot text on tint'],
-  ['focus', 'page', 3, 'focus ring'],
+  // The focus ring on every surface it can sit on (2026-12-09).
+  ...['page', 'canvas', 'tray', 'subtle', 'primary-tint', 'copilot-soft', 'copilot-tint', 'bar'].map((bg) => ['focus', bg, 3, 'focus ring']),
   ['page', 'ink', 4.5, 'navigation text on the dark bar'],
   ['page', 'copilot-dark', 4.5, 'Copilot button text, magenta end of its gradient'],
-  ['focus', 'ink', 3, 'active navigation marker and logo dot on the dark bar'],
+  ['signal', 'bar', 3, 'active navigation marker and logo dot on the dark bar'],
   ['ink-muted', 'ink', 3, 'navigation hover marker on the dark bar'],
   ['ink-muted', 'page', 3, 'control borders'],
   ['drop-accent', 'page', 3, 'error icon and border'],

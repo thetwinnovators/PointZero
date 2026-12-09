@@ -6,15 +6,33 @@ import { HelpCircle } from 'lucide-react'
 import { lookup } from '../../manifest/index.js'
 import { ZERO } from './logoPaths.js'
 
+// Corners (rollout, 2026-12-09): xl panels 18 px, md containers 10 px, card
+// project cards 8 px, xs 4 px, none square.
+const CARD_RADIUS = { xl: 'rounded-xl', md: 'rounded-md', card: 'rounded-card', xs: 'rounded-xs', none: 'rounded-none' }
+
 /** A white surface with a soft shadow. `interactive` cards (ones you open) lift on hover. */
-export function Card({ as: Tag = 'div', interactive = false, className = '', children, ...rest }) {
+export function Card({ as: Tag = 'div', interactive = false, radius = 'xl', className = '', children, ...rest }) {
   const lift = interactive ? 'transition-[box-shadow,transform,border-color,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:border-primary-soft hover:shadow-raised' : ''
-  return <Tag className={`rounded-xl bg-page shadow-card ${lift} ${className}`} {...rest}>{children}</Tag>
+  return <Tag className={`${CARD_RADIUS[radius] ?? CARD_RADIUS.xl} bg-page shadow-card ${lift} ${className}`} {...rest}>{children}</Tag>
 }
 
 /** A row of mutually exclusive options (e.g. Cards / Table). */
+// A radio group (rollout, 2026-12-09): Tab reaches the chosen option only;
+// the arrow keys, Home and End move and choose, as native radios do.
+function moveSegment(e, options, value, onChange) {
+  const i = options.findIndex((o) => o.value === value)
+  const last = options.length - 1
+  const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: last }[e.key]
+  if (to === undefined) return
+  e.preventDefault()
+  const next = options[(to + options.length) % options.length]
+  onChange(next.value)
+  e.currentTarget.parentElement?.querySelector(`[data-segment="${CSS.escape(String(next.value))}"]`)?.focus()
+}
+
 export function Segmented({ pzId, label, value, options, onChange, size = 'md' }) {
   const lg = size === 'lg' // 40px, beside the 40px buttons
+  const chosen = options.some((o) => o.value === value) ? value : options[0]?.value
   // 'bar': the dark tab bar of a project page's sections, like Analyse's results (user, 2026-12-06).
   const bar = size === 'bar'
   return (
@@ -28,11 +46,14 @@ export function Segmented({ pzId, label, value, options, onChange, size = 'md' }
             type="button"
             role="radio"
             aria-checked={on}
+            tabIndex={o.value === chosen ? 0 : -1}
+            data-segment={o.value}
             data-pz-id={pzId}
             data-pz-entity-id={o.value}
             onClick={() => onChange(o.value)}
+            onKeyDown={(e) => moveSegment(e, options, chosen, onChange)}
             className={bar
-              ? `inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-title font-semibold text-page' : 'text-page hover:bg-page/10'}`
+              ? `inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-signal font-semibold text-page' : 'text-page hover:bg-page/10'}`
               : `inline-flex items-center gap-1.5 ${lg ? 'h-9 rounded-xs px-3' : 'h-7 rounded-sm px-2.5'} text-caption transition-[background-color,box-shadow,color] duration-150 ease-out-soft ${on ? 'bg-page text-heading shadow-tab [&>svg]:text-primary' : 'text-ink-soft hover:bg-page/60'}`}
           >
             {Icon && <Icon size={bar ? 16 : 14} strokeWidth={1.5} aria-hidden="true" />}
@@ -138,7 +159,7 @@ export function EmptyPictogram({ look = 'add', icon: Icon = null, size = 64 }) {
   if (look === 'elsewhere' && Icon) {
     return (
       <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" focusable="false" className="shrink-0">
-        <rect x="2" y="42" width="14" height="14" rx="1.5" className="fill-primary" />
+        <rect x="2" y="42" width="14" height="14" rx="1.5" className="fill-signal" />
         <path d={ZERO} fillRule="evenodd" className="fill-primary-soft" />
         <path d={COUNTER} className="fill-primary-tint" />
         <Icon x={31} y={23} size={18} strokeWidth={2} className="text-primary" />
@@ -160,7 +181,7 @@ export function EmptyPictogram({ look = 'add', icon: Icon = null, size = 64 }) {
     <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" focusable="false" className="shrink-0">
       <path d="M24 9.5H56A2.5 2.5 0 0 1 58.5 12V52A2.5 2.5 0 0 1 56 54.5H26.6L21.5 49.4V12A2.5 2.5 0 0 1 24 9.5Z" strokeWidth="3" className="fill-page stroke-primary-soft" />
       <path d="M30 17.5H50A.5.5 0 0 1 50.5 18V46A.5.5 0 0 1 50 46.5H30A.5.5 0 0 1 29.5 46V18A.5.5 0 0 1 30 17.5Z" strokeWidth="2" className="fill-primary-tint stroke-primary-soft" />
-      <rect x="2" y="42" width="14" height="14" rx="1.5" className="fill-primary" />
+      <rect x="2" y="42" width="14" height="14" rx="1.5" className="fill-signal" />
       <path d="M9 45.5V52.5M5.5 49H12.5" strokeWidth="2" strokeLinecap="round" className="stroke-page" />
     </svg>
   )

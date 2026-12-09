@@ -501,7 +501,7 @@ export function reuseResearchQuestions(item, { at = iso() } = {}) {
     if (have.has(e.id) || !text.endsWith('?') || words(text).length > MAX_WORDS) continue
     const audience = { team: 'team', data: 'technical', customers: 'users', you: 'business' }[e.audience] ?? 'users'
     const r = addQuestion(next, {
-      text, type: 'verification', audience, why: 'From the research plan in CX & UX research.',
+      text, type: 'verification', audience, why: 'From the research plan in Hypotheses & validation plan.',
       supportsIds: [{ kind: 'entry', id: e.id }, ...(e.hypothesisIds ?? []).map((id) => ({ kind: 'hypothesis', id }))],
       method: { 'user-interviews': 'interview', survey: 'survey', analytics: 'data', 'usability-testing': 'usability', 'desk-research': 'documents' }[e.method] ?? DEFAULT_METHOD[audience],
       reusedFrom: { kind: 'research-question', id: e.id }, gapKey: `research:${e.id}`,

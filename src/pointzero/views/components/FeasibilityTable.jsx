@@ -2,10 +2,12 @@
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { useState, useEffect, useRef } from 'react'
-import { Sparkles, RefreshCw, AlertCircle, RotateCcw, Square, LayoutGrid, Table2 } from 'lucide-react'
+import { Sparkles, RefreshCw, AlertCircle, RotateCcw, Square, LayoutGrid, Table2, Scale } from 'lucide-react'
 import { streamChat } from '../../lib/llm/ollama.js'
 import Button from '../../design/components/Button.jsx'
-import { Segmented } from '../../design/components/Misc.jsx'
+import { TextField } from '../../design/components/Field.jsx'
+import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
+import { openAnalysis } from '../sprint/reveal.js'
 import FeasibilityBoard from './FeasibilityBoard.jsx'
 import { moveFactor } from './feasibilityLayout.js'
 
@@ -85,10 +87,12 @@ export default function FeasibilityTable({ factors, item, onChange, onRetry = nu
   if (!factors || factors.length === 0) {
     return (
       // Never a dead end (user, 2026-12-08): stage 4 can be run again from here.
-      <div className="flex flex-col items-center gap-3 py-8 text-center">
-        <p className="text-body text-ink">No feasibility factors loaded.</p>
-        {onRetry && <Button pzId="analyse.feasibility.rerun" variant="agent" size="sm" icon={RotateCcw} disabled={retryDisabled} onClick={onRetry}>Run stage 4 again</Button>}
-      </div>
+      <EmptyState icon={Scale} title="No feasibility factors yet"
+        action={onRetry
+          ? <Button pzId="analyse.feasibility.rerun" variant="agent" size="sm" icon={RotateCcw} disabled={retryDisabled} onClick={onRetry}>Run stage 4 again</Button>
+          : <Button pzId="analyse.feasibility.open" variant="secondary" size="sm" onClick={openAnalysis}>Open Analysis</Button>}>
+        Stage 4 of the analysis rates how hard each part is to deliver. It came back without any factors.
+      </EmptyState>
     )
   }
 
@@ -195,7 +199,7 @@ export default function FeasibilityTable({ factors, item, onChange, onRetry = nu
       {/* ── Header row ─────────────────────────────────────────────────────────── */}
       <div className="mb-3 flex items-center gap-3">
         <span className="text-caption font-semibold text-ink">
-          Feasibility matrix
+          Importance against feasibility
         </span>
         <Segmented
           pzId="analyse.feasibility.view"
@@ -288,24 +292,27 @@ export default function FeasibilityTable({ factors, item, onChange, onRetry = nu
                           onClick={() => handleReset(index)}
                         />
                       )}
-                      <input
-                        type="number"
-                        min={1}
-                        max={10}
-                        value={effectiveScore}
-                        data-pz-id="analyse.feasibility.score"
-                        data-pz-entity-id={factor.name}
-                        aria-label={`Score for ${factor.name}, 1 to 10`}
-                        onChange={(e) => handleChange(index, e.target.value)}
-                        disabled={isEvaluating}
-                        className={`h-9 w-16 rounded-md border px-1 text-center text-h3 text-heading outline-none transition-colors focus-visible:outline-2 focus-visible:outline-focus disabled:bg-subtle disabled:text-ink-muted ${
-                          factor.userScore !== null
-                            ? 'border-primary bg-primary-tint'
-                            : isFresh
-                              ? 'border-copilot bg-copilot-tint'
-                              : 'border-ink-muted bg-page'
-                        }`}
-                      />
+                      {/* Its own border and fill say who set the score: you (teal), Agent .0 just now, or neither. */}
+                      <div className="w-16">
+                        <TextField
+                          pzId="analyse.feasibility.score"
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={effectiveScore}
+                          data-pz-entity-id={factor.name}
+                          aria-label={`Score for ${factor.name}, 1 to 10`}
+                          onChange={(e) => handleChange(index, e.target.value)}
+                          disabled={isEvaluating}
+                          className={`px-1! text-center text-h3! text-heading! disabled:text-ink-muted! ${
+                            factor.userScore !== null
+                              ? 'border-primary! bg-primary-tint'
+                              : isFresh
+                                ? 'border-copilot! bg-copilot-tint'
+                                : 'border-ink-muted! bg-page'
+                          }`}
+                        />
+                      </div>
                       <span className="text-caption font-normal text-ink-soft">/10</span>
                     </div>
                   </td>

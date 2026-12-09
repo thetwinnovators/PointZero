@@ -21,7 +21,7 @@ export const PAGE_TARGETS = {
   'page.sprint.frame': { phase: 'frame' },
   'page.sprint.define': { phase: 'define' },
   'page.sprint.research': { phase: 'research' },
-  'page.sprint.analyse': { phase: 'analyse' },
+  'page.sprint.ideate': { phase: 'ideate' },
   'page.sprint.decide': { phase: 'decide' },
   'page.sprint.build': { phase: 'build' },
 }
@@ -35,12 +35,11 @@ export const DEMO_PAGES = {
   'page.sprint.frame': { kind: 'idea', phase: 'frame' },
   'page.sprint.define': { kind: 'idea', phase: 'define' },
   'page.sprint.research': { kind: 'idea', phase: 'research' },
-  'page.sprint.analyse': { kind: 'idea', phase: 'analyse' },
+  'page.sprint.ideate': { kind: 'idea', phase: 'ideate' },
   'page.sprint.decide': { kind: 'idea', phase: 'decide' },
   'page.sprint.build': { kind: 'idea', phase: 'build' },
   'page.client.frame': { kind: 'client', phase: 'frame' },
   'page.client.business': { kind: 'client', phase: 'business' },
-  'page.client.users': { kind: 'client', phase: 'users' },
   'page.client.research': { kind: 'client', phase: 'research' },
   'page.client.validate': { kind: 'client', phase: 'validate' },
 }
@@ -87,7 +86,7 @@ export function whereIs(manifest, anchorId, ctx = {}) {
 export function unavailableReason(anchorId, ctx = {}) {
   const { item = null, running = false } = ctx
   const id = String(anchorId)
-  if (/^(define|analyse|decide|build|sprint)\./.test(id) && !item && id !== 'sprint.missing.ideas') return 'It is inside a project, and no project is open. Open one from Projects first.'
+  if (/^(define|research|ideate|analyse|decide|build|sprint)\./.test(id) && !item && id !== 'sprint.missing.ideas') return 'It is inside a project, and no project is open. Open one from Projects first.'
   if (id.startsWith('decide.research.') && id !== 'decide.research.enable' && !item?.researchSettings?.enabled) return 'Web research is off for this project, so its controls are hidden. Turn it on in Decide, under Web research.'
   if ((id.startsWith('decide.') || id === 'decide.pillar.toggle') && id !== 'decide.research.enable' && !item?.stage5?.pillars) return 'The Decision view needs the scorecard, and this project has none yet. Run the analysis (stage 5 builds it).'
   if (id === 'analyse.run.cancel' && !running) return 'Cancel appears only while the analysis is running.'
@@ -107,7 +106,7 @@ export function unavailableReason(anchorId, ctx = {}) {
 export function unavailableFix(anchorId, ctx = {}) {
   const { item = null } = ctx
   const id = String(anchorId)
-  if (/^(define|analyse|decide|build|sprint)\./.test(id) && !item && id !== 'sprint.missing.ideas') return { label: 'Open Projects', route: '/ideas' }
+  if (/^(define|research|ideate|analyse|decide|build|sprint)\./.test(id) && !item && id !== 'sprint.missing.ideas') return { label: 'Open Projects', route: '/ideas' }
   if (id.startsWith('decide.research.') && id !== 'decide.research.enable' && !item?.researchSettings?.enabled) return { label: 'Show me where to turn it on', showMe: 'decide.research.enable' }
   if ((id.startsWith('decide.') || id === 'decide.pillar.toggle') && id !== 'decide.research.enable' && !item?.stage5?.pillars) return { label: 'Show me where to run it', showMe: 'analyse.run.start' }
   if (id === 'ideas.card.retry') return { label: 'Open Projects', route: '/ideas' }
@@ -199,7 +198,7 @@ export const QUICK_ACTIONS = {
 }
 
 const GO = [
-  ['go-define', 'Go to Problem definition', 'G D'], ['go-analyse', 'Go to Analyze', 'G A'], ['go-decide', 'Go to Decide', 'G C'],
+  ['go-define', 'Go to Problem definition', 'G D'], ['go-ideate', 'Go to Ideate', 'G E'], ['go-decide', 'Go to Decide', 'G C'],
   ['go-build', 'Go to Build', 'G B'], ['go-ideas', 'Go to Projects', 'G I'], ['go-settings', 'Go to Settings', 'G S'],
 ]
 
@@ -233,6 +232,8 @@ export function menuGroups({ manifest, anchorId = null, entityId = null, selecti
     })
     if (quick.length) groups.push({ group: 'Quick actions', items: quick })
   }
+  // Comments (user, 2026-12-09): on anything with an id, inside a project.
+  if (anchorId && inSprint) groups.push({ group: 'Comment', items: [{ id: 'add-comment', label: c ? `Comment on ${c.label}` : 'Add a comment', shortcut: 'C' }] })
   if (selection.trim()) {
     groups.push({ group: 'Selected text', items: [
       { id: 'copy-plain', label: 'Copy' },
@@ -243,7 +244,7 @@ export function menuGroups({ manifest, anchorId = null, entityId = null, selecti
     ] })
   }
   groups.push({ group: 'Go to', items: [
-    ...GO.map(([id, label, keys]) => ({ id, label, shortcut: keys, disabledReason: id.startsWith('go-') && ['go-define', 'go-analyse', 'go-decide', 'go-build'].includes(id) && !inSprint ? 'Open a project first: choose Go to Projects.' : null })),
+    ...GO.map(([id, label, keys]) => ({ id, label, shortcut: keys, disabledReason: id.startsWith('go-') && ['go-define', 'go-ideate', 'go-decide', 'go-build'].includes(id) && !inSprint ? 'Open a project first: choose Go to Projects.' : null })),
     { id: 'open-help', label: c ? `Open Help for ${c.label}` : 'Open Help' },
   ] })
   return groups

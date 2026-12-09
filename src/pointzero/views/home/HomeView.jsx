@@ -20,7 +20,8 @@
 // showing who does each step, and a way to the Projects list.
 
 import { useSession } from '../../core/session.js'
-import { greetingFor } from '../../core/greeting.js'
+import { pickGreeting, recordVisit, lastShown, rememberShown } from '../../core/greeting.js'
+import { draftNextGreeting, takeAiGreeting } from '../../core/greetingAi.js'
 import { INTENTS, intentByKey, intentAnswers, typeForIntents, outputsForIntents, intentsLabel } from '../../core/intents.js'
 import { TechFrame } from '../../design/components/Frame.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
@@ -46,7 +47,7 @@ import DictateButton from '../../ui/DictateButton.jsx'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { loadItems, saveItem, createItem } from '../../core/storage.js'
 import { validateNewSprint, proposeTitle } from '../../core/newSprint.js'
-import { answered, readStart, questionsToAsk, questionOf, inferProjectType, explainProjectType, modeForType, recommend, optionLabel, PROJECT_TYPES } from '../../core/questionnaire.js'
+import { answered, readStart, questionsToAsk, questionOf, inferProjectType, explainProjectType, modeForType, recommend, optionLabel, withOutputsDefault, PROJECT_TYPES } from '../../core/questionnaire.js'
 import { outputOf } from '../../core/outputs.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
 import { showToast, dismissToast } from '../../ui/toastStore.js'
@@ -154,9 +155,26 @@ const STEP_NAMES = {
 export default function HomeView() {
   const navigate = useNavigate()
   const session = useSession()
+  // One greeting per visit: the visit is noted once, and one roll picks the line, so it holds still when the name arrives.
+  const [visit] = useState(() => recordVisit())
+  const [roll] = useState(() => Math.random())
+  // A line the local model wrote last time for this part of today, if there is one (core/greetingAi.js).
+  const [aiLine] = useState(() => takeAiGreeting())
+  // Not the line shown last time (core/greeting.js), so the greeting stays fresh.
+  const [avoid] = useState(() => lastShown())
+  const picked = useMemo(() => pickGreeting(session?.name, new Date(), { visit, random: () => roll, avoid }), [session?.name, visit, roll, avoid])
+  const greeting = aiLine ?? picked.text
+  useEffect(() => { if (!aiLine) rememberShown(picked.line) }, [aiLine, picked.line])
   // ?sample=… opens the start filled in at a later step, for Show me (core/startSample.js).
   const [params] = useSearchParams()
   const [sample] = useState(() => startSample(params.get('sample')))
+  // A few seconds in, the local model (when available) writes the next visit's greeting. Home never waits for it.
+  useEffect(() => {
+    if (sample) return undefined
+    const ctrl = new AbortController()
+    const t = setTimeout(() => { draftNextGreeting({ name: session?.name, visitsToday: (visit?.today ?? 0) + 1, signal: ctrl.signal }) }, 4000)
+    return () => { clearTimeout(t); ctrl.abort() }
+  }, [sample, session?.name, visit])
   const [step, setStep] = useState(sample?.step ?? 'start')
   // Each step starts at the top with focus on the heading, and says which step it is (usability test, 2026-12-03).
   const heading = useRef(null)
@@ -227,7 +245,8 @@ export default function HomeView() {
 
   // The intents set the type; "Change intent" (typeChoice) still wins for Other.
   const intentType = typeForIntents(intents)
-  const all = useMemo(() => ({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : intentType ? { projectType: { value: intentType, by: 'you' } } : {}) }), [fromStart, answers, typeChoice, intentType])
+  // Question 3 is pre-selected with the recommended preset once the situation is known, as Agent .0's choice (user, 2026-12-09).
+  const all = useMemo(() => withOutputsDefault({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : intentType ? { projectType: { value: intentType, by: 'you' } } : {}) }), [fromStart, answers, typeChoice, intentType])
   const inferred = inferProjectType(all)
   const typeWhy = useMemo(() => explainProjectType(all, statement), [all, statement])
   const type = step !== 'start' ? inferred.type : intentType ?? inferProjectType(readStart(statement)).type
@@ -349,7 +368,7 @@ export default function HomeView() {
     try {
       const at = new Date().toISOString()
       const keys = [...asked, ...round2.map((q) => q.key), ...(asClient ? ['clientName'] : []), ...Object.keys(fromStart)]
-      const intakeAnswers = storedAnswers(keys, { ...fromStart, ...answers }, at)
+      const intakeAnswers = storedAnswers(keys, { ...fromStart, ...answers, ...(asked.includes('outputs') && all.outputs ? { outputs: all.outputs } : {}) }, at)
       // What you want to do; none picked is your own goal (core/intents.js).
       const own = intents.length ? intents : ['other']
       intakeAnswers.intent = { value: own, label: intentsLabel(own), by: 'you', at }
@@ -412,7 +431,7 @@ export default function HomeView() {
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The tagline above the heading was removed (user, 2026-12-03); it stays in the footer. */}
         {/* The title says what each step is for (user, 2026-12-03); the final mark stays teal. */}
-        {step === 'start' && <p className="text-h1 font-medium text-ink/80">{greetingFor(session?.name)}</p>}
+        {step === 'start' && <p className="text-h1 font-medium text-ink/80">{greeting}</p>}
         <h1 ref={heading} className="pz-gradient-text outline-none text-balance text-display font-semibold tracking-[-0.025em] text-heading md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
         <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-heading">{PAGE_TITLES[step].lead}</p>
       </div>
@@ -422,7 +441,7 @@ export default function HomeView() {
           behind its corners (base.css, pz-peek, pz-cascade); hidden on phones. */}
       <div className="relative">
       {/* The questions and the path are separate panels (user, 2026-12-03): no single panel for the logo to peek behind. */}
-      {step === 'start' && <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-focus md:block" />}
+      {step === 'start' && <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-signal md:block" />}
       {step === 'start' && <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page md:block">
         <path d={ZERO} fillRule="evenodd" />
       </svg>}
@@ -552,7 +571,7 @@ export default function HomeView() {
 
         <div className="flex flex-col gap-10">
           {asked.map((k, i) => (
-            <Question key={k} number={i + 1} q={questionOf(k)} answer={answers[k]} answers={all} onAnswer={setAnswer}
+            <Question key={k} number={i + 1} q={questionOf(k)} answer={k === 'outputs' ? all.outputs : answers[k]} answers={all} onAnswer={setAnswer}
               extra={k === 'situation' && (answered(all.situation) || typeChoice)
                 ? <TypeTag why={typeWhy} inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
                 : null} />

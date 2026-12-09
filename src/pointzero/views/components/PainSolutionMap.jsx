@@ -3,10 +3,11 @@ import { useState, useRef, useEffect } from 'react'
 import { Plus, X, Lightbulb, MapPin, Target, Check, Pencil } from 'lucide-react'
 import StickyNote from './StickyNote.jsx'
 import Button from '../../design/components/Button.jsx'
-import { TextField, TextArea } from '../../design/components/Field.jsx'
+import { TextField, TextArea, SelectField } from '../../design/components/Field.jsx'
 import TrayPanel from '../../design/components/TrayPanel.jsx'
-
-const SELECT_CLASS = 'h-9 w-full rounded-md border border-ink-muted bg-page px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-focus'
+import { Card, EmptyState } from '../../design/components/Misc.jsx'
+import { openAnalysis } from '../sprint/reveal.js'
+import { spaceTitle } from '../../core/stages/stage3Solutions.js'
 
 
 // ── Arrow SVG overlay ─────────────────────────────────────────────────────────
@@ -169,33 +170,23 @@ function PainDialog({ initial = null, onSave, onClose }) {
         />
 
         <div className="flex gap-3">
-          <div className="flex flex-1 flex-col gap-1.5">
-            <label htmlFor="pz-pain-severity" className="text-caption text-ink-soft">Severity</label>
-            <select
-              id="pz-pain-severity"
-              data-pz-id="analyse.ideation.pain-severity"
+          <div className="flex-1">
+            <SelectField
+              pzId="analyse.ideation.pain-severity"
+              label="Severity"
               value={severity}
               onChange={(e) => setSeverity(e.target.value)}
-              className={SELECT_CLASS}
-            >
-              {SEVERITY_OPTIONS.map((o) => (
-                <option key={o} value={o}>{o.charAt(0).toUpperCase() + o.slice(1)}</option>
-              ))}
-            </select>
+              options={SEVERITY_OPTIONS.map((o) => ({ value: o, label: o.charAt(0).toUpperCase() + o.slice(1) }))}
+            />
           </div>
-          <div className="flex flex-1 flex-col gap-1.5">
-            <label htmlFor="pz-pain-category" className="text-caption text-ink-soft">Category</label>
-            <select
-              id="pz-pain-category"
-              data-pz-id="analyse.ideation.pain-category"
+          <div className="flex-1">
+            <SelectField
+              pzId="analyse.ideation.pain-category"
+              label="Category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className={SELECT_CLASS}
-            >
-              {CATEGORY_OPTIONS.map((o) => (
-                <option key={o} value={o}>{o.charAt(0).toUpperCase() + o.slice(1)}</option>
-              ))}
-            </select>
+              options={CATEGORY_OPTIONS.map((o) => ({ value: o, label: o.charAt(0).toUpperCase() + o.slice(1) }))}
+            />
           </div>
         </div>
 
@@ -270,13 +261,16 @@ function AddPainCard({ onAdd }) {
 function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null, painById = null }) {
   if (!solution) return null
 
-  const { id, title, pitch, mechanism, v1Scope, successSignal, addressesPainIds = [] } = solution
+  const { id, pitch, mechanism, v1Scope, successSignal, addressesPainIds = [] } = solution
+  // Saved before titles were spaced: shown spaced, left as stored.
+  const title = spaceTitle(solution.title)
 
   return (
-    <div
+    <Card
+      radius="xs"
       data-solution-id={id}
       // Hover state (user, 2026-12-03): a teal edge and a lift.
-      className="group/sol relative h-full cursor-default rounded-xs border border-line bg-page p-5 shadow-card transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised"
+      className="group/sol relative h-full cursor-default border border-line p-5 transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised"
       onMouseEnter={() => onMouseEnter && onMouseEnter(id)}
       onMouseLeave={() => onMouseLeave && onMouseLeave()}
     >
@@ -332,7 +326,7 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null, pai
           </div>
         )
       })()}
-    </div>
+    </Card>
   )
 }
 
@@ -500,7 +494,9 @@ function AddSolutionCard({ onAdd, existingPainIds = [] }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain, onAddSolution, onEditPain, onEditSolution, badge = null }) {
+// `show`: 'both' (the map with its arrows), or 'pains' or 'solutions' alone, full width: the pain points are
+// read in Problem definition and the concepts in Ideate (user, 2026-12-08). A concept still names the pains it answers.
+export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain, onAddSolution, onEditPain, onEditSolution, badge = null, show = 'both' }) {
   // Editing in a dialog (user, 2026-12-03): the AI's pain points and solutions can be changed.
   const [editPain, setEditPain]         = useState(null)
   const [editSolution, setEditSolution] = useState(null)
@@ -562,13 +558,16 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
 
   const hasPains     = pains.length > 0
   const hasSolutions = stage3 && stage3.length > 0
-  const showPainCol  = hasPains || !!onAddPain
+  const showPainCol  = show !== 'solutions' && (hasPains || !!onAddPain)
+  const showSolCol   = show !== 'pains'
+  const one          = show !== 'both'
 
-  if (!showPainCol && !hasSolutions) {
+  if (!showPainCol && !(showSolCol && (hasSolutions || onAddSolution))) {
     return (
-      <div className="py-10 text-center text-body text-ink">
-        No pain points or solutions yet.
-      </div>
+      <EmptyState icon={MapPin} title="No pain points or solutions yet"
+        action={<Button pzId="analyse.map.empty.open" variant="secondary" size="sm" onClick={openAnalysis}>Open Analysis</Button>}>
+        The analysis finds the pain points in stage 2 and the solutions for them in stage 3.
+      </EmptyState>
     )
   }
 
@@ -584,10 +583,10 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
         {/* Arrow overlay — absolutely positioned over the container */}
         <ArrowOverlay paths={arrowPaths} />
 
-        {/* Left column: pain notes grid (40%) */}
+        {/* Left column: pain notes grid (40%). Notes keep a sticky-note size, 12 to 14rem, instead of stretching across wide screens (user, 2026-12-09: "reduce the size"). */}
         {showPainCol && (
-          <TrayPanel as="h4" icon={MapPin} title="Pain points" count={pains.length} actions={badge} className="w-full md:w-[40%]"
-            trayClassName="grid grid-cols-2 gap-3 2xl:grid-cols-3">
+          <TrayPanel as="h4" icon={MapPin} title="Pain points" count={pains.length} actions={badge} className={one ? 'w-full' : 'w-full md:w-[40%]'}
+            trayClassName="grid grid-cols-[repeat(auto-fill,minmax(12rem,14rem))] gap-3">
             <>
               {onAddPain && <AddPainCard onAdd={onAddPain} />}
               {pains.map((painPoint) => (
@@ -606,10 +605,12 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
         )}
 
         {/* Right column: solution cards (60%) */}
-        <TrayPanel as="h4" icon={Lightbulb} title="Solutions" count={hasSolutions ? stage3.length : 0} actions={badge} className="w-full md:w-[60%]"
-          trayClassName="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+        {showSolCol && (
+        <TrayPanel as="h4" icon={Lightbulb} title={one ? 'Solution concepts' : 'Solutions'} count={hasSolutions ? stage3.length : 0} actions={badge} className={one ? 'w-full' : 'w-full md:w-[60%]'}
+          trayClassName={one ? 'grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3' : 'grid grid-cols-1 gap-3 xl:grid-cols-2'}>
+          {/* Add a solution as its own row across the top, then the cards in even rows (user, 2026-12-09: "fix the layout"). */}
           {onAddSolution && (
-            <div className="xl:col-span-2">
+            <div className="col-span-full">
               <AddSolutionCard onAdd={onAddSolution} existingPainIds={painIds} />
             </div>
           )}
@@ -626,18 +627,22 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
             ))
           ) : (
             !onAddSolution && (
-              <div className="py-8 text-center text-body text-ink xl:col-span-2">
-                No solutions defined yet.
+              <div className="col-span-full">
+                <EmptyState icon={Lightbulb} title="No solutions defined yet"
+                  action={<Button pzId="analyse.map.solutions.open" variant="secondary" size="sm" onClick={openAnalysis}>Open Analysis</Button>}>
+                  Stage 3 of the analysis writes a solution for each pain point.
+                </EmptyState>
               </div>
             )
           )}
-          {editPain && <PainDialog initial={editPain} onSave={onEditPain} onClose={() => setEditPain(null)} />}
-          {editSolution && <SolutionDialog initial={editSolution} onSave={onEditSolution} onClose={() => setEditSolution(null)} existingPainIds={painIds} />}
         </TrayPanel>
+        )}
       </div>
+      {editPain && <PainDialog initial={editPain} onSave={onEditPain} onClose={() => setEditPain(null)} />}
+      {editSolution && <SolutionDialog initial={editSolution} onSave={onEditSolution} onClose={() => setEditSolution(null)} existingPainIds={painIds} />}
 
       {/* Buildable Concept summary — shown only when solutions exist */}
-      {hasSolutions && (
+      {showSolCol && hasSolutions && (
         <div className="mt-6 rounded-md border border-primary-soft bg-primary-tint p-5">
           <div className="mb-2 text-caption font-semibold text-ink">
             Buildable concept, v1

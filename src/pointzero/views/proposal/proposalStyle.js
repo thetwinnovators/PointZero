@@ -57,6 +57,10 @@ export function proposalCss({ tokens = {}, accent = '', print = false } = {}) {
 .pzp .brandline .sub { margin-left: auto; font-size: 14px; letter-spacing: .16em; text-transform: uppercase; color: var(--on-dark-soft); }
 .pzp .cover .kicker { color: var(--on-dark); margin: 64px 0 18px; }
 .pzp .cover h2 { color: var(--pg); font-size: 56px; line-height: 1.06; max-width: 18ch; }
+/* A long cover title steps down so it stays on the slide (user, 2026-12-09: it ran off the bottom). */
+.pzp .cover h2.fit-m { font-size: 44px; line-height: 1.08; max-width: 24ch; }
+.pzp .cover h2.fit-l { font-size: 36px; line-height: 1.1; max-width: 28ch; }
+.pzp .cover h2.fit-xl { font-size: 30px; line-height: 1.12; max-width: 30ch; }
 .pzp .cover .lead { color: var(--on-dark); max-width: 46ch; margin-top: 20px; font-size: 20px; }
 .pzp .figure { position: absolute; top: 150px; right: 84px; width: 300px; border: 1px solid var(--rule-dark); padding: 22px; }
 .pzp .figure .k { font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: var(--on-dark-soft); font-weight: 600; }
