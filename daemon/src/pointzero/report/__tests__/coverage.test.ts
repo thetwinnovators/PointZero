@@ -145,6 +145,13 @@ describe('what the reports print', () => {
     if (c.client) it(`the client report prints ${k} (${c.client})`, () => expect(clientHtml).toContain(CLIENT[k]![1] ?? m(k)))
   }
 
+  it('leaves the review status out of both PDFs, but keeps the unreviewed label on the cover (user, 2026-12-09)', () => {
+    for (const html of [ideaHtml, clientHtml]) {
+      expect(html).not.toContain('Review status')
+      expect(html).not.toContain(m('reviewItems'))
+    }
+  })
+
   it('prints the attachment list, and says when there is none', () => {
     expect(ideaHtml).toContain('interviews.pdf')
     expect(clientHtml).toContain('No files are attached.')

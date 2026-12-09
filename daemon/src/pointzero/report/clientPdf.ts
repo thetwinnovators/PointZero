@@ -23,7 +23,7 @@ import {
 } from './charts.js'
 import {
   esc, rich, arr, str, pageHead, absent, dateOf, rec, plain, modelLine, CLIENT_LISTS,
-  assumptionsSection, reviewSection, attachmentsSection, runSection, reportDocument,
+  assumptionsSection, attachmentsSection, runSection, reportDocument,
   unreviewedLabel, runningChrome, type SprintItem, type ReportExtras,
 } from './sprintPdf.js'
 
@@ -454,7 +454,7 @@ export function renderClientHtml(raw: SprintItem, generatedAt = new Date().toISO
   return reportDocument(cover(it, generatedAt), [
     ...story,
     ...pathOrder(it, content.map(([k]) => k)).filter((k) => !extras.skip?.has(k)).map((k) => appendix(byKey.get(k)!())),
-    appendix(assumptionsSection(it)), appendix(reviewSection(it)), appendix(attachmentsSection(extras.attachments)), appendix(runSection(it)),
+    appendix(assumptionsSection(it)),appendix(attachmentsSection(extras.attachments)), appendix(runSection(it)),
   ], STORY_CSS)
 }
 

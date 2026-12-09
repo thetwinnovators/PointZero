@@ -72,8 +72,9 @@ export const COVERAGE: Record<string, Coverage> = {
   // Ledger and review
   copilotAssumptions: both('Assumptions and context'),
   projectContext: both('Assumptions and context'),
-  reviewItems: both('Review status'),
-  reviewSignoff: both('Review status'),
+  // The review queue is working state: in the Markdown export and Review, not the PDF (user, 2026-12-09).
+  reviewItems: out('The review queue is working state; the Markdown export keeps it, and the cover counts what waits.'),
+  reviewSignoff: out('The review sign-off is working state; the Markdown export keeps it.'),
   // Run
   runLogs: both('Run details'),
   stageErrors: both('Run details'),

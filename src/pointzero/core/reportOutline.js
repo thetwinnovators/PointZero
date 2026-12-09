@@ -46,7 +46,8 @@ const CLIENT = [
 ]
 
 /** Printed in every report, whatever the project has reached: integrity and record pages. */
-export const ALWAYS = ['Contents', 'Assumptions and context', 'Review status', 'Attached files', 'Run details']
+// Not Review status: the PDF leaves the review queue out (user, 2026-12-09).
+export const ALWAYS = ['Contents', 'Assumptions and context', 'Attached files', 'Run details']
 
 /**
  * The report sections each output prints in (CP-16). The same table is in

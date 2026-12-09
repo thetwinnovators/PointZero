@@ -1837,7 +1837,7 @@
         "page.client.validate"
       ],
       "help": "Select the arrow beside Report. Press Esc to close.",
-      "explain": "\"Report includes N of M sections\" counts the sections the project has reached; the record pages (assumptions, review status, attached files, run details) are always included."
+      "explain": "\"Report includes N of M sections\" counts the sections the project has reached; the record pages (assumptions, attached files, run details) are always included; the review status is in the Markdown only."
     },
     {
       "id": "report.panel",
@@ -1923,7 +1923,7 @@
         "page.sprint.review"
       ],
       "help": "Untick the sections you do not want, then select PDF.",
-      "explain": "The contents, assumptions, review status, attached files and run details are always printed. The Markdown always holds everything."
+      "explain": "The contents, assumptions, attached files and run details are always printed. The review status is left out of the PDF. The Markdown always holds everything."
     },
     {
       "id": "report.section.go",
