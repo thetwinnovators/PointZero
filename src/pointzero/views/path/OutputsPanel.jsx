@@ -263,7 +263,8 @@ function EditPath({ item, onSave, onCancel }) {
  * opens a phase; `onRegenerate(stageKey)` re-runs one analysis stage (idea
  * projects only).
  */
-export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate = null }) {
+// `button={false}`: only the panel, opened by openEditPath() (the project overview's Add to path).
+export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate = null, button = true }) {
   const { item } = s
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -320,7 +321,7 @@ export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate =
   const summary = `${counts.done} of ${counts.total} done${counts.review ? `, ${counts.review} to review` : ''}`
   return (
     <>
-      <Button pzId="sprint.outputs" variant="secondary" size="sm" icon={Layers} aria-haspopup="dialog" onClick={() => setOpen(true)}
+      {button && <Button pzId="sprint.outputs" variant="secondary" size="sm" icon={Layers} aria-haspopup="dialog" onClick={() => setOpen(true)}
         title={counts.stale ? `${counts.stale} ${counts.stale === 1 ? 'output is' : 'outputs are'} stale: made before something it depends on changed` : undefined}>
         {/* "9/14 done" on the button (user, 2026-12-08); screen readers hear "9 of 14 done". */}
         Outputs: <span aria-hidden="true">{counts.done}/{counts.total} done</span><span className="sr-only">{counts.done} of {counts.total} done</span>{counts.review ? `, ${counts.review} to review` : ''}
@@ -334,7 +335,7 @@ export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate =
             </Chip>
           </span>
         )}
-      </Button>
+      </Button>}
       <Dialog open={open} onClose={close} pzId="outputs.panel" width="max-w-[1240px]" height="h-[88vh]" surface="bg-canvas" sideClass="mb-6 ml-3 rounded-md bg-page pb-0! pl-0! pt-0! shadow-card" title={editing ? 'Edit your path' : 'Outputs'}
         sideWidth="w-72"
         side={editing ? null : <PathSide key={plan.version ?? 'derived'} item={item} onSave={save} onMore={openEditor} focus={focusSide} />}

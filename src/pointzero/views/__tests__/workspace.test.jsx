@@ -48,18 +48,24 @@ const open = (path) => render(
 beforeEach(() => { store.items = []; store.saved = []; runSprint.mockClear(); resetToasts() })
 
 describe('workspace', () => {
-  it('opens on the phase the next best action points to, and the stepper switches phases', async () => {
+  it('opens on the overview, whose current stage opens where the next best action points, and the rail switches stages', async () => {
     store.items = [sprint()]
     open('/sprints/s1')
     await screen.findByText('Gym churn', { selector: 'h1' })
-    expect(screen.getByRole('tab', { name: /Decide/, selected: true })).toBeTruthy()
+    // The overview (user, 2026-12-09): the problem, then one card per stage; one primary, on the current stage.
+    expect(screen.getByText('Independent gym owners lose members silently.')).toBeTruthy()
+    const cards = [...document.querySelectorAll('[data-pz-id="stage.card"] h3')].map((h) => h.textContent)
+    expect(cards).toEqual(['Stage 1: Brief & files', 'Stage 2: Discovery', 'Stage 3: Ideation', 'Stage 4: Validation', 'Stage 5: Decision', 'Stage 6: Build & hand over'])
+    expect(document.querySelectorAll('[data-pz-id="stage.card.continue"]')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /^(Continue|Start) Decision/ }))
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=decide')
     // The screen has the next step's button, so it is the primary and the header gives only the reason (PZ-UX-011).
     expect(document.querySelector('[data-pz-id="sprint.next-best-action"]')).toBeNull()
     expect(document.getElementById('nba-reason')).toBeNull()   // the header no longer carries the next step (user, 2026-12-03)
     const gather = screen.getAllByRole('button', { name: 'Gather evidence' })
     expect(gather).toHaveLength(1)
     expect(gather[0].className).toMatch(/\bbg-action\b/)
-    fireEvent.click(screen.getByRole('tab', { name: /Ideate/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Ideation/ }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=ideate')
     expect(document.querySelector('[data-pz-id="sprint.next-best-action"]').textContent).toBe('Gather evidence')   // elsewhere, the header leads there
     expect(screen.getByRole('button', { name: /^Analysis: 6 of 6$/ })).toBeTruthy()   // the analysis is in the header, not a tab
@@ -69,17 +75,33 @@ describe('workspace', () => {
     store.items = [{ id: 's1', title: 'Gym churn', problemStatement: '', status: 'draft' }]
     open('/sprints/s1')
     await screen.findByText('Gym churn', { selector: 'h1' })
-    const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
-    expect(tabs[0]).toMatch(/Define/)
-    // Problem definition right after Define (user, 2026-12-09), then Research.
-    expect(tabs[1]).toMatch(/Problem definition/)
-    expect(tabs[2]).toMatch(/Research/)
-    // No statement yet: Define is where the project opens.
-    expect(screen.getByRole('tab', { name: /Define/, selected: true })).toBeTruthy()
+    // No statement yet: the overview says so and offers the way to write it (no dead end).
+    expect(screen.getByText(/No problem statement yet/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Write it in Define' })).toBeTruthy()
+    // Brief & files is the current stage, and opens on Define.
+    fireEvent.click(screen.getByRole('button', { name: /^Start Brief & files/ }))
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=frame')
     expect(await screen.findByRole('heading', { name: 'What you want to do' })).toBeTruthy()
     expect(document.querySelector('[data-pz-id="define.files.attach"], [data-pz-id="define.files.input"]')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Continue to Problem definition/ }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=define&part=problem')
+    // Problem definition right after Define (user, 2026-12-09), then Research: both in Discovery, in that order.
+    expect([...document.querySelectorAll('[data-pz-id="stage.rail.tab"]')].map((t) => t.textContent)).toEqual(['Problem definition', 'Research'])
+  })
+
+  it('the rail goes back to the overview, and a stage card invites someone to that stage only', async () => {
+    store.items = [sprint()]
+    open('/sprints/s1?phase=ideate')
+    fireEvent.click(await screen.findByRole('button', { name: 'Project overview' }))
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite to Discovery' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Invite to Discovery' })
+    fireEvent.change(within(dialog).getByLabelText('Name or email'), { target: { value: 'kel.a@example.com' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Invite' }))
+    expect(await within(dialog).findByText('Kel A.')).toBeTruthy()
+    const team = JSON.parse(localStorage.getItem('pz_team_s1'))
+    expect(team).toEqual([expect.objectContaining({ name: 'Kel A.', stages: ['discovery'] })])
+    localStorage.removeItem('pz_team_s1')
   })
 
   it('Problem definition goes on to Research; Research goes back to frame the problem, then on to Ideate', async () => {
@@ -146,7 +168,7 @@ describe('workspace', () => {
     expect(within(list).getByText('Build capability 2 of 2: flag lapsing members')).toBeTruthy()
     fireEvent.click(within(screen.getByRole('group', { name: 'Coding tool' })).getByRole('radio', { name: 'Cursor' }))
     expect(within(list).getByText('Save the project brief as .cursor/rules/project.mdc')).toBeTruthy()
-    fireEvent.click(screen.getByRole('tab', { name: 'Complete PRD' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete PRD' }))   // in the stage rail (user, 2026-12-09)
     expect(screen.getByText(/Scored \d+\/100\. A PRD is only produced at 70 or more/)).toBeTruthy()
   })
 

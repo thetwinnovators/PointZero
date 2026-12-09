@@ -6,7 +6,8 @@
 // others hidden, so the guide and Show me still reach their controls; reaching
 // one ('pz:reveal') opens its sub-tab.
 
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
+import { InRail } from './railContext.js'
 import { useSearchParams } from 'react-router-dom'
 import PhaseHeader from './PhaseHeader.jsx'
 import { TabList } from '../../design/components/Tabs.jsx'
@@ -36,10 +37,13 @@ export default function PhaseParts({ phase, title = null, description = null, ac
     return () => el.removeEventListener('pz:reveal', onReveal)
   })
   const label = title ?? 'this tab'
+  // The stage rail lists the sub-tabs (railContext.js): no second bar of them here.
+  const inRail = useContext(InRail)
+  const bar = parts.length > 1 && !inRail
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {title && <PhaseHeader title={title} description={description} actions={actions} />}
-      {parts.length > 1 && (
+      {bar && (
         // A click scrolls to the top; the arrow keys move without scrolling.
         <TabList pzId="phase.part.tab" label={`Parts of ${label}`} look="bar"
           tabs={parts.map((p) => ({ id: p.id, label: p.label, entityId: `${phase}:${p.id}`, busy: generating.parts.has(`${phase}:${p.id}`) }))}
@@ -52,8 +56,8 @@ export default function PhaseParts({ phase, title = null, description = null, ac
         {parts.map((p) => {
           const on = p.id === part
           return (
-            <div key={p.id} id={`${phase}-part-${p.id}`} data-phase={phase} data-phase-part={p.id} role={parts.length > 1 ? 'tabpanel' : undefined}
-              aria-labelledby={parts.length > 1 ? `${phase}-tab-${p.id}` : undefined} hidden={!on}
+            <div key={p.id} id={`${phase}-part-${p.id}`} data-phase={phase} data-phase-part={p.id} role={bar ? 'tabpanel' : undefined}
+              aria-labelledby={bar ? `${phase}-tab-${p.id}` : undefined} hidden={!on}
               className={on ? 'pz-cascade flex min-w-0 flex-col gap-4' : undefined}>
               {p.node}
             </div>

@@ -375,6 +375,23 @@ added.
 
 ---
 
+## Every scenario: the project overview and its stages
+
+Open any project above from **Projects**.
+
+**What you should see:**
+
+- The project opens on its overview, not on a tab. The name, then Company (client projects only), Kind, Path and Owner.
+- A panel with the problem statement and up to three brief lines. A client fact that is only assumed ends with "(assumed)". With Anonymize on, the company and the problem show the alias.
+- **Stages**: one card per stage the project's tabs are in, in order: Brief & files, Discovery, Ideation, Validation, Decision, Build & hand over. A client "Understand a client's needs" project (scenarios 2 and 6) has four cards: Brief & files, Discovery, Validation, Build & hand over. Ideation and Decision are named on the line under the cards, with **Add to path**.
+- Each card lists its outputs with a mark (done, draft to review, out of date, not started) and "N of M outputs done". A draft never counts as done.
+- Exactly one primary button on the page: Start or Continue on the current stage. Other open stages have Open; a stage that is not open yet says what it waits for.
+- The plus on a card opens **Invite to** that stage. Invite Kel A.: they appear on that card only. Someone invited from Share appears on every card.
+- Inside a stage, the rail on the left lists the stages and, under the open one, its tabs and sub-tabs. There is no row of phase tabs and no dark bar of sub-tabs. **Project overview** at the top of the rail goes back.
+- The header inside a stage still has Analysis and Outputs; on the overview it has only Review, the PDF and Share.
+
+---
+
 ## Coverage
 
 | # | Industry | Intents | What it mainly tests |

@@ -212,7 +212,7 @@ describe('Intents and the value proposition (phase 3, test 14)', () => {
   it('the screen inventory has a row per UI intent and exports Markdown and CSV', async () => {
     store.items = [client({ intents: INTENTS })]
     open('/sprints/c1?phase=users')
-    fireEvent.click(await screen.findByRole('tab', { name: 'Screen inventory' }))        // its own sub-tab (2026-12-09)
+    fireEvent.click(await screen.findByRole('button', { name: 'Screen inventory' }))     // its own sub-tab (2026-12-09), listed in the stage rail
     const table = await screen.findByRole('table')
     expect(within(table).getByRole('rowheader', { name: 'Refill status' })).toBeTruthy()
     expect(within(table).getByText(/Users: see when my refill is ready/)).toBeTruthy()

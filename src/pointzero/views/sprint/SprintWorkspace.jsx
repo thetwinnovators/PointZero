@@ -8,7 +8,7 @@
 
 import PracticeBanner from '../../ui/PracticeBanner.jsx'
 import { isPractice } from '../../core/practice.js'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadFileKnowledge } from '../../core/fileKnowledge.js'
 import { ProjectContext } from '../../design/components/classic.js'
 import { useArrival } from '../../ui/arrival.js'
@@ -27,7 +27,7 @@ import FlagDialog from '../review/FlagDialog.jsx'
 import { ClipboardList } from 'lucide-react'
 import { Hourglass } from 'lucide-react'
 import { Skeleton } from '../../design/components/Misc.jsx'
-import { PhaseTabs, WorkspaceBody } from './parts.jsx'
+import { WorkspaceBody } from './parts.jsx'
 import { useSprint } from './useSprint.js'
 import DefinePhase, { DefineStart, ResearchStart } from './DefinePhase.jsx'
 import { openProblemEditor } from './problemEditor.js'
@@ -57,10 +57,15 @@ import ClientWorkspace from '../client/ClientWorkspace.jsx'
 import ValidatePhase from '../client/ValidatePhase.jsx'
 import { projectName, nameSuggestion, nameIsSuggested, applySuggestedName, keepOwnName, renameProject } from '../../core/projectName.js'
 import EditableTitle from '../../ui/EditableTitle.jsx'
-import TeamBar, { PhaseTeam } from '../team/TeamBar.jsx'
+import TeamBar from '../team/TeamBar.jsx'
 import { openReview as openReviewHub, setReviewHost, useClaudeWaiting } from '../review/reviewHubStore.js'
 import { useTeam } from '../team/presence.js'
 import PresenceLayer from '../team/PresenceLayer.jsx'
+import ProjectOverview from '../project/ProjectOverview.jsx'
+import StageRail from '../project/StageRail.jsx'
+import StageInvite from '../project/StageInvite.jsx'
+import { InRail } from './railContext.js'
+import { projectStages } from '../../core/stages.js'
 
 // The discovery and ideation process (user, 2026-12-08): the analysis is not a tab; its results are in Problem definition, Ideate, Decide and Build.
 const PHASE_VIEW = { frame: DefineStart, research: ResearchStart, define: DefinePhase, ideate: IdeatePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
@@ -144,6 +149,10 @@ export default function SprintWorkspace() {
     return n
   })
   const reviewing = params.get('view') === 'review'
+  // A project opens on its overview (user, 2026-12-09: the stage cards); a tab is in the address.
+  const overview = !requested && !reviewing && !params.get('run') && !legacy
+  const toOverview = () => setParams(new URLSearchParams())
+  const [inviting, setInviting] = useState(null)
   const claudeWaiting = useClaudeWaiting(id)
   const waiting = (item ? pendingCount(item) : 0) + claudeWaiting
   // The Review modal decides on this project through its live copy.
@@ -156,7 +165,7 @@ export default function SprintWorkspace() {
   // Another phase starts at the top of the page (usability test, 2026-12-03). Focus on a
   // phase tab or header button stays there; focus that was in the old phase moves to the new one.
   const phaseRegion = useRef(null)
-  useArrival(reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`) })
+  useArrival(overview ? 'overview' : reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (overview ? 'Project overview' : reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`) })
 
   // From the home page's Start: write the discovery questions once.
   useEffect(() => {
@@ -274,13 +283,67 @@ export default function SprintWorkspace() {
   const headerKind = reviewing ? 'primary' : headerAction(nba, phase, item)
   const nbaBusy = (nba.id === 'run' || nba.id === 'retry-failed') ? s.running : (nba.id === 'generate-questions' || nba.id === 'generate-prd') && !!s.generating
 
+  const phaseList = shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))
+  const regenerate = (ref) => { goTo(...(STAGE_HOME[ref] ?? ['define'])); s.run({ only: [ref] }) }
+  // The title row. The overview keeps Review, the PDF and Share: its stage cards carry
+  // the counts (user, 2026-12-09, project stages mockup). Inside a stage the tools are back.
+  const titleRow = (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <nav aria-label="Breadcrumb" className="flex">
+          <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" aria-label="Projects" title="All projects"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xs text-ink hover:bg-tray hover:text-primary">
+            <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+        </nav>
+        <EditableTitle pzId="sprint.title" value={projectName(item)} onSave={(t) => s.save(renameProject(s.latest.current, t))}
+          className="min-w-[12rem] max-w-full flex-1 truncate text-h3 text-heading" />
+        {/* The AI named it: the shared AI pill (user, 2026-12-03). */}
+        {nameIsSuggested(item) && <AiPill label="Suggested name" detail="Named by the AI from the analysis. Rename it any time." />}
+        <StatusChip status={s.running ? 'running' : item.status} />
+        {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
+        {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}
+        {/* One Review for Agent .0 and Claude: the Review modal, this project (user, 2026-12-04). */}
+        {waiting > 0 && (
+          <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={() => openReviewHub(id)}>Review ({waiting})</Button>
+        )}
+        {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
+        {/* The analysis is run from here, and each stage opens where its result is (user, 2026-12-08). */}
+        {!overview && <AnalysisMenu s={s} phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} goTo={goTo} />}
+        {!overview && <OutputsPanel s={s} onShow={goTo} onRegenerate={regenerate} />}
+        <ReportButton item={item} latest={s.latest} onGo={goTo} openPhases={shown.filter((p) => states[p]?.state !== 'locked')} />
+        <TeamBar projectId={id} members={team} onSave={saveTeamList} myPhase={reviewing || overview ? null : phase} />
+      </div>
+      {/* The analysis's concept name is offered, never applied (usability test, 2026-12-03). */}
+      {nameSuggestion(item) && (
+        <div data-pz-id="sprint.name.suggestion" className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-soft">
+          <span>Suggested name from the analysis: <span className="font-semibold">{nameSuggestion(item)}</span></span>
+          <Button pzId="sprint.name.use" variant="tertiary" size="sm" onClick={() => s.save(applySuggestedName(s.latest.current))}>Use this</Button>
+          <Button pzId="sprint.name.keep" variant="tertiary" size="sm" onClick={() => s.save(keepOwnName(s.latest.current))}>Keep mine</Button>
+        </div>
+      )}
+    </>
+  )
+
+  if (overview) {
+    return (
+      <TechFrame wide>
+        <ProjectContext.Provider value>
+          <ProjectOverview s={s} header={titleRow} notice={isPractice(item) ? <PracticeBanner /> : null} phases={phaseList} states={states} nextPhase={nba?.phase} members={team} saveMembers={saveTeamList} goTo={goTo} />
+          {/* Add to path opens the Outputs panel's path editor (editPath.js). */}
+          <OutputsPanel s={s} onShow={goTo} onRegenerate={regenerate} button={false} />
+        </ProjectContext.Provider>
+      </TechFrame>
+    )
+  }
+
   return (
     <TechFrame wide>
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
       <ProjectContext.Provider value>
       <div className="flex flex-col">
         <div ref={headRef} className="sticky top-4 z-20 bg-page shadow-raised">
-          {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
+          {/* The stages and their tabs are in the rail on the left (user, 2026-12-09, project stages). */}
           {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
               name, its status, then Outputs and the PDF. The next step is not up
               here; it sits at the end of the phase, by the work it follows. */}
@@ -289,49 +352,15 @@ export default function SprintWorkspace() {
               the name, the status and outputs on the right; the phases are in the rail. */}
           {/* The mockup's header (user, 2026-12-05): the name on one row with its
               status and actions, the phases as tabs below it. */}
-          <div className="flex w-full flex-col gap-2 px-10 pt-4">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <nav aria-label="Breadcrumb" className="flex">
-                <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" aria-label="Projects" title="All projects"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-xs text-ink hover:bg-tray hover:text-primary">
-                  <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
-                </Link>
-              </nav>
-              <EditableTitle pzId="sprint.title" value={projectName(item)} onSave={(t) => s.save(renameProject(s.latest.current, t))}
-                className="min-w-[12rem] max-w-full flex-1 truncate text-h3 text-heading" />
-              {/* The AI named it: the shared AI pill (user, 2026-12-03). */}
-              {nameIsSuggested(item) && <AiPill label="Suggested name" detail="Named by the AI from the analysis. Rename it any time." />}
-              <StatusChip status={s.running ? 'running' : item.status} />
-              {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
-              {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}
-              {/* One Review for Agent .0 and Claude: the Review modal, this project (user, 2026-12-04). */}
-              {waiting > 0 && (
-                <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={() => openReviewHub(id)}>Review ({waiting})</Button>
-              )}
-              {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
-              {/* The analysis is run from here, and each stage opens where its result is (user, 2026-12-08). */}
-              <AnalysisMenu s={s} phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} goTo={goTo} />
-              <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo(...(STAGE_HOME[ref] ?? ['define'])); s.run({ only: [ref] }) }} />
-              <ReportButton item={item} latest={s.latest} onGo={goTo} openPhases={shown.filter((p) => states[p]?.state !== 'locked')} />
-              <TeamBar projectId={id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
-            </div>
-            {/* The analysis's concept name is offered, never applied (usability test, 2026-12-03). */}
-            {nameSuggestion(item) && (
-              <div data-pz-id="sprint.name.suggestion" className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-soft">
-                <span>Suggested name from the analysis: <span className="font-semibold">{nameSuggestion(item)}</span></span>
-                <Button pzId="sprint.name.use" variant="tertiary" size="sm" onClick={() => s.save(applySuggestedName(s.latest.current))}>Use this</Button>
-                <Button pzId="sprint.name.keep" variant="tertiary" size="sm" onClick={() => s.save(keepOwnName(s.latest.current))}>Keep mine</Button>
-              </div>
-            )}
-          </div>
-          <div className="px-10 pb-3 pt-4">
-            <PhaseTabs phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo} busy={busy}
-              extra={(p) => <PhaseTeam members={team} phase={p} />} />
+          <div className="flex w-full flex-col gap-2 px-10 pb-4 pt-4">
+            {titleRow}
           </div>
         </div>
 
         {isPractice(item) && <PracticeBanner />}
-        <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
+        <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}
+          rail={<StageRail item={item} stages={projectStages(shown)} labels={PHASE_LABELS} phaseStates={states} phase={reviewing ? null : phase} part={params.get('part')}
+            nextPhase={nba?.phase} members={team} busy={busy} onSelect={goTo} onOverview={toOverview} onInvite={setInviting} />}>
           {s.generateError && (
             <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
               <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
@@ -352,7 +381,7 @@ export default function SprintWorkspace() {
               <Button pzId="sprint.error.dismiss" variant="tertiary" size="icon" icon={X} aria-label="Dismiss" onClick={s.clearGenerateError} />
             </div>
           )}
-          {reviewing ? <ReviewView s={s} /> : <View s={s} next={headerKind === 'none' ? nba.id : null} />}
+          {reviewing ? <ReviewView s={s} /> : <InRail.Provider value><View s={s} next={headerKind === 'none' ? nba.id : null} /></InRail.Provider>}
           {/* The next step, at the end of the phase's work (user, 2026-12-03: it was in
               the header, away from where it applies). Not shown when the phase already
               has that action on screen. */}
@@ -437,6 +466,7 @@ export default function SprintWorkspace() {
             </>
           )}
           <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={shown.filter((p) => states[p]?.state !== 'locked')} goTo={goTo} regionRef={phaseRegion} projectId={id} />
+          <StageInvite stage={inviting} projectId={id} members={team} onSave={saveTeamList} onClose={() => setInviting(null)} />
           <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
         </WorkspaceBody>
       </div>

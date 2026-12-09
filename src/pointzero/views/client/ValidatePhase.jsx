@@ -9,7 +9,8 @@
 // only you mark a hypothesis Validated or Invalidated.
 
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { InRail } from '../sprint/railContext.js'
 import { useSearchParams } from 'react-router-dom'
 import { useShownHypothesis, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
@@ -42,6 +43,7 @@ export default function ValidatePhase({ s }) {
   const [drafting, setDrafting] = useState(false)
   const abort = useRef(null)
   const lit = useShownHypothesis()
+  const inRail = useContext(InRail)
   useEffect(() => () => abort.current?.abort(), [])
 
   const list = sortedRegister(item)
@@ -117,8 +119,9 @@ export default function ValidatePhase({ s }) {
           note={hasProblem ? null : <FrameFirst pzId="validate.to-frame" phase={client ? 'frame' : 'define'}>{`Describe the problem in ${source.name} to draft hypotheses.`}</FrameFirst>}
           actions={<ReadinessButton item={item} onAdd={add} />} />
 
-        {/* Three tabs (user, 2026-12-08, mockup approved), at the top as you scroll, like the other phases. */}
-        <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
+        {/* Three tabs (user, 2026-12-08, mockup approved), at the top as you scroll, like the other phases.
+            Not when the stage rail lists them (railContext.js). */}
+        {!inRail && <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
           <Segmented pzId="validate.view" label="Show" size="bar" value={tab} onChange={setTab}
             options={[
               { value: 'register', label: `Hypotheses ${accepted.length + drafts.length}`, icon: Lightbulb },
@@ -126,7 +129,7 @@ export default function ValidatePhase({ s }) {
               ...(withPlan ? [{ value: 'plan', label: 'Research plan', icon: ClipboardList }] : []),
               { value: 'sources', label: 'Research sources', icon: Globe },
             ]} />
-        </div>
+        </div>}
 
         {tab === 'questions' && (
           <QuestionsToAsk s={s} onShowHypothesis={show} onEditHypothesis={(id) => { setEditing(id); setAdding(false); show(id) }} onAddHypothesis={() => { setTab('register'); add() }} />

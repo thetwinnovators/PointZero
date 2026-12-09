@@ -107,6 +107,38 @@ const withoutPhoto = (o) => { const out = { ...o }; delete out.photo; return out
 /** A teammate's photo (a small data: URL, kept in this browser), or none. */
 export const setPhoto = (members, id, photo) => members.map((m) => (m.id === id ? (photo ? { ...m, photo } : withoutPhoto(m)) : m))
 
+/* ── Stages (core/stages.js, user 2026-12-09) ──────────────────────────────
+ * A teammate can be invited to one stage or more. They still see the whole
+ * project; their stage's card lists them. `stages` is the list of stage keys;
+ * without it (invited from Share) they are on every stage, as the owner is. */
+
+/** Whether a teammate is listed on this stage's card. */
+export const inStage = (member, key) => !Array.isArray(member?.stages) || member.stages.includes(key)
+
+/** The teammates listed on a stage, the owner first. */
+export const stageMembers = (members, key) => [OWNER, ...members.filter((m) => inStage(m, key))]
+
+/** The team with this person on the stage: someone new is invited to it; someone already on the project is added to it. Returns { members, error, member }. */
+export function inviteToStage(members, input, role, key) {
+  const who = parseInvitee(input)
+  const existing = who ? members.find((m) => sameAs(m, who)) : null
+  if (existing) {
+    if (inStage(existing, key)) return { members, error: `${existing.name} is already on this stage.` }
+    return { members: addToStage(members, existing.id, key), error: null, member: existing }
+  }
+  const r = invite(members, input, role)
+  if (r.error) return r
+  return { members: r.members.map((m) => (m.id === r.member.id ? { ...m, stages: [key] } : m)), error: null, member: { ...r.member, stages: [key] } }
+}
+
+/** Puts a teammate on one more stage. */
+export const addToStage = (members, id, key) => members.map((m) => (m.id === id && Array.isArray(m.stages) && !m.stages.includes(key) ? { ...m, stages: [...m.stages, key] } : m))
+
+/** Takes a teammate off one stage; they stay on the project. `all` is every stage key, for someone who was on all of them. */
+export function removeFromStage(members, id, key, all) {
+  return members.map((m) => (m.id === id ? { ...m, stages: (Array.isArray(m.stages) ? m.stages : all).filter((k) => k !== key) } : m))
+}
+
 /* ── Storage: with the project, in this browser only ───────────────────── */
 
 const key = (projectId) => `pz_team_${projectId}`

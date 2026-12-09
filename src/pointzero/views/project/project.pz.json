@@ -1,0 +1,360 @@
+{
+  "pages": [
+    {
+      "id": "page.project.overview",
+      "title": "Project overview",
+      "route": "/sprints/:id",
+      "purpose": "Where a project opens: its name with a few facts (the company, the kind, the path, the owner), the problem statement and a short brief, then one card per stage on the project's path with its question, its outputs and their status, and who is on it. The current stage has the one primary button.",
+      "phase": "Define",
+      "prerequisites": [
+        "A project"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "stage.card",
+      "label": "Stage card",
+      "description": "One card per stage on the overview: Brief & files, Discovery, Ideation, Validation, Decision or Build & hand over, only those the project's path uses.",
+      "does": "Shows the stage's question, its outputs with a mark for each (done, draft to review, out of date, not started), how many are done, and who is on the stage.",
+      "appearsOn": [
+        "page.project.overview"
+      ],
+      "help": "Read a card to see where that part of the work stands. Select an output to open it, or the card's button to open the stage.",
+      "explain": "A stage's state is worked out by PointZero from its tabs; a draft to review never counts as done."
+    },
+    {
+      "id": "stage.card.output",
+      "label": "An output on a stage card",
+      "description": "Each output's name on a stage card.",
+      "does": "Opens the tab and sub-tab where that output is.",
+      "appearsOn": [
+        "page.project.overview"
+      ],
+      "help": "Select an output's name to go straight to it.",
+      "explain": "The mark beside it is the same status the Outputs panel shows."
+    },
+    {
+      "id": "stage.card.continue",
+      "label": "Continue (stage)",
+      "description": "The primary button on the current stage's card, named Start or Continue and the stage.",
+      "does": "Opens the stage on its next step: the tab the next best action points to when it is in this stage, else its first open tab.",
+      "appearsOn": [
+        "page.project.overview"
+      ],
+      "help": "Select it to carry on where the work is.",
+      "explain": "Only the current stage has this button, so there is one primary on the page."
+    },
+    {
+      "id": "stage.card.open",
+      "label": "Open (stage)",
+      "description": "The button on every other stage card that is open.",
+      "does": "Opens that stage on its first tab that is not done.",
+      "appearsOn": [
+        "page.project.overview"
+      ],
+      "help": "Select it to work on a stage out of order.",
+      "explain": "A stage that is not open yet has no button; its card says what it waits for."
+    },
+    {
+      "id": "stage.card.invite",
+      "label": "Invite to a stage",
+      "description": "The plus button at the foot of a stage card.",
+      "does": "Opens Invite to that stage.",
+      "appearsOn": [
+        "page.project.overview"
+      ],
+      "help": "Select the plus to add someone to this stage.",
+      "explain": "People on a stage can open the whole project; the card lists them. Simulated: nobody is emailed."
+    },
+    {
+      "id": "overview.problem.edit",
+      "label": "Edit in Define",
+      "description": "The link under the problem statement, or Write it in Define when there is none.",
+      "does": "Opens Define, where the problem statement is written.",
+      "appearsOn": [
+        "page.project.overview"
+      ],
+      "help": "Select it to change or write the problem statement.",
+      "explain": "The overview only shows what the project holds; it is edited where it lives."
+    },
+    {
+      "id": "overview.add-to-path",
+      "label": "Add to path",
+      "description": "The link on the line that lists the stages not in this project's path.",
+      "does": "Opens the Outputs panel with its path editor, where you add outputs; their stages then show as cards.",
+      "appearsOn": [
+        "page.project.overview"
+      ],
+      "help": "Select Add to path, tick the outputs you want, then save the path.",
+      "explain": "What is already made stays on the project; only new steps start from the beginning."
+    },
+    {
+      "id": "stage.rail",
+      "label": "Stage rail",
+      "description": "The rail on the left inside a project.",
+      "does": "Lists the project's stages and, under the open one, only its tabs and sub-tabs, and who is on it.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select a stage to open it, or a sub-tab under the open stage to go there.",
+      "explain": "It replaces the row of phase tabs and the bar of sub-tabs, so each screen shows one stage's work."
+    },
+    {
+      "id": "stage.rail.overview",
+      "label": "Project overview",
+      "description": "The first link in the stage rail.",
+      "does": "Opens the project overview with its stage cards.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select Project overview to see every stage at once.",
+      "explain": "The overview is where a project opens."
+    },
+    {
+      "id": "stage.rail.stage",
+      "label": "A stage in the rail",
+      "description": "Each stage's name in the rail, with its number or state.",
+      "does": "Opens that stage on its next step, or says what it waits for when it is not open yet.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select a stage to open it.",
+      "explain": "A stage's state comes from its tabs: done, needs attention, not open yet or to do."
+    },
+    {
+      "id": "stage.rail.tab",
+      "label": "A tab in the rail",
+      "description": "A tab's name under the open stage, when the stage has two tabs or the tab has no sub-tabs.",
+      "does": "Opens that tab.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select a tab's name to open it.",
+      "explain": "A tab that is locked says why instead of opening."
+    },
+    {
+      "id": "stage.rail.part",
+      "label": "A sub-tab in the rail",
+      "description": "Each sub-tab under the open stage, such as Problem framing or User interview.",
+      "does": "Opens that sub-tab.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select a sub-tab to open it; the current one is highlighted.",
+      "explain": "The rail lists the same sub-tabs the tab would, curated to the outputs your path uses."
+    },
+    {
+      "id": "stage.rail.invite",
+      "label": "Invite to (stage) in the rail",
+      "description": "The link under the open stage's people.",
+      "does": "Opens Invite to that stage.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to add someone to the open stage.",
+      "explain": "People on a stage can open the whole project. Simulated: nobody is emailed."
+    },
+    {
+      "id": "stage.invite",
+      "label": "Invite to a stage",
+      "description": "The dialog that invites someone to one stage.",
+      "does": "Invites someone new by name or email with a permission, adds someone already on the project to this stage, or takes someone off it.",
+      "appearsOn": [
+        "page.project.overview",
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Type a name or email, choose a permission and select Invite; or select Add to this stage beside someone on the project.",
+      "explain": "A simulation like Share: nothing leaves this computer. The owner is on every stage."
+    },
+    {
+      "id": "stage.invite.close",
+      "label": "Close",
+      "description": "The close button of Invite to a stage.",
+      "does": "Closes the dialog.",
+      "appearsOn": [
+        "page.project.overview",
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it when you are done.",
+      "explain": "Each change is saved as you make it."
+    },
+    {
+      "id": "stage.invite.who",
+      "label": "Name or email",
+      "description": "The field at the top of Invite to a stage.",
+      "does": "Takes the person's name or email address.",
+      "appearsOn": [
+        "page.project.overview",
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Type a name or an email address.",
+      "explain": "A test person's name gives their example.com address, which reaches nobody."
+    },
+    {
+      "id": "stage.invite.role",
+      "label": "Permission",
+      "description": "The permission list beside the name.",
+      "does": "Sets what the person can do: view, comment or edit.",
+      "appearsOn": [
+        "page.project.overview",
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Choose a permission before you invite.",
+      "explain": "Simulated teammates never change the project; they only point, highlight and tap."
+    },
+    {
+      "id": "stage.invite.send",
+      "label": "Invite",
+      "description": "The primary button of Invite to a stage.",
+      "does": "Invites the person to this stage, or adds them to it if they are already on the project.",
+      "appearsOn": [
+        "page.project.overview",
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select Invite.",
+      "explain": "Nobody is emailed."
+    },
+    {
+      "id": "stage.invite.remove",
+      "label": "Take off this stage",
+      "description": "The button beside each person on the stage.",
+      "does": "Takes the person off this stage; they stay on the project.",
+      "appearsOn": [
+        "page.project.overview",
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to take someone off the stage.",
+      "explain": "To remove someone from the project, use Share."
+    },
+    {
+      "id": "stage.invite.add",
+      "label": "Add to this stage",
+      "description": "The button beside someone on the project who is not on this stage.",
+      "does": "Adds them to this stage's card.",
+      "appearsOn": [
+        "page.project.overview",
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to put someone already invited on this stage too.",
+      "explain": "They keep their permission."
+    }
+  ]
+}

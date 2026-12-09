@@ -11,7 +11,7 @@
 // Review, the same queue an idea project uses (CD-20).
 
 import { intentsOf, intentsLabel } from '../../core/intents.js'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { requestDraft } from './requestedDraft.js'
 
 /**
@@ -36,7 +36,7 @@ import { renameProject } from '../../core/projectName.js'
 import Button from '../../design/components/Button.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
-import { PhaseTabs, WorkspaceBody } from '../sprint/parts.jsx'
+import { WorkspaceBody } from '../sprint/parts.jsx'
 import ReviewView from '../review/ReviewView.jsx'
 import { setCopilotHost } from '../../core/copilot/host.js'
 import { openReview as openReviewHub, setReviewHost } from '../review/reviewHubStore.js'
@@ -57,7 +57,12 @@ import ReportButton from '../sprint/ReportButton.jsx'
 import OutputsPanel from '../path/OutputsPanel.jsx'
 import { downloadSprintPdf } from '../sprint/downloads.js'
 import { showToast } from '../../ui/toastStore.js'
-import TeamBar, { PhaseTeam } from '../team/TeamBar.jsx'
+import TeamBar from '../team/TeamBar.jsx'
+import ProjectOverview from '../project/ProjectOverview.jsx'
+import StageRail from '../project/StageRail.jsx'
+import StageInvite from '../project/StageInvite.jsx'
+import { InRail } from '../sprint/railContext.js'
+import { projectStages } from '../../core/stages.js'
 import PresenceLayer from '../team/PresenceLayer.jsx'
 import OpenAssumptions from './OpenAssumptions.jsx'
 import ClientRunBar from './ClientRunBar.jsx'
@@ -117,6 +122,10 @@ export default function ClientWorkspace({ s, headRef }) {
   }, [legacy, params, setParams])
   const requested = params.get('phase')
   const reviewing = params.get('view') === 'review'
+  // A project opens on its overview (user, 2026-12-09: the stage cards); a tab is in the address.
+  const overview = !requested && !reviewing && !legacy
+  const toOverview = () => setParams(new URLSearchParams())
+  const [inviting, setInviting] = useState(null)
   const phases = clientPhases(item)
   const PHASE_KEYS = phases.map((p) => p.key)
   const states = phaseStates(item, requested, s.running)
@@ -136,7 +145,7 @@ export default function ClientWorkspace({ s, headRef }) {
   // The page column's width, for full-width blocks (base.css .pz-bleed).
   const pageRef = useRef(null)
   usePageWidth(pageRef)
-  useArrival(reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (reviewing ? 'Review' : `${phases.find((p) => p.key === phase)?.label} phase`) })
+  useArrival(overview ? 'overview' : reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (overview ? 'Project overview' : reviewing ? 'Review' : `${phases.find((p) => p.key === phase)?.label} phase`) })
   const nba = nextClientAction(item)
   // Every output on the path, drafted in one process from the start (user, 2026-12-07).
   const run = useClientRun(s)
@@ -196,50 +205,70 @@ export default function ClientWorkspace({ s, headRef }) {
   const title = projectTitle(item)
   const View = PHASE_VIEW[phase]
 
+  const labels = Object.fromEntries(phases.map((p) => [p.key, p.label]))
+  const phaseList = phases.map((p) => ({ id: p.key, label: p.label }))
+  const regenerate = phases.some((p) => p.key === 'ideate' || p.key === 'decide') ? (ref) => { goTo(...(STAGE_HOME[ref] ?? ['define'])); s.run({ only: [ref] }) } : null
+  const startRow = (row) => { if (START_DRAFT[row.key]) requestDraft(START_DRAFT[row.key]); goTo(row.home, row.part) }
+  // The title row. The overview keeps Review, the assumptions, the PDF and Share: its
+  // stage cards carry the counts (user, 2026-12-09, project stages). Inside a stage the tools are back.
+  const titleRow = (
+    <div className="flex flex-wrap items-center gap-3">
+      <nav aria-label="Breadcrumb" className="flex">
+        <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" aria-label="Projects" title="All projects"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-xs text-ink hover:bg-tray hover:text-primary">
+          <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
+        </Link>
+      </nav>
+      <EditableTitle pzId="client.title" value={title} onSave={(t) => s.save(renameProject(s.latest.current, t))}
+        className="line-clamp-2 min-w-[12rem] flex-1 text-h3 text-heading" />
+      <Chip icon={Building2} tone="primary">{intentsLabel(intentsOf(item))}</Chip>
+      {alias && <span title={`The client's name is replaced by "${alias}" in prompts, reports and file names.`}><Chip icon={EyeOff}>Anonymized</Chip></span>}
+      {pending > 0 && !reviewing && (
+        <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} aria-haspopup="dialog" onClick={() => openReviewHub(item.id)}>Review ({pending})</Button>
+      )}
+      <OpenAssumptions item={item} goTo={goTo} save={(fn) => s.save(fn(s.latest.current))} />
+      {/* The analysis, when the path has it: run it here, each stage opens where its result is (user, 2026-12-08). */}
+      {!overview && <AnalysisMenu s={s} phases={phaseList} goTo={goTo} />}
+      {!overview && <OutputsPanel s={s} onShow={goTo} onStart={startRow} onRegenerate={regenerate} />}
+      <ReportButton item={item} latest={s.latest} />
+      <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing || overview ? null : phase} />
+    </div>
+  )
+
+  if (overview) {
+    return (
+      <div ref={pageRef} className="flex flex-col">
+        <ProjectOverview s={s} header={titleRow} phases={phaseList} states={states} nextPhase={nba?.phase} members={team} saveMembers={saveTeamList} goTo={goTo}
+          notice={<>{isPractice(item) && <PracticeBanner client />}<ClientRunBar run={run} onReview={openReview} goTo={(p, draft, part) => { if (draft) requestDraft(draft); goTo(p, part) }} /></>} />
+        {/* Add to path opens the Outputs panel's path editor (editPath.js). */}
+        <OutputsPanel s={s} onShow={goTo} onStart={startRow} onRegenerate={regenerate} button={false} />
+      </div>
+    )
+  }
+
   return (
     <div ref={pageRef} className="flex flex-col">
       <div ref={headRef} className="sticky top-4 z-20 bg-page shadow-raised">
-        <div className="flex w-full flex-col gap-2 px-10 pt-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <nav aria-label="Breadcrumb" className="flex">
-              <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" aria-label="Projects" title="All projects"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xs text-ink hover:bg-tray hover:text-primary">
-                <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-            </nav>
-            <EditableTitle pzId="client.title" value={title} onSave={(t) => s.save(renameProject(s.latest.current, t))}
-              className="line-clamp-2 min-w-[12rem] flex-1 text-h3 text-heading" />
-            <Chip icon={Building2} tone="primary">{intentsLabel(intentsOf(item))}</Chip>
-            {alias && <span title={`The client's name is replaced by "${alias}" in prompts, reports and file names.`}><Chip icon={EyeOff}>Anonymized</Chip></span>}
-            {pending > 0 && !reviewing && (
-              <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} aria-haspopup="dialog" onClick={() => openReviewHub(item.id)}>Review ({pending})</Button>
-            )}
-            <OpenAssumptions item={item} goTo={goTo} save={(fn) => s.save(fn(s.latest.current))} />
-            {/* The analysis, when the path has it: run it here, each stage opens where its result is (user, 2026-12-08). */}
-            <AnalysisMenu s={s} phases={phases.map((p) => ({ id: p.key, label: p.label }))} goTo={goTo} />
-            <OutputsPanel s={s} onShow={goTo} onStart={(row) => { if (START_DRAFT[row.key]) requestDraft(START_DRAFT[row.key]); goTo(row.home, row.part) }}
-              onRegenerate={phases.some((p) => p.key === 'ideate' || p.key === 'decide') ? (ref) => { goTo(...(STAGE_HOME[ref] ?? ['define'])); s.run({ only: [ref] }) } : null} />
-            <ReportButton item={item} latest={s.latest} />
-            <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
-          </div>
-        </div>
-        <div className="px-10 pb-3 pt-4">
-          <PhaseTabs phases={phases.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase, s.running)} current={reviewing ? null : phase} onSelect={goTo} busy={busy}
-            extra={(p) => <PhaseTeam members={team} phase={p} />} />
+        {/* The stages and their tabs are in the rail on the left (user, 2026-12-09, project stages). */}
+        <div className="flex w-full flex-col gap-2 px-10 pb-4 pt-4">
+          {titleRow}
         </div>
       </div>
 
       {isPractice(item) && <PracticeBanner client />}
       <ClientRunBar run={run} onReview={openReview} goTo={(p, draft, part) => { if (draft) requestDraft(draft); goTo(p, part) }} />
-      <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${current.label} phase`}>
+      <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${current.label} phase`}
+        rail={<StageRail item={item} stages={projectStages(PHASE_KEYS)} labels={labels} phaseStates={states} phase={reviewing ? null : phase} part={params.get('part')}
+          nextPhase={nba?.phase} members={team} busy={busy} onSelect={goTo} onOverview={toOverview} onInvite={setInviting} />}>
         {/* The simulated teammates you invited: their cursors and where they are (user, 2026-12-06: as on idea projects). */}
         <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASE_KEYS} goTo={goTo} regionRef={phaseRegion} projectId={item.id} />
-        {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
+        {reviewing ? <ReviewView s={s} /> : View ? <InRail.Provider value><View s={s} next={headerButton ? null : nba?.id} /></InRail.Provider> : (
           <EmptyState icon={Lock} title={current.label}
             action={<Button pzId="client.future.to-define" variant="secondary" iconRight={ArrowRight} onClick={() => goTo('frame')}>Go to Define</Button>}>
             {`${current.purpose} This phase comes in a later update of PointZero. What you record in Define and the register now will be used by it.`}
           </EmptyState>
         )}
+        <StageInvite stage={inviting} projectId={item.id} members={team} onSave={saveTeamList} onClose={() => setInviting(null)} />
         {/* The next step in the fixed bar above the footer, as on the questions (user, 2026-12-04: it was in the header). */}
         {headerButton && (
           <>

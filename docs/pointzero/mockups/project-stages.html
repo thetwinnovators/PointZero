@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: a project as stage cards that follow its path</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Mockup only. Colours copied from src/pointzero/design/tokens.css. Fake clients, fake people. */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --line:#EBEBEB; --line-field:#D3D8DC;
+    --canvas:#F3F7F7; --tray:#F9FBFB; --bar:#171D2E; --primary:#006E74; --button:#008AAF; --title:#0193A9;
+    --primary-tint:#E8F6F7; --copilot:#881E87; --copilot-tint:#FBF7FB;
+    --build:#007C3C; --build-tint:#E8F8F3;
+    --a1:#0193A9; --a2:#881E87; --a3:#9A5B00; --a4:#007C3C;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 "Hanken Grotesk","Segoe UI",sans-serif; }
+  h1,h2,h3,h4 { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  p, ul, ol { margin:0; }
+  ul, ol { padding:0; list-style:none; }
+  button { font-family:inherit; }
+  a { color:var(--primary); font-weight:600; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  [hidden] { display:none !important; }
+  :focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+
+  /* The mockup's own controls, not part of the design. */
+  .note { background:var(--heading); color:#fff; padding:10px 32px; font-size:14px; display:flex; flex-wrap:wrap; gap:12px 24px; align-items:center; }
+  .seg { display:inline-flex; flex-wrap:wrap; gap:2px; padding:2px; border-radius:4px; background:#3A4150; }
+  .seg button { border:0; background:transparent; color:#fff; height:32px; padding:0 12px; font-size:14px; cursor:pointer; border-radius:2px; }
+  .seg button[aria-pressed="true"] { background:var(--page); color:var(--heading); font-weight:600; }
+
+  .appbar { background:var(--bar); color:#fff; height:56px; display:flex; align-items:center; gap:32px; padding:0 40px; }
+  .appbar b { font-weight:600; }
+  .appbar span { opacity:.85; }
+
+  .btn { font-size:14px; font-weight:600; height:40px; padding:0 16px; border:1px solid var(--line-field); background:var(--page); color:var(--heading); cursor:pointer; display:inline-flex; align-items:center; gap:8px; border-radius:0; white-space:nowrap; }
+  .btn.sm { height:32px; padding:0 12px; }
+  .btn.primary { background:var(--button); color:#fff; border-color:var(--button); }
+  .btn.dark { background:var(--bar); color:#fff; border-color:var(--bar); }
+  .btn.tertiary { border-color:transparent; background:transparent; color:var(--primary); padding:0 8px; }
+
+  .soft { color:var(--ink-soft); font-size:14px; }
+  .pill { display:inline-flex; align-self:flex-start; align-items:center; gap:6px; font-size:14px; font-weight:600; padding:2px 10px; border-radius:20px; white-space:nowrap; }
+  .pill.done { background:var(--build-tint); color:var(--build); }
+  .pill.now { background:var(--primary-tint); color:var(--primary); }
+  .pill.wait { background:var(--canvas); color:var(--ink); }
+
+  .avatars { display:flex; align-items:center; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .av { width:32px; height:32px; border-radius:20px; color:#fff; font-size:14px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; border:2px solid var(--page); margin-left:-6px; }
+  .av:first-child { margin-left:0; }
+  .av.c1 { background:var(--a1); } .av.c2 { background:var(--a2); } .av.c3 { background:var(--a3); } .av.c4 { background:var(--a4); }
+  .av.add { background:var(--page); color:var(--primary); border:1px dashed var(--ink-soft); cursor:pointer; font-size:18px; margin-left:8px; }
+
+  /* Status marks: a shape and a word, never colour alone. */
+  .mark { width:16px; height:16px; flex:none; border-radius:20px; display:inline-block; margin-top:3px; position:relative; }
+  .mark.done { background:var(--build); }
+  .mark.done::after { content:""; position:absolute; left:5px; top:2px; width:4px; height:8px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .mark.draft { border:2px solid var(--copilot); background:linear-gradient(90deg, var(--copilot) 50%, transparent 50%); }
+  .mark.todo { border:2px solid var(--ink-soft); }
+
+  /* ── Overview ─────────────────────────────────────────────────────────── */
+  .wrap { max-width:1440px; margin:0 auto; padding:32px 40px 72px; display:flex; flex-direction:column; gap:32px; }
+  .crumb { font-size:14px; color:var(--ink-soft); }
+  .projhead { display:flex; flex-wrap:wrap; align-items:flex-start; gap:16px 24px; }
+  .projhead .t { flex:1; min-width:320px; display:flex; flex-direction:column; gap:8px; }
+  .projhead h1 { font-size:32px; line-height:1.2; }
+  .facts { display:flex; flex-wrap:wrap; gap:8px 24px; font-size:14px; }
+  .facts b { font-weight:600; color:var(--heading); }
+  .projhead .acts { display:flex; gap:8px; align-items:center; }
+
+  .brief { background:var(--page); border-radius:10px; box-shadow:0 1px 3px rgba(23,29,46,.08); padding:28px 32px; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:32px; }
+  .brief h2 { font-size:14px; font-weight:600; color:var(--title); margin-bottom:8px; }
+  .brief .ps { font-size:20px; line-height:1.45; color:var(--heading); max-width:60ch; }
+  .brief ul { display:flex; flex-direction:column; gap:8px; }
+  .brief li { display:flex; gap:10px; }
+  .brief li::before { content:""; width:6px; height:6px; border-radius:20px; background:var(--ink-soft); margin-top:10px; flex:none; }
+
+  .stages-head { display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  .stages-head h2 { font-size:22px; }
+  .stages { display:grid; grid-template-columns:repeat(var(--cols,5), minmax(0,1fr)); gap:16px; }
+  @media (max-width:1280px) { .stages { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+  @media (max-width:860px)  { .stages { grid-template-columns:repeat(2, minmax(0,1fr)); } .brief { grid-template-columns:1fr; } }
+  @media (max-width:560px)  { .stages { grid-template-columns:1fr; } .wrap { padding:24px 16px 56px; } }
+
+  .card { background:var(--page); border-radius:10px; box-shadow:0 1px 3px rgba(23,29,46,.08); padding:20px; display:flex; flex-direction:column; gap:12px; border:2px solid transparent; transition:box-shadow .2s, transform .2s; cursor:pointer; height:100%; }
+  .card:hover { box-shadow:0 6px 18px rgba(23,29,46,.12); transform:translateY(-2px); }
+  @media (prefers-reduced-motion:reduce) { .card, .card:hover { transition:none; transform:none; } }
+  .card.current { border-color:var(--primary); }
+  .card.later { background:var(--tray); }
+  .card .top { display:flex; align-items:center; gap:10px; }
+  .card .n { width:28px; height:28px; border-radius:20px; background:var(--canvas); color:var(--heading); font-weight:600; font-size:14px; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .card.done .n { background:var(--build-tint); color:var(--build); }
+  .card.current .n { background:var(--primary); color:#fff; }
+  .card h3 { font-size:18px; flex:1; }
+  .card .q { font-size:14px; color:var(--ink-soft); min-height:42px; }
+  .card .outs { display:flex; flex-direction:column; gap:8px; border-top:1px solid var(--line); padding-top:14px; flex:1; }
+  .card .outs li { display:flex; gap:10px; font-size:14px; line-height:1.45; }
+  .card .outs .st { color:var(--ink-soft); }
+  .card .count { font-size:14px; color:var(--ink-soft); }
+  .card .foot { display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); padding-top:14px; }
+  .card .foot .avatars { flex:1; }
+  .card .cta { width:100%; justify-content:center; }
+
+  .notpath { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:14px 18px; border:1px dashed var(--line-field); border-radius:10px; font-size:14px; }
+  .notpath b { color:var(--heading); font-weight:600; }
+
+  /* ── Inside a stage ──────────────────────────────────────────────────── */
+  .shell { display:grid; grid-template-columns:280px minmax(0,1fr); min-height:calc(100vh - 100px); }
+  .rail { background:var(--page); border-right:1px solid var(--line); padding:24px 16px; display:flex; flex-direction:column; gap:20px; }
+  .rail .back { font-size:14px; padding:0 8px; }
+  .rail .proj { padding:0 8px; display:flex; flex-direction:column; gap:2px; }
+  .rail .proj b { color:var(--heading); }
+  .rail ol { display:flex; flex-direction:column; gap:2px; }
+  .rail .s { display:flex; align-items:center; gap:10px; padding:10px 8px; border-radius:4px; color:var(--heading); cursor:pointer; }
+  .rail .s:hover { background:var(--tray); }
+  .rail .s .n { width:24px; height:24px; border-radius:20px; background:var(--canvas); font-size:14px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
+  .rail .s.done .n { background:var(--build-tint); color:var(--build); }
+  .rail .s.on { background:var(--primary-tint); font-weight:600; }
+  .rail .s.on .n { background:var(--primary); color:#fff; }
+  .rail .s .lbl { flex:1; }
+  .rail .sub { display:flex; flex-direction:column; gap:2px; margin:4px 0 8px 20px; padding-left:14px; border-left:1px solid var(--line); }
+  .rail .sub a { display:flex; gap:10px; align-items:flex-start; font-weight:400; color:var(--ink); font-size:14px; padding:6px 8px; border-radius:4px; }
+  .rail .sub a.on { background:var(--tray); color:var(--heading); font-weight:600; }
+
+  .stage { padding:32px 40px 120px; display:flex; flex-direction:column; gap:24px; max-width:1240px; }
+  .stage .sh { display:flex; flex-wrap:wrap; gap:16px 24px; align-items:flex-start; }
+  .stage .sh .t { flex:1; min-width:300px; display:flex; flex-direction:column; gap:6px; }
+  .stage .sh h1 { font-size:28px; }
+  .people { display:flex; align-items:center; gap:12px; background:var(--page); border-radius:10px; padding:10px 14px; box-shadow:0 1px 3px rgba(23,29,46,.08); }
+  .panel { background:var(--page); border-radius:10px; padding:24px; box-shadow:0 1px 3px rgba(23,29,46,.08); display:flex; flex-direction:column; gap:16px; }
+  .panel > header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .panel > header h2 { font-size:18px; color:var(--title); flex:1; }
+  .personas { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px; }
+  .persona { border:1px solid var(--line); border-radius:4px; padding:18px; display:flex; flex-direction:column; gap:10px; }
+  .persona h3 { font-size:18px; }
+  .persona .acts { display:flex; gap:8px; margin-top:auto; padding-top:6px; }
+  .nextbar { position:fixed; left:280px; right:0; bottom:0; background:var(--page); box-shadow:0 -1px 3px rgba(23,29,46,.08); padding:14px 40px; display:flex; align-items:center; gap:16px; }
+  .nextbar p { flex:1; font-size:14px; }
+
+  /* ── The model ────────────────────────────────────────────────────────── */
+  table { border-collapse:collapse; width:100%; font-size:14px; background:var(--page); }
+  th, td { text-align:left; vertical-align:top; padding:10px 14px; border-bottom:1px solid var(--line); }
+  th { font-weight:600; color:var(--heading); background:var(--tray); }
+  .doc { max-width:1040px; display:flex; flex-direction:column; gap:28px; }
+  .doc h2 { font-size:22px; }
+  .doc h3 { font-size:18px; color:var(--title); margin-bottom:8px; }
+  .doc ul.b { list-style:disc; padding-left:22px; display:flex; flex-direction:column; gap:6px; }
+  .doc ol.b { list-style:decimal; padding-left:22px; display:flex; flex-direction:column; gap:8px; }
+  .compare { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .big { font-size:36px; font-weight:600; color:var(--heading); font-family:"Public Sans","Segoe UI",sans-serif; line-height:1.15; }
+</style>
+</head>
+<body>
+
+<div class="note" role="region" aria-label="Mockup controls">
+  <b>Mockup: stage cards that follow the project's path</b>
+  <span>Fake clients and people. Not built.</span>
+  <div class="seg" role="group" aria-label="Screen">
+    <button type="button" aria-pressed="true" data-view="overview">Project overview</button>
+    <button type="button" aria-pressed="false" data-view="inside">Inside a stage</button>
+    <button type="button" aria-pressed="false" data-view="model">The six stages</button>
+  </div>
+  <div class="seg" role="group" aria-label="Example project" data-only="overview">
+    <button type="button" aria-pressed="true" data-project="client">Client: Understand a client's needs</button>
+    <button type="button" aria-pressed="false" data-project="idea">Idea: Should I build this?</button>
+  </div>
+</div>
+
+<div class="appbar" aria-hidden="true"><b>PointZero</b><span>New project</span><span>Projects</span></div>
+
+<!-- ═════════════════════════════ OVERVIEW ═════════════════════════════ -->
+<section data-screen="overview">
+<div class="wrap">
+  <p class="crumb"><a href="#">Projects</a> / <span data-f="crumb"></span></p>
+
+  <div class="projhead">
+    <div class="t">
+      <h1 data-f="title"></h1>
+      <div class="facts" data-f="facts"></div>
+    </div>
+    <div class="acts">
+      <button class="btn" type="button">Download PDF</button>
+      <button class="btn dark" type="button">Share</button>
+    </div>
+  </div>
+
+  <section class="brief" aria-label="Problem and brief">
+    <div><h2>Problem statement</h2><p class="ps" data-f="problem"></p></div>
+    <div><h2>Brief</h2><ul data-f="brief"></ul></div>
+  </section>
+
+  <div class="stages-head">
+    <h2>Stages</h2>
+    <p class="soft" data-f="pathline"></p>
+  </div>
+  <ol class="stages" aria-label="Stages" data-f="cards"></ol>
+  <div class="notpath" data-f="notpath"></div>
+</div>
+</section>
+
+<!-- ══════════════════════════ INSIDE A STAGE ══════════════════════════ -->
+<section data-screen="inside" hidden>
+<div class="shell">
+  <nav class="rail" aria-label="Project">
+    <a class="back" href="#">Project overview</a>
+    <div class="proj"><b>Fewer missed appointments at Brightwell</b><span class="soft">Brightwell Dental Group</span></div>
+    <ol>
+      <li><div class="s done"><span class="n" aria-hidden="true">1</span><span class="lbl">Brief &amp; files</span><span class="soft">Done</span></div></li>
+      <li>
+        <div class="s on" aria-current="true"><span class="n" aria-hidden="true">2</span><span class="lbl">Discovery</span></div>
+        <div class="sub">
+          <a href="#"><span class="mark done" aria-hidden="true"></span>Interview guide</a>
+          <a href="#" class="on" aria-current="page"><span class="mark draft" aria-hidden="true"></span>Personas</a>
+          <a href="#"><span class="mark todo" aria-hidden="true"></span>Intent map</a>
+        </div>
+      </li>
+      <li><div class="s"><span class="n" aria-hidden="true">3</span><span class="lbl">Validation</span></div></li>
+      <li><div class="s"><span class="n" aria-hidden="true">4</span><span class="lbl">Build &amp; hand over</span></div></li>
+    </ol>
+  </nav>
+
+  <div class="stage">
+    <div class="sh">
+      <div class="t">
+        <p class="soft">Stage 2 of 4</p>
+        <h1>Discovery</h1>
+        <p>Who has the problem, and what happens to them. 1 of 3 outputs done; 2 personas wait for your review.</p>
+      </div>
+      <div class="people">
+        <div class="avatars"><span class="av c1" title="Chech A., owner">CA</span><span class="av c2" title="Eussuf A.">EA</span><span class="av c3" title="Kel A.">KA</span></div>
+        <button class="btn sm tertiary" type="button">Invite to Discovery</button>
+      </div>
+    </div>
+
+    <section class="panel" aria-label="Personas">
+      <header><h2>Personas</h2><span class="pill now" style="background:var(--copilot-tint);color:var(--copilot)">2 drafts by Agent .0</span></header>
+      <p class="soft">Drafted from the interview guide's answers and the brief. A draft counts for nothing until you accept it.</p>
+      <div class="personas">
+        <article class="persona">
+          <h3>Busy parent, booking for three</h3>
+          <p>Books by phone in her lunch break; misses appointments when a school call changes her day.</p>
+          <p class="soft">From 2 interview answers</p>
+          <div class="acts"><button class="btn sm" type="button">Accept</button><button class="btn sm tertiary" type="button">Edit</button></div>
+        </article>
+        <article class="persona">
+          <h3>Shift worker, last-minute patient</h3>
+          <p>Gets his rota a week ahead; a reminder the day before is too late to rebook.</p>
+          <p class="soft">From 1 interview answer and the brief</p>
+          <div class="acts"><button class="btn sm" type="button">Accept</button><button class="btn sm tertiary" type="button">Edit</button></div>
+        </article>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="nextbar">
+  <p>Next in Discovery: the intent map. When Discovery is done, Validation is next.</p>
+  <button class="btn primary" type="button">Go to Intent map</button>
+</div>
+</section>
+
+<!-- ═══════════════════════════ THE MODEL ════════════════════════════ -->
+<section data-screen="model" hidden>
+<div class="wrap doc">
+  <div class="compare">
+    <div class="panel"><h3>Today</h3><p class="big">7 tabs, up to 22 sub-tabs</p><p class="soft">Every project shows the whole method, plus header chips for analysis, outputs, stale and PDF.</p></div>
+    <div class="panel"><h3>With stages</h3><p class="big">3 to 5 cards, 2 to 5 outputs each</p><p class="soft">A project shows only the stages its path uses. Inside a stage, the rail lists only that stage's outputs.</p></div>
+  </div>
+
+  <div>
+    <h2>Six stages, each answering one question</h2>
+    <p class="soft" style="margin:6px 0 14px">Your five were the starting point. Two changes made more sense: Validation becomes its own stage, because it is where client work ends (hypotheses, questions to ask, a research plan), while Decision is the scoring and verdict that idea projects need. And Discovery holds both the problem and the people, so the overview has one card for "understand it" instead of two.</p>
+    <table>
+      <thead><tr><th>Stage</th><th>The question</th><th>Outputs it can hold</th><th>Today's tab</th></tr></thead>
+      <tbody>
+        <tr><td><b>Brief &amp; files</b></td><td>What do you already know?</td><td>Brief and known facts, Known vs unknown tracker, Business model, Stakeholder map, Operations map, Data request list, Files and research sources</td><td>Define</td></tr>
+        <tr><td><b>Discovery</b></td><td>Who has the problem, and what happens to them?</td><td>Problem framing, Interview guide and answers, Personas and empathy maps, Journey map, Intent map and screen inventory, Experience review, Pain points, Competitors and market</td><td>Problem definition, Research</td></tr>
+        <tr><td><b>Ideation</b></td><td>What could solve it, and why would they want it?</td><td>Solution concepts, Value proposition</td><td>Ideate</td></tr>
+        <tr><td><b>Validation</b></td><td>What has to be true, and how will you check it?</td><td>Hypotheses, Questions to ask, Research plan</td><td>Hypotheses &amp; validation plan</td></tr>
+        <tr><td><b>Decision</b></td><td>Is it worth doing?</td><td>Priority matrix, Scorecard and verdict, Evidence, Leadership decision</td><td>Decide</td></tr>
+        <tr><td><b>Build &amp; hand over</b></td><td>What do you hand over?</td><td>Launch readiness tasks, PRD, Launch kit, Client proposal, Executive summary and report</td><td>Build</td></tr>
+      </tbody>
+    </table>
+    <p class="soft" style="margin-top:10px">Assumptions and the review queue belong to the whole project, so they stay project-wide (Review and the overview), not in a stage.</p>
+  </div>
+
+  <div>
+    <h3>What each starting choice shows</h3>
+    <table>
+      <thead><tr><th>Walk away with</th><th>Cards</th></tr></thead>
+      <tbody>
+        <tr><td>Understand a client's needs</td><td>Brief &amp; files, Discovery, Validation, Build &amp; hand over (the client proposal)</td></tr>
+        <tr><td>Prep for a client meeting</td><td>Brief &amp; files, Discovery, Validation</td></tr>
+        <tr><td>Understand my users</td><td>Brief &amp; files, Discovery</td></tr>
+        <tr><td>Should I build this?</td><td>Brief &amp; files, Discovery, Ideation, Decision, Build &amp; hand over</td></tr>
+        <tr><td>Solve a problem</td><td>Brief &amp; files, Discovery, Ideation, Decision, Build &amp; hand over</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div>
+    <h3>How it behaves</h3>
+    <ul class="b">
+      <li>Opening a project lands on the overview: the company (or "Your idea"), the problem statement, a three-line brief, then the cards.</li>
+      <li>One card is current. It holds the only primary button on the page, named for what comes next.</li>
+      <li>Each card lists its outputs with a mark and a word: done, draft to review, not started. A draft never counts as done.</li>
+      <li>Each card shows who is invited to that stage; the + invites someone to it. The owner is in every stage.</li>
+      <li>Stages outside the path sit in one quiet line under the cards with "Add to path", so nothing is a dead end.</li>
+      <li>Inside a stage, the rail lists the project's stages and, under the open one, only its outputs. No sub-sub tabs.</li>
+      <li>The header keeps Download PDF and Share. The analysis and outputs chips go: their counts are on the cards.</li>
+    </ul>
+  </div>
+
+  <div>
+    <p class="soft" style="margin-bottom:12px">Named "Stage", not "Sprint": a sprint suggests a fixed block of time and dates (user, 2026-12-09).</p>
+    <h3>Questions for you</h3>
+    <ol class="b">
+      <li><b>Invites per stage.</b> Can someone invited to one stage open only that stage, or see the whole project and be listed on their stage's card?</li>
+      <li><b>Order.</b> Strictly one after another, or can two stages be open at once (for example Discovery and Validation for a client)?</li>
+    </ol>
+  </div>
+</div>
+</section>
+
+<script>
+  // Mockup only: the two example projects, drawn from the same six stages.
+  const P = {
+    client: {
+      crumb: 'Brightwell Dental Group',
+      title: 'Fewer missed appointments at Brightwell',
+      facts: [['Company', 'Brightwell Dental Group'], ['Kind', 'Client discovery'], ['Path', "Understand a client's needs"], ['Owner', 'Chech A.']],
+      problem: 'About 18% of patients miss their appointment across six clinics. Each empty chair costs around £85, and reception staff spend two hours a day phoning people who have already gone elsewhere.',
+      brief: ['Six clinics in the North West; bookings by phone and an online form.', 'Reminders are a single text message, sent the day before.', 'The client wants a plan the board can approve in March.'],
+      notpath: ['Ideation', 'Decision'],
+      cards: [
+        { name: 'Brief & files', q: 'What do you already know?', state: 'done', people: [['CA', 1, 'Chech A., owner'], ['PN', 4, 'Priya N., client sponsor']],
+          outs: [['done', 'Brief and known facts'], ['done', 'Known vs unknown tracker'], ['done', 'Business model'], ['done', 'Stakeholder map'], ['done', 'Files', '4']] },
+        { name: 'Discovery', q: 'Who has the problem, and what happens to them?', state: 'current', note: 'In progress: 2 drafts to review', cta: 'Continue Discovery', people: [['CA', 1, 'Chech A., owner'], ['EA', 2, 'Eussuf A.'], ['KA', 3, 'Kel A.']],
+          outs: [['done', 'Interview guide', '5 answers'], ['draft', 'Personas', '2 drafts'], ['todo', 'Intent map', 'not started']] },
+        { name: 'Validation', q: 'What has to be true, and how will you check it?', state: 'later', after: 'Discovery', people: [['CA', 1, 'Chech A., owner'], ['PN', 4, 'Priya N., client sponsor']],
+          outs: [['todo', 'Hypotheses'], ['todo', 'Questions to ask'], ['todo', 'Research plan']] },
+        { name: 'Build & hand over', q: 'What do you hand over?', state: 'later', after: 'Validation', people: [['CA', 1, 'Chech A., owner']],
+          outs: [['todo', 'Client proposal']] },
+      ],
+    },
+    idea: {
+      crumb: 'Rota planner for small bakeries',
+      title: 'Rota planner for small bakeries',
+      facts: [['Your idea', 'An app that plans bakery rotas'], ['Kind', 'Evaluating an idea'], ['Path', 'Should I build this?'], ['Owner', 'Chech A.']],
+      problem: 'Owners of small bakeries spend three to four hours a week planning staff rotas by hand, and still end up short on Saturday mornings.',
+      brief: ['Bakeries with 5 to 20 staff, mostly part-time.', 'Rotas live on paper and in a group chat.', 'You want to know if it is worth building before spending on it.'],
+      notpath: ['Validation'],
+      cards: [
+        { name: 'Brief & files', q: 'What do you already know?', state: 'done', people: [['CA', 1, 'Chech A., owner']],
+          outs: [['done', 'Brief and known facts'], ['done', 'Files', '2']] },
+        { name: 'Discovery', q: 'Who has the problem, and what happens to them?', state: 'done', people: [['CA', 1, 'Chech A., owner'], ['KA', 3, 'Kel A.']],
+          outs: [['done', 'Problem framing'], ['done', 'Pain points', '6']] },
+        { name: 'Ideation', q: 'What could solve it, and why would they want it?', state: 'current', note: 'In progress: 1 draft to review', cta: 'Continue Ideation', people: [['CA', 1, 'Chech A., owner'], ['KA', 3, 'Kel A.']],
+          outs: [['draft', 'Solution concepts', '3 drafts']] },
+        { name: 'Decision', q: 'Is it worth doing?', state: 'later', after: 'Ideation', people: [['CA', 1, 'Chech A., owner'], ['EA', 2, 'Eussuf A., investor']],
+          outs: [['todo', 'Priority matrix'], ['todo', 'Scorecard and verdict'], ['todo', 'Evidence']] },
+        { name: 'Build & hand over', q: 'What do you hand over?', state: 'later', after: 'Decision', people: [['CA', 1, 'Chech A., owner']],
+          outs: [['todo', 'Executive summary and report']] },
+      ],
+    },
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const MARK = { done: 'done', draft: 'draft to review', todo: 'not started' }
+  function draw(key) {
+    const p = P[key]
+    const f = (n) => document.querySelector(`[data-f="${n}"]`)
+    f('crumb').textContent = p.crumb
+    f('title').textContent = p.title
+    f('facts').innerHTML = p.facts.map(([k, v]) => `<span><b>${esc(k)}:</b> ${esc(v)}</span>`).join('')
+    f('problem').textContent = p.problem
+    f('brief').innerHTML = p.brief.map((b) => `<li>${esc(b)}</li>`).join('')
+    f('pathline').textContent = `${p.cards.length} stages in this project's path. Each holds its own outputs and people.`
+    const cards = f('cards')
+    cards.style.setProperty('--cols', p.cards.length)
+    cards.innerHTML = p.cards.map((c, i) => {
+      const done = c.outs.filter((o) => o[0] === 'done').length
+      const pill = c.state === 'done' ? '<span class="pill done">Done</span>' : c.state === 'current' ? `<span class="pill now">${esc(c.note)}</span>` : `<span class="pill wait">After ${esc(c.after)}</span>`
+      return `<li><article class="card ${c.state}" tabindex="0" aria-label="${i + 1}, ${esc(c.name)}, ${c.state === 'done' ? 'done' : c.state === 'current' ? 'in progress' : 'not started'}">
+        <div class="top"><span class="n" aria-hidden="true">${i + 1}</span><h3>${esc(c.name)}</h3></div>
+        ${pill}
+        <p class="q">${esc(c.q)}</p>
+        <ul class="outs" aria-label="Outputs">${c.outs.map(([st, name, extra]) => `<li><span class="mark ${st}" aria-hidden="true"></span><span>${esc(name)}${extra ? ` <span class="st">(${esc(extra)})</span>` : ''}<span class="sr-only">,${MARK[st]}</span></span></li>`).join('')}</ul>
+        <p class="count">${done} of ${c.outs.length} ${c.outs.length === 1 ? 'output' : 'outputs'} done</p>
+        <div class="foot"><div class="avatars">${c.people.map(([ini, col, who]) => `<span class="av c${col}" title="${esc(who)}">${ini}</span>`).join('')}</div>
+          <button class="av add" type="button" aria-label="Invite someone to ${esc(c.name)}">+</button></div>
+        ${c.cta ? `<button class="btn primary cta" type="button">${esc(c.cta)}</button>` : ''}
+      </article></li>`
+    }).join('')
+    f('notpath').innerHTML = `<span><b>Not in this project's path:</b> ${p.notpath.map(esc).join(', ')}.</span><button class="btn sm tertiary" type="button">Add to path</button>`
+  }
+  draw('client')
+
+  document.querySelectorAll('[data-project]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-project]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+    draw(b.dataset.project)
+  }))
+  document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-view]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+    document.querySelectorAll('[data-screen]').forEach((s) => { s.hidden = s.dataset.screen !== b.dataset.view })
+    document.querySelector('[data-only="overview"]').hidden = b.dataset.view !== 'overview'
+    window.scrollTo(0, 0)
+  }))
+</script>
+</body>
+</html>

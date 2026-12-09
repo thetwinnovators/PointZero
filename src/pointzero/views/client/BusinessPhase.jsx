@@ -9,7 +9,8 @@
 
 import { StepNumber } from '../../design/components/StepNumber.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { InRail } from '../sprint/railContext.js'
 import { useSearchParams } from 'react-router-dom'
 import { curatedTabs } from '../../core/outputState.js'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
@@ -72,6 +73,7 @@ export default function BusinessPhase({ s, only = null, title = null }) {
   const mine = curated.filter((t) => scope.includes(t.value))
   const tabs = mine.length ? mine : TABS.filter((t) => scope.includes(t.value))
   const embedded = !!only
+  const inRail = useContext(InRail)
   const [picked, setPicked] = useState(tabs[0].value)
   const has = (v) => tabs.some((t) => t.value === v)
   // On its own tab the sub-tab is in the address (?part=), so Outputs' Show me
@@ -138,7 +140,8 @@ export default function BusinessPhase({ s, only = null, title = null }) {
           </>} />
 
         {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
-        {tabs.length > 1 && (
+        {/* Not on its own tab when the stage rail lists the sections (railContext.js); still inside Research's Personas. */}
+        {tabs.length > 1 && !(inRail && !embedded) && (
         <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
           <Segmented pzId="business.section" label="Show" size="bar" value={section} onChange={(v) => { setSection(v); setAdding(null) }}
             options={tabs.map((t) => ({ ...t, label: counts[t.value] ? `${t.label} (${counts[t.value]})` : t.label }))} />
