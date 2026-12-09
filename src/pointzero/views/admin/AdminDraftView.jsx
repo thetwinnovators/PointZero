@@ -68,14 +68,17 @@ export default function AdminDraftView() {
         </div>
         <Button pzId="admin.draft.back" variant="secondary" onClick={() => navigate('/ideas')}>Back to projects</Button>
       </header>
-      {/* The mockup in a frame of its own, read only: no scripts, no links out. */}
+      {/* The mockup in a frame of its own, read only: no scripts, no links out, no
+          forms. allow-same-origin only, never with allow-scripts: a frame with no
+          origin at all shows blank in the app's built-in browser (user, 2026-12-09:
+          "not loading"), and with scripts blocked nothing in it can use the origin. */}
       {draft.state === 'missing' ? (
         <EmptyState icon={FileWarning} title="The draft did not load"
           action={<Button pzId="admin.draft.retry" variant="secondary" icon={RotateCcw} onClick={draft.retry}>Try again</Button>}>
           The mockup file was not there just now, which happens while the app is being rebuilt. Try again in a moment.
         </EmptyState>
       ) : draft.state === 'ok' ? (
-        <iframe title="Admin portal draft" src={DRAFT} sandbox="" data-pz-id="admin.draft.frame"
+        <iframe title="Admin portal draft" src={DRAFT} sandbox="allow-same-origin" data-pz-id="admin.draft.frame"
           className="h-[calc(100dvh-14rem)] min-h-[32rem] w-full rounded-card border border-line bg-page" />
       ) : (
         <p role="status" className="text-body text-ink-soft">Loading the draft…</p>

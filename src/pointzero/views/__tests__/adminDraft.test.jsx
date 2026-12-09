@@ -18,7 +18,8 @@ describe('admin portal draft', () => {
     vi.stubGlobal('fetch', vi.fn(() => page('<h1>Admin section: draft screens</h1>')))
     const { container } = render(<MemoryRouter><AdminDraftView /></MemoryRouter>)
     expect(await screen.findByTitle('Admin portal draft')).toBeTruthy()
-    expect(container.querySelector('[data-pz-id="admin.draft.frame"]').getAttribute('sandbox')).toBe('')
+    // Same origin so the built-in browser shows it; never scripts, popups or links out.
+    expect(container.querySelector('[data-pz-id="admin.draft.frame"]').getAttribute('sandbox')).toBe('allow-same-origin')
   })
 
   it('says the draft did not load, with Try again, instead of a white frame', async () => {
