@@ -10,7 +10,7 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
-import { curatedTabs } from '../../core/outputState.js'
+import { curatedTabs, researchOnlyInterview, RESEARCH_ONLY } from '../../core/outputState.js'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft, requestDraft } from './requestedDraft.js'
 import { showToast } from '../../ui/toastStore.js'
@@ -250,7 +250,7 @@ export default function ResearchPhase({ s, next }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
-      <PhaseHeader title="CX & UX research"
+      <PhaseHeader title={researchOnlyInterview(item) ? RESEARCH_ONLY.label : 'CX & UX research'}
         description="How each persona likely moves through the client's service, where it hurts, which usability problems the interface may have, and the research that would check it. All of it is a hypothesis until you check it with real users."
         download={onMap ? <DownloadArtifact item={item} outputKey="journey" name="Journey map" /> : null}
         actions={onMap ? null : buttons} />

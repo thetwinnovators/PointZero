@@ -30,9 +30,9 @@ const writeSkip = (id, list) => { try { const all = JSON.parse(localStorage.getI
 // from here (user, 2026-12-08: never a dead end). Client sections, and the launch
 // kit (no screen makes it now), are not mapped.
 const SECTION_PHASE = {
-  recommendation: 'decide', problem: 'define', discovery: 'define', pains: 'analyse', preparation: 'analyse',
+  recommendation: 'decide', problem: 'define', discovery: 'research', pains: 'analyse', preparation: 'analyse',
   execution: 'analyse', scoring: 'decide', evidence: 'decide', decision: 'decide', documents: 'build',
-  interview: 'define', solution: 'analyse',
+  interview: 'research', solution: 'analyse',
 }
 
 /**

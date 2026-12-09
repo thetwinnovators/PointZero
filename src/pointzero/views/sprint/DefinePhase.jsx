@@ -658,7 +658,6 @@ export function QuestionsAndAnswers({ s }) {
  */
 const DEFINE_PARTS = [
   { id: 'problem', label: 'Problem framing' },
-  { id: 'interview', label: 'User interview' },
   { id: 'intent', label: 'Intent discovery' },
 ]
 
@@ -721,6 +720,24 @@ export function DefineStart({ s }) {
         <p className="max-w-[80ch] text-body text-ink">Say what you want to do, and add any files that help, such as briefs, notes or research. Problem definition, the analysis and Agent .0 read both.</p>
         <ProblemCard s={s} heading="What you want to do" />
         <AttachmentsPanel s={s} />
+      </div>
+    </SectionLook.Provider>
+  )
+}
+
+/**
+ * Research, in an idea project (user, 2026-12-08: "if CX & UX research isn't
+ * part of the project but the user wants user interviews, place it under a
+ * tab called Research"): the interview, with the personas and their empathy maps.
+ */
+export function ResearchStart({ s }) {
+  return (
+    <SectionLook.Provider value="panel">
+      <div className="flex flex-col gap-4">
+        <h2 className="text-h2 text-heading">Research</h2>
+        <QuestionsAndAnswers s={s} />
+        {/* Personas with their empathy maps (user, 2026-12-03). */}
+        <SprintPersonas s={s} />
       </div>
     </SectionLook.Provider>
   )
@@ -796,14 +813,7 @@ export default function DefinePhase({ s }) {
           {/* The framing, moved from Analyse to sit with the earlier steps (user, 2026-12-03). */}
           <ProblemFraming s={s} />
         </Page>
-        {!client && (
-          <Page id="interview" part={part}>
-            <QuestionsAndAnswers s={s} />
-            {/* Personas with their empathy maps (user, 2026-12-03). */}
-            <SprintPersonas s={s} />
-          </Page>
-        )}
-        {!client && <Page id="intent" part={part}><IntentDiscovery s={s} onInterview={() => choose('interview')} /></Page>}
+        {!client && <Page id="intent" part={part}><IntentDiscovery s={s} onInterview={() => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'research'); n.delete('part'); return n })} /></Page>}
       </div>
     </div>
     </SectionLook.Provider>

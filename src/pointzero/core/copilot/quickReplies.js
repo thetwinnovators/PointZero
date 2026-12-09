@@ -79,6 +79,7 @@ function forPhase(phase, item, { running = false } = {}) {
   if (!item) return []
   const has = (k) => item[k] != null && String(item[k]).trim() !== ''
   switch (phase) {
+    case 'frame':
     case 'define': {
       if (!has('problemStatement')) return ['How do I write a good problem statement?']
       const out = ['/improve']
@@ -86,6 +87,10 @@ function forPhase(phase, item, { running = false } = {}) {
       else if (!item.stage1) out.push('/run')
       out.push('/improve title')
       return out
+    }
+    case 'research': {
+      if (!has('followUpQuestions')) return ['What should I ask the target users?']
+      return item.stage1 ? ['Which answer matters most, and why?'] : ['/run', 'Which answer matters most, and why?']
     }
     case 'analyse': {
       if (running || item.status === 'running') return ['What is the analysis doing now?']

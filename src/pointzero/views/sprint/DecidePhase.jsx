@@ -130,7 +130,7 @@ function NoScorecard({ s }) {
       {!ready ? (
         <>
           <p className="text-body text-ink">There is no scorecard yet. The analysis builds it, and the analysis needs the problem first.</p>
-          <Button pzId="decide.empty.define" variant="primary" iconRight={ArrowRight} className="self-start" onClick={() => go('define')}>Go to {isClientProject(item) ? 'Problem definition' : PHASE_LABELS.define}</Button>
+          <Button pzId="decide.empty.define" variant="primary" iconRight={ArrowRight} className="self-start" onClick={() => go(isClientProject(item) ? 'define' : 'research')}>Go to {isClientProject(item) ? 'Problem definition' : PHASE_LABELS.research}</Button>
         </>
       ) : st5?.state === 'skipped' ? (
         <>

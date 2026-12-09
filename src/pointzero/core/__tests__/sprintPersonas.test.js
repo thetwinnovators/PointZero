@@ -31,8 +31,8 @@ describe('sprint personas', () => {
     expect(user.content).toContain('Owner of a small gym')
   })
 
-  it('shows personas and the empathy map in Define', () => {
-    expect(homeOf(sprint, 'empathyMap')).toBe('define')
-    expect(homeOf(sprint, 'personas')).toBe('define')
+  it('shows personas and the empathy map in Research, with the interview', () => {
+    expect(homeOf(sprint, 'empathyMap')).toBe('research')
+    expect(homeOf(sprint, 'personas')).toBe('research')
   })
 })

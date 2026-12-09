@@ -19,7 +19,7 @@
       "description": "The button in the bar at the bottom of Problem definition.",
       "does": "Opens Analyse, where you run the analysis on your answers.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "It unlocks once at least one discovery question has an answer, live or simulated.",
       "explain": "The analysis reads the answers, so it waits for them."
@@ -30,7 +30,7 @@
       "description": "Beside Continue to Analyse while the analysis waits for an answer.",
       "does": "Opens the User interview part of Problem definition, with the questions and their answer boxes.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Answer one question, live or simulated, and Continue to Analyse unlocks.",
       "explain": "The analysis reads the answers, so it waits for at least one."
@@ -167,7 +167,7 @@
       "description": "Edit button on the Problem section.",
       "does": "Lets you change the title and the problem statement.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Select Edit, change the text, then Save.",
       "explain": "The problem statement is what every stage analyses. Changing it re-runs nothing unless you choose to."
@@ -176,9 +176,10 @@
       "id": "define.problem.write",
       "label": "Write the problem statement",
       "description": "Shown where a step waits for the problem statement: the questions, the framing and the personas.",
-      "does": "Opens Problem discovery with the problem statement ready to edit.",
+      "does": "Opens Define with the problem statement ready to edit.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.define",
+        "page.sprint.research"
       ],
       "help": "Write three to five sentences, select Save, then come back to the step.",
       "explain": "The questions, the framing and the personas are all drafted from the problem statement."
@@ -200,7 +201,7 @@
       "description": "The title field while editing the problem.",
       "does": "Changes the project's title.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "A title is required, at least 3 characters.",
       "explain": "The name of the project in lists and exports."
@@ -211,7 +212,7 @@
       "description": "The statement field while editing the problem.",
       "does": "Changes the problem the project analyses.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "At least 40 characters: who has the problem, when, and what it costs.",
       "explain": "The basis of the whole analysis."
@@ -222,7 +223,7 @@
       "description": "Save button while editing the problem.",
       "does": "Saves the new title and statement.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Save keeps the change without re-running the analysis.",
       "explain": "Stored at once; earlier analysis stays until you re-run it."
@@ -234,7 +235,7 @@
       "does": "Saves the change and runs all six stages again from it.",
       "affects": "Replaces the stage output.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Use it when the change matters enough to redo the analysis.",
       "explain": "Re-running replaces each stage's output as it finishes; your evidence stays."
@@ -245,7 +246,7 @@
       "description": "Cancel button while editing the problem.",
       "does": "Discards the edit.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Cancel leaves the problem as it was.",
       "explain": "Nothing is saved."
@@ -256,7 +257,7 @@
       "description": "Button on Follow-up questions, in Target user questionnaire.",
       "does": "Asks the model for 6 to 8 research questions about the problem.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Generate questions, then write the answers under them, from a live interview or simulated.",
       "explain": "The questions draw out what the analysis needs: who, what they tried, what it costs."
@@ -267,7 +268,7 @@
       "description": "A follow-up question under Answers (Live interview), with a box for the answer under it.",
       "does": "Shows one question to ask in a live interview.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Ask the question, then write what the person said in the box under it.",
       "explain": "The questions come from Follow-up questions above; edit them there."
@@ -279,7 +280,7 @@
       "does": "Keeps what the person said in answer to that question. Saved as you type.",
       "affects": "The project's interview answers.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Type during or right after the interview, in their words.",
       "explain": "Each answer is stored with its question, so reordering the questions keeps it."
@@ -291,7 +292,7 @@
       "does": "Records what the person says and adds it to that question's answer as text. Select it again (Stop) to finish.",
       "affects": "That question's interview answer, saved as soon as the text is added.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Select Dictate on the question being answered, let the person speak, then select Stop. Check the text afterwards: it is what the model heard.",
       "explain": "Speech is turned into text on this computer by a local whisper-base model. The audio is never sent anywhere; only the model itself is downloaded once, from huggingface.co."
@@ -303,7 +304,7 @@
       "does": "Removes that question from the follow-up questions. Undo in the message that appears puts it back.",
       "affects": "The follow-up questions. An answer already written is kept, under Answers to questions that changed.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Select the trash button on a question you will not ask. Select Undo if you removed the wrong one.",
       "explain": "The question goes from the follow-up questions text, and the numbers after it move up. Nothing anyone said is deleted."
@@ -314,7 +315,7 @@
       "description": "Under a long problem statement in Problem discovery, after its first twelve paragraphs.",
       "does": "Shows the rest of the problem statement, or only its first paragraphs again.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "A long statement flows into two columns on wide screens and opens at its first paragraphs, so the page stays short.",
       "explain": "Nothing is cut from the statement: the analysis still reads all of it. Edit it to shorten it."
@@ -495,7 +496,7 @@
       "does": "Shows the kinds of people who have the problem, each with an empathy map: what they say, think, do and feel.",
       "affects": "The Personas and Empathy map outputs, and the report's people section.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Draft personas from the problem and the answers, or add one yourself, then accept, edit or reject each draft.",
       "explain": "Each persona is a hypothesis until you check it with real users."
@@ -507,7 +508,7 @@
       "does": "Asks the model on this computer for 2 to 4 personas with empathy maps, from the problem, the interview answers and the discovery.",
       "affects": "Adds drafts to review. They count for nothing until you accept them.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Write the problem statement first. Answers and the discovery make the personas more specific.",
       "explain": "The model drafts kinds of people, never real or named ones. The answer stays on this computer."
@@ -518,7 +519,7 @@
       "description": "Button in the Personas section's title bar while personas are being drafted.",
       "does": "Stops the draft. Nothing is added.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Select Stop if the draft takes too long or you started it by mistake.",
       "explain": "Stopping discards what the model wrote so far."
@@ -530,7 +531,7 @@
       "does": "Opens a form for a persona of your own: who they are, goals, frustrations, what they do, and what they say, think and feel.",
       "affects": "Adds a persona you wrote.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Describe a kind of person, not a real one.",
       "explain": "A persona you add counts at once; it is still a hypothesis until checked with real users."
@@ -541,7 +542,7 @@
       "description": "The count at the top of Answers (Live interview).",
       "does": "Says how many questions have an answer.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Read it to see what is still to ask.",
       "explain": "Counted by PointZero from the boxes that have text."
@@ -552,7 +553,7 @@
       "description": "The list at the end of Answers (Live interview).",
       "does": "Keeps answers whose question was edited or removed above.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Copy an answer into the box of the reworded question if it still fits.",
       "explain": "Nothing said in an interview is thrown away when a question changes."
@@ -563,7 +564,7 @@
       "description": "Switch above the answers in Target user questionnaire: Live interview or Simulated.",
       "does": "Shows either the answer boxes for a live interview or the answers PointZero writes as the target user.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Choose Live interview to write down what a real person said; Simulated to have PointZero answer as the target user.",
       "explain": "Both are kept; switching only changes which one you see. Live answers are evidence, simulated answers are inference."
@@ -575,7 +576,7 @@
       "does": "Switches to Simulated and has the model answer the questions in the voice of the target user.",
       "affects": "The simulated answers. Your live interview answers are kept as they are.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Use it when you have no interview yet. Replace the simulated answers with real ones when you can.",
       "explain": "Simulated answers are the model’s inference, not evidence; live answers outweigh them in the analysis."
@@ -586,7 +587,7 @@
       "description": "Button on Answers (Simulated), in Target user questionnaire.",
       "does": "Has the model answer the questions in the voice of the target user.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.research"
       ],
       "help": "Better: write answers from real interviews. Model answers are inference, not evidence.",
       "explain": "The analysis reads these answers. Answers the model wrote are its guesses, not what users said."
@@ -2538,7 +2539,7 @@
       "description": "Notice above the problem statement when it is longer than the model reads well (about 600 words).",
       "does": "Shows the word count and how to shorten it.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Write three to five sentences here and keep the full document as an uploaded file.",
       "explain": "A long statement crowds the analysis prompt, and stages stop part-way."
@@ -2550,7 +2551,7 @@
       "does": "Opens the problem statement for editing, with a word count under it.",
       "affects": "The problem statement, when you save.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Cut it to the problem itself: who has it, what happens, why it matters.",
       "explain": "Nothing changes until you save."
@@ -2561,7 +2562,7 @@
       "description": "Button on the too-long notice.",
       "does": "Asks Agent .0 for a sharper, shorter problem statement.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "You approve the suggestion before it replaces anything.",
       "explain": "Runs on the local model."

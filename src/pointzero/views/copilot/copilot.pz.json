@@ -318,7 +318,7 @@
       "description": "Button on the Problem section in Problem definition.",
       "does": "Asks Agent .0 for a sharper problem statement, as a draft to apply.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Apply the draft only if it says what you mean.",
       "explain": "The statement drives the whole analysis; Agent .0 adds no facts."

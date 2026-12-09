@@ -35,6 +35,15 @@ describe('the idea phases in a client project', () => {
     expect(clientPhases(client(['client'])).map((p) => p.n)).toEqual([1, 2, 3, 4, 5])
   })
 
+  it('call the research tab Research when the user interview is all it holds (user, 2026-12-08)', () => {
+    const withOutputs = (keys) => ({
+      id: 'c2', projectMode: 'client_discovery', title: 'Northwind: refills',
+      pathPlan: pathPlanOf(buildPath(keys.map((key) => ({ key }))), { by: 'you', change: 'chosen at the start', at: null }),
+    })
+    expect(clientPhases(withOutputs(['tracker', 'interviewGuide'])).find((p) => p.key === 'research').label).toBe('Research')
+    expect(clientPhases(withOutputs(['tracker', 'interviewGuide', 'journey'])).find((p) => p.key === 'research').label).toBe('CX & UX research')
+  })
+
   it('keep a tab that holds work, even when the path does not need it', () => {
     const item = client(['client'], { businessModel: [{ id: 'b1', block: 'customers', text: 'Patients', status: 'assumed' }] })
     expect(clientPhases(item).map((p) => p.key)).toContain('business')

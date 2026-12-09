@@ -72,6 +72,8 @@ describe('workspace', () => {
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
     expect(tabs[0]).toMatch(/Define/)
     expect(tabs[1]).toMatch(/Problem definition/)
+    // No CX & UX research in an idea project: the interview has its own Research tab (user, 2026-12-08).
+    expect(tabs[2]).toMatch(/Research/)
     // No statement yet: Define is where the project opens.
     expect(screen.getByRole('tab', { name: /Define/, selected: true })).toBeTruthy()
     expect(await screen.findByRole('heading', { name: 'What you want to do' })).toBeTruthy()
@@ -80,10 +82,9 @@ describe('workspace', () => {
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=define')
   })
 
-  it('Define has an answer box under each follow-up question, in two columns, saved as you type', async () => {
+  it('Research has an answer box under each follow-up question, in two columns, saved as you type', async () => {
     store.items = [sprint({ followUpQuestions: '1. WHO: Who has the problem?\n2. COST: What does it cost them?' })]
-    open('/sprints/s1?phase=define')
-    fireEvent.click(await screen.findByRole('tab', { name: 'User interview' }))   // its own page (user, 2026-12-06)
+    open('/sprints/s1?phase=research')   // the interview is in Research (user, 2026-12-08)
     fireEvent.click(await screen.findByRole('radio', { name: 'Live interview' }))
     const list = await screen.findByRole('list', { name: 'Questions and answers' })
     expect(list.className).toMatch(/md:grid-cols-2/)
@@ -93,10 +94,9 @@ describe('workspace', () => {
     await waitFor(() => expect(store.saved.at(-1)?.interviewAnswers).toEqual([expect.objectContaining({ question: 'COST: What does it cost them?', answer: 'About two hours a week.' })]), { timeout: 2000 })
   })
 
-  it('Define keeps questions, live answers and simulated answers in one card, with a switch between the answers', async () => {
+  it('Research keeps questions, live answers and simulated answers in one card, with a switch between the answers', async () => {
     store.items = [sprint({ followUpQuestions: '1. WHO: Who has the problem?', problemDiscovery: 'Q1: Mostly carers of older patients.' })]
-    open('/sprints/s1?phase=define')
-    fireEvent.click(await screen.findByRole('tab', { name: 'User interview' }))   // its own page (user, 2026-12-06)
+    open('/sprints/s1?phase=research')
     const card = (await screen.findByRole('heading', { name: 'Target user questionnaire' })).closest('section')
     // The questions have no heading of their own; their buttons are in the card's title bar (user, 2026-12-03).
     expect(within(card).queryByRole('heading', { name: 'Follow-up questions' })).toBeNull()

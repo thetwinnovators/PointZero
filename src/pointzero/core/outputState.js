@@ -208,11 +208,12 @@ export function homeOf(item, key) {
     // The user interview is in CX & UX research (user, 2026-12-08).
     if (kind === 'generator' && ref === 'followUpQuestions') return 'research'
   }
-  // Personas and their empathy maps are in Problem definition (user, 2026-12-03).
-  if (!isClientProject(item) && (kind === 'view' || (kind === 'section' && ref === 'personas'))) return 'define'
+  // An idea project has no CX & UX research: the interview, with the personas
+  // and their empathy maps, is in Research (user, 2026-12-08).
+  if (!isClientProject(item) && (kind === 'view' || (kind === 'section' && ref === 'personas'))) return 'research'
   if (kind === 'stage') return ref === 'stage5' ? 'decide' : 'analyse'
   if (kind === 'research') return 'decide'
-  if (kind === 'generator') return { followUpQuestions: 'define', competitiveResearch: 'analyse', prdNotes: 'build', buildKit: 'build' }[ref] ?? null
+  if (kind === 'generator') return { followUpQuestions: 'research', competitiveResearch: 'analyse', prdNotes: 'build', buildKit: 'build' }[ref] ?? null
   return null
 }
 
@@ -234,6 +235,17 @@ export function outputsInUse(item) {
 
 /** The phases the outputs in use are shown in. */
 export const phasesInUse = (item) => new Set([...outputsInUse(item)].map((k) => homeOf(item, k)).filter(Boolean))
+
+/**
+ * A client's CX & UX research phase holds only the user interview: none of
+ * its CX & UX outputs is on the path, so the tab is called Research (user,
+ * 2026-12-08).
+ */
+export function researchOnlyInterview(item) {
+  const here = [...outputsInUse(item)].filter((k) => homeOf(item, k) === 'research')
+  return here.length > 0 && here.every((k) => k === 'interviewGuide')
+}
+export const RESEARCH_ONLY = { label: 'Research', purpose: 'The user interview: the questions, and the answers from the people who have the problem.' }
 
 /**
  * A phase's sub-tabs, curated: the ones whose outputs are in use, in their

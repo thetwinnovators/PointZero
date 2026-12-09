@@ -604,27 +604,27 @@ export const EXECUTORS = {
     // The path you approved at "Approve the path" (CP-15) is saved with the project.
     const out = await act('createSprint', { title: c.title, problemStatement: c.problemStatement, outputs: session().plan?.path?.outputs ?? null })
     set({ session: { ...session(), sprintId: out.sprintId } })
-    nav.navigate(`/sprints/${out.sprintId}?phase=define`)
+    nav.navigate(`/sprints/${out.sprintId}?phase=research`)
     const h = await needSprintHost()
     // The ledger and the answers go on the sprint (CF-4, CF-9).
     await h.saveCopilot({ ...addAssumptions(h.latest(), assumptionsFrom(task(), s.known)), projectContext: projectContextFrom(s.known) })
     return { result: `Created “${c.title}”.`, entered: { title: c.title }, sprintId: out.sprintId }
   },
   'write-questions': async () => {
-    await goPhase('define')
+    await goPhase('research')
     await clickAt('define.questions.generate', null, 'Writing the discovery questions')
     const out = await act('writeQuestions')
     return { result: 'Questions written.', undo: out.undo }
   },
   'draft-discovery': async (s) => {
-    await goPhase('define')
+    await goPhase('research')
     await clickAt('define.interview.generate', null, 'Drafting answers from what you told Agent .0')
     // Finishing an open project: what the person told Copilot when it was made, too.
     const out = await act('draftDiscovery', { context: discoveryContext(s.task === CONTINUE_TASK ? continueContext(sprintHost()?.latest(), s.known) : s.known) })
     return { result: 'Answers drafted.', undo: out.undo, entered: { text: String(sprintHost()?.latest()?.problemDiscovery ?? '').slice(0, 400) } }
   },
   'approve-discovery': async (s, step) => {
-    const h = await goPhase('define')
+    const h = await goPhase('research')
     if (step.edits?.text && step.edits.text !== h.latest()?.problemDiscovery) await typeInto('sprint.generated.text', 'define.interview.generate', 'problemDiscovery', step.edits.text, 'Entering your edit', { edited: true })
     const latest = sprintHost()?.latest() ?? h.latest()
     await (sprintHost() ?? h).saveCopilot(addAssumptions(latest, [{

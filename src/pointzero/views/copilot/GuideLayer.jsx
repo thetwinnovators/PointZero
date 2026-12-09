@@ -175,8 +175,8 @@ export default function GuideLayer() {
     const h = getCopilotHost()
     if (PAGE_TARGETS[`page.${to}`]?.route) { navigate(PAGE_TARGETS[`page.${to}`].route); return true }
     const phase = to === 'report' ? 'build' : to
-    if (!['define', 'analyse', 'decide', 'build'].includes(phase)) return false
-    if (h?.kind !== 'sprint') { showToast({ severity: 'info', title: 'Open a project first', body: 'Problem definition, Analyse, Decide and Build belong to a project.', actions: [{ label: 'Open Projects', onClick: (id) => { dismissToast(id); navigate('/ideas') } }] }); return false }
+    if (!['frame', 'define', 'research', 'analyse', 'decide', 'build'].includes(phase)) return false
+    if (h?.kind !== 'sprint') { showToast({ severity: 'info', title: 'Open a project first', body: 'Define, Problem definition, Research, Analyse, Decide and Build belong to a project.', actions: [{ label: 'Open Projects', onClick: (id) => { dismissToast(id); navigate('/ideas') } }] }); return false }
     h.navigate(phase)
     if (to === 'report') setTimeout(() => document.getElementById('build-exports')?.scrollIntoView({ block: 'start' }), 200)
     return true

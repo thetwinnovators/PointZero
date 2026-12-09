@@ -12,8 +12,9 @@ import { hasLiveAnswers, interviewView } from './interviewAnswers.js'
 
 // Hypotheses & validation plan is on every project's path, an idea's too (user, 2026-12-08).
 // Define comes first in every project (user, 2026-12-08): what you want to do, and your files.
-export const PHASES = ['frame', 'define', 'analyse', 'validate', 'decide', 'build']
-export const PHASE_LABELS = { frame: 'Define', define: 'Problem definition', analyse: 'Analyze', validate: 'Hypotheses & validation plan', decide: 'Decide', build: 'Build' }
+// The user interview has its own Research tab (user, 2026-12-08): an idea project has no CX & UX research.
+export const PHASES = ['frame', 'define', 'research', 'analyse', 'validate', 'decide', 'build']
+export const PHASE_LABELS = { frame: 'Define', define: 'Problem definition', research: 'Research', analyse: 'Analyze', validate: 'Hypotheses & validation plan', decide: 'Decide', build: 'Build' }
 
 const text = (v) => typeof v === 'string' && v.trim().length > 0
 
@@ -78,13 +79,14 @@ export function phaseStates(item, { running = false, now = new Date() } = {}) {
   // Each stage's line says what it is waiting for, in its own terms (user, 2026-12-04: "These need to be contextual").
   const asked = interviewView(item).rows.length
   const frame = text(item?.problemStatement) ? { state: 'done', note: 'Problem stated' } : { state: 'open', note: 'Say what you want to do' }
-  const define = discoveryDone(item) || out
+  const research = discoveryDone(item) || out
     ? { state: 'done', note: discoveryDone(item) ? 'Discovery answered' : 'Problem stated' }
     : { state: 'open', note: asked ? `${asked} ${asked === 1 ? 'question' : 'questions'} to answer` : 'Generate the discovery questions' }
+  const define = item?.stage1 || out ? { state: 'done', note: 'Problem framed' } : { state: 'open', note: 'Frame the problem' }
 
   let analyse
   if (isRunning) analyse = { state: 'current', note: 'Running' }
-  else if (!discoveryDone(item) && !out) analyse = { state: 'locked', note: asked ? 'Runs once Problem definition has an answer' : 'Runs on your discovery answers' }
+  else if (!discoveryDone(item) && !out) analyse = { state: 'locked', note: asked ? 'Runs once Research has an answer' : 'Runs on your discovery answers' }
   else if (inPath.length && inPath.every((s) => s.state === 'done')) analyse = { state: 'done', note: `${inPath.length} of ${inPath.length} stages` }
   else if (!inPath.length) analyse = { state: 'done', note: 'No stages in your path' }
   else if (inPath.some((s) => s.state === 'failed' || s.state === 'empty')) analyse = { state: 'attention', note: `${inPath.filter((s) => s.state === 'done').length} of ${inPath.length} stages` }
@@ -113,7 +115,7 @@ export function phaseStates(item, { running = false, now = new Date() } = {}) {
       ? { state: 'open', note: `${toCheck} of ${kept.length} to check` }
       : { state: 'done', note: `${kept.length} checked` }
 
-  return { frame, define, analyse, validate, decide, build }
+  return { frame, define, research, analyse, validate, decide, build }
 }
 
 
@@ -126,8 +128,8 @@ export function nextBestAction(item, { running = false, now = new Date() } = {})
   if (running || item?.status === 'running') return { id: 'watch', label: 'Follow the analysis', phase: 'analyse', reason: 'The analysis is running.' }
   if (!hasOutput(item)) {
     if (!text(item?.problemStatement) && !text(item?.followUpQuestions)) return { id: 'write-problem', label: 'Say what you want to do', phase: 'frame', reason: 'Everything after this reads what you want to do.' }
-    if (!text(item?.followUpQuestions)) return { id: 'generate-questions', label: 'Generate discovery questions', phase: 'define', reason: 'Discovery questions come first: they draw out what the analysis needs to know.' }
-    if (!discoveryDone(item)) return { id: 'answer-questions', label: 'Answer the discovery questions', phase: 'define', reason: 'The analysis reads your answers.' }
+    if (!text(item?.followUpQuestions)) return { id: 'generate-questions', label: 'Generate discovery questions', phase: 'research', reason: 'Discovery questions come first: they draw out what the analysis needs to know.' }
+    if (!discoveryDone(item)) return { id: 'answer-questions', label: 'Answer the discovery questions', phase: 'research', reason: 'The analysis reads your answers.' }
     const n = pathStagesOf(item).length
     if (n) return { id: 'run', label: 'Run analysis', phase: 'analyse', reason: n === 6 ? 'Discovery is answered; the six-stage analysis is next.' : `Discovery is answered; the ${n} analysis ${n === 1 ? 'stage' : 'stages'} your path needs are next.` }
   }

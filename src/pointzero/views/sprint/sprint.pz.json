@@ -14,7 +14,17 @@
       "id": "page.sprint.define",
       "title": "Problem definition",
       "route": "/sprints/:id?phase=define",
-      "purpose": "Pressure-test the problem: the framing, follow-up questions, the discovery interview and intent-driven discovery.",
+      "purpose": "Pressure-test the problem: its framing and intent-driven discovery.",
+      "phase": "Define",
+      "prerequisites": [
+        "A sprint created from the home page"
+      ]
+    },
+    {
+      "id": "page.sprint.research",
+      "title": "Research",
+      "route": "/sprints/:id?phase=research",
+      "purpose": "The user interview in an idea project: the discovery questions, the answers, and the personas with their empathy maps. The analysis reads the answers.",
       "phase": "Define",
       "prerequisites": [
         "A sprint created from the home page"
@@ -134,6 +144,17 @@
       ],
       "help": "Say what you want to do first; files are optional.",
       "explain": "Problem definition reads what you wrote in Define."
+    },
+    {
+      "id": "problem.continue",
+      "label": "Continue to Research",
+      "description": "The button at the end of Problem definition, in an idea project.",
+      "does": "Opens Research, where the discovery questions and their answers are.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "The analysis runs once Research has an answer.",
+      "explain": "An idea project has no CX & UX research, so the user interview has its own Research tab."
     }
   ]
 }

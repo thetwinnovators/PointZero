@@ -30,7 +30,9 @@ import { isClientProject } from '../../core/clientDiscovery.js'
 import { openEditPath } from '../path/editPath.js'
 
 /** Problem definition's name: "Problem definition" in a client project. */
-const defineName = (item) => (isClientProject(item) ? 'Problem definition' : PHASE_LABELS.define)
+// Where the discovery answers are: Problem definition for a client, Research for an idea (user, 2026-12-08).
+const defineName = (item) => (isClientProject(item) ? 'Problem definition' : PHASE_LABELS.research)
+const answersPhase = (item) => (isClientProject(item) ? 'define' : 'research')
 
 const STATE = {
   done: { icon: CheckCircle2, word: 'Done', cls: 'text-build' },
@@ -75,7 +77,7 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
         {!ready && (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-body text-ink">Answer the discovery questions in {defineName(item)} first; the analysis reads them.</p>
-            <Button pzId="analyse.status.define" variant="primary" size="inner" iconRight={ArrowRight} to={`/sprints/${item.id}?phase=define`}>Go to {defineName(item)}</Button>
+            <Button pzId="analyse.status.define" variant="primary" size="inner" iconRight={ArrowRight} to={`/sprints/${item.id}?phase=${answersPhase(item)}`}>Go to {defineName(item)}</Button>
           </div>
         )}
         {isRunning && <Generating label={lastLog || 'Starting…'} follow={lastLog} since={s.runStartedAt} lines={0} className="p-3" />}
@@ -126,7 +128,7 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
             <span className="font-data">{done}/{inPath.length} done</span>
           </p>
           {!isRunning && !ready && (
-            <Button pzId="analyse.stages.define" variant="secondary" size="sm" iconRight={ArrowRight} className="self-start" to={`/sprints/${item.id}?phase=define`}>Go to {defineName(item)}</Button>
+            <Button pzId="analyse.stages.define" variant="secondary" size="sm" iconRight={ArrowRight} className="self-start" to={`/sprints/${item.id}?phase=${answersPhase(item)}`}>Go to {defineName(item)}</Button>
           )}
           <div className="h-1.5 overflow-hidden rounded-xs bg-line" aria-hidden="true">
             <div className="h-full bg-primary transition-[width] duration-500 ease-out-soft" style={{ width: `${(done / Math.max(1, inPath.length)) * 100}%` }} />

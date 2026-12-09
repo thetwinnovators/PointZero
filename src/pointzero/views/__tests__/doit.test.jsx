@@ -172,7 +172,7 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     // The sprint is created and opened; questions and answers are written.
     await inPanel().findByText('Approve the drafted answers?', {}, T)
     const id = store.items.find((x) => x.id !== 'old').id
-    expect(screen.getByTestId('where').textContent).toBe(`/sprints/${id}?phase=define`)
+    expect(screen.getByTestId('where').textContent).toBe(`/sprints/${id}?phase=research`)
     expect(store.items.find((x) => x.id === id).problemDiscovery).toMatch(/^> Drafted by Agent .0 from your answers/)
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 

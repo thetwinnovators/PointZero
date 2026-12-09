@@ -18,7 +18,9 @@ export const PAGE_TARGETS = {
   'page.review': { route: '/review' },
   'page.sprint.review': null,
   'page.not-found': null,
+  'page.sprint.frame': { phase: 'frame' },
   'page.sprint.define': { phase: 'define' },
+  'page.sprint.research': { phase: 'research' },
   'page.sprint.analyse': { phase: 'analyse' },
   'page.sprint.decide': { phase: 'decide' },
   'page.sprint.build': { phase: 'build' },
@@ -30,7 +32,9 @@ export const PAGE_TARGETS = {
  * the screen you are on.
  */
 export const DEMO_PAGES = {
+  'page.sprint.frame': { kind: 'idea', phase: 'frame' },
   'page.sprint.define': { kind: 'idea', phase: 'define' },
+  'page.sprint.research': { kind: 'idea', phase: 'research' },
   'page.sprint.analyse': { kind: 'idea', phase: 'analyse' },
   'page.sprint.decide': { kind: 'idea', phase: 'decide' },
   'page.sprint.build': { kind: 'idea', phase: 'build' },

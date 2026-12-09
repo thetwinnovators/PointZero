@@ -10,7 +10,7 @@
 // far, masked when Anonymize is on.
 import { CD_PHASES, isClientProject, maskClient } from './clientDiscovery.js'
 import { register, isPending, STATUS } from './hypotheses.js'
-import { phasesInUse } from './outputState.js'
+import { phasesInUse, researchOnlyInterview, RESEARCH_ONLY } from './outputState.js'
 import { outputsForIntents, typeForIntents } from './intents.js'
 import { buildPath, pathPlanOf } from './pathBuilder.js'
 
@@ -37,8 +37,10 @@ export function clientPhases(item) {
   if (!hasIdeaPhases(item)) return CD_PHASES
   const used = phasesInUse(item)
   // Define and Hypotheses & validation plan are on every path (user, 2026-12-08).
+  const onlyInterview = researchOnlyInterview(item)
   return ORDER.filter((k) => k === 'frame' || k === 'validate' || used.has(k))
     .map((k) => CD_PHASES.find((p) => p.key === k) ?? CLIENT_IDEA_PHASES.find((p) => p.key === k))
+    .map((p) => (p.key === 'research' && onlyInterview ? { ...p, ...RESEARCH_ONLY } : p))
     .map((p, i) => ({ ...p, n: i + 1 }))
 }
 

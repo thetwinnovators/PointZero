@@ -38,10 +38,9 @@ beforeEach(() => { store.items = [sprint()] })
 
 describe('AI or you, on screen', () => {
   it('Generate marks the field AI with a highlight; your edit makes it "AI, edited by you"; your own text is unmarked', async () => {
-    open('/sprints/s1?phase=define')
+    open('/sprints/s1?phase=research')   // the interview is in Research (user, 2026-12-08)
     await screen.findByText('Gym churn', { selector: 'h1' })
     expect(chips()).toEqual([])                                                              // all yours so far
-    fireEvent.click(await screen.findByRole('tab', { name: 'User interview' }))   // its own page (user, 2026-12-06)
     fireEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
     await waitFor(() => expect(store.items[0].provenance.followUpQuestions).toMatchObject({ by: 'ai', via: 'generate' }))
     await waitFor(() => expect(chips()).toContain('ai'))

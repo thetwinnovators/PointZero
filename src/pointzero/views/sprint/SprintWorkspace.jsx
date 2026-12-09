@@ -28,7 +28,7 @@ import { Hourglass } from 'lucide-react'
 import { Skeleton } from '../../design/components/Misc.jsx'
 import { PhaseTabs, WorkspaceBody } from './parts.jsx'
 import { useSprint } from './useSprint.js'
-import DefinePhase, { DefineStart } from './DefinePhase.jsx'
+import DefinePhase, { DefineStart, ResearchStart } from './DefinePhase.jsx'
 import { openProblemEditor } from './problemEditor.js'
 import AnalysePhase from './AnalysePhase.jsx'
 import DecidePhase from './DecidePhase.jsx'
@@ -58,7 +58,7 @@ import { useTeam } from '../team/presence.js'
 import PresenceLayer from '../team/PresenceLayer.jsx'
 
 // An idea project gets the client's hypothesis register, drafted from Problem definition (user, 2026-12-08).
-const PHASE_VIEW = { frame: DefineStart, define: DefinePhase, analyse: AnalysePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
+const PHASE_VIEW = { frame: DefineStart, define: DefinePhase, research: ResearchStart, analyse: AnalysePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
 
 /**
  * One primary per screen, and no button twice (PZ-UX-001, 002, 011). Where
@@ -68,7 +68,7 @@ const PHASE_VIEW = { frame: DefineStart, define: DefinePhase, analyse: AnalysePh
  */
 // Problem definition's questions and answers are their own controls on the page (user, 2026-12-03).
 // Analyse shows Retry beside Re-run, and the run's progress, on the page (user, 2026-12-05).
-const ON_SCREEN = { frame: ['write-problem'], define: ['generate-questions', 'answer-questions'], analyse: ['run', 'retry-failed', 'watch'], decide: ['gather-evidence'] }
+const ON_SCREEN = { frame: ['write-problem'], research: ['generate-questions', 'answer-questions'], analyse: ['run', 'retry-failed', 'watch'], decide: ['gather-evidence'] }
 function headerAction(nba, phase, item) {
   if (!nba) return 'none'
   if (nba.phase === phase && ON_SCREEN[phase]?.includes(nba.id)) {
@@ -102,9 +102,8 @@ const RETRY = {
   },
 }
 
-/** Problem definition's User interview part, opened and in view (DefinePhase opens a part on pz:reveal). */
+/** The user interview, in view (it is on the Research tab). */
 function showInterview() {
-  document.getElementById('define-interview')?.dispatchEvent(new CustomEvent('pz:reveal', { bubbles: true }))
   scrollTo('define-interview')
 }
 
@@ -144,7 +143,7 @@ export default function SprintWorkspace() {
   useEffect(() => {
     if (!item || autoRun.current || params.get('run') !== 'questions') return
     autoRun.current = true
-    setParams((cur) => { const n = new URLSearchParams(cur); n.delete('run'); n.set('phase', 'define'); return n }, { replace: true })
+    setParams((cur) => { const n = new URLSearchParams(cur); n.delete('run'); n.set('phase', 'research'); return n }, { replace: true })
     // The framing first, then the questions (user, 2026-12-04).
     if (!(item.followUpQuestions ?? '').trim()) s.generateQuestions()
   }, [item, params, setParams, s])
@@ -345,6 +344,18 @@ export default function SprintWorkspace() {
               </StickyActionBar>
             </>
           ) : !reviewing && phase === 'define' ? (
+            <>
+              <div aria-hidden="true" className="h-8" />
+              <StickyActionBar full>
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                  <span className="text-caption font-normal text-ink-soft" id="problem-next-reason">Next, the user interview in Research.</span>
+                  <Button pzId="problem.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('research')} aria-describedby="problem-next-reason">
+                    Continue to Research
+                  </Button>
+                </div>
+              </StickyActionBar>
+            </>
+          ) : !reviewing && phase === 'research' ? (
             <>
               <div aria-hidden="true" className="h-8" />
               <StickyActionBar full>
