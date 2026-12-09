@@ -67,13 +67,14 @@ export function Segmented({ pzId, label, value, options, onChange, size = 'md' }
 
 // One square per thing counted, never a horizontal bar (user, 2026-12-08: "no
 // horizontal bar graphs any where"). Shape and fill carry the state, so it is
-// never colour alone: solid (from the client, or done), ring (public source),
+// never colour alone: solid (from the client, or done; public source in magenta),
 // dashed (assumed, or unknown when empty), grey (can't find out). Each square
 // names its thing on hover.
 const UNIT_MARK = {
   'known-client': 'bg-primary',
-  'known-public': 'border border-primary bg-primary-tint',
-  assumed: 'border border-dashed border-ink-soft bg-park-tint',
+  // Public source magenta, assumed light teal (user, 2026-12-09); assumed keeps its dashed edge.
+  'known-public': 'border border-copilot bg-copilot',
+  assumed: 'border border-dashed border-primary bg-primary-soft',
   unknown: 'border border-dashed border-ink-muted bg-page',   // 3.1:1 on white, the floor for a mark
   unavailable: 'border border-ink-muted bg-line-field',       // can't find out: left out of the percentage
   done: 'bg-primary',
@@ -138,7 +139,7 @@ export function Meter({ value, label, valueText, done, total, what }) {
 // The zero's inner window, where the pictogram shows what fills it.
 const COUNTER = 'M28 18A2 2 0 0 1 30 16H50A2 2 0 0 1 52 18V46A2 2 0 0 1 50 48H30A2 2 0 0 1 28 46Z'
 
-/** Is there an Agent .0 button, or a link to another place, among these elements? */
+/** Is there a .0 button, or a link to another place, among these elements? */
 function actionKinds(node, out = { agent: false, elsewhere: false }) {
   if (Array.isArray(node)) { node.forEach((n) => actionKinds(n, out)); return out }
   if (!node || typeof node !== 'object' || !node.props) return out
@@ -151,8 +152,8 @@ function actionKinds(node, out = { agent: false, elsewhere: false }) {
 /**
  * The .0 pictogram of an empty state (user, 2026-12-08: "use it for different
  * scenarios"), drawn from the PointZero mark. 'add': an empty zero, the dot
- * with a plus: nothing here yet, add it. 'agent': the dot in Agent .0's
- * colour with sparks: Agent .0 can draft it. 'elsewhere': the section's own
+ * with a plus: nothing here yet, add it. 'agent': the dot in .0's
+ * colour with sparks: .0 can draft it. 'elsewhere': the section's own
  * icon in the zero: what is missing comes from another place first.
  */
 export function EmptyPictogram({ look = 'add', icon: Icon = null, size = 64 }) {
@@ -189,7 +190,7 @@ export function EmptyPictogram({ look = 'add', icon: Icon = null, size = 64 }) {
 
 /**
  * `look` picks the pictogram; left out, it follows the way forward on offer:
- * an Agent .0 button gives 'agent', a link elsewhere gives 'elsewhere', else 'add'.
+ * a .0 button gives 'agent', a link elsewhere gives 'elsewhere', else 'add'.
  */
 export function EmptyState({ icon: Icon, title, children, action, look = null }) {
   const kinds = actionKinds(action)

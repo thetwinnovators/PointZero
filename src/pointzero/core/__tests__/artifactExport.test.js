@@ -27,7 +27,7 @@ describe('downloading one output', () => {
     expect(md).toMatch(/^# Stakeholder map/)
     expect(md).toContain('Store managers')
     expect(md).toContain('none is a finding')
-    expect(md).not.toContain('## Business model')
+    expect(md).not.toContain('## Business canvas')
     expect(md).not.toContain('## Hypothesis register')
   })
 

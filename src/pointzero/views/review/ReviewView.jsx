@@ -126,7 +126,7 @@ function Detail({ s, r, onDone, page, onSelect, onFirst = null }) {
         <PendingReview label={STATE_WORD[r.state] ?? 'Pending review'} />
       </div>
       <dl className="flex flex-col gap-1.5 text-body text-ink">
-        {r.what && <div><dt className="text-caption">What Agent .0 did or assumed</dt><dd>{r.what}</dd></div>}
+        {r.what && <div><dt className="text-caption">What .0 did or assumed</dt><dd>{r.what}</dd></div>}
         {r.why && <div><dt className="text-caption">Why</dt><dd>{r.why}</dd></div>}
         {r.alternatives && <div><dt className="text-caption">Alternatives</dt><dd>{r.alternatives}</dd></div>}
         {(r.sources ?? []).length > 0 && <div><dt className="text-caption">Sources</dt><dd>{r.sources.map((x) => `${x.name}${x.date ? ` (${x.date})` : ''}`).join('; ')}</dd></div>}
@@ -159,7 +159,7 @@ function Detail({ s, r, onDone, page, onSelect, onFirst = null }) {
           {editable && <Button pzId="review.item.edit" variant="secondary" size="inner" icon={Pencil} disabled={busy} onClick={() => { setText(isField ? current : r.text ?? ''); setMode('edit') }}>Edit</Button>}
           {r.source !== 'assumption' && <Button pzId="review.item.reject" variant="secondary" size="inner" icon={RotateCcw} disabled={busy} onClick={rejectAndRedo}>{isStage ? 'Reject and re-run' : isHypothesis ? 'Reject' : 'Reject and redo'}</Button>}
           {isField && <Button pzId="review.item.replace" variant="tertiary" size="inner" icon={Replace} disabled={busy} onClick={() => { setText(''); setMode('replace') }}>Replace with my own</Button>}
-          {(isField || isStage) && <Button pzId="review.item.fix" variant="agent" size="sm" icon={PointIcon} disabled={busy} onClick={() => askCopilot(`/fix ${r.id}`)}>Ask Agent .0 to fix</Button>}
+          {(isField || isStage) && <Button pzId="review.item.fix" variant="agent" size="sm" icon={PointIcon} disabled={busy} onClick={() => askCopilot(`/fix ${r.id}`)}>Ask .0 to fix</Button>}
           {r.source !== 'assumption' && r.state !== 'skipped' && <Button pzId="review.item.skip" variant="tertiary" size="sm" icon={SkipForward} disabled={busy} onClick={() => run('skip')}>Skip for now</Button>}
           {r.anchor && <Button pzId="review.item.show-me" variant="tertiary" size="sm" icon={Crosshair} onClick={() => showMe(r.anchor, { entity: r.entity })}>Show me</Button>}
         </div>
@@ -251,7 +251,7 @@ export default function ReviewView({ s }) {
         {q.length === 0 && (signed || !canSignOff(item)) && (
           <EmptyState icon={CheckCircle2} title="Nothing to review"
             action={<Button pzId="review.back" variant="secondary" size="sm" icon={ArrowLeft} onClick={back}>Back to the project</Button>}>
-            Nothing Agent .0 did or assumed on this project is waiting for you. Items appear here when it drafts, assumes or chooses something for you.
+            Nothing .0 did or assumed on this project is waiting for you. Items appear here when it drafts, assumes or chooses something for you.
           </EmptyState>
         )}
         {q.length > 0 && (

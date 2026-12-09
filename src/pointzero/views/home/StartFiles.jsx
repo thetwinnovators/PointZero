@@ -1,7 +1,7 @@
 // src/pointzero/views/home/StartFiles.jsx — Upload files on the start screen
 // (user, 2026-12-04): a client's brief, a request for service, notes. The
 // project does not exist yet, so the files wait here and are attached when it
-// is created (uploadStartFiles in startFileUpload.js), readable by Agent .0, as "Upload and read
+// is created (uploadStartFiles in startFileUpload.js), readable by .0, as "Upload and read
 // file" in the Files panel. You can change that there afterwards.
 
 import { useRef } from 'react'
@@ -52,7 +52,7 @@ export function StartFilesList({ files, onFiles }) {
         ))}
       </ul>
       <p className="text-caption font-normal text-ink-soft">
-        Attached to the project when it is created, and readable by Agent .0. You can change that in Files.
+        Attached to the project when it is created, and readable by .0. You can change that in Files.
       </p>
     </div>
   )

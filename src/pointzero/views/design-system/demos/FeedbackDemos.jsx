@@ -66,8 +66,8 @@ export function BannerDemo() {
       <Stage label="Dismissible, and live after an action">
         {shown ? (
           <div className="overflow-hidden rounded-md border border-line bg-page">
-            <Banner pzId="ds.demo" entityId="banner-error" tone="error" live title="Agent .0 is offline." onDismiss={() => setShown(false)}
-              action={<Button pzId="ds.demo" data-pz-entity-id="banner-retry" variant="secondary" size="sm" icon={RotateCcw} onClick={() => { setShown(false); showToast({ severity: 'success', title: 'Agent .0 is back' }) }}>Try again</Button>}>
+            <Banner pzId="ds.demo" entityId="banner-error" tone="error" live title=".0 is offline." onDismiss={() => setShown(false)}
+              action={<Button pzId="ds.demo" data-pz-entity-id="banner-retry" variant="secondary" size="sm" icon={RotateCcw} onClick={() => { setShown(false); showToast({ severity: 'success', title: '.0 is back' }) }}>Try again</Button>}>
               Check your connection in Settings. Your own work still saves.
             </Banner>
           </div>
@@ -152,7 +152,7 @@ export function SpinnerDemo() {
       <Stage label="Inside a button: the label stays">
         <div className="flex flex-wrap gap-5">
           <Cell caption="Loading"><Button pzId="ds.demo" data-pz-entity-id="spin-button" variant="primary" loading>Saving</Button></Cell>
-          <Cell caption="Agent .0, loading"><Button pzId="ds.demo" data-pz-entity-id="spin-agent" variant="agent" loading>Drafting</Button></Cell>
+          <Cell caption=".0, loading"><Button pzId="ds.demo" data-pz-entity-id="spin-agent" variant="agent" loading>Drafting</Button></Cell>
         </div>
       </Stage>
       <Stage label="Generating: where the new content will appear">
@@ -215,8 +215,8 @@ export function EmptyStateDemo() {
         </section>
         <section className="flex flex-col gap-3">
           <h3 className="text-h4 text-heading">Hypotheses</h3>
-          <Cell caption="Agent .0 can draft it">
-            <EmptyState title="No hypotheses yet" action={<Button pzId="ds.demo" data-pz-entity-id="empty-draft" variant="agent" size="inner" icon={Sparkles}>Draft with Agent .0</Button>}>Agent .0 can draft three from what Define already says, for you to edit.</EmptyState>
+          <Cell caption=".0 can draft it">
+            <EmptyState title="No hypotheses yet" action={<Button pzId="ds.demo" data-pz-entity-id="empty-draft" variant="agent" size="inner" icon={Sparkles}>Draft with .0</Button>}>.0 can draft three from what Define already says, for you to edit.</EmptyState>
           </Cell>
         </section>
         <section className="flex flex-col gap-3">

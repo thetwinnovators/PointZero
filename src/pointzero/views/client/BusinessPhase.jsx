@@ -33,10 +33,10 @@ import FrameFirst from './FrameFirst.jsx'
 
 /** The output each section downloads as (user, 2026-12-04). */
 const OUTPUT_OF = { canvas: 'businessModel', operations: 'operations', stakeholders: 'stakeholders', personas: 'personas' }
-const OUTPUT_NAME = { canvas: 'Business model', operations: 'Operations map', stakeholders: 'Stakeholder map', personas: 'Personas' }
+const OUTPUT_NAME = { canvas: 'Business canvas', operations: 'Operations map', stakeholders: 'Stakeholder map', personas: 'Personas' }
 
 const TABS = [
-  { value: 'canvas', label: 'Business model', icon: Building },
+  { value: 'canvas', label: 'Business canvas', icon: Building },
   { value: 'operations', label: 'Operations', icon: Workflow },
   { value: 'stakeholders', label: 'Stakeholders', icon: Users },
   { value: 'personas', label: 'Personas', icon: UserRound },
@@ -119,9 +119,10 @@ export default function BusinessPhase({ s, only = null, title = null }) {
     </Card>
   )
 
+  // The title is the name in the stage rail (user, 2026-12-09: "All of the title needs to make the navigation").
   return (
     <div className="flex min-w-0 flex-col gap-8">
-        <PhaseHeader level={embedded ? 3 : 2} title={title ?? 'Business context'}
+        <PhaseHeader level={embedded ? 3 : 2} title={title ?? (inRail ? (tabs.find((t) => t.value === section)?.label ?? 'Business context') : 'Business context')}
           description={embedded
             ? 'The kinds of people the user intents describe, each with an empathy map. Every persona is a hypothesis until it is checked with real users.'
             : 'How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check.'}
@@ -172,7 +173,7 @@ export default function BusinessPhase({ s, only = null, title = null }) {
           </section>
         )}
 
-        <p className="max-w-[80ch] text-caption font-normal text-ink-soft">{READ[section]}</p>
+        <p className="max-w-[160ch] text-caption font-normal text-ink-soft">{READ[section]}</p>
 
         {section === 'canvas' && (
           <div className="pz-bleed grid gap-4 md:grid-cols-2 xl:grid-cols-10" role="list" aria-label="Business Model Canvas">
@@ -226,7 +227,7 @@ export default function BusinessPhase({ s, only = null, title = null }) {
                       <StepNumber n={i + 1} className="mt-3 w-12 text-right" />
                       <div className="min-w-0 flex-1">{card(e, { onMove: (by) => save((it) => moveEntry(it, 'operations', e.id, by)), first: i === 0, lastOne: i === list.length - 1 })}</div>
                     </div>
-                    {i < list.length - 1 && <ArrowDown size={16} strokeWidth={1.5} className="ml-12 text-ink-muted" aria-hidden="true" />}
+                    {i < list.length - 1 && <ArrowDown size={14} strokeWidth={1.5} className="-my-0.5 ml-12 text-ink-muted" aria-hidden="true" />}
                   </li>
                 ))}
               </ol>
@@ -259,7 +260,7 @@ export default function BusinessPhase({ s, only = null, title = null }) {
           <>
             {adding === 'personas' && form(null)}
             {list.length
-              ? <section aria-label={`Personas (${list.length})`} className="grid items-start gap-4 lg:grid-cols-2">{list.map((e) => card(e))}</section>
+              ? <section aria-label={`Personas (${list.length})`} className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">{list.map((e) => card(e))}</section>
               : adding !== 'personas' && !drafts.length && (
                 <EmptyState icon={UserRound} title="No personas yet"
                   action={<Button pzId="business.empty.add" data-pz-entity-id="personas" variant="secondary" size="sm" icon={Plus} onClick={() => setAdding('personas')}>Add the first persona</Button>}>Draft them from the user intents and the value proposition, or add one yourself.</EmptyState>

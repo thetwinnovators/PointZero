@@ -324,6 +324,25 @@
       "explain": "Replies never change the project."
     },
     {
+      "id": "comments.thread.reply.mention",
+      "label": "Mention someone",
+      "description": "A person invited to this project, offered under Reply when you type @.",
+      "does": "Puts @ and their first name in your reply, so the thread shows under Mentions you for them.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Only people invited to this project are offered.",
+      "explain": "Mentions are listed under Mentions you in the Comments tab."
+    },
+    {
       "id": "comments.thread.reply.post",
       "label": "Post reply",
       "description": "Button under the reply box.",
@@ -417,6 +436,26 @@
       ],
       "help": "C does the same.",
       "explain": "Every comment, reply and resolve is listed here."
+    },
+    {
+      "id": "comments.composer.move",
+      "label": "Move the comment box",
+      "description": "The top line of the comment box, with a grip.",
+      "does": "Moves the box: drag it, or focus it and use the arrow keys.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate",
+        "page.project.overview"
+      ],
+      "help": "Drag the top line of the box to move it out of the way.",
+      "explain": "The box stays on screen; it goes back next to the item when you open it again."
     }
   ]
 }

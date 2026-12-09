@@ -30,8 +30,8 @@ describe('Outputs: every Show me has a real destination', () => {
     expect(partLabel('define', 'journeys')).toBe('Journey maps')
   })
 
-  it('the evidence panel opens Pillars and evidence; an idea register opens Hypotheses', () => {
-    expect([homeOf(TYPES.idea, 'evidence'), partOf(TYPES.idea, 'evidence')]).toEqual(['decide', 'pillars'])
+  it('the evidence panel opens the Decision page, where Pillars and evidence is; an idea register opens Hypotheses', () => {
+    expect([homeOf(TYPES.idea, 'evidence'), partOf(TYPES.idea, 'evidence')]).toEqual(['decide', 'decision'])
     expect([homeOf(TYPES.idea, 'register'), partOf(TYPES.idea, 'register')]).toEqual(['validate', 'register'])
   })
 })

@@ -170,6 +170,16 @@ describe('the intent map (CD-7, test 9)', () => {
     expect(connectedTo(m, s)).toEqual(new Set([s, h.hypothesis.id, m.user[0].id, m.business[0].id]))
   })
 
+  it('a card traces its own line, not the screens beside it', () => {
+    let { it1, b, u, s } = chain()
+    it1 = add(it1, 'intents', { kind: 'ui', screen: 'Reminders', text: 'get a text when it is ready', serves: [u] })
+    const s2 = last(it1, 'intents').id
+    const m = intentMap(it1)
+    expect(connectedTo(m, s)).toEqual(new Set([s, u, b]))
+    expect(connectedTo(m, u)).toEqual(new Set([u, b, s, s2]))
+    expect(connectedTo(m, b)).toEqual(new Set([b, u, s, s2]))
+  })
+
   it('a pending hypothesis does not count as testing an intent', () => {
     let { it1, s } = chain()
     it1 = { ...it1, hypotheses: [{ id: 'hp', statement: 'Draft', type: 'ux', status: 'assumed', review: 'pending' }] }
@@ -242,7 +252,7 @@ describe('the screen inventory (Q6)', () => {
   })
 })
 
-describe('the next step and Agent .0 (CD-2, CD-18)', () => {
+describe('the next step and .0 (CD-2, CD-18)', () => {
   it('walks the phases: business model, intents, hypotheses, then gaps', () => {
     let it1 = base()
     expect(nextClientAction(it1)).toMatchObject({ id: 'draft-business', phase: 'business', onScreen: 'business' })
@@ -259,7 +269,7 @@ describe('the next step and Agent .0 (CD-2, CD-18)', () => {
     expect(nextClientAction(it1)).toMatchObject({ id: 'review-business', label: 'Review 1 draft' })
   })
 
-  it('Agent .0 reads phases 2 and 3 labelled and masked', () => {
+  it('.0 reads phases 2 and 3 labelled and masked', () => {
     let it1 = base({ anonymize: { enabled: true, alias: 'the client' } })
     it1 = add(it1, 'canvas', { block: 'revenue', text: 'Northwind earns most from fees.' })
     it1 = add(it1, 'stakeholders', { text: 'Store managers', influence: 'high' })

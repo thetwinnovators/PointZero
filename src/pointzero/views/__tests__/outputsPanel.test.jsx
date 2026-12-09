@@ -28,6 +28,8 @@ function Harness({ item: first, onShow = () => {}, onRegenerate = null }) {
   )
 }
 const row = (key) => document.querySelector(`[data-pz-id="outputs.row"][data-output="${key}"]`)
+// Saved outputs have a status; the rest are there to tick on.
+const savedRows = (panel) => [...panel.querySelectorAll('[data-pz-id="outputs.row"]')].filter((r) => !['off', 'adding'].includes(r.dataset.status))
 const saved = () => JSON.parse(screen.getByTestId('item').textContent)
 
 describe('Outputs (CP-13)', () => {
@@ -37,7 +39,7 @@ describe('Outputs (CP-13)', () => {
     expect(screen.getByRole('button', { name: /^Outputs: 3 of 3 done/ }).querySelector('[aria-hidden="true"]:not(svg)')?.textContent).toBe('3/3 done')
     fireEvent.click(screen.getByRole('button', { name: /^Outputs: 3 of 3 done/ }))
     const panel = screen.getByRole('dialog', { name: 'Outputs' })
-    expect([...panel.querySelectorAll('[data-pz-id="outputs.row"]')].map((r) => r.dataset.output)).toEqual(['framing', 'painMap', 'concepts'])
+    expect(savedRows(panel).map((r) => r.dataset.output)).toEqual(['framing', 'painMap', 'concepts'])
     expect(within(row('concepts')).getByText('Done')).toBeTruthy()
   })
 
@@ -50,15 +52,15 @@ describe('Outputs (CP-13)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('a changed input marks its dependents stale, with Regenerate and Keep it as it is', () => {
-    const onRegenerate = vi.fn()
+  it('a changed input marks its dependents stale, with why, Show me and Keep it as it is; no .0 buttons in Outputs', () => {
     const changed = withOutputStatus({ ...start(), stage1: stage(1, 'a new framing') })
-    const { unmount } = render(<Harness item={changed} onRegenerate={onRegenerate} />)
+    const { unmount } = render(<Harness item={changed} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs: 1 of 3 dones*2 stale/ }))
     expect(within(row('painMap')).getByText('Stale')).toBeTruthy()
-    expect(within(row('painMap')).getByText('Problem statement and framing changed after this was made. Regenerate?')).toBeTruthy()
-    fireEvent.click(within(row('painMap')).getByRole('button', { name: 'Regenerate Pain point map' }))
-    expect(onRegenerate).toHaveBeenCalledWith('stage2')
+    expect(within(row('painMap')).getByText('Problem framing changed after this was made.')).toBeTruthy()
+    // Streamlined (user, 2026-12-09): no Regenerate or Draft from Define here; Show me goes where it is made.
+    expect(screen.queryByRole('button', { name: /^Regenerate|Draft .* from Define/ })).toBeNull()
+    expect(within(row('painMap')).getByRole('button', { name: 'Show me: Problem definition, Pain points' })).toBeTruthy()
     unmount()
 
     render(<Harness item={changed} />)
@@ -71,15 +73,15 @@ describe('Outputs (CP-13)', () => {
   })
 
   it('says when this kind of project does not show an output yet', () => {
-    const item = withOutputStatus({ ...start(), pathPlan: pathPlanOf(buildPath(['concepts', 'stakeholders']), { at: AT }) })
+    const item = withOutputStatus({ ...start(), pathPlan: pathPlanOf(buildPath(['concepts', 'stakeholders']), { at: AT }), desiredOutputs: ['concepts', 'stakeholders'] })
     render(<Harness item={item} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
-    expect(within(row('stakeholders')).getByText('Idea projects do not show this output yet; client projects do.')).toBeTruthy()
+    expect(within(row('stakeholders')).getByText('Not shown for this kind of project yet.')).toBeTruthy()
     expect(within(row('stakeholders')).queryByRole('button', { name: /Show me/ })).toBeNull()
   })
 })
 
-// Adding and removing happen in the panel on the left of Outputs (user, 2026-12-09: not a separate page).
+// Adding and removing happen on the same view, by stage, with a tick on each card (user, 2026-12-09: "combine these view").
 const side = () => within(document.querySelector('[data-pz-id="outputs.side"]'))
 
 describe('changing the path mid-project (CP-14)', () => {
@@ -87,7 +89,7 @@ describe('changing the path mid-project (CP-14)', () => {
     render(<Harness item={start()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     expect(side().getByRole('checkbox', { name: 'Solution concepts' }).checked).toBe(true)
-    expect(side().getByRole('button', { name: 'Save the path' }).disabled).toBe(true)   // nothing changed yet
+    expect(side().queryByRole('button', { name: 'Save the path' })).toBeNull()   // nothing changed yet
     fireEvent.click(side().getByRole('checkbox', { name: 'Feasibility matrix' }))
     fireEvent.click(side().getByRole('button', { name: 'Save the path' }))
     expect((await screen.findByText(/^Path saved/)).textContent).toBe('Path saved (version 2). Added one step, not started yet.')
@@ -99,10 +101,10 @@ describe('changing the path mid-project (CP-14)', () => {
   it('removing an output keeps what it made, and says so', async () => {
     render(<Harness item={start()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
-    fireEvent.click(side().getByRole('checkbox', { name: 'Competitive scan' }))
+    fireEvent.click(side().getByRole('checkbox', { name: 'Competitors & market' }))
     fireEvent.click(side().getByRole('checkbox', { name: 'Solution concepts' }))
     fireEvent.click(side().getByRole('button', { name: 'Save the path' }))
-    expect((await screen.findByText(/^Path saved/)).textContent).toBe('Path saved (version 2). Added one step, not started yet. Removed 2 outputs from the path; what they made is kept.')   // Competitive scan in; Solution concepts and the Pain point map it needed out
+    expect((await screen.findByText(/^Path saved/)).textContent).toBe('Path saved (version 2). Added one step, not started yet. Removed 2 outputs from the path; what they made is kept.')   // Competitors & market in; Solution concepts and the Pain points it needed out
     expect(saved().stage3).toEqual(stage(3))
   })
 
@@ -112,8 +114,25 @@ describe('changing the path mid-project (CP-14)', () => {
     fireEvent.click(side().getByRole('checkbox', { name: 'Feasibility matrix' }))
     fireEvent.click(side().getByRole('button', { name: 'Undo these changes' }))
     expect(side().getByRole('checkbox', { name: 'Feasibility matrix' }).checked).toBe(false)
-    expect(side().getByRole('button', { name: 'Save the path' }).disabled).toBe(true)
+    expect(side().queryByRole('button', { name: 'Save the path' })).toBeNull()
     expect(saved().version).toBe(1)
+  })
+
+  it('one view: each output under its stage, a card with its status on the path, a small card to tick off it', () => {
+    render(<Harness item={start()} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
+    const stage = (key) => document.querySelector(`[data-pz-id="outputs.side.stage"][data-pz-entity-id="${key}"]`)
+    // On the path: the full card, with its status, holds the tick.
+    expect(stage('ideation').contains(row('concepts'))).toBe(true)
+    expect(within(row('concepts')).getByRole('checkbox', { name: 'Solution concepts' }).checked).toBe(true)
+    expect(within(row('concepts')).getByText('Done')).toBeTruthy()
+    expect(stage('discovery').contains(row('painMap'))).toBe(true)
+    // Off the path: the same small card, unticked, with no status.
+    expect(within(stage('decision')).getByRole('checkbox', { name: 'Feasibility matrix' }).checked).toBe(false)
+    expect(row('feasibility').dataset.status).toBe('off')
+    // Unticking a card says what happens on save, and keeps the card where it is.
+    fireEvent.click(within(row('concepts')).getByRole('checkbox', { name: 'Solution concepts' }))
+    expect(within(row('concepts')).getByText('Comes off when you save; what it made stays.')).toBeTruthy()
   })
 
   it('the full editor is one click away, and Cancel comes back to Outputs', () => {
@@ -131,6 +150,6 @@ describe('changing the path mid-project (CP-14)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     act(() => openEditPath())
     expect(screen.getByRole('dialog', { name: 'Outputs' })).toBeTruthy()
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Add or remove outputs'))
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^3 of 3 done\. Path version 1\. Tick an output/))
   })
 })

@@ -1,6 +1,6 @@
 // src/pointzero/views/design-system/demos/OverlayDemos.jsx — examples for the Overlays group.
 // Fake content only. Dialog, Popup, Popup tip and Tooltip are live; the
-// Agent .0 panel and its command list are drawn as static replicas (the real
+// .0 panel and its command list are drawn as static replicas (the real
 // ones need the app's state); the page-only patterns are pictures.
 
 import { useRef, useState } from 'react'
@@ -153,15 +153,15 @@ export function PopupTipDemo() {
     <Stage label="Live: a two-step first-run hint">
       <div className="flex min-h-56 flex-wrap items-start gap-x-6 gap-y-6">
         <div className="relative">
-          <Button ref={draftBtn} pzId="ds.demo" data-pz-entity-id="tip-anchor-draft" variant="agent" size="inner" icon={Sparkles}>Draft with Agent .0</Button>
-          <PopupTip pzId="ds.demo" open={tip === 1} anchorRef={draftBtn} onClose={() => setTip(0)} title="Agent .0 drafts, you decide" step={1} steps={2} onNext={() => setTip(2)}>
+          <Button ref={draftBtn} pzId="ds.demo" data-pz-entity-id="tip-anchor-draft" variant="agent" size="inner" icon={Sparkles}>Draft with .0</Button>
+          <PopupTip pzId="ds.demo" open={tip === 1} anchorRef={draftBtn} onClose={() => setTip(0)} title=".0 drafts, you decide" step={1} steps={2} onNext={() => setTip(2)}>
             Every draft waits for you to apply it. Nothing changes until you do.
           </PopupTip>
         </div>
         <div className="relative">
           <Button ref={reviewBtn} pzId="ds.demo" data-pz-entity-id="tip-anchor-review" variant="secondary" size="inner" icon={ClipboardList}>Review (2)</Button>
           <PopupTip pzId="ds.demo" open={tip === 2} anchorRef={reviewBtn} onClose={() => setTip(0)} title="Drafts wait here" step={2} steps={2}>
-            Open Review to apply, edit or discard what Agent .0 drafted.
+            Open Review to apply, edit or discard what .0 drafted.
           </PopupTip>
         </div>
         <Button pzId="ds.demo" data-pz-entity-id="tip-restart" variant="tertiary" size="sm" className="ml-auto" disabled={tip !== 0} onClick={() => setTip(1)}>Show the tips again</Button>
@@ -186,7 +186,7 @@ export function TooltipDemo() {
       <Stage label="Shown, as drawn">
         <div inert aria-hidden="true" className="flex flex-wrap items-start gap-x-16 gap-y-6 pt-10 pb-10">
           <Cell caption="Above (the default)"><Tooltip text="Settings (G then S)" forceOpen><Button pzId="ds.demo" data-pz-entity-id="tooltip-forced-top" variant="secondary" size="icon" aria-label="Settings"><SettingsIcon size={16} strokeWidth={1.5} aria-hidden="true" /></Button></Tooltip></Cell>
-          <Cell caption="Below, near the top of a panel"><Tooltip text="Close Agent .0" placement="bottom" forceOpen><Button pzId="ds.demo" data-pz-entity-id="tooltip-forced-bottom" variant="tertiary" size="icon" aria-label="Close Agent .0"><X size={16} strokeWidth={1.5} aria-hidden="true" /></Button></Tooltip></Cell>
+          <Cell caption="Below, near the top of a panel"><Tooltip text="Close .0" placement="bottom" forceOpen><Button pzId="ds.demo" data-pz-entity-id="tooltip-forced-bottom" variant="tertiary" size="icon" aria-label="Close .0"><X size={16} strokeWidth={1.5} aria-hidden="true" /></Button></Tooltip></Cell>
         </div>
       </Stage>
     </div>
@@ -238,7 +238,7 @@ export function SideSheetPicture() {
         </div>
         <div className="flex flex-col border-l border-line bg-page">
           <div className="flex items-end gap-1 border-b border-line px-3 pt-2">
-            <span className="inline-flex h-10 items-center gap-1 border-b-4 border-copilot px-2 text-caption font-semibold text-heading">Ask Agent<LogoMark size={14} /></span>
+            <span className="inline-flex h-10 items-center gap-1 border-b-4 border-copilot px-2 text-caption font-semibold text-heading">Ask<LogoMark size={14} /></span>
             <span className="inline-flex h-10 items-center border-b-4 border-transparent px-2 text-caption font-semibold text-heading">Help</span>
             <span className="mb-2 ml-auto inline-flex h-6 w-6 items-center justify-center text-ink-soft"><X size={16} strokeWidth={1.5} /></span>
           </div>
@@ -251,12 +251,12 @@ export function SideSheetPicture() {
             </div>
           </div>
           <div className="flex items-center gap-2 border-t border-line p-3">
-            <span className="h-9 flex-1 border border-line-field px-2 py-2 text-caption text-ink-soft">Ask Agent .0</span>
+            <span className="h-9 flex-1 border border-line-field px-2 py-2 text-caption text-ink-soft">Ask .0</span>
             <span className="inline-flex h-9 w-9 items-center justify-center bg-action text-page"><Send size={16} strokeWidth={1.5} /></span>
           </div>
         </div>
       </div>
-      <p className={NOTE}>A replica of the Agent .0 panel: beside the page from 1024 px (the page narrows instead of being covered), a drawer over the page below that. Esc closes it.</p>
+      <p className={NOTE}>A replica of the .0 panel: beside the page from 1024 px (the page narrows instead of being covered), a drawer over the page below that. Esc closes it.</p>
     </Stage>
   )
 }
@@ -289,7 +289,7 @@ export function BottomSheetLightboxPicture() {
           </div>
         </Cell>
       </div>
-      <p className={NOTE}>Neither is offered as a component: PointZero runs on a desktop, and generated images open in the Agent .0 image viewer, which stays as it is.</p>
+      <p className={NOTE}>Neither is offered as a component: PointZero runs on a desktop, and generated images open in the .0 image viewer, which stays as it is.</p>
     </Stage>
   )
 }
@@ -321,7 +321,7 @@ export function CommandPalettePicture() {
           ))}
         </div>
       </div>
-      <p className={NOTE}>A replica. Ctrl+K (Cmd+K on a Mac) opens Agent .0 on any page with the cursor in its box; typing / lists the commands, filtered as you type.</p>
+      <p className={NOTE}>A replica. Ctrl+K (Cmd+K on a Mac) opens .0 on any page with the cursor in its box; typing / lists the commands, filtered as you type.</p>
     </Stage>
   )
 }

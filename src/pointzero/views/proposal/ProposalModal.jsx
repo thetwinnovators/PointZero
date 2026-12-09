@@ -1,7 +1,7 @@
 // src/pointzero/views/proposal/ProposalModal.jsx — Build client proposal PDF
 // (user, 2026-12-07; mockup docs/pointzero/proposal/mockup.html). Three
 // states:
-//  - Generating: the whole deck is drafted from the project, then Agent .0
+//  - Generating: the whole deck is drafted from the project, then .0
 //    rewrites the written slides one by one on the local model. Stop keeps
 //    what is done; with no model the deck stays as drafted from the project.
 //  - Review: click any text to edit it; forms under the slide for phases,
@@ -54,7 +54,7 @@ function Scaled({ children, label }) {
   )
 }
 
-/** Ask Agent .0 for one slide. Resolves to the model's text ('' when it could not answer). */
+/** Ask .0 for one slide. Resolves to the model's text ('' when it could not answer). */
 async function askSlide(id, p, facts, signal, instruction = '') {
   const pr = slidePrompt(id, p, facts)
   let text = ''
@@ -192,10 +192,10 @@ export default function ProposalModal({ open, onClose, item, proposal, onSave })
       next = snapshot({ ...latest.current, generated: latest.current.slides }, 'Generated')
       persist(next)
       setProgress(null)
-      if (failed === ids.length) showToast({ severity: 'info', title: 'Written from the project alone', body: 'Agent .0 could not be reached, so every slide is drafted from the project without the model. You can regenerate slides once it is running.', durationMs: 9000 })
+      if (failed === ids.length) showToast({ severity: 'info', title: 'Written from the project alone', body: '.0 could not be reached, so every slide is drafted from the project without the model. You can regenerate slides once it is running.', durationMs: 9000 })
     } else {
       setBusySlide(null)
-      if (failed) showToast({ severity: 'warning', title: 'The slide was not rewritten', body: 'Agent .0 did not send back a usable slide; the slide is as it was.' })
+      if (failed) showToast({ severity: 'warning', title: 'The slide was not rewritten', body: '.0 did not send back a usable slide; the slide is as it was.' })
     }
     abort.current = null
   }
@@ -280,7 +280,7 @@ export default function ProposalModal({ open, onClose, item, proposal, onSave })
       <style>{tokensCss}</style>
       {asking && (
         <div role="alertdialog" aria-label="Stop and close?" className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-subtle px-4 py-3 text-body text-ink">
-          <span className="flex-1">Agent .0 is still writing. Stop and close? Everything written so far is kept.</span>
+          <span className="flex-1">.0 is still writing. Stop and close? Everything written so far is kept.</span>
           <Button pzId="proposal.close.confirm" variant="primary" size="sm" onClick={() => { abort.current?.abort(); setAsking(false); onClose() }}>Stop and close</Button>
           <Button pzId="proposal.close.cancel" variant="tertiary" size="sm" onClick={() => setAsking(false)}>Keep writing</Button>
         </div>
@@ -341,7 +341,7 @@ export default function ProposalModal({ open, onClose, item, proposal, onSave })
                   <>
                     <Button pzId="proposal.slide.regenerate" variant="agent" size="sm" icon={PointIcon} loading={busySlide === current} disabled={gen || !!busySlide}
                       onClick={() => { undo.current = [...undo.current, latest.current]; setHist({ u: undo.current.length, r: 0 }); redo.current = []; generate(latest.current, current, instruction.trim()) }}>Regenerate this slide</Button>
-                    <div className="w-64"><TextField pzId="proposal.slide.instruction" aria-label="Instruction for Agent .0" placeholder="Optional: shorter, more formal…" value={instruction} onChange={(e) => setInstruction(e.target.value)} /></div>
+                    <div className="w-64"><TextField pzId="proposal.slide.instruction" aria-label="Instruction for .0" placeholder="Optional: shorter, more formal…" value={instruction} onChange={(e) => setInstruction(e.target.value)} /></div>
                   </>
                 )}
                 <Button pzId="proposal.undo" variant="tertiary" size="sm" icon={Undo2} disabled={!hist.u} onClick={() => { const prev = undo.current.pop(); redo.current.push(latest.current); setHist({ u: undo.current.length, r: redo.current.length }); persist(prev) }}>Undo</Button>

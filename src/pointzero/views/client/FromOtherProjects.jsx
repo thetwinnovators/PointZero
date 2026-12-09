@@ -5,7 +5,7 @@
 // until you accept one here; accepting copies it, and the copy never updates.
 
 import { useEffect, useState } from 'react'
-import { Check, FolderOpen, Info, X } from 'lucide-react'
+import { Check, ChevronRight, FolderOpen, Info, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Card } from '../../design/components/Misc.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
@@ -70,13 +70,18 @@ export default function FromOtherProjects({ item, save }) {
   }
 
   return (
-    <Card as="section" radius="md" aria-labelledby="reused-h" data-pz-id="validate.sources.reused" className="flex flex-col gap-4 px-6 py-5">
-      <div className="flex flex-col gap-0.5">
-        <h3 id="reused-h" className="flex flex-wrap items-center gap-3 text-h3 text-heading">
-          From your other projects ({offered.length + accepted.length}){offered.length > 0 && <NeedsReview />}
-        </h3>
+    <Card as="section" radius="md" aria-labelledby="reused-h" data-pz-id="validate.sources.reused" className="px-6 py-5">
+      {/* Collapsed until you open it (user, 2026-12-09: "collapse this"); the count and
+          Needs review stay on the closed line, so nothing waiting is hidden. */}
+      <details className="group">
+        <summary data-pz-id="validate.sources.reused.toggle" className="flex cursor-pointer list-none items-center gap-2 rounded-xs [&::-webkit-details-marker]:hidden">
+          <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-primary transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" />
+          <h3 id="reused-h" className="flex flex-wrap items-center gap-3 text-h3 text-heading">
+            From your other projects ({offered.length + accepted.length}){offered.length > 0 && <NeedsReview />}
+          </h3>
+        </summary>
+        <div className="flex flex-col gap-4 pt-4">
         <p className="max-w-[120ch] text-caption font-normal text-ink-soft">Matched on keywords and tags. They count for nothing until you accept one here. Accepting one copies it into this project; it never changes the original, and the original never updates the copy.</p>
-      </div>
 
       {offered.length > 0 && (
         // Tiled cards, as the hypotheses and questions are (user, 2026-12-09).
@@ -137,6 +142,8 @@ export default function FromOtherProjects({ item, save }) {
           <span>Client work: check your engagement terms before reusing anything learned for another client.</span>
         </p>
       )}
+        </div>
+      </details>
     </Card>
   )
 }

@@ -190,16 +190,16 @@ export default function ProblemFraming({ s }) {
   const notYet = (
     <EmptyState icon={FileText} title="Not framed yet"
       action={ready
-        ? <Button pzId="define.framing.empty.run" variant="agent" size="sm" icon={PointIcon} disabled={busy} onClick={() => s.run({ only: ['stage1'] })}>Frame it with Agent .0</Button>
+        ? <Button pzId="define.framing.empty.run" variant="agent" size="sm" icon={PointIcon} disabled={busy} onClick={() => s.run({ only: ['stage1'] })}>Frame it with .0</Button>
         : <ProblemFirst note={null} />}>
-      {`Frame the problem with Agent .0, write it yourself, or let the analysis do it as its first stage. Expected: ${STAGE_EXPECTED.stage1}`}
+      {`Frame the problem with .0, write it yourself, or let the analysis do it as its first stage. Expected: ${STAGE_EXPECTED.stage1}`}
     </EmptyState>
   )
 
   // On a panel: the AI pill and Reframe on the header, the framing as cards (user, 2026-12-06).
   if (panel) {
     return (
-      <Section id="define-framing" title="Problem statement and framing" actions={<>{has && !framing && !editing && <OriginChip origin={originOf(item, 'stage1')} />}{actions}</>} cards>
+      <Section id="define-framing" title="Problem statement and framing" icon={FileText} actions={<>{has && !framing && !editing && <OriginChip origin={originOf(item, 'stage1')} />}{actions}</>} cards>
         <div className="flex flex-col gap-2.5" data-pz-id="define.framing" data-pz-review-target="stage1">
           {framing ? <TrayCard><Generating label="Framing the problem: what is broken, for whom, and why…" /></TrayCard>
             : editing ? <TrayCard><FramingEditor s={s} onDone={() => setEditing(false)} /></TrayCard>

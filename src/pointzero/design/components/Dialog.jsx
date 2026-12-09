@@ -7,6 +7,7 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { PageAgentContext } from './pageAgent.js'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -40,9 +41,10 @@ export function Dialog({ open, title, description, onClose, pzId, close, width =
   }
 
   return createPortal(
+    <PageAgentContext.Provider value={null}>
     <div data-pz-id="dialog.backdrop" className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 px-4 py-8" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} aria-describedby={description ? `${id}-d` : undefined} data-pz-id={pzId} tabIndex={-1} onKeyDown={keys}
-        className={`flex max-h-full w-full ${width} ${height} flex-col overflow-hidden rounded-xl border border-line ${surface} shadow-raised outline-none`}>
+        className={`flex max-h-full w-full ${width} ${height} flex-col overflow-hidden rounded-modal border border-line ${surface} shadow-raised outline-none`}>
         <header className={`flex items-start gap-3 px-6 pb-3 pt-5 ${headerClass}`}>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 id={`${id}-h`} className="text-h3 text-heading">{title}</h2>
@@ -62,7 +64,8 @@ export function Dialog({ open, title, description, onClose, pzId, close, width =
         {/* A bar under the scrolling content, for the dialog's own buttons (user, 2026-12-06). */}
         {footer && <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-page px-6 py-3">{footer}</footer>}
       </div>
-    </div>,
+    </div>
+    </PageAgentContext.Provider>,
     document.body,
   )
 }

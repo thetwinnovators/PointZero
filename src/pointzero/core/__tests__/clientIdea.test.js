@@ -31,7 +31,7 @@ describe('the idea phases in a client project', () => {
     expect(clientPhases(client(['client', 'problem'])).map((p) => p.key)).toEqual(['frame', 'define', 'business', 'research', 'ideate', 'validate', 'decide', 'build'])
     // Validate an idea: the scorecard in Decide and the report in Build.
     expect(clientPhases(client(['client', 'validate'])).map((p) => p.key)).toEqual(['frame', 'define', 'business', 'research', 'ideate', 'validate', 'decide', 'build'])
-    expect(clientPhases(client(['client', 'problem'])).map((p) => p.label).slice(1, 7)).toEqual(['Problem definition', 'Business context', 'Research', 'Ideate', 'Hypotheses & validation plan', 'Decide'])
+    expect(clientPhases(client(['client', 'problem'])).map((p) => p.label).slice(1, 7)).toEqual(['Problem definition', 'Business context', 'CX research', 'Ideate', 'Hypotheses & validation plan', 'Decide'])
   })
 
   it('call the research tab Research, and give a journey map a Problem definition tab (user, 2026-12-08)', () => {
@@ -39,7 +39,7 @@ describe('the idea phases in a client project', () => {
       id: 'c2', projectMode: 'client_discovery', title: 'Northwind: refills',
       pathPlan: pathPlanOf(buildPath(keys.map((key) => ({ key }))), { by: 'you', change: 'chosen at the start', at: null }),
     })
-    expect(clientPhases(withOutputs(['tracker', 'interviewGuide'])).find((p) => p.key === 'research').label).toBe('Research')
+    expect(clientPhases(withOutputs(['tracker', 'interviewGuide'])).find((p) => p.key === 'research').label).toBe('CX research')
     expect(clientPhases(withOutputs(['tracker', 'interviewGuide', 'journey'])).map((p) => p.key)).toContain('define')
   })
 

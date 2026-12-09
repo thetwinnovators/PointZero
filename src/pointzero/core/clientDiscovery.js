@@ -28,20 +28,25 @@ export const CD_PHASES = [
   { key: 'frame', n: 1, label: 'Define', who: 'You', purpose: 'Say what you know about the client and the problem, and where each fact came from.', ready: true },
   { key: 'business', n: 2, label: 'Business context', who: 'PointZero', purpose: 'Hypotheses about how the client works: the business model as Canvas cards, how work flows, and who has a say.', ready: true },
   { key: 'users', n: 3, label: 'Intent discovery', who: 'PointZero', purpose: 'What the business, its users and each screen are trying to do, linked in an intent map with its gaps, and a screen inventory.', ready: true },
-  { key: 'research', n: 4, label: 'Research', who: 'PointZero', purpose: 'The people: the user interview, personas with their empathy maps, the intent map, an experience review and the competitors, as hypotheses.', ready: true },
+  { key: 'research', n: 4, label: 'CX research', who: 'PointZero', purpose: 'The people: the user interview, personas with their empathy maps, the intent map, an experience review and the competitors, as hypotheses.', ready: true },
   { key: 'validate', n: 5, label: 'Hypotheses & validation plan', who: 'You', purpose: 'A register of hypotheses with what backs each one, how to check it and what you learned; later, an interview guide.', ready: true },
 ]
 
-/** Where a fact came from (§3.1). Icon names are lucide's; the label is always shown with the icon. */
+/**
+ * Where a fact came from (§3.1). Icon names are lucide's; the label is always shown with the icon.
+ * `cls` is the source pill: the What you know legend's colours (UNIT_MARK in Misc.jsx;
+ * user, 2026-12-09: "These pills should match the colors in the legend").
+ */
 export const BASIS = {
-  'known-client': { label: 'Known (from client)', short: 'From client', icon: 'MessageSquareQuote', known: true, cls: 'border-transparent bg-build-tint' },
-  'known-public': { label: 'Known (public source)', short: 'Public source', icon: 'Globe', known: true, cls: 'border-transparent bg-primary-tint' },
-  assumed: { label: 'Assumed', short: 'Assumed', icon: 'CircleHelp', known: false, cls: 'border-transparent bg-provisional-tint' },
-  unknown: { label: 'Unknown', short: 'Unknown', icon: 'CircleDashed', known: false, cls: 'border-line-field bg-page' },
+  'known-client': { label: 'Known (from client)', short: 'From client', icon: 'MessageSquareQuote', known: true, cls: 'border-primary bg-primary text-page font-normal' },
+  'known-public': { label: 'Known (public source)', short: 'Public source', icon: 'Globe', known: true, cls: 'border-copilot bg-copilot text-page font-normal' },
+  assumed: { label: 'Assumed', short: 'Assumed', icon: 'CircleHelp', known: false, // Darkest text on the legend's soft teal (user, 2026-12-09: "not enough contrast").
+    cls: 'border-dashed border-primary bg-primary-soft text-heading font-semibold' },
+  unknown: { label: 'Unknown', short: 'Unknown', icon: 'CircleDashed', known: false, cls: 'border-dashed border-ink-muted bg-page text-ink font-normal' },
   // Nobody can say (user, 2026-12-08: "how can I report that this is unknown so
   // the system can ignore it?"). Left out of the percentage, the next step, the
   // facts worth finding out and the questions to ask. Never the required field.
-  unavailable: { label: "Can't find out", short: "Can't find out", icon: 'CircleSlash', known: false, ignored: true, cls: 'border-line-field bg-subtle' },
+  unavailable: { label: "Can't find out", short: "Can't find out", icon: 'CircleSlash', known: false, ignored: true, cls: 'border-ink-muted bg-line-field text-ink font-normal' },
 }
 export const BASIS_ORDER = ['known-client', 'known-public', 'assumed', 'unknown', 'unavailable']
 

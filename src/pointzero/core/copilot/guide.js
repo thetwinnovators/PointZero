@@ -92,7 +92,7 @@ export function unavailableReason(anchorId, ctx = {}) {
   if (id === 'analyse.run.cancel' && !running) return 'Cancel appears only while the analysis is running.'
   if (id === 'analyse.run.start' && running) return 'The analysis is already running; Cancel is shown instead.'
   if (id === 'ideas.card.retry') return 'Retry appears only on a project whose run failed.'
-  if (id.startsWith('copilot.draft.')) return 'Draft buttons appear on an Agent .0 draft in the Agent .0 panel; ask Agent .0 for one first.'
+  if (id.startsWith('copilot.draft.')) return 'Draft buttons appear on a .0 draft in the .0 panel; ask .0 for one first.'
   if (id.startsWith('shell.health.')) return 'This banner appears only when the model is not ready.'
   return null
 }
@@ -100,7 +100,7 @@ export function unavailableReason(anchorId, ctx = {}) {
 /**
  * The control that resolves an unavailableReason, so a "cannot be shown" note
  * is never a dead end: { label, route } to open a page, { label, showMe } to
- * show the control that fixes it, { label, ask } to ask Agent .0, or null when
+ * show the control that fixes it, { label, ask } to ask .0, or null when
  * the reason passes on its own (a run that is starting or ending).
  */
 export function unavailableFix(anchorId, ctx = {}) {
@@ -110,7 +110,7 @@ export function unavailableFix(anchorId, ctx = {}) {
   if (id.startsWith('decide.research.') && id !== 'decide.research.enable' && !item?.researchSettings?.enabled) return { label: 'Show me where to turn it on', showMe: 'decide.research.enable' }
   if ((id.startsWith('decide.') || id === 'decide.pillar.toggle') && id !== 'decide.research.enable' && !item?.stage5?.pillars) return { label: 'Show me where to run it', showMe: 'analyse.run.start' }
   if (id === 'ideas.card.retry') return { label: 'Open Projects', route: '/ideas' }
-  if (id.startsWith('copilot.draft.')) return { label: 'Ask Agent .0', ask: 'What can you draft for me here?' }
+  if (id.startsWith('copilot.draft.')) return { label: 'Ask .0', ask: 'What can you draft for me here?' }
   if (id.startsWith('shell.health.')) return { label: 'Show me the model settings', showMe: 'settings.model.test' }
   return null
 }
@@ -221,10 +221,10 @@ export function menuGroups({ manifest, anchorId = null, entityId = null, selecti
   ].filter(Boolean)
   if (copyItems.length) groups.push({ group: 'Copy', items: copyItems })
   if (anchorId) {
-    groups.push({ group: 'Agent .0', items: [
+    groups.push({ group: '.0', items: [
       { id: 'explain', label: c ? `Explain this: ${c.label}` : 'Explain this', shortcut: 'Mod+Shift+E' },
       { id: 'show-how', label: toursFor.length ? `Show me how this works (${toursFor[0].title})` : 'Show me where this is', shortcut: 'Mod+Shift+S' },
-      { id: 'ask', label: 'Ask Agent .0 about this' },
+      { id: 'ask', label: 'Ask .0 about this' },
     ] })
     const quick = (c?.menu ?? []).filter((k) => QUICK_ACTIONS[k]).map((k) => {
       const disabledReason = QUICK_ACTIONS[k].needs({ entityId, item })

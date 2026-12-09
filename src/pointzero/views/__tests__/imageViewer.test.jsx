@@ -57,7 +57,7 @@ describe('image viewer', () => {
     expect(await screen.findByText(/It is not in any project/)).toBeTruthy()
   })
 
-  it('counts edited alt text as the person’s, and Regenerate and Edit prompt hand back to Agent .0', async () => {
+  it('counts edited alt text as the person’s, and Regenerate and Edit prompt hand back to .0', async () => {
     api.saveImageToMedia.mockResolvedValue(img(1, { saved: true }))
     const onRegenerate = vi.fn(), onEditPrompt = vi.fn()
     render(<ImageViewer images={[img(1)]} onClose={() => {}} onRegenerate={onRegenerate} onEditPrompt={onEditPrompt} />)

@@ -1,6 +1,6 @@
 // "What do you want to walk away with?" (question 3, user 2026-12-09): only the
 // presets that fit the situation, the recommended one first and pre-selected
-// as Agent .0's choice, each saying what it makes.
+// as .0's choice, each saying what it makes.
 
 import { describe, it, expect } from 'vitest'
 import { outputChoices, recommendedPreset, withOutputsDefault, recommend, presetMakes } from '../questionnaire.js'
@@ -43,7 +43,7 @@ describe('question 3 options', () => {
 })
 
 describe('question 3 pre-selection', () => {
-  it('pre-selects the recommended preset as Agent .0, never as yours', () => {
+  it('pre-selects the recommended preset as .0, never as yours', () => {
     expect(withOutputsDefault({ situation: you('client') }).outputs).toEqual({ value: 'clientNeeds', by: 'copilot' })
     expect(recommendedPreset({ situation: you('idea') })).toBe('shouldIBuild')
   })

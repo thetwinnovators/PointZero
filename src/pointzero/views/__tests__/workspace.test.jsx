@@ -86,13 +86,13 @@ describe('workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: /Continue to Problem definition/ }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=define&part=problem')
     // Problem definition right after Define (user, 2026-12-09), then Research: both in Discovery, in that order.
-    expect([...document.querySelectorAll('[data-pz-id="stage.rail.tab"]')].map((t) => t.textContent)).toEqual(['Problem definition', 'Research'])
+    expect([...document.querySelectorAll('[data-pz-id="stage.rail.tab"]')].map((t) => t.textContent)).toEqual(['Problem definition', 'CX research'])
   })
 
   it('the rail goes back to the overview, and a stage card invites someone to that stage only', async () => {
     store.items = [sprint()]
     open('/sprints/s1?phase=ideate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Project overview' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to project overview' }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1')
     fireEvent.click(await screen.findByRole('button', { name: 'Invite to Discovery' }))
     const dialog = await screen.findByRole('dialog', { name: 'Invite to Discovery' })
@@ -147,10 +147,19 @@ describe('workspace', () => {
     expect(screen.queryByRole('heading', { name: 'Discovery interview' })).toBeNull()
     // No live answers yet but simulated ones exist: it opens on Simulated.
     expect(within(card).getByRole('radio', { name: 'Simulated' }).getAttribute('aria-checked')).toBe('true')
-    expect(within(card).getByRole('button', { name: 'Answer again' })).toBeTruthy()
+    // One .0 button per page (user, 2026-12-09): its list holds Answer again.
+    const agent = () => document.querySelector('[data-pz-id="page.agent"]')
+    fireEvent.click(agent())
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Answer again' })).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+    expect(within(card).queryByRole('button', { name: 'Answer again' })).toBeNull()
     fireEvent.click(within(card).getByRole('radio', { name: 'Live interview' }))
     expect(within(card).getByRole('list', { name: 'Questions and answers' })).toBeTruthy()
-    expect(within(card).queryByRole('button', { name: 'Answer again' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Answer again' })).toBeNull())
+    if (agent()) {
+      fireEvent.click(agent())
+      expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Answer again' })).toBeNull()
+    }
   })
 
   it('Build gives the launch readiness tasks with their AI prompts for the chosen tool, and the complete PRD only at 70 or more', async () => {
@@ -188,13 +197,13 @@ describe('workspace', () => {
     open('/sprints/s1?phase=decide')
     const verdict = (await screen.findAllByText('Validate'))[0]
     expect(verdict).toBeTruthy()
-    expect(screen.getByText(/meets the BUILD bar, but the scores carry no recorded evidence|only 0% of pillars/)).toBeTruthy()
-    expect(screen.getByText(/No outside evidence yet for any of the 5 pillars\. Build also needs outside evidence on at least 3 of the 5 pillars, so 3 more/)).toBeTruthy()
+    expect(screen.getAllByText(/meets the BUILD bar, but the scores carry no recorded evidence|only 0% of pillars/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/No outside evidence yet for any of the 5 pillars\. Build also needs outside evidence on at least 3 of the 5 pillars, so 3 more/).length).toBeGreaterThan(0)
   })
 
   it('confirming sources is a click per source; the verdict moves to Build in code and is saved', async () => {
     store.items = [sprint()]
-    open('/sprints/s1?phase=decide')
+    open('/sprints/s1?phase=decide'); fireEvent.click(await screen.findByRole('button', { name: 'Pillars and evidence', expanded: false }))
     for (const n of NAMES.slice(0, 3)) {
       fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${n}`) }))
       const row = screen.getByText(`${n} claim`).closest('li')
@@ -227,7 +236,7 @@ describe('workspace', () => {
 
   it('web research is off until turned on, and the privacy notice is shown', async () => {
     store.items = [sprint()]
-    open('/sprints/s1?phase=decide')
+    open('/sprints/s1?phase=decide'); fireEvent.click(await screen.findByRole('button', { name: 'Pillars and evidence', expanded: false }))
     expect(await screen.findByText(/Web research sends your search queries to the search engines your SearXNG instance uses/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Propose queries' })).toBeNull()
     fireEvent.click(screen.getByLabelText(/Use web research for this project/))

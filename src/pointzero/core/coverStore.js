@@ -151,9 +151,11 @@ export function useCover(item) {
   }, [id, kept, s.loaded, s.configured, s.covers]) // eslint-disable-line react-hooks/exhaustive-deps
   // While its Unsplash photo is on its way, a new card shows no bundled one, so nothing swaps.
   const pending = !kept && s.configured && !!id && !s.covers[id] && (!s.loaded || !tried.has(id) || !!s.busy[id])
-  const bundled = id && !pending ? bundledFor(id) : null
-  const cover = id ? (kept?.kind === 'photo' ? kept.cover : s.covers[id] ?? null) : null
   const o = id ? s.own[id] ?? null : null
+  // Removed on the overview (user, 2026-12-09): no photo at all, the PointZero banner instead.
+  const none = o?.kind === 'none'
+  const bundled = id && !pending && !none ? bundledFor(id) : null
+  const cover = id && !none ? (kept?.kind === 'photo' ? kept.cover : s.covers[id] ?? null) : null
   // Keep what the card first shows, once the choice is settled.
   useEffect(() => {
     if (!id || kept || o || !s.loaded || pending) return
@@ -161,7 +163,7 @@ export function useCover(item) {
     else if (bundled) lock(id, { kind: 'bundled', key: bundled.key })
   }, [id, kept, o, s.loaded, pending, cover, bundled])
   // Your own cover (coverOwn.js): an upload, or a pattern drawn from the title.
-  const own = o ? { kind: o.kind, src: o.kind === 'pattern' ? patternCover(item.title ?? item.conceptTitle ?? id, o.salt ?? 0) : o.src } : null
+  const own = o ? { kind: o.kind, src: o.kind === 'pattern' ? patternCover(item.title ?? item.conceptTitle ?? id, o.salt ?? 0) : o.src ?? null } : null
   // Something to add: an Unsplash search, or a built-in photo that fits and no other card shows.
   const canAdd = !pending && !cover && !own && !bundled && !!id && (s.configured || freeFor(item).length > 0)
   return { cover, bundled, own, configured: s.configured, busy: !!(id && s.busy[id]), canAdd }

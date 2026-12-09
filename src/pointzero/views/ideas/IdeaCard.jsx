@@ -92,7 +92,8 @@ function Metric({ label, children }) {
   )
 }
 
-function OwnCover({ id, title, own }) {
+function OwnCover({ id, title, own: mine }) {
+  const own = mine?.kind === 'none' ? null : mine
   const input = useRef(null)
   const keep = (entry) => { if (!setOwnCover(id, entry)) showToast({ severity: 'error', title: 'The cover was not saved', body: 'This browser would not store it (storage is full or blocked).' }) }
   const upload = async (file) => {

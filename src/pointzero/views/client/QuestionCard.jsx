@@ -1,7 +1,7 @@
 // src/pointzero/views/client/QuestionCard.jsx — one question to ask
 // (questions-to-ask/PLAN.md and mockup): the question first, its type,
 // audience and computed priority, the status, why we are asking, what it
-// supports, the details, and what you can do with it. An Agent .0 draft waits
+// supports, the details, and what you can do with it. A .0 draft waits
 // for Accept or Discard, like a drafted hypothesis.
 
 import { useState } from 'react'
@@ -43,7 +43,7 @@ export default function QuestionCard({ item, q, refs, editing, onEdit, onSave, o
   const answered = q.status === 'answered'
 
   return (
-    // A draft keeps its Agent .0 tint over the card's white, hence the important fill.
+    // A draft keeps its .0 tint over the card's white, hence the important fill.
     <Card as="article" radius="card" data-pz-id="validate.question" data-pz-entity-id={q.id} aria-label={`${draft ? 'Draft question' : 'Question'}: ${q.text}`}
       className={`flex flex-col gap-3 border p-4 ${draft ? 'border-copilot-line bg-copilot-tint!' : 'border-line'}`}>
       {editing ? (
@@ -55,7 +55,7 @@ export default function QuestionCard({ item, q, refs, editing, onEdit, onSave, o
           <Chip><span className="sr-only">Type: </span>{qTypeLabel(q.type)}</Chip>
           <Chip><span className="sr-only">Audience: </span>{audienceLabel(q.audience)}</Chip>
           <Chip icon={Flag}><span className="sr-only">Priority: </span>{pri.level === 'Not ranked' ? 'Not ranked' : `${pri.level} priority`}</Chip>
-          {draft && <PendingReview label="Agent .0 draft" title="Agent .0 drafted this from a gap in the project. Accept, edit or discard it." />}
+          {draft && <PendingReview label=".0 draft" title=".0 drafted this from a gap in the project. Accept, edit or discard it." />}
           {q.reusedFrom && <Chip>From the research plan</Chip>}
           {!draft && (
             <div className="ml-auto">

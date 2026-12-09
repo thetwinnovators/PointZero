@@ -12,8 +12,8 @@
     {
       "id": "shell.settings",
       "label": "Settings",
-      "description": "Gear icon beside Agent .0 in the header.",
-      "does": "Opens Settings: the local model, web research, and how often Agent .0 asks.",
+      "description": "Gear icon beside .0 in the header.",
+      "does": "Opens Settings: the local model, web research, and how often .0 asks.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -174,7 +174,7 @@
       "label": "Installed model",
       "description": "One of the models installed in Ollama.",
       "does": "Makes it the model PointZero uses, and tests it.",
-      "affects": "Every analysis, generation and idea suggestion by Agent .0.",
+      "affects": "Every analysis, generation and idea suggestion by .0.",
       "appearsOn": [
         "page.settings"
       ],
@@ -267,13 +267,13 @@
     {
       "id": "settings.copilot.trust",
       "label": "Ask before acting",
-      "description": "The Agent .0 section of Settings: four choices for how often Do it for me asks.",
+      "description": "The .0 section of Settings: four choices for how often Do it for me asks.",
       "does": "Sets the trust level for Do it for me: Automatic, Ask every step, Ask at decision points, or Ask only for risky steps.",
-      "affects": "The next plan Agent .0 makes. Running the model, web research, confirming sources and the report always ask, whatever you choose.",
+      "affects": "The next pla .0 makes. Running the model, web research, confirming sources and the report always ask, whatever you choose.",
       "appearsOn": [
         "page.settings"
       ],
-      "help": "Choose how often Agent .0 stops to ask you during Do it for me.",
+      "help": "Choose how often .0 stops to ask you during Do it for me.",
       "explain": "Automatic asks before every step in your first three runs, then only at decision points. Ask only for risky steps lets the problem statement and the drafted answers go ahead as provisional drafts that wait for you in Review."
     },
     {
@@ -370,12 +370,12 @@
       "id": "settings.images.provider",
       "label": "Provider",
       "description": "Drop-down at the top of the Image generation section.",
-      "does": "Chooses who makes Agent .0's images: Cloudflare Workers AI, ComfyUI on this computer, or Pollinations (experimental).",
+      "does": "Chooses who makes .0's images: Cloudflare Workers AI, ComfyUI on this computer, or Pollinations (experimental).",
       "appearsOn": [
         "page.settings"
       ],
       "help": "Pick Cloudflare for its free daily allowance, or ComfyUI to keep every prompt on this computer.",
-      "explain": "Agent .0's image tool and the image viewer work the same with every provider; only where the prompt goes changes."
+      "explain": ".0's image tool and the image viewer work the same with every provider; only where the prompt goes changes."
     },
     {
       "id": "settings.images.model",
@@ -463,7 +463,7 @@
         "page.settings"
       ],
       "help": "When it reaches zero, wait until 00:00 UTC or raise the limit.",
-      "explain": "Agent .0's image card shows the same count before you generate."
+      "explain": ".0's image card shows the same count before you generate."
     },
     {
       "id": "settings.images.save",
@@ -630,7 +630,7 @@
         "page.settings"
       ],
       "help": "Keep it to one plain sentence.",
-      "explain": "Agent .0 uses it as a fact about you."
+      "explain": ".0 uses it as a fact about you."
     },
     {
       "id": "settings.company.contact",

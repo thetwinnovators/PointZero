@@ -2,7 +2,7 @@
 // the PointZero components, part 1 (Output chip to Hypothesis card).
 //
 // Fake data only. A component that is props-only is imported and rendered as
-// it is. One that reads the project, the router, the model or Agent .0 is
+// it is. One that reads the project, the router, the model or .0 is
 // shown as a "Replica": a copy built from library parts with fake data, so the
 // page reads no project and changes nothing. The caption names the real file.
 
@@ -156,9 +156,9 @@ export function StartPickerDemo() {
   const [answer, setAnswer] = useState({ value: 'idea', by: 'you' })
   const label = START_OPTIONS.find((o) => o.value === answer.value)?.label
   const note = answer.by === 'skipped' ? 'Skipped. You can answer it later.'
-    : answer.by === 'agent' ? `Assumed by Agent .0: ${label}. Pick an answer to replace it.` : null
+    : answer.by === 'agent' ? `Assumed by .0: ${label}. Pick an answer to replace it.` : null
   return (
-    <Stage label="Live: the real radio cards, with Skip and Let Agent .0 decide">
+    <Stage label="Live: the real radio cards, with Skip and Let .0 decide">
       <div className="flex max-w-3xl flex-col gap-3 rounded-md bg-page px-5 py-4">
         <p className="text-h3 text-primary">What is your situation?</p>
         <p id="start-demo-why" className="-mt-1 text-caption font-normal text-ink-soft">Why we ask: it sets which outputs PointZero recommends.</p>
@@ -167,7 +167,7 @@ export function StartPickerDemo() {
           onChange={(v) => setAnswer({ value: v, by: 'you' })} aiPicked={answer.by === 'agent'} />
         <div className="flex flex-wrap items-center gap-2">
           <Button pzId="ds.demo" data-pz-entity-id="start-skip" size="sm" variant="tertiary" onClick={() => setAnswer({ value: null, by: 'skipped' })}>Skip</Button>
-          <Button pzId="ds.demo" data-pz-entity-id="start-decide" size="sm" variant="tertiary" onClick={() => setAnswer({ value: 'client', by: 'agent' })}>Let Agent .0 decide</Button>
+          <Button pzId="ds.demo" data-pz-entity-id="start-decide" size="sm" variant="tertiary" onClick={() => setAnswer({ value: 'client', by: 'agent' })}>Let .0 decide</Button>
           {note && <span role="status" className="text-caption font-normal text-ink-soft">{note}</span>}
         </div>
       </div>
@@ -443,7 +443,7 @@ export function ProvisionalDemo() {
           ) : (
             <div role="note" className="flex flex-wrap items-center gap-2 rounded-md bg-provisional-tint px-3 py-2">
               <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" />
-              <span className="flex-1 text-body text-ink">Provisional: 2 items need your review.<span className="block text-caption font-normal">Agent .0 assumed the clinic count and drafted one interview answer.</span></span>
+              <span className="flex-1 text-body text-ink">Provisional: 2 items need your review.<span className="block text-caption font-normal">.0 assumed the clinic count and drafted one interview answer.</span></span>
               <Button pzId="ds.demo" data-pz-entity-id="provisional-review" variant="primary" size="inner" onClick={() => setReviewed(true)}>Review now</Button>
             </div>
           )}

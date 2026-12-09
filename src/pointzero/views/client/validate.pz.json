@@ -294,7 +294,7 @@
         "page.client.validate"
       ],
       "help": "After you check a hypothesis, mark it Validated or Invalidated and say what you learned.",
-      "explain": "Only you can mark a hypothesis Validated or Invalidated; Agent .0 cannot."
+      "explain": "Only you can mark a hypothesis Validated or Invalidated; .0 cannot."
     },
     {
       "id": "validate.hypothesis.outcome",
@@ -429,8 +429,8 @@
       "terms": [
         "hypothesis"
       ],
-      "help": "Add your own question or draft them with Agent .0, then take them to the meeting and record the answers.",
-      "explain": "Code finds the gaps and computes priority and evidence; Agent .0 only words the questions, and its drafts wait for you."
+      "help": "Add your own question or draft them with .0, then take them to the meeting and record the answers.",
+      "explain": "Code finds the gaps and computes priority and evidence; .0 only words the questions, and its drafts wait for you."
     },
     {
       "id": "validate.questions.summary",
@@ -458,12 +458,12 @@
       "id": "validate.questions.add",
       "label": "Add my own question",
       "description": "The button at the top of Questions to ask.",
-      "does": "Opens a form to write a question yourself, with the same fields Agent .0 fills.",
+      "does": "Opens a form to write a question yourself, with the same fields .0 fills.",
       "appearsOn": [
         "page.client.validate"
       ],
       "help": "Write one question ending in a question mark, and link it to at least one thing it supports.",
-      "explain": "Whatever Agent .0 can draft, you can write yourself."
+      "explain": "Whatever .0 can draft, you can write yourself."
     },
     {
       "id": "validate.questions.empty.add",
@@ -478,7 +478,7 @@
     },
     {
       "id": "validate.questions.draft",
-      "label": "Draft with Agent .0",
+      "label": "Draft with .0",
       "description": "The button at the top of Questions to ask.",
       "does": "Has the local model word one question for each gap PointZero found: at most 5 per audience and 24 in all. Research-plan questions are reused as they are.",
       "affects": "Questions to ask. The client's name is masked first when Anonymize is on.",
@@ -490,9 +490,9 @@
     },
     {
       "id": "validate.questions.empty.draft",
-      "label": "Draft them from the gaps",
+      "label": "Draft questions from the gaps",
       "description": "In Questions to ask, when there are no questions yet but there are gaps.",
-      "does": "Has Agent .0 draft questions from the open gaps.",
+      "does": "Has .0 draft questions from the open gaps.",
       "appearsOn": [
         "page.client.validate"
       ],
@@ -602,7 +602,7 @@
       "id": "validate.questions.accept-all",
       "label": "Accept all",
       "description": "The button beside the drafts waiting count.",
-      "does": "Accepts every Agent .0 draft at once.",
+      "does": "Accepts every .0 draft at once.",
       "appearsOn": [
         "page.client.validate"
       ],
@@ -635,7 +635,7 @@
       "id": "validate.questions.draft-more",
       "label": "Draft more",
       "description": "The button on an audience group that still has gaps.",
-      "does": "Has Agent .0 draft up to 5 more questions for that audience, from gaps nothing asks about yet.",
+      "does": "Has .0 draft up to 5 more questions for that audience, from gaps nothing asks about yet.",
       "appearsOn": [
         "page.client.validate"
       ],
@@ -646,7 +646,7 @@
       "id": "validate.questions.draft-audience",
       "label": "Draft for this audience",
       "description": "The button on an empty audience group that has gaps.",
-      "does": "Has Agent .0 draft up to 5 questions for that audience.",
+      "does": "Has .0 draft up to 5 questions for that audience.",
       "appearsOn": [
         "page.client.validate"
       ],
@@ -744,7 +744,7 @@
     {
       "id": "validate.question.accept",
       "label": "Accept",
-      "description": "The Accept button on an Agent .0 draft.",
+      "description": "The Accept button on a .0 draft.",
       "does": "Keeps the draft as a question.",
       "appearsOn": [
         "page.client.validate"
@@ -777,7 +777,7 @@
     {
       "id": "validate.question.discard",
       "label": "Discard",
-      "description": "The Discard button on an Agent .0 draft.",
+      "description": "The Discard button on a .0 draft.",
       "does": "Removes the draft.",
       "appearsOn": [
         "page.client.validate"
@@ -812,7 +812,7 @@
       "id": "validate.question.follow-ups",
       "label": "Suggest follow-ups",
       "description": "The button on an answered question.",
-      "does": "Has Agent .0 draft up to 2 follow-up questions from the answer.",
+      "does": "Has .0 draft up to 2 follow-up questions from the answer.",
       "appearsOn": [
         "page.client.validate"
       ],
@@ -883,7 +883,7 @@
         "page.client.validate"
       ],
       "help": "Fill in the question and at least one link, then save.",
-      "explain": "The same fields Agent .0 fills."
+      "explain": "The same fields .0 fills."
     },
     {
       "id": "validate.question.text",
@@ -938,7 +938,7 @@
         "page.client.validate"
       ],
       "help": "Use a name from the project, or a role.",
-      "explain": "Agent .0 never makes up a name."
+      "explain": ".0 never makes up a name."
     },
     {
       "id": "validate.question.why",
@@ -1043,7 +1043,7 @@
       "id": "validate.question.answer-dialog.save",
       "label": "Save answer",
       "description": "The Save answer button.",
-      "does": "Saves the answer, moves linked hypotheses as shown, and has Agent .0 suggest up to 2 follow-up questions as drafts.",
+      "does": "Saves the answer, moves linked hypotheses as shown, and has .0 suggest up to 2 follow-up questions as drafts.",
       "affects": "The question, the linked hypotheses' status and confidence.",
       "appearsOn": [
         "page.client.validate"
@@ -1149,12 +1149,12 @@
         "page.client.validate"
       ],
       "help": "Write the question and what it supports, then add it.",
-      "explain": "With no open gaps there is nothing for Agent .0 to draft for this audience."
+      "explain": "With no open gaps there is nothing for .0 to draft for this audience."
     },
     {
       "id": "validate.questions.frame-first",
       "label": "Go to Define",
-      "description": "Under Questions to ask when Draft with Agent .0 is off because the problem is not described.",
+      "description": "Under Questions to ask when Draft with .0 is off because the problem is not described.",
       "does": "Opens Define with the cursor in The problem, in your words.",
       "appearsOn": [
         "page.client.validate"
@@ -1645,6 +1645,17 @@
       ],
       "help": "Accept or dismiss them in Research sources.",
       "explain": "They count for nothing until accepted."
+    },
+    {
+      "id": "validate.sources.reused.toggle",
+      "label": "From your other projects",
+      "description": "The heading line of the sources from your other projects; closed until you open it.",
+      "does": "Opens or closes the list. The count and Needs review show while it is closed.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select the heading to see the sources offered from your other projects.",
+      "explain": "Nothing counts here until you accept it."
     }
   ]
 }

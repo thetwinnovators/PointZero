@@ -42,7 +42,7 @@
         "page.sprint.build"
       ],
       "help": "Pick a slide on the left, edit it in the middle, and work through the review list on the right.",
-      "explain": "Everything stays on this computer. Agent .0 writes the drafts; you decide what goes out."
+      "explain": "Everything stays on this computer. .0 writes the drafts; you decide what goes out."
     },
     {
       "id": "proposal.close",
@@ -52,13 +52,13 @@
       "appearsOn": [
         "page.sprint.build"
       ],
-      "help": "Close it when you are done; it asks first if Agent .0 is still writing.",
+      "help": "Close it when you are done; it asks first if .0 is still writing.",
       "explain": "Edits save as you type, so closing loses nothing."
     },
     {
       "id": "proposal.close.confirm",
       "label": "Stop and close",
-      "description": "Button in the question shown when you close while Agent .0 is writing.",
+      "description": "Button in the question shown when you close while .0 is writing.",
       "does": "Stops the writing and closes the window.",
       "appearsOn": [
         "page.sprint.build"
@@ -69,8 +69,8 @@
     {
       "id": "proposal.close.cancel",
       "label": "Keep writing",
-      "description": "Button in the question shown when you close while Agent .0 is writing.",
-      "does": "Keeps the window open and lets Agent .0 finish.",
+      "description": "Button in the question shown when you close while .0 is writing.",
+      "does": "Keeps the window open and lets .0 finish.",
       "appearsOn": [
         "page.sprint.build"
       ],
@@ -136,18 +136,18 @@
       "id": "proposal.slide.regenerate",
       "label": "Rewrite slide",
       "description": "Button in the toolbar above the slide.",
-      "does": "Asks Agent .0 to rewrite this slide's title and text.",
+      "does": "Asks .0 to rewrite this slide's title and text.",
       "appearsOn": [
         "page.sprint.build"
       ],
       "help": "Add an instruction first if you want a particular angle.",
-      "explain": "Agent .0 only uses facts from this project. Any new number it adds is flagged for you to confirm."
+      "explain": ".0 only uses facts from this project. Any new number it adds is flagged for you to confirm."
     },
     {
       "id": "proposal.slide.instruction",
-      "label": "Instruction for Agent .0",
+      "label": "Instruction for .0",
       "description": "Text box beside Rewrite slide.",
-      "does": "Tells Agent .0 how to rewrite this slide.",
+      "does": "Tells .0 how to rewrite this slide.",
       "appearsOn": [
         "page.sprint.build"
       ],
@@ -223,8 +223,8 @@
     {
       "id": "proposal.generate.stop",
       "label": "Stop writing",
-      "description": "Button shown while Agent .0 writes the slides.",
-      "does": "Stops Agent .0 after the current slide.",
+      "description": "Button shown while .0 writes the slides.",
+      "does": "Stops .0 after the current slide.",
       "appearsOn": [
         "page.sprint.build"
       ],

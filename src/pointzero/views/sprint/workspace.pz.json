@@ -192,7 +192,7 @@
         "page.sprint.frame"
       ],
       "help": "Select it, write what is broken and for whom, then save.",
-      "explain": "The analysis, the questions and Agent .0 all start from the statement."
+      "explain": "The analysis, the questions and .0 all start from the statement."
     },
     {
       "id": "define.problem.write",
@@ -346,7 +346,7 @@
       "id": "define.framing",
       "label": "Problem statement and framing",
       "description": "Section in Problem definition, below the problem and above the questionnaire.",
-      "does": "Shows what is broken, for whom, when and where, the five whys and the root cause, as Agent .0 framed them or you wrote them.",
+      "does": "Shows what is broken, for whom, when and where, the five whys and the root cause, as .0 framed them or you wrote them.",
       "affects": "The framing the rest of the analysis builds on, and the report's problem section.",
       "appearsOn": [
         "page.sprint.define"
@@ -368,7 +368,7 @@
     },
     {
       "id": "define.framing.empty.run",
-      "label": "Frame it with Agent .0",
+      "label": "Frame it with .0",
       "description": "In Problem statement and framing, when it is not framed yet.",
       "does": "Runs stage 1, which frames the problem: what is broken, for whom, and why.",
       "appearsOn": [
@@ -397,7 +397,7 @@
       "appearsOn": [
         "page.sprint.define"
       ],
-      "help": "Write the framing yourself, or change what Agent .0 wrote.",
+      "help": "Write the framing yourself, or change what .0 wrote.",
       "explain": "A framing you write yourself stays when you run the full analysis. Only Reframe replaces it."
     },
     {
@@ -409,7 +409,7 @@
         "page.sprint.define"
       ],
       "help": "Fill in what you know. Leave a box empty if you do not know yet.",
-      "explain": "The same parts Agent .0 writes, so the later stages read your framing the same way."
+      "explain": "The same parts .0 writes, so the later stages read your framing the same way."
     },
     {
       "id": "define.framing.what",
@@ -550,7 +550,7 @@
       "id": "define.personas.empty.draft",
       "label": "Draft personas",
       "description": "In Personas, when there are none yet.",
-      "does": "Has Agent .0 draft personas from the problem and the answers.",
+      "does": "Has .0 draft personas from the problem and the answers.",
       "appearsOn": [
         "page.sprint.research"
       ],
@@ -579,6 +579,17 @@
       ],
       "help": "Describe a kind of person, not a real one.",
       "explain": "A persona you add counts at once; it is still a hypothesis until checked with real users."
+    },
+    {
+      "id": "define.personas.accept-all",
+      "label": "Accept all",
+      "description": "Accept all, beside Drafts to review on Personas and empathy maps, with how many drafts wait.",
+      "does": "Accepts every drafted persona at once, so they count.",
+      "appearsOn": [
+        "page.sprint.research"
+      ],
+      "help": "Read the drafts first; each stays a hypothesis until it is checked with real users.",
+      "explain": "Accepting makes a draft count; it is still a hypothesis until it is checked."
     },
     {
       "id": "define.answers.count",
@@ -1463,13 +1474,90 @@
     {
       "id": "decide.disposition.save",
       "label": "Save decision",
-      "description": "Button in Leadership decision.",
+      "description": "Button in Your decision, on the Decision page.",
       "does": "Records the decision and today's date.",
       "appearsOn": [
         "page.sprint.decide"
       ],
       "help": "Change it any time.",
       "explain": "Shown on the project and in exports."
+    },
+    {
+      "id": "decide.summary",
+      "label": "Decision",
+      "description": "The first part of Decide: the page for the people who decide.",
+      "does": "Shows the score and verdict, what the project has compiled, the honest read and your decision, with Pillars and evidence folded in below.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Read it top to bottom, then record your decision at the foot.",
+      "explain": "Every line is worked out by PointZero from the project; nothing here is the model's words."
+    },
+    {
+      "id": "decide.summary.compiled",
+      "label": "What the project has compiled",
+      "description": "A list on the Decision page: brief and files, interviews, personas and journeys, hypotheses, evidence, score.",
+      "does": "Says how much of each there is and whether it is backed, the model's, or missing.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "A row marked None yet or Assumed is where the project is thin.",
+      "explain": "Backed means a person, the client or a source confirmed it."
+    },
+    {
+      "id": "decide.summary.read",
+      "label": "The honest read",
+      "description": "A section on the Decision page.",
+      "does": "Names the strongest and weakest pillar, what is not known yet, and what would change the decision.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "What would change the decision lists what Build still needs.",
+      "explain": "Worked out from the pillar scores, the register and the verdict rules."
+    },
+    {
+      "id": "decide.summary.gather",
+      "label": "Gather evidence",
+      "description": "The button under What would change the decision, on the Decision page, when outside evidence is short.",
+      "does": "Opens Pillars and evidence on this page at Web research, where you find and confirm sources.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Confirm outside sources on at least 3 of the 5 pillars for the verdict to reach Build.",
+      "explain": "It is the page's primary button while evidence is the next step and no decision is ready to sign."
+    },
+    {
+      "id": "decide.summary.detail",
+      "label": "The detail behind this",
+      "description": "The links at the foot of the Decision page.",
+      "does": "Opens Pillars and evidence on this page, the Priority matrix or Assumptions.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Select one to see the detail.",
+      "explain": "Nothing changes when you open them."
+    },
+    {
+      "id": "decide.summary.detail.link",
+      "label": "Detail link",
+      "description": "One of the links at the foot of the Decision page.",
+      "does": "Opens that part of Decide.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Select it to open the part.",
+      "explain": "Nothing changes when you open it."
+    },
+    {
+      "id": "decide.pillars.fold",
+      "label": "Pillars and evidence",
+      "description": "The button at the foot of the Decision page that opens or closes Pillars and evidence.",
+      "does": "Shows each pillar's score and evidence, the sources to confirm, web research and the scorecard detail.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Open it to confirm sources or add your own evidence.",
+      "explain": "Confirming outside evidence is what lets the verdict reach Build."
     },
     {
       "id": "build.readiness.item",
@@ -1612,7 +1700,7 @@
         "page.sprint.decide"
       ],
       "help": "The score is computed from the five pillar scores; open a pillar to see why it scored as it did.",
-      "explain": "PointZero computes the score from the pillar scores with fixed weights (25, 25, 20, 15, 15). Nobody types it in, and Agent .0 cannot change it."
+      "explain": "PointZero computes the score from the pillar scores with fixed weights (25, 25, 20, 15, 15). Nobody types it in, and .0 cannot change it."
     },
     {
       "id": "decide.coverage",
@@ -2008,7 +2096,7 @@
       "id": "define.intent.draft-intents",
       "label": "Draft intents",
       "description": "Button on the Intents tab of the discovery results.",
-      "does": "Has Agent .0 write the business problem, the target users, and each intent with its statement, what the system should do and the expected outcome.",
+      "does": "Has .0 write the business problem, the target users, and each intent with its statement, what the system should do and the expected outcome.",
       "appearsOn": [
         "page.sprint.define"
       ],
@@ -2651,7 +2739,7 @@
         "page.sprint.build"
       ],
       "help": "A shorter statement leaves the model room to answer.",
-      "explain": "Keep the full document as an uploaded file; Agent .0 still reads it."
+      "explain": "Keep the full document as an uploaded file; .0 still reads it."
     },
     {
       "id": "analyse.stages.define",
@@ -2693,7 +2781,7 @@
         "page.sprint.build"
       ],
       "help": "A shorter statement leaves the model room to answer.",
-      "explain": "Keep the full document as an uploaded file; Agent .0 still reads it."
+      "explain": "Keep the full document as an uploaded file; .0 still reads it."
     },
     {
       "id": "analyse.slot.run",
@@ -2770,9 +2858,9 @@
     },
     {
       "id": "define.problem.too-long.improve",
-      "label": "Ask Agent .0 to shorten it",
+      "label": "Ask .0 to shorten it",
       "description": "Button on the too-long notice.",
-      "does": "Asks Agent .0 for a sharper, shorter problem statement.",
+      "does": "Asks .0 for a sharper, shorter problem statement.",
       "appearsOn": [
         "page.sprint.frame"
       ],
@@ -2831,6 +2919,90 @@
       ],
       "help": "Run intent discovery there; the intents then show in the Intent map.",
       "explain": "Intent discovery reads the problem and the interview answers."
+    },
+    {
+      "id": "page.agent",
+      "label": ".0",
+      "description": "The one .0 button at the top right of a page, when the page has more than one thing .0 can do.",
+      "does": "Opens a short list of what .0 can do on this page, so you pick one.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.research",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select .0 at the top right of the page, then pick what it should do.",
+      "explain": "Every .0 action on a page is gathered into this one button, so there is never more than one on a page. With one action the button is that action."
+    },
+    {
+      "id": "page.agent.dialog",
+      "label": "What should .0 do?",
+      "description": "The list of what .0 can do on this page.",
+      "does": "Shows each action .0 can take here; an action that cannot run yet says why.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.research",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Pick one action. The dialog closes and .0 starts.",
+      "explain": "Actions are listed in the order they appear on the page."
+    },
+    {
+      "id": "page.agent.dialog.close",
+      "label": "Close",
+      "description": "Closes the .0 list without doing anything.",
+      "does": "Closes the list.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.research",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select Close or press Escape.",
+      "explain": "Nothing runs until you pick an action."
+    },
+    {
+      "id": "sprint.generated.card.edit",
+      "label": "Edit",
+      "description": "Button on each answer card, beside who wrote the answer.",
+      "does": "Opens this one answer to change; the other cards stay as they are.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.research"
+      ],
+      "help": "Select Edit on the card, change the answer, then Done.",
+      "explain": "Your change is saved as you type and marked as edited by you."
+    },
+    {
+      "id": "sprint.generated.card.done",
+      "label": "Done",
+      "description": "Closes the answer you are editing on its card.",
+      "does": "Shows the answer formatted again.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.research"
+      ],
+      "help": "Select Done when the answer reads right.",
+      "explain": "Nothing is lost: the text was saved as you typed."
+    },
+    {
+      "id": "sprint.generated.card.text",
+      "label": "The answer",
+      "description": "The text box for one answer, on its card.",
+      "does": "Holds the answer to this one question.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.research"
+      ],
+      "help": "Type or dictate the answer.",
+      "explain": "Only this question's answer changes."
     }
   ]
 }

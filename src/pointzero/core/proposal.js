@@ -418,7 +418,7 @@ export function reviewItems(p) {
     if (/[—–]|\p{Extended_Pictographic}/u.test(t.text)) quality.push({ id: `q:dash:${t.slide}:${t.field}`, slide: t.slide, field: t.field, text: `${slideLabel(t.slide)} has an em dash or an emoji. Approving replaces it.`, blocks: false })
   }
   // Money in another currency, and the client's name shortened (user, 2026-12-07:
-  // "$928,000" in a pounds deck; Agent .0 wrote "Harb Phiz" for Harbourline).
+  // "$928,000" in a pounds deck; .0 wrote "Harb Phiz" for Harbourline).
   const nick = nameVariants(p.client?.name)
   for (const t of texts(p)) {
     const foreign = String(t.text).match(/(?:NZ\$|A\$|C\$|US\$|[$€£¥])\s?\d[\d,.]*(?:\s?(?:k|m|bn|million|billion))?/gi)?.filter((m) => !/^(?:US)?\$/i.test(m))
@@ -553,9 +553,9 @@ export function pdfName(p) {
   return `${client}-Proposal-${p?.id ?? 'P'}-v${p?.version ?? 1}.pdf`
 }
 
-// ── Agent .0's rewrite of a slide ───────────────────────────────────────────
+// ── .0's rewrite of a slide ───────────────────────────────────────────
 
-/** The slides whose title and body Agent .0 rewrites; the rest are structured. */
+/** The slides whose title and body .0 rewrites; the rest are structured. */
 export const WRITTEN = ['cover', 'summary', 'heard', 'opportunity', 'approach', 'solution', 'measures', 'investment', 'next']
 
 const PURPOSE = {
@@ -608,11 +608,11 @@ export function readSlideAnswer(text, known) {
   return { title, body, numbers: newNumbers(`${title} ${body}`, known) }
 }
 
-/** Put Agent .0's slide in, flagging any number the project does not have. */
+/** Put .0's slide in, flagging any number the project does not have. */
 export function applySlideAnswer(p, id, ans) {
   if (!ans || p.status === 'approved') return p
   const flags = list(p.flags).filter((fl) => fl.id !== `confirm:num:${id}`)
-  if (ans.numbers.length) flags.push(flag(`confirm:num:${id}`, `slides.${id}`, id, `Agent .0 wrote ${ans.numbers.join(', ')} on ${slideLabel(id)}, which is not in the project. Check it or change it.`))
+  if (ans.numbers.length) flags.push(flag(`confirm:num:${id}`, `slides.${id}`, id, `.0 wrote ${ans.numbers.join(', ')} on ${slideLabel(id)}, which is not in the project. Check it or change it.`))
   return { ...p, slides: { ...p.slides, [id]: { ...p.slides[id], title: ans.title, body: ans.body, origin: 'ai' } }, flags }
 }
 

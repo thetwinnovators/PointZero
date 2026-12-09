@@ -23,7 +23,7 @@ import { ZERO, WORDMARK, LOCKUP_WIDTH } from '../design/components/logoPaths.js'
 /** The report headings each output is cut from. Idea and client reports use different ones. */
 const HEADINGS = {
   // Understand a client
-  tracker: ['Client brief and known facts'], businessModel: ['Business model'], operations: ['Operations'], stakeholders: ['Stakeholders'],
+  tracker: ['Client brief and known facts'], businessModel: ['Business canvas'], operations: ['Operations'], stakeholders: ['Stakeholders'],
   intents: ['Intents'], valueProp: ['Value proposition'], personas: ['Personas'], empathyMap: ['Personas'],
   usability: ['Heuristic review'], researchPlan: ['Research plan'], register: ['Hypothesis register'],
   // Idea projects

@@ -67,7 +67,7 @@ export default function StickyActionBar({ children, full = false }) {
         ref={bar}
         data-stuck={solid || undefined}
         style={wide}
-        className={`sticky bottom-[var(--pz-footer-h,45px)] z-10 flex flex-col gap-1 py-2 [--bar-x:1.25rem] md:[--bar-x:1.75rem] transition-[margin,padding,background-color,box-shadow,border-color,backdrop-filter] duration-300 ease-out-soft motion-reduce:transition-none ${
+        className={`sticky bottom-[var(--pz-footer-h,45px)] z-10 ${full ? 'mt-auto' : ''} flex flex-col gap-1 py-2 [--bar-x:1.25rem] md:[--bar-x:1.75rem] transition-[margin,padding,background-color,box-shadow,border-color,backdrop-filter] duration-300 ease-out-soft motion-reduce:transition-none ${
           solid ? 'border border-transparent border-t-line bg-page shadow-bar' : 'pz-glass rounded-none'}`}
       >
         {children}

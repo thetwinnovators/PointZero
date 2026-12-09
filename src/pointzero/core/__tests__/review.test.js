@@ -66,15 +66,15 @@ describe('deciding on an item (RV-3, §2.6)', () => {
   })
 })
 
-describe('the queue includes the assumptions Agent .0 made', () => {
+describe('the queue includes the assumptions .0 made', () => {
   it('as provisional choices, and the Provisional verdict counts both', () => {
-    const x = item({ ...base(), copilotAssumptions: [{ id: 'as_goal', text: 'Goal: Decide whether to build (Agent .0 assumed this)', origin: 'assumed', affects: 'analysis', reviewedAt: null }] },
+    const x = item({ ...base(), copilotAssumptions: [{ id: 'as_goal', text: 'Goal: Decide whether to build (.0 assumed this)', origin: 'assumed', affects: 'analysis', reviewedAt: null }] },
       newReviewItem({ id: 'rv_d', group: 'decision', title: 'Search the web?' }))
     const q = queue(x)
     expect(q.map((r) => [r.id, r.group, r.source])).toEqual([['rv_d', 'decision', 'item'], ['as_goal', 'provisional', 'assumption']])
     expect(q[1].title).toBe('Goal: Decide whether to build')
     expect(provisional(x)).toMatchObject({ count: 2 })
-    expect(provisional(x).reason).toMatch(/1 assumption Agent .0 made has not been reviewed .*, and 1 item waits in the review queue/)
+    expect(provisional(x).reason).toMatch(/1 assumption .0 made has not been reviewed .*, and 1 item waits in the review queue/)
     expect(GROUPS.map((g) => g.id)).toEqual(['decision', 'provisional', 'content', 'error'])
   })
 })

@@ -1,4 +1,4 @@
-// Agent .0 replies in the panel (chat formatting, phase 4): replies render as
+// .0 replies in the panel (chat formatting, phase 4): replies render as
 // structure, not raw Markdown; labels show on the first message of a run;
 // Copy is on every reply; Stop keeps the partial answer; an error shows a
 // plain reason and Try again; one polite live region speaks, never per token;
@@ -53,15 +53,15 @@ function open() {
     </MemoryRouter>,
   )
 }
-const panel = () => screen.getByRole('complementary', { name: 'Agent .0' })
+const panel = () => screen.getByRole('complementary', { name: '.0' })
 async function ready() {
   open()
   await screen.findAllByText('Gym churn', {}, { timeout: 5000 })
   act(() => setPanelOpen(true))
-  await screen.findByLabelText('Message Agent .0')
+  await screen.findByLabelText('Message .0')
 }
 function ask(text) {
-  const box = screen.getByLabelText('Message Agent .0')
+  const box = screen.getByLabelText('Message .0')
   fireEvent.change(box, { target: { value: text } })
   fireEvent.keyDown(box, { key: 'Enter' })
 }
@@ -74,7 +74,7 @@ beforeEach(() => {
   setPanelOpen(false)
 })
 
-describe('Agent .0 replies in the panel', () => {
+describe('.0 replies in the panel', () => {
   it('renders the reply as structure, with labels, time, AI pill and Copy', async () => {
     await ready()
     model.chunks = ['Owners notice too late.\n\n', '### What to test\n\n', '- Cost: low\n- Reach: high\n\n', '| Channel | Cost |\n| --- | --- |\n| SMS | 4 |\n']
@@ -84,7 +84,7 @@ describe('Agent .0 replies in the panel', () => {
     expect(within(panel()).getAllByRole('list').length).toBeGreaterThan(0)
     expect(within(panel()).getByRole('region', { name: 'Table: Channel, Cost' })).toBeTruthy()
     expect(within(panel()).getByText('You')).toBeTruthy()
-    expect(within(panel()).getByText('Agent .0')).toBeTruthy()
+    expect(within(panel()).getByText('.0')).toBeTruthy()
     expect(within(panel()).getAllByText('AI').length).toBeGreaterThan(0)
     expect(panel().querySelectorAll('time').length).toBe(2)
     expect(within(panel()).getByRole('button', { name: 'Copy reply' })).toBeTruthy()
@@ -93,7 +93,7 @@ describe('Agent .0 replies in the panel', () => {
     // Nothing of the raw Markdown shows.
     expect(panel().textContent).not.toMatch(/###|\| --- \|/)
     // Focus stays in the message box.
-    expect(document.activeElement).toBe(screen.getByLabelText('Message Agent .0'))
+    expect(document.activeElement).toBe(screen.getByLabelText('Message .0'))
   })
 
   it('shows labels on the first message of a run only, Copy on every reply', async () => {
@@ -106,7 +106,7 @@ describe('Agent .0 replies in the panel', () => {
     ] }]
     await ready()
     await within(panel()).findByText('Two.', {}, { timeout: 5000 })
-    expect(within(panel()).getAllByText('Agent .0').length).toBe(1)
+    expect(within(panel()).getAllByText('.0').length).toBe(1)
     expect(within(panel()).getAllByText('You').length).toBe(2)
     expect(within(panel()).getAllByRole('button', { name: 'Copy reply' }).length).toBe(2)
   })
@@ -117,7 +117,7 @@ describe('Agent .0 replies in the panel', () => {
     model.hang = true
     ask('Why do members leave?')
     await within(panel()).findByText(/payments bounce/, {}, { timeout: 5000 })
-    expect(live().textContent).toBe('Agent .0 is writing')
+    expect(live().textContent).toBe('.0 is writing')
     fireEvent.click(within(panel()).getByRole('button', { name: 'Stop' }))
     expect(await within(panel()).findByText('Stopped. The answer above is incomplete.', {}, { timeout: 5000 })).toBeTruthy()
     expect(within(panel()).getByText('Members leave when payments bounce')).toBeTruthy()
@@ -131,7 +131,7 @@ describe('Agent .0 replies in the panel', () => {
     model.error = new TypeError('Failed to fetch http://127.0.0.1:11434/api/chat at stack line 42')
     ask('Why do members leave?')
     const alert = await within(panel()).findByRole('alert', {}, { timeout: 5000 })
-    expect(alert.textContent).toMatch(/Agent \.0 could not answer/)
+    expect(alert.textContent).toMatch(/\.0 could not answer/)
     expect(alert.textContent).toMatch(/Check that Ollama is running/)
     expect(panel().textContent).not.toMatch(/11434|stack line|Failed to fetch/)
     model.error = null
@@ -157,11 +157,11 @@ describe('Agent .0 replies in the panel', () => {
     ask('Explain churn')
     await within(panel()).findByText(/First part/, {}, { timeout: 5000 })
     expect(panel().querySelectorAll('[aria-live]').length).toBe(1)
-    expect(live().textContent).toBe('Agent .0 is writing')
+    expect(live().textContent).toBe('.0 is writing')
     expect(panel().querySelector('[aria-busy="true"]')).toBeTruthy()
     model.gate = null
     release()
-    await waitFor(() => expect(live().textContent).toBe('Agent .0 replied'), { timeout: 5000 })
+    await waitFor(() => expect(live().textContent).toBe('.0 replied'), { timeout: 5000 })
   })
 
   it('lists cited files under "Based on" and makes the tag a source button', async () => {

@@ -25,7 +25,7 @@
   "components": [
     {
       "id": "business.section",
-      "label": "Business model, Operations, Stakeholders, Personas",
+      "label": "Business canvas, Operations, Stakeholders, Personas",
       "description": "The switch at the top of Business & users.",
       "does": "Shows the Canvas, the operations steps, the stakeholder map or the personas.",
       "appearsOn": [
@@ -112,7 +112,7 @@
       "appearsOn": [
         "page.client.research"
       ],
-      "help": "Add one yourself, or draft them with Agent .0 above.",
+      "help": "Add one yourself, or draft them with .0 above.",
       "explain": "What you add counts straight away; drafts count only once you accept them."
     },
     {
@@ -533,6 +533,28 @@
       ],
       "help": "Select Stop if drafting takes too long.",
       "explain": "A stopped draft adds nothing."
+    },
+    {
+      "id": "users.inventory.add-screen",
+      "label": "Add a screen",
+      "description": "The button at the top of Screen inventory.",
+      "does": "Opens the intent map with the form to add a UI intent: a screen or step, what it must let the user do and the user intents it serves. It becomes a row of the inventory.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Name the screen, say what it must let the user do, and tick what it serves.",
+      "explain": "The inventory lists the UI intents on the intent map, so a screen is added there."
+    },
+    {
+      "id": "users.inventory.draft",
+      "label": "Draft intents from Define",
+      "description": "The .0 button at the top of Screen inventory.",
+      "does": "Opens the intent map and has the local model draft business, user and UI intents from Define. Each draft is Pending review; accepted UI intents become rows of the inventory.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it, then accept, edit or reject each draft on the intent map.",
+      "explain": "Drafts count for nothing until you accept them."
     },
     {
       "id": "users.add",
@@ -1249,7 +1271,7 @@
       "id": "users.map.doit",
       "label": "Do it for me",
       "description": "Do it for me, at the bottom of the intent window.",
-      "does": "Agent .0 suggests how to close the intent’s gaps: a link to an intent that exists, a new intent, or a hypothesis to test it.",
+      "does": ".0 suggests how to close the intent’s gaps: a link to an intent that exists, a new intent, or a hypothesis to test it.",
       "appearsOn": [
         "page.client.research"
       ],
@@ -1259,8 +1281,8 @@
     {
       "id": "users.map.doit.stop",
       "label": "Stop",
-      "description": "Stop, while Agent .0 is looking for ways to close the gaps.",
-      "does": "Stops Agent .0.",
+      "description": "Stop, while .0 is looking for ways to close the gaps.",
+      "does": "Stops .0.",
       "appearsOn": [
         "page.client.research"
       ],
@@ -1270,7 +1292,7 @@
     {
       "id": "users.map.doit.pick",
       "label": "Suggestion",
-      "description": "The tick box beside each suggestion from Agent .0.",
+      "description": "The tick box beside each suggestion from .0.",
       "does": "Chooses whether Apply uses that suggestion.",
       "appearsOn": [
         "page.client.research"
@@ -1281,7 +1303,7 @@
     {
       "id": "users.map.doit.apply",
       "label": "Apply",
-      "description": "Apply, under the suggestions from Agent .0.",
+      "description": "Apply, under the suggestions from .0.",
       "does": "Applies the ticked suggestions to the intent.",
       "appearsOn": [
         "page.client.research"
@@ -1292,7 +1314,7 @@
     {
       "id": "users.map.doit.dismiss",
       "label": "Dismiss",
-      "description": "Dismiss, under the suggestions from Agent .0.",
+      "description": "Dismiss, under the suggestions from .0.",
       "does": "Closes the suggestions without applying any.",
       "appearsOn": [
         "page.client.research"
@@ -1337,7 +1359,7 @@
       "id": "research.persona.draft",
       "label": "Draft personas",
       "description": "Button on the No personas yet note in CX & UX research.",
-      "does": "Opens Intent discovery and asks Agent .0 to draft personas from your user intents.",
+      "does": "Opens Intent discovery and asks .0 to draft personas from your user intents.",
       "affects": "Adds draft personas for you to accept.",
       "appearsOn": [
         "page.client.research"
@@ -1360,7 +1382,7 @@
       "id": "business.summary.block",
       "label": "Canvas block with nothing yet",
       "description": "A chip under Canvas blocks with nothing yet in What you have so far.",
-      "does": "Opens Business model with the add form in that block.",
+      "does": "Opens Business canvas with the add form in that block.",
       "appearsOn": [
         "page.client.business"
       ],
@@ -1547,7 +1569,7 @@
       "id": "research.pains.draft",
       "label": "Draft the journey",
       "description": "In the empty pain point map, beside Add the first stage.",
-      "does": "Has Agent .0 draft this persona's journey, its stages and its lanes, Pain points included, from the persona and the client's steps.",
+      "does": "Has .0 draft this persona's journey, its stages and its lanes, Pain points included, from the persona and the client's steps.",
       "appearsOn": [
         "page.client.research"
       ],
@@ -1557,7 +1579,7 @@
     {
       "id": "research.pains.review",
       "label": "Review the drafts",
-      "description": "In the pain point map when Agent .0 has drafted the journey and nothing is accepted yet.",
+      "description": "In the pain point map when .0 has drafted the journey and nothing is accepted yet.",
       "does": "Opens Journey maps, where the drafted stages and pain points wait for you to accept or reject them.",
       "appearsOn": [
         "page.client.research"
@@ -1635,7 +1657,7 @@
       "id": "research.plan.uncovered.draft",
       "label": "Draft questions for these",
       "description": "On Open hypotheses no question checks yet.",
-      "does": "Has Agent .0 draft research questions from the open hypotheses. Each draft waits for you.",
+      "does": "Has .0 draft research questions from the open hypotheses. Each draft waits for you.",
       "appearsOn": [
         "page.client.research"
       ],

@@ -86,7 +86,7 @@ const QUEUE = [
   { id: 'r3', item: 'Front desk rebooks by phone', origin: 'ai', changed: 'Yesterday' },
   { id: 'r4', item: 'Clinics have 2 to 10 staff', origin: 'you', changed: 'Yesterday' },
 ]
-const ORIGIN = { ai: ['Drafted by Agent .0', Sparkles, 'copilot'], file: ['From a file', FileText, 'neutral'], you: ['Added by you', User, 'primary'] }
+const ORIGIN = { ai: ['Drafted by .0', Sparkles, 'copilot'], file: ['From a file', FileText, 'neutral'], you: ['Added by you', User, 'primary'] }
 
 function ReviewScreen() {
   const [q, setQ] = useState('')
@@ -104,7 +104,7 @@ function ReviewScreen() {
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <SearchField pzId="ds.demo" data-pz-entity-id="x-review-search" label="Search the queue" value={q} onChange={setQ} placeholder="Search by fact" count={rows.length} countLabel="items" className="w-full max-w-xs" />
-        <Segmented pzId="ds.demo" label="Show" value={show} onChange={setShow} options={[{ value: 'all', label: 'All' }, { value: 'ai', label: 'Agent .0 drafts' }, { value: 'file', label: 'From files' }]} />
+        <Segmented pzId="ds.demo" label="Show" value={show} onChange={setShow} options={[{ value: 'all', label: 'All' }, { value: 'ai', label: '.0 drafts' }, { value: 'file', label: 'From files' }]} />
       </div>
       <Table
         pzId="ds.demo"

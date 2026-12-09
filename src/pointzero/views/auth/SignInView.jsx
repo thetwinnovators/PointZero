@@ -12,7 +12,8 @@ import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { LogoLockup, LogoMark } from '../../design/components/Logo.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
-import { DEMO_USER, PROVIDERS, providerOf, providerForEmail, signIn } from '../../core/session.js'
+import { DEMO_USER, PROVIDERS, ROLES, providerOf, providerForEmail, signIn } from '../../core/session.js'
+import { ChoiceChips } from '../../design/components/Tag.jsx'
 import { initials } from '../../core/team.js'
 
 const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx'))
@@ -46,6 +47,7 @@ export default function SignInView() {
   const [provider, setProvider] = useState(null)   // chosen: the hand-off is running
   const [step, setStep] = useState(0)              // 0–3: steps done
   const [more, setMore] = useState(false)           // the provider list is folded away at first
+  const [role, setRole] = useState('member')         // demo: sign in as a member or an admin
   const found = providerForEmail(email)
   const STEPS = provider ? [`Redirecting to ${provider.host}`, `Verifying ${DEMO_USER.name}`, 'Starting your session'] : []
 
@@ -53,9 +55,9 @@ export default function SignInView() {
   useEffect(() => {
     if (!provider) return undefined
     const ms = reduced() ? 150 : 750
-    const t = step < 3 ? setTimeout(() => setStep((n) => n + 1), ms) : setTimeout(() => { navigate('/', { replace: true }); signIn(provider.id, email) }, reduced() ? 300 : 1300)
+    const t = step < 3 ? setTimeout(() => setStep((n) => n + 1), ms) : setTimeout(() => { navigate(role === 'admin' ? '/admin' : '/', { replace: true }); signIn(provider.id, email, role) }, reduced() ? 300 : 1300)
     return () => clearTimeout(t)
-  }, [provider, step, email, navigate])
+  }, [provider, step, email, role, navigate])
 
   const start = (p) => { setStep(0); setProvider(p) }
   const cancel = () => { setProvider(null); setStep(0) }
@@ -110,6 +112,14 @@ export default function SignInView() {
                 <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (found) start(found) }}>
                   <TextField pzId="auth.email" label="Work email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)}
                     hint={found ? `Your company signs in with ${found.label}.` : 'Enter your work email.'} />
+                  {/* Demo only: an admin lands on the draft of the admin portal (user, 2026-12-09). */}
+                  <div className="flex flex-col gap-1.5">
+                    <span aria-hidden="true" className="text-body font-semibold text-heading">Sign in as</span>
+                    <ChoiceChips pzId="auth.role" label="Sign in as" value={role} options={ROLES} onChange={setRole} />
+                    <span className="text-caption font-normal text-ink-soft">
+                      {role === 'admin' ? 'Opens the draft of the admin portal. A demo role: nothing is enforced yet.' : 'Works in projects as usual.'}
+                    </span>
+                  </div>
                   <Button pzId="auth.continue" variant="primary" type="submit" iconRight={ArrowRight} disabled={!found} className="w-full">
                     Continue with single sign-on
                   </Button>

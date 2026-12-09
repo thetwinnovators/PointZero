@@ -15,6 +15,16 @@ export const PROVIDERS = [
   { id: 'google', label: 'Google Workspace', host: 'accounts.example.com' },
   { id: 'saml', label: 'Company SAML', host: 'sso.example.com' },
 ]
+/**
+ * The role you sign in as (demo only, user 2026-12-09: "allow me to switch roles here (admin role)
+ * to view the draft of the admin portal"). Nothing is enforced: the admin portal is a draft to look at.
+ */
+export const ROLES = [
+  { value: 'member', label: 'Member' },
+  { value: 'admin', label: 'Admin' },
+]
+export const isAdmin = (session) => session?.role === 'admin'
+
 export const providerOf = (id) => PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[0]
 
 /** The provider a work email's domain points to: the demo sends every domain to Okta, unless it names another. */
@@ -54,8 +64,8 @@ const PHOTO_KEY = 'pz_session_photo'
 function lastPhoto() { try { return globalThis.localStorage?.getItem(PHOTO_KEY) || null } catch { return null } }
 
 /** Signs in as the demo user through a provider. */
-export function signIn(providerId, email = DEMO_USER.email) {
-  current = { ...DEMO_USER, email: email || DEMO_USER.email, provider: providerOf(providerId).id, since: new Date().toISOString(), ...(lastPhoto() ? { photo: lastPhoto() } : {}) }
+export function signIn(providerId, email = DEMO_USER.email, role = 'member') {
+  current = { ...DEMO_USER, email: email || DEMO_USER.email, provider: providerOf(providerId).id, role: role === 'admin' ? 'admin' : 'member', since: new Date().toISOString(), ...(lastPhoto() ? { photo: lastPhoto() } : {}) }
   try { globalThis.localStorage?.setItem(KEY, JSON.stringify(current)) } catch { /* private mode: this visit only */ }
   emit()
   return current

@@ -157,7 +157,7 @@ describe('changing the path', () => {
     expect(keys(p)).toEqual(['framing', 'interviewGuide'])
     const m = moveStep(p, 'interviewGuide', -1)
     expect(keys(buildPath(['interviewGuide', 'framing'], { order: m.order }))).toEqual(['interviewGuide', 'framing'])
-    expect(moveStep(buildPath(['painMap']), 'painMap', -1).error).toBe('Pain point map needs Problem statement and framing, so it has to come after it.')
+    expect(moveStep(buildPath(['painMap']), 'painMap', -1).error).toBe('Pain points needs Problem framing, so it has to come after it.')
   })
 
   it('keeps the person\'s order only where dependencies allow', () => {

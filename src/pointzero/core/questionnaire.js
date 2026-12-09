@@ -174,7 +174,7 @@ export function explainProjectType(answers = {}, statement = '') {
   if (inferred.overridden) out.push(`You chose ${t.label}.`)
   else if (answered(s)) {
     const said = optionLabel('situation', s.value).replace(/^I want to /, '').replace(/\bmy\b/g, 'your')
-    out.push(s.by === 'copilot' ? `Agent .0 assumed you want to ${said}.` : `You want to ${said}.`)
+    out.push(s.by === 'copilot' ? `.0 assumed you want to ${said}.` : `You want to ${said}.`)
   }
   const named = signals.filter((x) => x.kind !== 'people').slice(0, 2)
   if (named.length) out.push(`Your description points to ${named.map((x) => `${x.says} (“${x.quote}”)`).join(' and ')}.`)
@@ -239,7 +239,7 @@ export function outputChoices(answers = {}) {
 /**
  * The answers with question 3 pre-selected (user, 2026-12-09): once the
  * situation is known and question 3 has no answer, the recommended preset,
- * marked as Agent .0's choice, never as yours. A skip is kept.
+ * marked as .0's choice, never as yours. A skip is kept.
  */
 export function withOutputsDefault(answers = {}) {
   if (answers.outputs || !typeKnown(answers)) return answers
@@ -272,6 +272,6 @@ export function answersSummary(answers = {}) {
   return QUESTIONS.filter((q) => answered(answers[q.key])).map((q) => {
     const a = answers[q.key]
     const v = q.options ? optionLabel(q.key, a.value) : a.value
-    return `${q.title} ${v}${a.by === 'copilot' ? ' (assumed by Agent .0)' : a.by === 'start' ? ' (from what you wrote)' : ''}`
+    return `${q.title} ${v}${a.by === 'copilot' ? ' (assumed by .0)' : a.by === 'start' ? ' (from what you wrote)' : ''}`
   })
 }

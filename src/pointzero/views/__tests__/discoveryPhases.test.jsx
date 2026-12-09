@@ -68,7 +68,7 @@ describe('Business context (phase 2)', () => {
   it('Draft from Define is the one primary; a card you add lands in its block and the summary', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=business')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Business context' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Business canvas' })).toBeTruthy()
     expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()      // the screen's own button is the primary
     expect(document.querySelector('[data-pz-id="business.draft"]').className).toMatch(/\bpz-agent-button\b/)
     expect(document.querySelectorAll('[data-pz-id="business.canvas.block"]')).toHaveLength(9)
@@ -116,7 +116,7 @@ describe("the header's draft step drafts, not only opens the phase", () => {
   it('opening Business by its tab does not draft', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=business')
-    await screen.findByRole('heading', { level: 2, name: 'Business context' })
+    await screen.findByRole('heading', { level: 2, name: 'Business canvas' })
     await new Promise((r) => setTimeout(r, 50))
     expect(llm.calls).toHaveLength(0)
   })
@@ -179,7 +179,7 @@ describe('Intents and the value proposition (phase 3, test 14)', () => {
   it('the map shows gaps with a word and an icon, and every node reads as text', async () => {
     store.items = [client({ businessModel: [E('dx_1', { kind: 'canvas', block: 'value', text: 'Refills without a call.' })], intents: INTENTS })]
     open('/sprints/c1?phase=users')                                       // the old address opens Research's intent map
-    expect(await screen.findByRole('heading', { level: 3, name: 'Intent map' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Intent map' })).toBeTruthy()
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/phase=research&part=intents/))
     const nodes = [...document.querySelectorAll('[data-pz-id="users.map.node"]')]
     expect(nodes).toHaveLength(4)

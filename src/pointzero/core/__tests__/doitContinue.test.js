@@ -26,7 +26,7 @@ const plan = (item, known = { webResearch: { value: 'No', origin: 'user' } }) =>
 const ids = (p) => p.steps.map((s) => s.id)
 
 describe('the trigger', () => {
-  it('"do it for me", "take over", "finish this project" and similar ask Agent .0 to take over', () => {
+  it('"do it for me", "take over", "finish this project" and similar ask .0 to take over', () => {
     for (const t of ['do it for me', 'Do it for me please', 'Can you take over?', 'take over from here', 'Finish this project', 'please finish the project for me', 'do the rest', 'carry on for me', 'just do it for me']) expect(CONTINUE_RE.test(t), t).toBe(true)
   })
 
@@ -108,13 +108,13 @@ describe('the plan has only what is still to do (worked out by code)', () => {
     expect(remainingWork(project({}, ['framing', 'painMap'])).research).toBe(false)
   })
 
-  it('what Agent .0 cannot make, what is out of date and what waits for review are left for you, by name', () => {
+  it('what .0 cannot make, what is out of date and what waits for review are left for you, by name', () => {
     const item = project({}, ['framing', 'competitive'])
     const work = remainingWork(item)
-    expect(work.notes.join(' ')).toMatch(/Competitive scan: Agent .0 does not make this one yet/)
+    expect(work.notes.join(' ')).toMatch(/Competitors & market: .0 does not make this one yet/)
     expect(plan(item).notes).toEqual(work.notes)
     const stale = analysed({ stage1: { who: 'Adults who train' }, stage2: [{ pain: 'No view of recovery' }], outputStatus: { painMap: { hash: 'x', inputs: { framing: 'old' } } } })
-    expect(remainingWork(stale).notes.join(' ')).toMatch(/Pain point map: out of date\. Agent .0 does not remake it on its own/)
+    expect(remainingWork(stale).notes.join(' ')).toMatch(/Pain points: out of date\. .0 does not remake it on its own/)
   })
 
   it('nothing left: says so instead of making an empty plan', () => {
@@ -148,13 +148,13 @@ describe('the same gates as a new project', () => {
     expect(actions).toEqual(['action.write-questions', 'action.draft-discovery', 'action.run-intent-discovery', 'action.run-analysis', 'action.start-research', 'action.export-pdf'])
   })
 
-  it('drafting the answers uses what you told Agent .0 when the project was made', () => {
+  it('drafting the answers uses what you told .0 when the project was made', () => {
     const ctx = continueContext({ projectContext: { targetUser: { value: 'Adults who train', origin: 'user' } } }, { webResearch: { value: 'No', origin: 'user' } })
     expect(ctx).toEqual({ targetUser: { value: 'Adults who train', origin: 'user' } })
   })
 })
 
-describe('Agent .0 answers "do it for me" in a project from code, never with a plan of its own', () => {
+describe('.0 answers "do it for me" in a project from code, never with a plan of its own', () => {
   it('offers to take over, and the model is not asked', async () => {
     const chat = vi.fn()
     const r = await respond({ text: 'do it for me', item: project(), chat, manifest })

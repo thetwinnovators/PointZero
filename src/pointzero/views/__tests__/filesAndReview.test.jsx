@@ -63,7 +63,7 @@ describe('Files in Define (AT-1, AT-2, AT-5, AT-11, AT-13)', () => {
     await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(2))
     expect(api.upload.mock.calls.map(([, b]) => [b.name, b.permission])).toEqual([['interview.txt', 'read'], ['other.md', 'stored_only']])
     expect(atob(api.upload.mock.calls[0][1].data)).toBe('Lifters copy sets by hand.')
-    // Agent .0 reads it through the same permission-checked retrieval; its notes stay with the file and wait for review.
+    // .0 reads it through the same permission-checked retrieval; its notes stay with the file and wait for review.
     await waitFor(() => expect(store.items[0].reviewItems?.[0]).toMatchObject({ id: 'rv_file_at_0000000002', kind: 'attachment-summary', state: 'pending', text: 'A summary of the interview notes.' }), { timeout: 5000 })
     expect(api.retrieve).toHaveBeenCalledWith('s1', '', { k: 8, only: ['at_0000000002'], start: 0 })
     expect(api.notes).toHaveBeenCalledWith('s1', 'at_0000000002', 'A summary of the interview notes.')
@@ -74,12 +74,12 @@ describe('Files in Define (AT-1, AT-2, AT-5, AT-11, AT-13)', () => {
     api.permission.mockImplementation(async (id, aid, p) => { store.files = store.files.map((f) => (f.id === aid ? { ...f, permission: p } : f)); return {} })
     api.del.mockImplementation(async (id, aid) => { store.files = store.files.filter((f) => f.id !== aid); return {} })
     open('/sprints/s1?phase=frame')
-    const access = await screen.findByRole('radiogroup', { name: 'Agent .0 access to notes.txt' })
-    expect(within(access).getByRole('radio', { name: 'Readable by Agent .0' }).getAttribute('aria-checked')).toBe('true')
+    const access = await screen.findByRole('radiogroup', { name: '.0 access to notes.txt' })
+    expect(within(access).getByRole('radio', { name: 'Readable by .0' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(within(access).getByRole('radio', { name: 'Stored only' }))
     await waitFor(() => expect(api.permission).toHaveBeenCalledWith('s1', 'at_0000000001', 'stored_only'))
-    const png = screen.getByRole('radiogroup', { name: 'Agent .0 access to scan.png' })
-    expect(within(png).getByRole('radio', { name: 'Readable by Agent .0' }).disabled).toBe(true)       // cannot be read
+    const png = screen.getByRole('radiogroup', { name: '.0 access to scan.png' })
+    expect(within(png).getByRole('radio', { name: 'Readable by .0' }).disabled).toBe(true)       // cannot be read
     expect(screen.getByText('PointZero cannot read .png files; it is kept as stored only.')).toBeTruthy()
 
     const del = screen.getAllByRole('button', { name: 'Delete' })[0]
@@ -110,10 +110,10 @@ describe('the review queue (RV-1 to RV-3, RV-5, RV-7)', () => {
   it('groups the items, moves with J and K, approves with A, edits a field with E, and makes what depends on it stale', async () => {
     store.items = [sprint({
       reviewItems: [
-        item({ id: 'rv_stmt', group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: Agent .0\'s draft' }),
+        item({ id: 'rv_stmt', group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: .0\'s draft' }),
         item({ id: 'rv_s2', group: 'content', kind: 'stage', target: 'stage2', title: 'Stage 2: Pain points' }),
       ],
-      copilotAssumptions: [{ id: 'as_goal', text: 'Goal: Decide whether to build (Agent .0 assumed this)', origin: 'assumed', affects: 'analysis', reviewedAt: null }],
+      copilotAssumptions: [{ id: 'as_goal', text: 'Goal: Decide whether to build (.0 assumed this)', origin: 'assumed', affects: 'analysis', reviewedAt: null }],
     })]
     open('/sprints/s1?view=review')
     const nav = await screen.findByRole('navigation', { name: 'Items to review' })
@@ -162,7 +162,7 @@ describe('the review queue (RV-1 to RV-3, RV-5, RV-7)', () => {
     store.items = [sprint({ reviewItems: [item({ id: 'rv_s5', group: 'content', kind: 'stage', target: 'stage5', title: 'Stage 5' })] })]
     open('/sprints/s1?phase=decide')
     expect(await screen.findByRole('button', { name: 'Review (1)' })).toBeTruthy()
-    expect(screen.getByText(/Provisional: 1 item needs your review\./)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Review now' }).getAttribute('href')).toBe('/sprints/s1?view=review')
+    expect(screen.getAllByText(/Provisional: 1 item needs your review\./).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: 'Review now' })[0].getAttribute('href')).toBe('/sprints/s1?view=review')
   })
 })

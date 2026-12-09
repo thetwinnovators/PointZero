@@ -104,11 +104,11 @@ describe('priority and evidence (computed)', () => {
   it('shows the weakest evidence of the links', () => {
     const { item } = sample()
     const q = questionsOf(item).find((x) => x.text.startsWith('How many members cancel'))
-    expect(evidenceOf(item, q)).toBe('ai-assumed')    // size was guessed by Agent .0
+    expect(evidenceOf(item, q)).toBe('ai-assumed')    // size was guessed by .0
   })
 })
 
-describe("checking Agent .0's questions", () => {
+describe("checking .0's questions", () => {
   const setup = () => {
     const { item } = sample()
     const gaps = openGaps(item, { audience: 'business' }).slice(0, 3)
@@ -246,7 +246,7 @@ describe('reading', () => {
     const p = draftProposal(item, { now: new Date('2026-12-08T10:00:00Z') })
     for (const t of high) expect(p.assumptions.map((a) => a.text)).toContain(`To confirm with you: ${t}`)
   })
-  it('Agent .0 can see the open questions', () => {
+  it('.0 can see the open questions', () => {
     const { item } = sample()
     expect(questionsFacts(item)).toMatch(/^Questions to ask \(computed by PointZero\): \d+ open/)
     const msgs = buildCopilotMessages({ item, history: [], question: 'What should I ask first?', phase: 'validate' })
@@ -283,7 +283,7 @@ describe('Compiled questions (user, 2026-12-08)', () => {
     expect(md).toMatch(/^## Compiled questions/)
     expect(md).toContain('### The two owners')
     expect(md).toMatch(/ {2}- Answer: About one in three leave before day 90/)
-    if (compiledQuestions(item).drafts) expect(md).toMatch(/Agent \.0 drafts? (is|are) left out/)
+    if (compiledQuestions(item).drafts) expect(md).toMatch(/\.0 drafts? (is|are) left out/)
     for (const q of questionsOf(item).filter(isDraft)) expect(md).not.toContain(q.text)
   })
   it('is a client report section, empty when there are no questions', () => {

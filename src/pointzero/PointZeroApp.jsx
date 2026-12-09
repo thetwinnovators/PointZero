@@ -52,6 +52,7 @@ const PAGES = {
   help: () => import('./views/help/HelpView.jsx'),
   review: () => import('./views/review/ReviewIndex.jsx'),
   designSystem: () => import('./views/design-system/DesignSystemView.jsx'),
+  admin: () => import('./views/admin/AdminDraftView.jsx'),
 }
 const preload = (page) => () => { PAGES[page]().catch(() => {}) }
 const HomeView    = lazy(PAGES.home)
@@ -59,6 +60,7 @@ const IdeasView   = lazy(PAGES.ideas)
 const SprintWorkspace = lazy(() => import('./views/sprint/SprintWorkspace.jsx'))
 const SprintPrint = lazy(() => import('./views/SprintPrint.jsx'))
 const SettingsView = lazy(PAGES.settings)
+const AdminDraftView = lazy(PAGES.admin)
 const HelpView = lazy(PAGES.help)
 const ReviewIndex = lazy(PAGES.review)
 const DesignSystemView = lazy(PAGES.designSystem)
@@ -90,7 +92,7 @@ function Header() {
         </nav>
         {/* Search your projects and Help (user, 2026-12-03); from a tablet up. */}
         {/* Help and Settings sit beside Copilot (user, 2026-12-02): Help opens
-            the Agent .0 window on its Help tab; Settings is an icon. */}
+            the .0 window on its Help tab; Settings is an icon. */}
         <div className="flex flex-shrink-0 items-center gap-2">
           <div className="hidden md:block"><GlobalSearch /></div>
           <button type="button" data-pz-id="shell.help" onClick={toggleHelp} aria-label="Help" title="Help: search, and Show me on any control"
@@ -106,14 +108,13 @@ function Header() {
           data-pz-id="shell.copilot"
           onClick={togglePanel}
           aria-keyshortcuts="Control+K Meta+K"
-          title="Ask Agent .0 (Ctrl+K or Cmd+K)"
+          title="Ask .0 (Ctrl+K or Cmd+K)"
           className="pz-copilot-button group inline-flex h-10 flex-shrink-0 items-center gap-1.5 rounded-xs px-4 text-body font-medium text-page shadow-button hover:shadow-raised active:translate-y-px"
         >
-          {/* "Agent" and then the .0 mark, read together as Agent 0 (user, 2026-12-04). */}
-          {/* "Ask Agent .0" (user, 2026-12-04). */}
-          <span aria-hidden="true">Ask Agent</span>
+          {/* "Ask" and then the .0 mark, read together as Ask .0 (user, 2026-12-09: remove "Agent"). */}
+          <span aria-hidden="true">Ask</span>
           <LogoMark size={20} tone="light" className="-ml-0.5 transition-transform duration-300 ease-out-soft group-hover:scale-110" />
-          <span className="sr-only">Ask Agent .0</span>        </button>
+          <span className="sr-only">Ask .0</span>        </button>
         {/* You, at the end of the bar: your account and Sign out (user, 2026-12-04). */}
         <UserMenu />
       </div>
@@ -204,6 +205,8 @@ export default function PointZeroApp() {
             <Route path="/sprints/:id/print/user-test" element={<SprintPrint type="user-test" />} />
             <Route path="/sprints/:id/print/prd" element={<SprintPrint type="prd" />} />
             <Route path="/settings" element={<SettingsView />} />
+            {/* The draft of the admin portal, for someone signed in as admin (user, 2026-12-09). */}
+            <Route path="/admin" element={<AdminDraftView />} />
             <Route path="/help" element={<HelpView />} />
             <Route path="/review" element={<ReviewIndex />} />
             <Route path="/design-system" element={<DesignSystemView />} />

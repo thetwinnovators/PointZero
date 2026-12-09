@@ -72,12 +72,12 @@ describe('the right-click menu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('Explain this answers in Agent .0 from code, with a Show me button', async () => {
+  it('Explain this answers in .0 from code, with a Show me button', async () => {
     open('/sprints/s1?phase=decide')
     await screen.findByText('Gym churn', { selector: 'h1' })
     fireEvent.contextMenu(anchor('decide.verdict'), { clientX: 5, clientY: 5 })
     fireEvent.click(await screen.findByRole('menuitem', { name: /Explain this: Verdict/ }))
-    const panel = await screen.findByRole('complementary', { name: 'Agent .0' })
+    const panel = await screen.findByRole('complementary', { name: '.0' })
     expect(await within(panel).findByText(new RegExp(computeVerdict(sprint()).rationale.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeTruthy()
     expect(panel.querySelector('[data-pz-id="copilot.show-me"]')).toBeTruthy()
   })
@@ -114,7 +114,7 @@ describe('Show me and tours', () => {
     await waitFor(() => expect(chip()).toBe('1 of 6: Score'), { timeout: 4000 })
     fireEvent.click(screen.getByRole('button', { name: /Next/ }))
     await waitFor(() => expect(chip()).toBe('2 of 6: Coverage'), { timeout: 4000 })
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Back$/ }))
     await waitFor(() => expect(chip()).toBe('1 of 6: Score'), { timeout: 4000 })
   }, 15_000)
 })

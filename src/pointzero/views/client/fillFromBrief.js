@@ -1,6 +1,6 @@
 // src/pointzero/views/client/fillFromBrief.js — runs "Fill from the brief" in
 // Define (core/briefFill.js) through Ollama on this computer. It reads only
-// files Agent .0 may read ("Upload and read file"); a file stored only is
+// files .0 may read ("Upload and read file"); a file stored only is
 // left out until you allow it in Files.
 
 import { streamChat } from '../../lib/llm/ollama.js'
@@ -8,7 +8,7 @@ import { listAttachments, attachmentText } from '../../core/api.js'
 import { applyBrief, briefMessages, parseBrief, mergeFiles } from '../../core/briefFill.js'
 import { NOTHING_BACK, ALL_THINKING } from '../../core/intakeGuess.js'
 
-/** The project's files Agent .0 may read and that have text. */
+/** The project's files .0 may read and that have text. */
 export async function readableBriefs(sprintId) {
   const r = await listAttachments(sprintId)
   return (r?.attachments ?? []).filter((a) => a.permission === 'read' && a.readable !== false && (a.chars ?? 1) > 0)
@@ -32,7 +32,7 @@ export async function fillFromBrief(s, { signal } = {}) {
   } catch (e) {
     return { filled: [], offer: null, names: [], stopped: false, problem: `The files could not be read: ${e?.message ?? e}` }
   }
-  if (!files.length) return { filled: [], offer: null, names: [], stopped: false, noFile: true, problem: 'There is no file Agent .0 may read. Upload the brief under Upload documents with "Upload and read file".' }
+  if (!files.length) return { filled: [], offer: null, names: [], stopped: false, noFile: true, problem: 'There is no file .0 may read. Upload the brief under Upload documents with "Upload and read file".' }
   const names = files.map((f) => f.name)
 
   let raw = ''

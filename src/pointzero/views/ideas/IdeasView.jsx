@@ -2,7 +2,7 @@
 //
 // Cards or a table; search by title; filters for status, verdict and source,
 // kept in the URL (the home page's "in progress" pill links here with one
-// set); New project always visible. Suggest ideas puts Agent .0's suggestions
+// set); New project always visible. Suggest ideas puts .0's suggestions
 // in a Suggested Ideas section above the projects (user, 2026-12-07); they
 // also wait on the Review page.
 // Deleting hides the sprint at once and deletes it after 10 seconds unless
@@ -90,7 +90,7 @@ const FILTERS = [
   { key: 'status', label: 'Status', options: [['all', 'Any status'], ['in-progress', 'In progress'], ['draft', 'Draft'], ['running', 'Running'], ['complete', 'Complete'], ['partial', 'Partial'], ['failed', 'Failed'], ['legacy', 'Imported']] },
   { key: 'verdict', label: 'Verdict', options: [['all', 'Any verdict'], ['BUILD', 'Build'], ['VALIDATE', 'Validate'], ['PARK', 'Park'], ['DROP', 'Drop'], ['none', 'No verdict yet']] },
   { key: 'decision', label: 'Decision', options: [['all', 'Any decision'], ['validated', 'Validated'], ['parked', 'Parked'], ['dropped', 'Dropped'], ['none', 'Not decided']] },
-  { key: 'source', label: 'Source', options: [['all', 'Any source'], ['user', 'Yours'], ['scout', 'From Agent .0']] },
+  { key: 'source', label: 'Source', options: [['all', 'Any source'], ['user', 'Yours'], ['scout', 'From .0']] },
 ]
 
 // The four filters are used now and then, so they sit in a dialog behind one
@@ -243,13 +243,13 @@ export default function IdeasView() {
     try {
       const res = await scoutIdeas()
       if (res.state === 'saved') {
-        showToast({ severity: 'success', title: `Agent .0 suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'They are above your projects, under Suggested Ideas.', durationMs: 6000 })
+        showToast({ severity: 'success', title: `.0 suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'They are above your projects, under Suggested Ideas.', durationMs: 6000 })
         await refresh()
       } else if (res.state === 'insufficient-evidence') {
-        showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few projects first; Agent .0 works from them.',
+        showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few projects first; .0 works from them.',
           actions: [{ label: 'Start a project', onClick: (id) => { dismissToast(id); navigate('/') } }] })
       } else if (res.state === 'llm-failed') {
-        showToast({ severity: 'warning', title: 'Agent .0 could not suggest ideas', body: `${res.message ?? 'The model did not answer'}. Check that Ollama is running and a model is installed.`,
+        showToast({ severity: 'warning', title: '.0 could not suggest ideas', body: `${res.message ?? 'The model did not answer'}. Check that Ollama is running and a model is installed.`,
           actions: [{ label: 'Try again', onClick: (id) => { dismissToast(id); scout() } }, { label: 'Open Settings', onClick: (id) => { dismissToast(id); navigate('/settings#settings-model') } }] })
       } else {
         showToast({ severity: 'info', title: 'No new ideas', body: res.skippedDuplicates > 0 ? `${res.skippedDuplicates} candidate${res.skippedDuplicates === 1 ? '' : 's'} repeated projects you already have.` : 'Nothing well grounded this time. Try again after more projects.' })
@@ -296,18 +296,12 @@ export default function IdeasView() {
     for (const f of FILTERS) next.delete(f.key)
     setParams(next, { replace: true })
   }
-  // What each project is for, then search and the filters: one block over the projects.
+  // One row (user, 2026-12-09: "a single row design and place the search and filter to the
+  // far right"): what each project is for on the left, search and Filters on the right.
   const toolbar = (
-    <Card radius="md" className="flex flex-col gap-3 px-4 py-3">
+    <Card radius="md" className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
       {intentPills}
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-        <div className="w-full sm:w-72">
-          <TextField pzId="ideas.search" aria-label="Search by title" type="search" icon={Search} className="rounded-xs! hover:border-primary-soft!" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Search by title" />
-        </div>
-        <Button pzId="ideas.filters" variant="secondary" size="sm" icon={SlidersHorizontal} onClick={() => setFiltersOpen(true)}
-          aria-label={setCount ? `Filters, ${setCount} set` : 'Filters'}>
-          Filters{setCount > 0 && <span className="font-data font-normal tabular-nums" aria-hidden="true">{setCount}</span>}
-        </Button>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {FILTERS.filter((f) => filters[f.key] !== 'all').map((f) => (
           <PickChip key={f.key} pzId="ideas.filter.remove" entityId={f.key}
             label={`${f.label}: ${f.options.find(([v]) => v === filters[f.key])?.[1] ?? filters[f.key]}`}
@@ -316,6 +310,13 @@ export default function IdeasView() {
         {filtered && (
           <Button pzId="ideas.clear-filters" variant="tertiary" size="sm" icon={X} onClick={() => setParams({}, { replace: true })}>Clear</Button>
         )}
+        <div className="w-full sm:w-72">
+          <TextField pzId="ideas.search" aria-label="Search by title" type="search" icon={Search} className="h-9! rounded-xs! hover:border-primary-soft!" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Search by title" />
+        </div>
+        <Button pzId="ideas.filters" variant="secondary" size="inner" icon={SlidersHorizontal} className="h-9! text-caption!" onClick={() => setFiltersOpen(true)}
+          aria-label={setCount ? `Filters, ${setCount} set` : 'Filters'}>
+          Filters{setCount > 0 && <span className="font-data font-normal tabular-nums" aria-hidden="true">{setCount}</span>}
+        </Button>
       </div>
       <FiltersDialog open={filtersOpen} onClose={() => setFiltersOpen(false)} filters={filters} setFilter={setFilter} onClear={clearFilters} />
     </Card>
@@ -341,7 +342,7 @@ export default function IdeasView() {
           </div>
         )}
 
-        {scouting && <Generating label="Agent .0 is suggesting ideas from your projects…" />}
+        {scouting && <Generating label=".0 is suggesting ideas from your projects…" />}
 
         {/* Suggested Ideas, above the projects (user, 2026-12-07). */}
         <Suggested proposals={proposals} busy={ideaBusy} heading="Suggested Ideas"

@@ -1,4 +1,4 @@
-// Agent .0 reads a project's files and keeps notes on them in the project's
+// .0 reads a project's files and keeps notes on them in the project's
 // context (user, 2026-12-07). Fake files and a fake model only.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -24,7 +24,7 @@ beforeEach(() => {
   api.saveAttachmentNotes.mockClear()
 })
 
-describe("Agent .0's notes on a file", () => {
+describe(".0's notes on a file", () => {
   it('reads the whole file in parts, then merges the notes and keeps them for the project', async () => {
     api.passages = Array.from({ length: 10 }, (_, n) => ({ attachmentId: FILE.id, name: FILE.name, n, text: `Passage ${n}: members drop off in week ${n + 1}.` }))
     const chat = replies('- Part one notes', '- Part two notes', 'A workshop write-up.\n- Churn peaks in week 6.')
@@ -47,7 +47,7 @@ describe("Agent .0's notes on a file", () => {
     expect(api.saveAttachmentNotes).not.toHaveBeenCalled()
   })
 
-  it("keeps only notes on files Agent .0 may read, and puts them in every answer's facts", () => {
+  it("keeps only notes on files .0 may read, and puts them in every answer's facts", () => {
     rememberFiles('p1', [
       { ...FILE, notes: '- Churn peaks in week 6.' },
       { id: 'at_0000bbbb', name: 'Prices.pdf', permission: 'stored_only', readable: true, notes: '- secret' },

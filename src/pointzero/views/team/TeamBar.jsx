@@ -78,10 +78,14 @@ function PhotoPicker({ member, onPhoto }) {
 const ROLE_OPTIONS = ROLES.map((r) => ({ value: r.id, label: r.label }))
 
 /** A square avatar with the person's initials, outlined in their colour. */
-export function Avatar({ member, size = 'md', filled = false }) {
+// `solid` (user, 2026-12-09: "I liked the solid color and smaller avatar"): everyone,
+// the owner too, in their own colour with white initials and a white ring, so a
+// stack of them overlaps cleanly. Size "xs" is 28 px.
+export function Avatar({ member, size = 'md', filled = false, solid = false }) {
   const c = colourOf(member)
-  const box = size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
-  const tone = member.role === 'owner' ? 'border-ink bg-subtle text-heading' : filled ? `${c.border} ${c.bg} text-page` : `${c.border} bg-page text-heading`
+  const box = size === 'xs' ? 'h-7 w-7' : size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
+  const tone = solid ? `border-page ${c.bg} text-page`
+    : member.role === 'owner' ? 'border-ink bg-subtle text-heading' : filled ? `${c.border} ${c.bg} text-page` : `${c.border} bg-page text-heading`
   return (
     <span aria-hidden="true" className="relative inline-flex shrink-0">
       <span data-av="" className={`inline-flex ${box} shrink-0 items-center justify-center overflow-hidden rounded-pill border-2 text-caption font-semibold ${tone}`}>

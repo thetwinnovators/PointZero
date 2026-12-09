@@ -171,7 +171,7 @@ describe('stage states and the next step follow the path', () => {
 
   it('Retry counts only the path\'s stages', () => {
     const broken = { ...ran, stage2: null, status: 'partial', stageErrors: { ...ran.stageErrors, stage2: 'empty-response' } }
-    expect(nextBestAction(broken)).toMatchObject({ id: 'retry-failed', label: 'Retry Pain point map', reason: '1 of 2 stages produced nothing usable.' })
+    expect(nextBestAction(broken)).toMatchObject({ id: 'retry-failed', label: 'Retry Pain points', reason: '1 of 2 stages produced nothing usable.' })
   })
 
   it('a stage added to the path after a run is Run, not Retry', () => {

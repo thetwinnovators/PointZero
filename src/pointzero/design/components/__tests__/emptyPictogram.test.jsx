@@ -12,7 +12,7 @@ describe('Empty state pictogram', () => {
   it('is the empty zero when you can add it yourself', () => {
     expect(lookOf(<EmptyState icon={Flame} title="No stages yet" action={<Button pzId="t.add">Add the first stage</Button>}>Text.</EmptyState>)).toBe('add')
   })
-  it('shows Agent .0 when a Draft button is on offer, even beside another button', () => {
+  it('shows .0 when a Draft button is on offer, even beside another button', () => {
     expect(lookOf(<EmptyState icon={Flame} title="No stages yet" action={(
       <div><Button pzId="t.draft" variant="agent">Draft the journey</Button><Button pzId="t.add">Add the first stage</Button></div>
     )}>Text.</EmptyState>)).toBe('agent')

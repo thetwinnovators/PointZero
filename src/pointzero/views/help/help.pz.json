@@ -4,7 +4,7 @@
       "id": "page.help",
       "title": "Help",
       "route": "/help",
-      "purpose": "Every feature, term and rule, generated from the app guide Agent .0 uses; search, glossary, and what Agent .0 can and cannot do.",
+      "purpose": "Every feature, term and rule, generated from the app guide .0 uses; search, glossary, and what .0 can and cannot do.",
       "phase": "Settings"
     }
   ],
@@ -12,8 +12,8 @@
     {
       "id": "shell.help",
       "label": "Help",
-      "description": "Button beside Agent .0 in the header.",
-      "does": "Opens the Agent .0 window on its Help tab: search, the controls on this page with Show me, and topics. Select it again to close.",
+      "description": "Button beside .0 in the header.",
+      "does": "Opens the .0 window on its Help tab: search, the controls on this page with Show me, and topics. Select it again to close.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -25,7 +25,7 @@
         "page.help"
       ],
       "help": "Open Help to search for how to do something.",
-      "explain": "Help is generated from the same guide Agent .0 answers from.",
+      "explain": "Help is generated from the same guide .0 answers from.",
       "aliases": [
         "shell.nav.help"
       ]
@@ -82,7 +82,7 @@
         "page.help"
       ],
       "help": "Select a project to open it, or Search Help to look the words up in Help.",
-      "explain": "Projects are listed best match first: a word in the name counts more than one in the text. Ideas Agent .0 suggests are not listed until you keep them."
+      "explain": "Projects are listed best match first: a word in the name counts more than one in the text. Ideas .0 suggests are not listed until you keep them."
     },
     {
       "id": "help.search",
@@ -108,14 +108,14 @@
     },
     {
       "id": "help.ask-copilot",
-      "label": "Ask Agent .0",
+      "label": "Ask .0",
       "description": "Link shown when a search finds nothing.",
-      "does": "Sends your search to Agent .0.",
+      "does": "Sends your search to .0.",
       "appearsOn": [
         "page.help"
       ],
       "help": "Use it when the guide has no answer.",
-      "explain": "Agent .0 says when it does not know."
+      "explain": ".0 says when it does not know."
     },
     {
       "id": "help.topic",
@@ -133,7 +133,7 @@
         "page.sprint.define"
       ],
       "help": "Select a topic to open it; Back returns to where you were.",
-      "explain": "Help reads as lists you step into, so the Agent .0 window stays short.",
+      "explain": "Help reads as lists you step into, so the .0 window stays short.",
       "aliases": [
         "help.page"
       ]

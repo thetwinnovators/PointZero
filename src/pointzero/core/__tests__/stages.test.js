@@ -71,7 +71,7 @@ describe('stages', () => {
     expect(railParts(client, 'frame')).toEqual([])
     expect(railParts(client, 'validate').map((p) => p.id)).toContain('register')
     expect(railParts({}, 'ideate').map((p) => p.label)).toEqual(['Solution concepts'])
-    expect(railParts(client, 'business').map((p) => p.label)).toEqual(['Business model', 'Operations', 'Stakeholders'])
+    expect(railParts(client, 'business').map((p) => p.label)).toEqual(['Business canvas', 'Operations', 'Stakeholders'])
   })
 })
 

@@ -224,7 +224,7 @@ export const INTENT_KIND_KEYS = ['business', 'user', 'ui']
  */
 export const SECTIONS = {
   canvas: {
-    key: 'canvas', store: 'businessModel', phase: 'business', title: 'Business model', noun: 'card', hypothesisType: 'business', anchor: 'business.entry',
+    key: 'canvas', store: 'businessModel', phase: 'business', title: 'Business canvas', noun: 'card', hypothesisType: 'business', anchor: 'business.entry',
     fields: [
       { key: 'block', label: 'Canvas block', kind: 'select', options: CANVAS.blocks.map((b) => ({ value: b.key, label: b.label })), required: true },
       { key: 'text', label: 'What you think', kind: 'textarea', required: true, min: 8, placeholder: 'Example: Most revenue comes from prescription fees, not shop sales.' },
@@ -625,18 +625,33 @@ export function intentMap(item) {
   }
 }
 
-/** Everything linked to one node of the map (both ways), for highlighting. */
+/**
+ * The line through one node of the map, for highlighting: what it serves, on
+ * up to the business, and what serves it, on down to the screens, never
+ * sideways (user, 2026-12-09: "it should trace the linear connections"; going
+ * up and then down again lit every screen that shared a user intent). Plus the
+ * hypotheses that test an intent on that line. A hypothesis traces the lines
+ * of the intents it tests.
+ */
 export function connectedTo(map, id) {
-  const out = new Set([id])
-  let grew = true
-  while (grew) {
-    grew = false
-    for (const e of map.edges) {
-      // Follow serves both ways along the chain; a hypothesis only from its intent.
-      if (out.has(e.from) && !out.has(e.to)) { out.add(e.to); grew = true }
-      if (e.kind === 'serves' && out.has(e.to) && !out.has(e.from)) { out.add(e.from); grew = true }
+  const serves = map.edges.filter((e) => e.kind === 'serves')
+  const tests = map.edges.filter((e) => e.kind !== 'serves')
+  // Each walk keeps its own record, so one never stops another short.
+  const walk = (start, next) => {
+    const seen = new Set([start]), todo = [start]
+    while (todo.length) {
+      const n = todo.pop()
+      for (const m of next(n)) if (!seen.has(m)) { seen.add(m); todo.push(m) }
     }
+    return seen
   }
+  const out = new Set([id])
+  const tested = tests.filter((e) => e.to === id).map((e) => e.from)
+  for (const start of tested.length ? tested : [id]) {
+    for (const n of walk(start, (x) => serves.filter((e) => e.from === x).map((e) => e.to))) out.add(n)
+    for (const n of walk(start, (x) => serves.filter((e) => e.to === x).map((e) => e.from))) out.add(n)
+  }
+  if (!tested.length) for (const e of tests) if (out.has(e.from)) out.add(e.to)
   return out
 }
 
@@ -765,7 +780,7 @@ export function discoveryFacts(item, { limit = 6 } = {}) {
   const lines = []
   const label = (e) => (isPending(e) ? 'Pending review' : STATUS[labelOf(item, e).status]?.label)
   const cards = entries(item, 'canvas').slice(0, limit)
-  if (cards.length) lines.push('Business model (Canvas cards):', ...cards.map((e) => `- [${label(e)}; ${blockLabel(e.block)}] ${maskClient(e.text, item).slice(0, 160)}`))
+  if (cards.length) lines.push('Business canvas (cards):', ...cards.map((e) => `- [${label(e)}; ${blockLabel(e.block)}] ${maskClient(e.text, item).slice(0, 160)}`))
   const steps = entries(item, 'operations').slice(0, limit)
   if (steps.length) lines.push('Operations, in order:', ...steps.map((e) => `- [${label(e)}] ${maskClient(e.text, item).slice(0, 120)}${e.bottleneck ? ` (likely bottleneck: ${maskClient(e.bottleneck, item).slice(0, 80)})` : ''}`))
   const people = entries(item, 'stakeholders').slice(0, limit)
@@ -778,9 +793,17 @@ export function discoveryFacts(item, { limit = 6 } = {}) {
   const pains = accepted(item, 'journeys').filter((e) => e.kind === 'cell' && e.lane === 'pain').length
   const findings = accepted(item, 'heuristics').length, questions = accepted(item, 'questions').length
   if (stages || findings || questions) lines.push(`CX & UX research: ${stages} journey stages, ${pains} pain points, ${findings} heuristic review findings (hypotheses), ${questions} research questions.`)
+  // The pain points and opportunities themselves, worst first, so .0 names them
+  // rather than guessing (user, 2026-12-09 stress test: it named a client quote as the worst pain).
+  const SEV = { critical: 0, high: 1, medium: 2, low: 3 }
+  const cells = accepted(item, 'journeys').filter((e) => e.kind === 'cell')
+  const painCells = cells.filter((e) => e.lane === 'pain').sort((a, b) => (SEV[a.severity] ?? 9) - (SEV[b.severity] ?? 9)).slice(0, 4)
+  if (painCells.length) lines.push('Pain points on the journey maps, worst first:', ...painCells.map((e) => `- [severity ${e.severity || 'not set'}] ${maskClient(e.text, item).slice(0, 120)}`))
+  const opps = cells.filter((e) => e.lane === 'opportunities').slice(0, 3)
+  if (opps.length) lines.push('Opportunities on the journey maps:', ...opps.map((e) => `- ${maskClient(e.text, item).slice(0, 120)}`))
   const map = intentMap(item)
   if (map.counts.intents) lines.push(`Intent map (computed by PointZero): ${map.business.length} business, ${map.user.length} user, ${map.ui.length} UI intents; ${map.counts.gaps} gaps, ${map.counts.conflicts} conflicts marked.`)
-  return lines.length ? lines.join('\n') : 'Business model, operations, stakeholders, intents, value proposition, personas and research: none yet.'
+  return lines.length ? lines.join('\n') : 'Business canvas, operations, stakeholders, intents, value proposition, personas and research: none yet.'
 }
 
 // ── Model drafts (same rules as the register, CD-20) ──────────────────────────

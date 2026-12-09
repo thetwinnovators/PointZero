@@ -68,7 +68,7 @@ describe('fitting the questions to the request', () => {
 })
 
 describe('a statement you already wrote (user, 2026-12-02)', () => {
-  it('is kept: nothing drafted, nothing of Agent .0 to approve, and the project still follows', async () => {
+  it('is kept: nothing drafted, nothing of .0 to approve, and the project still follows', async () => {
     const { buildPlan } = await import('../copilot/doit.js')
     const k = assumeTheRest(task, known, REQ)
     const plan = buildPlan(task, k, { trust: 'gates', keepStatement: true })

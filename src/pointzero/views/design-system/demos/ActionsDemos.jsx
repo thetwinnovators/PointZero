@@ -19,7 +19,7 @@ export function ButtonDemo() {
           <Cell caption="Secondary"><Button pzId="ds.demo" data-pz-entity-id="button-secondary" variant="secondary">Edit path</Button></Cell>
           <Cell caption="Tertiary, with icon"><Button pzId="ds.demo" data-pz-entity-id="button-tertiary" variant="tertiary" icon={Plus}>Add evidence</Button></Cell>
           <Cell caption="Destructive"><Button pzId="ds.demo" data-pz-entity-id="button-destructive" variant="destructive" icon={Trash2}>Delete</Button></Cell>
-          <Cell caption="Agent .0"><Button pzId="ds.demo" data-pz-entity-id="button-agent" variant="agent" icon={Sparkles}>Draft with Agent .0</Button></Cell>
+          <Cell caption=".0"><Button pzId="ds.demo" data-pz-entity-id="button-agent" variant="agent" icon={Sparkles}>Draft with .0</Button></Cell>
           <Cell caption="Icon only"><Button pzId="ds.demo" data-pz-entity-id="button-icon" variant="secondary" size="icon" aria-label="Search" title="Search"><Search size={16} strokeWidth={1.5} aria-hidden="true" /></Button></Cell>
           <Cell caption="Quiet, 24 px, for small tools"><Button pzId="ds.demo" data-pz-entity-id="button-quiet" variant="quiet" size="xs" icon={Copy}>Copy</Button></Cell>
         </div>
@@ -73,7 +73,7 @@ export function LinkDemo() {
         <Cell caption="External: opens a new tab and says so">
           <TextLink pzId="ds.demo" data-pz-entity-id="link-external" href="https://www.w3.org/WAI/WCAG22/quickref/">WCAG 2.2 quick reference</TextLink>
         </Cell>
-        <Cell caption="Visited (external links only): turns Agent .0 magenta">
+        <Cell caption="Visited (external links only): turns .0 magenta">
           <span className="inline-flex items-center gap-1 font-semibold text-agent underline underline-offset-4">A page you opened before</span>
         </Cell>
       </div>

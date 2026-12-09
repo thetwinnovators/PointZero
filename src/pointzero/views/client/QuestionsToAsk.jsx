@@ -3,7 +3,7 @@
 // (questions-to-ask/PLAN.md and mockup, approved 2026-12-08).
 //
 // Each question comes from a gap code found in the project. You can write
-// your own, or have Agent .0 draft them; its drafts wait for you. Priority and
+// your own, or have .0 draft them; its drafts wait for you. Priority and
 // evidence are computed; an answer moves a hypothesis only through the
 // register's own rules. "Take to the meeting" prints what the filters show.
 
@@ -42,7 +42,7 @@ function Named({ name, children }) {
 // The filters as the tab opens: every question still to ask.
 const NO_FILTERS = { audience: 'all', type: 'all', priority: 'all', status: 'active', supports: 'all' }
 
-export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, onAddHypothesis = null }) {
+export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, onAddHypothesis = null, asPage = false }) {
   const { item } = s
   const [, setParams] = useSearchParams()
   const refs = useMemo(() => hypothesisRefs(item), [item])
@@ -93,8 +93,8 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
       const refused = r.refused?.length ? ` PointZero's checks refused ${r.refused.length}: ${r.refused[0].reason.toLowerCase()}` : ''
       if (r.stopped) showToast({ severity: 'info', title: 'Drafting stopped', body: 'Nothing was added.', durationMs: 4000 })
       else if (!r.added.length && !r.reused.length && r.problems.length) showToast({ severity: 'error', title: 'No questions drafted', body: `${r.problems[0]} Nothing is shown as a question.`, durationMs: 10000 })
-      else if (!r.added.length && !r.reused.length) showToast({ severity: 'info', title: 'No new questions', body: `${r.empty.length === AUDIENCES.length || (audience && r.empty.includes(audience)) ? 'There are no open gaps to ask about.' : 'Agent .0 wrote nothing that passed the checks.'}${refused}`, durationMs: 9000 })
-      else if (!r.added.length) showToast({ severity: 'info', title: `${r.reused.length} ${r.reused.length === 1 ? 'question' : 'questions'} taken from the research plan`, body: `Agent .0 drafted no new ones.${refused}${r.problems.length ? ` Not drafted: ${r.problems.join(' ')}` : ''}`, durationMs: 9000 })
+      else if (!r.added.length && !r.reused.length) showToast({ severity: 'info', title: 'No new questions', body: `${r.empty.length === AUDIENCES.length || (audience && r.empty.includes(audience)) ? 'There are no open gaps to ask about.' : '.0 wrote nothing that passed the checks.'}${refused}`, durationMs: 9000 })
+      else if (!r.added.length) showToast({ severity: 'info', title: `${r.reused.length} ${r.reused.length === 1 ? 'question' : 'questions'} taken from the research plan`, body: `.0 drafted no new ones.${refused}${r.problems.length ? ` Not drafted: ${r.problems.join(' ')}` : ''}`, durationMs: 9000 })
       else showToast({ severity: r.problems.length ? 'warning' : 'success', title: `${r.added.length} ${r.added.length === 1 ? 'question' : 'questions'} drafted${r.reused.length ? `, ${r.reused.length} from the research plan` : ''}`, body: `Review each one: accept, edit or discard it.${refused}${r.problems.length ? ` Not drafted: ${r.problems.join(' ')}` : ''}`, durationMs: 10000 })
     } finally {
       setDrafting(null)
@@ -109,7 +109,7 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
     try {
       const r = await draftFollowUps(s, qid, { signal: ctrl.signal })
       if (r.stopped) return
-      if (r.added.length) showToast({ severity: 'success', title: `Agent .0 suggests ${r.added.length} follow-up ${r.added.length === 1 ? 'question' : 'questions'}`, body: 'They are drafts in the same audience: accept or discard them.', durationMs: 8000 })
+      if (r.added.length) showToast({ severity: 'success', title: `.0 suggests ${r.added.length} follow-up ${r.added.length === 1 ? 'question' : 'questions'}`, body: 'They are drafts in the same audience: accept or discard them.', durationMs: 8000 })
       else showToast({ severity: 'info', title: 'No follow-ups suggested', body: r.problem, durationMs: 8000 })
     } finally {
       setFollowing(null)
@@ -164,7 +164,7 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
     <EmptyState icon={MessagesSquare} title={`No questions for ${g.title} yet`}
       action={<Button pzId="validate.questions.add-audience" data-pz-entity-id={g.key} variant="secondary" size="sm" icon={Plus}
         onClick={() => { setAdding(g.key); setEditing(null) }}>Add a question for {g.title}</Button>}>
-      {gaps[g.key] > 0 ? 'Agent .0 is drafting; you can add your own meanwhile.' : `No open gaps for ${g.title}. Add your own question if you know of one.`}
+      {gaps[g.key] > 0 ? '.0 is drafting; you can add your own meanwhile.' : `No open gaps for ${g.title}. Add your own question if you know of one.`}
     </EmptyState>
   ))
 
@@ -172,22 +172,25 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
     <section aria-labelledby="questions-h" data-pz-id="validate.questions" className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex flex-col gap-0.5">
-          <h3 id="questions-h" className="text-h3 text-heading">Questions to ask</h3>
+          {/* As its own page the page title names it and says where questions come from (user, 2026-12-09). */}
+          <h3 id="questions-h" className={asPage ? 'sr-only' : 'text-h3 text-heading'}>Questions to ask</h3>
           {all.length > 0 && (
             <p className="text-body text-ink" data-pz-id="validate.questions.summary">
               <b className="font-semibold">{sum.open} open</b>, {sum.answered} answered, <b className="font-semibold">{sum.high} High priority</b>{sum.drafts ? `, ${sum.drafts} ${sum.drafts === 1 ? 'draft' : 'drafts'} to review` : ''}
             </p>
           )}
-          <p className="text-caption font-normal text-ink-soft">Each question comes from a gap in this project: an unknown fact, an untested hypothesis, a conflict, a workflow step nobody owns, or an answer that needs a follow-up.</p>
+          {!asPage && <p className="text-caption font-normal text-ink-soft">Each question comes from a gap in this project: an unknown fact, an untested hypothesis, a conflict, a workflow step nobody owns, or an answer that needs a follow-up.</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button pzId="validate.questions.meeting" variant="tertiary" icon={Printer} disabled={!forSheet.length} onClick={() => setSheetOpen(true)}
             title={forSheet.length ? undefined : 'Nothing to take: add or accept a question first.'}>Take to the meeting</Button>
           <Button pzId="validate.questions.add" variant="secondary" icon={Plus} disabled={!!adding} onClick={() => { setAdding(true); setEditing(null) }}>Add my own question</Button>
-          {!drafting && (
+          {/* With no questions yet the empty state's "Draft questions from the gaps" is the one
+              offer; both in the .0 chooser was the same action twice (user, 2026-12-09). */}
+          {!drafting && (all.length > 0 || !hasBrief || !totalGaps) && (
             <Button pzId="validate.questions.draft" variant="agent" icon={PointIcon} disabled={!hasBrief || !totalGaps}
               title={!hasBrief ? 'Describe the problem in Define first.' : !totalGaps ? 'There are no open gaps to ask about.' : undefined}
-              onClick={() => draft()}>Draft with Agent .0</Button>
+              onClick={() => draft()}>Draft with .0</Button>
           )}
         </div>
         {/* Why Draft is off, in words, with the way to fix it (user, 2026-12-08: no dead ends). */}
@@ -225,13 +228,13 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
         <EmptyState icon={MessagesSquare} title={totalGaps ? 'No questions yet' : 'No open gaps found'}
           action={(
             <div className="flex flex-wrap gap-2">
-              {totalGaps > 0 && !drafting && <Button pzId="validate.questions.empty.draft" variant="agent" icon={PointIcon} onClick={() => draft()}>Draft them from the gaps</Button>}
+              {totalGaps > 0 && !drafting && <Button pzId="validate.questions.empty.draft" variant="agent" icon={PointIcon} onClick={() => draft()}>Draft questions from the gaps</Button>}
               {!totalGaps && onAddHypothesis && <Button pzId="validate.questions.add-hypothesis" variant="secondary" icon={Plus} onClick={onAddHypothesis}>Add a hypothesis</Button>}
               {!adding && <Button pzId="validate.questions.empty.add" variant={totalGaps ? 'tertiary' : 'secondary'} icon={Plus} onClick={() => { setAdding(true); setEditing(null) }}>Write one yourself</Button>}
             </div>
           )}>
           {totalGaps
-            ? `${totalGaps} ${totalGaps === 1 ? 'gap' : 'gaps'} in this project could become questions: ${openGaps(item).slice(0, 2).map((g) => g.about.replace(/[.:]$/, '')).join('; ')}. Draft them with Agent .0, or add your own.`
+            ? `${totalGaps} ${totalGaps === 1 ? 'gap' : 'gaps'} in this project could become questions: ${openGaps(item).slice(0, 2).map((g) => g.about.replace(/[.:]$/, '')).join('; ')}. Draft them with .0, or add your own.`
             : 'Add hypotheses or brief facts, or add your own question.'}
         </EmptyState>
       ) : (<>
@@ -275,7 +278,7 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
 
         {drafts.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-body text-ink">{drafts.length} Agent .0 {drafts.length === 1 ? 'draft waits' : 'drafts wait'} for you. They count for nothing until you accept them.</p>
+            <p className="text-body text-ink">{drafts.length} .0 {drafts.length === 1 ? 'draft waits' : 'drafts wait'} for you. They count for nothing until you accept them.</p>
             <Button pzId="validate.questions.accept-all" variant="secondary" size="sm" icon={CheckCheck} onClick={() => save((it) => acceptAllQuestions(it))}>Accept all ({drafts.length})</Button>
           </div>
         )}

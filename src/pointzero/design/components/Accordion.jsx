@@ -12,7 +12,7 @@ import { useId } from 'react'
 import { ChevronDown } from 'lucide-react'
 
 /**
- * One section. `entityId` tells sections apart for Agent .0 and Help.
+ * One section. `entityId` tells sections apart for .0 and Help.
  * `meta` is a short note at the end of the summary line, such as a count.
  */
 export function AccordionItem({ pzId, entityId, title, meta = null, defaultOpen = false, name, disabled = false, children }) {

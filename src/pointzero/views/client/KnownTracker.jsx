@@ -11,7 +11,7 @@
 // design pattern" as Score and verdict): the title on the panel, the counts in
 // one card on the tray, what to find out in another.
 
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Gauge } from 'lucide-react'
 import { BASIS, BASIS_ORDER, trackerSummary, factUnits, INTAKE_FIELDS } from '../../core/clientDiscovery.js'
 import { UnitMeter, UnitMark } from '../../design/components/Misc.jsx'
 import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
@@ -23,7 +23,7 @@ export default function KnownTracker({ item, onFind }) {
   const units = factUnits(item)
   const known = t.counts['known-client'] + t.counts['known-public']
   return (
-    <TrayPanel id="tracker" title="What you know" data-pz-id="frame.tracker">
+    <TrayPanel id="tracker" title="What you know" icon={Gauge} data-pz-id="frame.tracker">
       <TrayCard>
       <div className="flex flex-col gap-3">
         {/* The number beside the squares it sums up (user, 2026-12-09: "so that there's correlation"). */}

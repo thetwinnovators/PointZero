@@ -92,7 +92,7 @@ export function combinedOrigin(item, keys) {
   return all.find((o) => o.by === 'ai') ?? all.find((o) => o.by === 'ai-edited') ?? all.find((o) => o.by === 'unknown') ?? all[0]
 }
 
-const VIA = { analysis: 'the analysis', generate: 'Generate', copilot: 'Agent .0', 'do-it-for-me': 'Do it for me', research: 'web research' }
+const VIA = { analysis: 'the analysis', generate: 'Generate', copilot: '.0', 'do-it-for-me': 'Do it for me', research: 'web research' }
 
 /** Words for a record: { label, detail }. */
 export function originText(o) {

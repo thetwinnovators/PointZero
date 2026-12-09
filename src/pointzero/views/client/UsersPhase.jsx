@@ -132,7 +132,12 @@ export default function UsersPhase({ s, embedded = false, only = null }) {
   // The map sub-tab takes the inventory's links.
   useEffect(() => {
     if (only !== 'map') return undefined
-    const on = (e) => { const d = e.detail ?? {}; if (d.open) openIntent(d.open); else if (d.add) addIntent(d.kind ?? null) }
+    const on = (e) => {
+      const d = e.detail ?? {}
+      if (d.open) openIntent(d.open)
+      else if (d.add) addIntent(d.kind ?? null)
+      else if (d.draft && hasProblem && !draft.drafting) draft.start(section)
+    }
     window.addEventListener(INTENT_EVENT, on)
     return () => window.removeEventListener(INTENT_EVENT, on)
   })
@@ -140,12 +145,24 @@ export default function UsersPhase({ s, embedded = false, only = null }) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
         <PhaseHeader level={embedded ? 3 : 2} title={onInventory ? 'Screen inventory' : embedded ? 'Intent map' : 'Intent discovery'}
+          // Where the rows come from, and a way to add to them (user, 2026-12-09: "Where does the
+          // content come from? AI or the user? ... this page feels like a deadend").
           description={onInventory
-            ? 'Each screen or step: what it must let the user do, what it must tell them, and the intents it serves. Open a row to see it on the intent map.'
+            ? 'Each screen or step from the UI intents on the intent map, and the intents it serves. .0 drafts them or you add them; open a row to see which and to edit it.'
             : 'What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.'}
           note={hasProblem ? null : <FrameFirst pzId="users.to-frame" />}
           download={<DownloadArtifact item={item} outputKey={section} name={SECTIONS[section].title} />}
-          actions={onInventory ? null : <>
+          actions={onInventory ? <>
+            {/* An empty inventory offers its own Add a UI intent, so this shows once there are rows. */}
+            {map.ui.length > 0 && <Button pzId="users.inventory.add-screen" variant="secondary" icon={Plus} onClick={() => addIntent('ui')}>Add a screen</Button>}
+            {!draft.drafting && (
+              <Button pzId="users.inventory.draft" variant="agent" icon={PointIcon}
+                disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Define first.'}
+                onClick={() => { window.dispatchEvent(new CustomEvent(INTENT_EVENT, { detail: { draft: true } })); setView('map') }}>
+                Draft intents from Define
+              </Button>
+            )}
+          </> : <>
             <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAddKind(null); setAdding(true) }}>Add intent</Button>
             {!draft.drafting && (
               <Button pzId="users.draft" variant="agent" icon={PointIcon}
@@ -215,7 +232,7 @@ export default function UsersPhase({ s, embedded = false, only = null }) {
                   ))}
                   {marking && <ConflictForm item={item} from={sel} onCancel={() => setMarking(false)} onAddIntent={() => addIntent()} onSave={async (other, note) => { await save((it) => markConflict(it, sel.id, other, note).item); setMarking(false) }} />}
                   {card(sel)}
-                  {/* Agent .0's suggestions last, under the intent they change (user, 2026-12-07). */}
+                  {/* .0's suggestions last, under the intent they change (user, 2026-12-07). */}
                   <IntentFixPanel fix={fix} />
                 </div>
               )}

@@ -2,9 +2,9 @@
   "components": [
     {
       "id": "shell.copilot",
-      "label": "Ask Agent .0",
-      "description": "The Ask Agent .0 button at the right of the header: the words Ask Agent and the .0 mark.",
-      "does": "Opens or closes the Agent .0 panel. Ctrl+K (Cmd+K on a Mac) does the same.",
+      "label": "Ask .0",
+      "description": "The Ask .0 button at the right of the header: the word Ask and the .0 mark.",
+      "does": "Opens or closes the .0 panel. Ctrl+K (Cmd+K on a Mac) does the same.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -15,14 +15,14 @@
         "page.settings",
         "page.help"
       ],
-      "help": "Open Agent .0 to ask how to do something, why the verdict is what it is, or to have it draft text.",
-      "explain": "Agent .0 drafts and explains; you review and apply. It never sets the score or the verdict."
+      "help": "Open .0 to ask how to do something, why the verdict is what it is, or to have it draft text.",
+      "explain": ".0 drafts and explains; you review and apply. It never sets the score or the verdict."
     },
     {
       "id": "copilot.panel",
-      "label": "Agent .0 panel",
+      "label": ".0 panel",
       "description": "The panel on the right of the page.",
-      "does": "Holds the conversation, Agent .0's drafts and the message box. Esc closes it.",
+      "does": "Holds the conversation, .0's drafts and the message box. Esc closes it.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -38,8 +38,8 @@
     },
     {
       "id": "copilot.close",
-      "label": "Close Agent .0",
-      "description": "The X at the top of the Agent .0 panel.",
+      "label": "Close .0",
+      "description": "The X at the top of the .0 panel.",
       "does": "Closes the panel.",
       "appearsOn": [
         "page.home",
@@ -56,9 +56,9 @@
     },
     {
       "id": "copilot.tab",
-      "label": "Agent .0 or Help",
-      "description": "The two tabs at the top of the Agent .0 window.",
-      "does": "Switches the window between Agent .0 (ask, draft, Do it for me) and Help (search, the controls on this page with Show me, and topics).",
+      "label": ".0 or Help",
+      "description": "The two tabs at the top of the .0 window.",
+      "does": "Switches the window between .0 (ask, draft, Do it for me) and Help (search, the controls on this page with Show me, and topics).",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -69,12 +69,12 @@
         "page.settings",
         "page.help"
       ],
-      "help": "Select Help to look something up; select Agent .0 to ask or have it draft.",
-      "explain": "Help beside Agent .0 means you can look something up without leaving the page or losing your conversation."
+      "help": "Select Help to look something up; select .0 to ask or have it draft.",
+      "explain": "Help beside .0 means you can look something up without leaving the page or losing your conversation."
     },
     {
       "id": "copilot.input",
-      "label": "Message Agent .0",
+      "label": "Message .0",
       "description": "The text box at the bottom of the panel.",
       "does": "Takes a question or a command. Enter sends; Shift+Enter adds a line.",
       "appearsOn": [
@@ -125,12 +125,12 @@
         "page.help"
       ],
       "help": "Or press Enter.",
-      "explain": "Agent .0 answers in the panel."
+      "explain": ".0 answers in the panel."
     },
     {
       "id": "copilot.stop",
       "label": "Stop",
-      "description": "The stop button shown while Agent .0 is writing.",
+      "description": "The stop button shown while .0 is writing.",
       "does": "Stops the answer.",
       "appearsOn": [
         "page.home",
@@ -166,7 +166,7 @@
     {
       "id": "copilot.draft.apply",
       "label": "Apply",
-      "description": "The main button on an Agent .0 draft.",
+      "description": "The main button on a .0 draft.",
       "does": "Carries out the draft: puts the text in place, adds the evidence draft, or starts the run.",
       "affects": "Changes the project as the draft describes.",
       "appearsOn": [
@@ -239,7 +239,7 @@
     {
       "id": "copilot.draft.discard",
       "label": "Discard",
-      "description": "Discard on an Agent .0 draft.",
+      "description": "Discard on a .0 draft.",
       "does": "Drops the draft; nothing changes.",
       "appearsOn": [
         "page.home",
@@ -257,7 +257,7 @@
     {
       "id": "copilot.draft.retry",
       "label": "Try again",
-      "description": "Button on an Agent .0 draft that could not be applied.",
+      "description": "Button on a .0 draft that could not be applied.",
       "does": "Applies the same draft again, with any edits you made.",
       "appearsOn": [
         "page.home",
@@ -292,14 +292,14 @@
     },
     {
       "id": "home.composer.improve",
-      "label": "Improve with Agent .0",
+      "label": "Improve with .0",
       "description": "Button under the composer on the home page.",
-      "does": "Asks Agent .0 for a sharper version of your problem statement, as a draft to apply.",
+      "does": "Asks .0 for a sharper version of your problem statement, as a draft to apply.",
       "appearsOn": [
         "page.home"
       ],
-      "help": "Write a first version, then select Improve with Agent .0.",
-      "explain": "Agent .0 keeps your facts and adds none; you choose whether to apply its version."
+      "help": "Write a first version, then select Improve with .0.",
+      "explain": ".0 keeps your facts and adds none; you choose whether to apply its version."
     },
     {
       "id": "phase.part.tab",
@@ -322,14 +322,14 @@
     },
     {
       "id": "define.problem.improve",
-      "label": "Improve with Agent .0",
+      "label": "Improve with .0",
       "description": "Button on the Problem section in Problem definition.",
-      "does": "Asks Agent .0 for a sharper problem statement, as a draft to apply.",
+      "does": "Asks .0 for a sharper problem statement, as a draft to apply.",
       "appearsOn": [
         "page.sprint.frame"
       ],
       "help": "Apply the draft only if it says what you mean.",
-      "explain": "The statement drives the whole analysis; Agent .0 adds no facts."
+      "explain": "The statement drives the whole analysis; .0 adds no facts."
     },
     {
       "id": "copilot.image.edit-prompt",
@@ -388,7 +388,7 @@
     {
       "id": "copilot.image.thumb",
       "label": "AI-generated image",
-      "description": "Thumbnail under an image card in Agent .0.",
+      "description": "Thumbnail under an image card in .0.",
       "does": "Opens the image viewer with the whole set.",
       "appearsOn": [
         "page.home",
@@ -568,7 +568,7 @@
     {
       "id": "image.viewer.regenerate",
       "label": "Regenerate",
-      "description": "Button in the image viewer, for images from Agent .0.",
+      "description": "Button in the image viewer, for images from .0.",
       "does": "Closes the viewer and gives a new Generate card with the same prompt.",
       "appearsOn": [
         "page.home",
@@ -586,7 +586,7 @@
     {
       "id": "image.viewer.edit-prompt",
       "label": "Edit prompt",
-      "description": "Button in the image viewer, for images from Agent .0.",
+      "description": "Button in the image viewer, for images from .0.",
       "does": "Closes the viewer and gives a new Generate card, open to edit.",
       "appearsOn": [
         "page.home",

@@ -1,4 +1,4 @@
-// How Agent .0 is told to lay out a reply (core/copilot/replyFormat.js,
+// How .0 is told to lay out a reply (core/copilot/replyFormat.js,
 // approved 2026-12-09): the rules close the system message, count toward the
 // token budget, and mention file tags only when FILES passages are there
 // (with no files, an example tag made the model invent [F1]).

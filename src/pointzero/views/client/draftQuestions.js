@@ -1,4 +1,4 @@
-// src/pointzero/views/client/draftQuestions.js — "Draft with Agent .0" for
+// src/pointzero/views/client/draftQuestions.js — "Draft with .0" for
 // Questions to ask (questions-to-ask/PLAN.md). Code finds the gaps; the local
 // model words one question per gap, one call per audience; code checks every
 // question. What is sent is masked when Anonymize is on. Every question is a
@@ -83,7 +83,7 @@ export async function draftFollowUps(s, questionId, { signal, chat } = {}) {
   if (!gap) return { added: [], problem: 'There is no answer to follow up on.' }
   const r = await draftForAudience(item, gap.audience, { gaps: [gap], limit: 2, perGap: 2, followUps: true, signal, chat })
   if (r.stopped) return { added: [], stopped: true }
-  if (!r.accepted.length) return { added: [], problem: r.problem ?? (r.refused.length ? `Every follow-up Agent .0 wrote was refused: ${r.refused[0].reason}` : 'Agent .0 suggested no follow-up.') }
+  if (!r.accepted.length) return { added: [], problem: r.problem ?? (r.refused.length ? `Every follow-up .0 wrote was refused: ${r.refused[0].reason}` : '.0 suggested no follow-up.') }
   const out = addQuestionDrafts(s.latest.current, r.accepted.map((q) => ({ ...q, type: 'follow-up' })), { model: OLLAMA_CONFIG.model, followUpOf: questionId })
   await s.save(out.item)
   return { added: out.added, problem: null }

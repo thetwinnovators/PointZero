@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// Agent .0 quality fixes (agent-quality/DIAGNOSIS.md, F1 to F6). Made-up
+// .0 quality fixes (agent-quality/DIAGNOSIS.md, F1 to F6). Made-up
 // projects only. The numbers in the cut-prompt cases are the ones measured on
 // qwen2.5:7b at a 4096-token window (agent-quality/probe/results.json).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -110,7 +110,7 @@ describe('F4: the interview no longer asks the model to make up numbers', () => 
   })
 })
 
-describe('F6: Agent .0 sends the question once', () => {
+describe('F6: .0 sends the question once', () => {
   it('drops the copy of the question at the end of the history', () => {
     const history = [
       { role: 'user', text: 'What is the wedge?' }, { role: 'assistant', text: 'The kiosk queue.' },

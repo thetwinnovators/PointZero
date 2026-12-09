@@ -2,7 +2,7 @@
 // about what was validated? (user, 2026-12-08: "If validated information is
 // different from a client document then it needs to be flagged.")
 //
-// When Agent .0 reads a file into a client project, it is also asked which of
+// When .0 reads a file into a client project, it is also asked which of
 // the validated or sourced hypotheses the file clearly contradicts, quoting
 // the file. A possible conflict is kept only when the quote is found word for
 // word in the file, so the model cannot invent one. It is flagged as Disputed

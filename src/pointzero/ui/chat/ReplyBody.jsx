@@ -1,4 +1,4 @@
-// src/pointzero/ui/chat/ReplyBody.jsx — an Agent .0 reply as the person reads
+// src/pointzero/ui/chat/ReplyBody.jsx — a .0 reply as the person reads
 // it (chat formatting, phase 4). The text goes through replyMarkdown.js and
 // comes out as React elements only: no HTML string is ever set, so markup in a
 // reply shows as text. While a reply streams, finished blocks keep their

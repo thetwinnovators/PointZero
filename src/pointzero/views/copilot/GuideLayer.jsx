@@ -78,7 +78,7 @@ const pageTitle = (id) => manifest.pages.find((p) => p.id === id)?.title ?? id
 /**
  * What to offer when a control the guide describes is not on screen and no
  * known reason stops it: another page it appears on, Projects when it lives
- * inside a project and none is open, or else asking Agent .0.
+ * inside a project and none is open, or else asking .0.
  */
 /** An open project: an idea (sprint) or a client project; both have phases (fix, 2026-12-09: client projects were told "Open a project first"). */
 const inProject = (h) => h?.kind === 'sprint' || h?.kind === 'client'
@@ -88,7 +88,7 @@ function driftFix(c, pathname, inSprint) {
   const page = pages.find((p) => PAGE_TARGETS[p]?.route && PAGE_TARGETS[p].route !== pathname)
   if (page) return { label: `Open ${pageTitle(page)}`, route: PAGE_TARGETS[page].route }
   if (!inSprint && pages.some((p) => p.startsWith('page.sprint.') || p.startsWith('page.client.'))) return { label: 'Open Projects', route: '/ideas' }
-  return { label: 'Ask Agent .0', ask: `Where do I find “${c.label}”?` }
+  return { label: 'Ask .0', ask: `Where do I find “${c.label}”?` }
 }
 
 function Spotlight({ rect, label, target, children }) {
@@ -165,7 +165,7 @@ export default function GuideLayer() {
     return true
   }, [navigate])
 
-  // The way on from a notice or an unavailable menu item: open a page, show the control that fixes it, or ask Agent .0.
+  // The way on from a notice or an unavailable menu item: open a page, show the control that fixes it, or ask .0.
   const runFix = useCallback((f) => {
     endGuide(); closeMenu(); setFix(null)
     if (f.route) navigate(f.route)
@@ -314,7 +314,7 @@ export default function GuideLayer() {
           console.warn('[PointZero] help drift:', spot.anchor)
         } else {
           setNotice('That is not something the app guide describes.')
-          setFix({ key: spotKey, label: 'Ask Agent .0', ask: `What does “${spot.label ?? spot.anchor}” do?` })
+          setFix({ key: spotKey, label: 'Ask .0', ask: `What does “${spot.label ?? spot.anchor}” do?` })
           auditCopilot({ action: 'help.gap', outcome: 'failed', args: { anchor: spot.anchor } })
         }
         return
@@ -352,7 +352,7 @@ export default function GuideLayer() {
       const r = explainElement(manifest, m.anchor, { entityId: m.entity, item, lookup, content: m.context?.content, where: m.context?.where })
       if (r.gap) auditCopilot({ action: 'help.gap', outcome: 'failed', args: { anchor: m.anchor } })
       const lead = { role: 'copilot', text: r.text, source: r.source, refs: r.refs, showme: m.anchor && !r.gap ? [{ anchor: m.anchor, entity: m.entity }] : [] }
-      // The guide says what it is; Agent .0 then explains the context behind
+      // The guide says what it is; .0 then explains the context behind
       // this one from the project (user, 2026-12-07). Only for an item with
       // content of its own, inside a project; computed answers stand alone.
       const said = String(m.context?.content ?? '').replace(/s+/g, ' ').trim()

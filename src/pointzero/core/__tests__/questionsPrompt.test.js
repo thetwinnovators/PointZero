@@ -1,4 +1,4 @@
-// What Agent .0 is asked for Questions to ask, and a full drafting run with
+// What .0 is asked for Questions to ask, and a full drafting run with
 // the model mocked (questions-to-ask/PLAN.md, tests). Made-up data only.
 
 import { describe, it, expect } from 'vitest'

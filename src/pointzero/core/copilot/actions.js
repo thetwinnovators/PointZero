@@ -42,19 +42,19 @@ export const COPILOT_FIELDS = {
 
 /** Things Copilot is never allowed to do, with the reason it gives. */
 export const NEVER = {
-  compositeScore: 'The score is computed by PointZero from the pillar scores. Agent .0 cannot set it.',
-  verdict: 'The verdict is computed by PointZero from the score and the evidence. Agent .0 cannot set it.',
-  verdictRationale: 'The verdict\'s reason is written by PointZero\'s code with the verdict. Agent .0 cannot change it.',
-  stage5: 'Pillar scores come from the scorecard stage. Agent .0 cannot edit them; retry stage 5 to rescore.',
+  compositeScore: 'The score is computed by PointZero from the pillar scores. .0 cannot set it.',
+  verdict: 'The verdict is computed by PointZero from the score and the evidence. .0 cannot set it.',
+  verdictRationale: 'The verdict\'s reason is written by PointZero\'s code with the verdict. .0 cannot change it.',
+  stage5: 'Pillar scores come from the scorecard stage. .0 cannot edit them; retry stage 5 to rescore.',
   confirmEvidence: 'Only you can confirm a source. Open the pillar in Decide and select Confirm source.',
   disposition: 'Your decision (validated, parked, dropped) is yours to record in Decide.',
   enableResearch: 'Turning on web research sends queries off this computer, so only you can turn it on (Decide, Web research).',
-  delete: 'Agent .0 does not delete anything.',
-  pathPlan: 'Your path changes only when you approve it: Outputs, Edit path, Save the path. Agent .0 can suggest outputs there, never save them.',
-  desiredOutputs: 'Your outputs change only when you approve the path (Outputs, Edit path). Agent .0 cannot change them.',
-  outputStatus: 'Whether an output is up to date is worked out by PointZero. Agent .0 cannot change it.',
+  delete: '.0 does not delete anything.',
+  pathPlan: 'Your path changes only when you approve it: Outputs, Edit path, Save the path. .0 can suggest outputs there, never save them.',
+  desiredOutputs: 'Your outputs change only when you approve the path (Outputs, Edit path). .0 cannot change them.',
+  outputStatus: 'Whether an output is up to date is worked out by PointZero. .0 cannot change it.',
   clientResearch: 'Researching the client sends their name off this computer, so only you can start it (Define, Research the client).',
-  projectType: 'The project type is yours to choose. Agent .0 cannot change it.',
+  projectType: 'The project type is yours to choose. .0 cannot change it.',
 }
 
 const str = (v) => (typeof v === 'string' ? v : '')
@@ -74,7 +74,7 @@ export const ACTIONS = {
     reversible: true,
     check: ({ field, value }, item) => {
       if (NEVER[field]) return NEVER[field]
-      if (!COPILOT_FIELDS[field]) return `Agent .0 can draft into ${Object.values(COPILOT_FIELDS).join(', ')}; not “${field}”.`
+      if (!COPILOT_FIELDS[field]) return `.0 can draft into ${Object.values(COPILOT_FIELDS).join(', ')}; not “${field}”.`
       if (!str(value).trim()) return 'The draft is empty.'
       if (str(value).length > MAX_TEXT) return 'The draft is too long to apply in one go.'
       if (field === 'title' && str(value).trim().length > 160) return 'A title has to be 160 characters or fewer.'
@@ -163,8 +163,9 @@ export const ACTIONS = {
     risk: 'low',
     gates: [],
     reversible: true,
-    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help', 'review'].includes(to)) ? null : 'Agent .0 can go to Define, Research, Problem definition, Ideate, Hypotheses & validation plan, Decide, Build, Projects, Home, Settings, Help or Review.'),
-    preview: ({ to }) => ({ kind: 'navigate', text: `Opens ${to.charAt(0).toUpperCase() + to.slice(1)}.` }),
+    // A client project's own tabs too (Business context, Intent discovery).
+    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['business', 'users', 'analyse', 'ideas', 'home', 'settings', 'help', 'review'].includes(to)) ? null : '.0 can go to any tab of the project, Projects, Home, Settings, Help or Review.'),
+    preview: ({ to, part }) => ({ kind: 'navigate', text: `Opens ${to.charAt(0).toUpperCase() + to.slice(1)}${part ? `, ${part}` : ''}.` }),
   },
   // Do it for me (Copilot update §4). Each runs through the page's own
   // functions: the composer's create, Problem definition's Generate.
@@ -174,7 +175,7 @@ export const ACTIONS = {
     gates: ['apply'],
     reversible: false,
     check: ({ title, problemStatement }, item) => {
-      if (item) return 'A project is open. Agent .0 creates new projects from the composer on the home page.'
+      if (item) return 'A project is open. .0 creates new projects from the composer on the home page.'
       const v = validateNewSprint({ title: str(title), statement: str(problemStatement) })
       return v.ok ? null : v.reason
     },
@@ -267,7 +268,7 @@ export function planAction(item, proposal, env = {}) {
   if (/confirm|promote|verify/i.test(name)) return { ok: false, error: NEVER.confirmEvidence }
   if (/delete|remove|clear/i.test(name)) return { ok: false, error: NEVER.delete }
   const def = ACTIONS[name]
-  if (!def) return { ok: false, error: `“${name || 'that'}” is not something Agent .0 can do.` }
+  if (!def) return { ok: false, error: `“${name || 'that'}” is not something .0 can do.` }
   const error = def.check(args, item, env)
   if (error) return { ok: false, error }
   return {
@@ -315,7 +316,7 @@ export async function applyAction(host, plan) {
     case 'navigate': host.navigate(args.to, args); return { ok: true, message: `Opened ${args.to}.` }
     case 'exportPdf': await host.exportPdf(); return { ok: true, message: 'The PDF is being made.' }
     case 'generateImage': {
-      if (typeof host.generateImages !== 'function') return { ok: false, message: 'Images can be made from the Agent .0 panel only.' }
+      if (typeof host.generateImages !== 'function') return { ok: false, message: 'Images can be made from the .0 panel only.' }
       const a = normalizeImageArgs(args)
       const r = await host.generateImages({ prompt: a.prompt, aspect_ratio: a.aspect_ratio, count: a.count, sprintId: item?.id ?? null })
       const n = r.images?.length ?? 0

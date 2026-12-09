@@ -26,6 +26,23 @@ import { CONTINUE_RE, remainingWork, nothingLeftText } from './doitContinue.js'
 import { isClientProject } from '../clientDiscovery.js'
 import { parseImageCommand, improvePromptMessages, finalPrompt, IMAGE_TOOL } from './imageTool.js'
 import { researchSources, clientSources, SOURCE_STATUS_LABEL } from '../researchSources.js'
+import { matchPageAction, isAffirm, isDecline, endsWithQuestion } from './pageIntent.js'
+import { showFromProject, navTarget } from './projectAnswers.js'
+
+/** Do what the page's .0 button does, or say why it cannot (pageIntent.js). */
+function pageActionReply(m) {
+  if (m.several) return reply('This page can do that in more than one way. Which one?', 'code', { choices: m.several.map((a) => a.label) })
+  const { id, label, title, disabled } = m.action
+  if (disabled) return reply(`“${label}” does that on this page, but it is off right now${title ? `: ${title}` : '.'}`, 'code')
+  return reply(`Running “${label}” on this page, as its .0 button does. You can follow it and review what it makes on the page.`, 'code', { runPageAction: { id, label } })
+}
+
+const PAGE_FOR_RE = /^(what('s| is| does)|why)\s+(is\s+)?(this|the)\s+(page|tab|screen)(\s+(for|about|do|does))?\s*\??$/i
+const EXPORT_RE = /\b(export|download|save)\b.*\b(pdf|report)\b|\b(pdf|report)\b.*\b(export|download)\b/i
+const REWRITE_RE = /\b(shorten|shorter|tighten|simplify|simpler|improve|rewrite|reword|clarify|clearer|sharpen|sharper|condense)\b.*\b(problem statement|statement|title)\b|\b(problem statement|title)\b.*\b(shorter|simpler|clearer|sharper|better|more specific|concise)\b/i
+
+/** The last sentence of a reply, where an offer ("Would you like me to add…?") sits. */
+const lastSentence = (text) => String(text ?? '').trim().split(/(?<=[.!?])\s+/).at(-1) ?? ''
 
 export const SOURCES = {
   code: 'From PointZero\'s own calculation',
@@ -38,7 +55,7 @@ export const SOURCES = {
 }
 
 export const COMMANDS = [
-  { cmd: '/do', hint: 'have Agent .0 run a whole project while you watch, e.g. /do research a gym progress app' },
+  { cmd: '/do', hint: 'have .0 run a whole project while you watch, e.g. /do research a gym progress app' },
   { cmd: '/explain', hint: 'the score and the verdict; or /explain stage 3' },
   { cmd: '/improve', hint: 'a sharper problem statement; or /improve title' },
   { cmd: '/run', hint: 'run the analysis' },
@@ -78,16 +95,40 @@ const CLIENT_DRAFTABLE = new Set(['problemStatement', 'title'])
 // How much of a statement /improve sends: about 2,000 tokens, leaving the model room to answer.
 const IMPROVE_READS = 8000
 
+/**
+ * A sharper problem statement or title, as a draft you review and apply
+ * (/improve). `instruction` is the person's own words ("make it shorter"),
+ * followed as well as the usual rules.
+ */
+async function improveDraft({ field, instruction = '', item, env = {}, chat, signal, onToken }) {
+  const current = String(item?.[field] ?? env.composer?.[field] ?? '').trim()
+  if (!current && field === 'problemStatement') return reply('There is no problem statement to improve yet. Write a first version, then ask again.', 'none')
+  const asked = instruction ? `\nThe person asked: "${String(instruction).slice(0, 200)}". Do that, within the rules above.` : ''
+  const messages = field === 'title'
+    ? [{ role: 'system', content: `Write a short, specific title (at most 8 words) for this problem. Output only the title.${asked}` }, { role: 'user', content: `<data>\n${String(item?.problemStatement ?? env.composer?.problemStatement ?? '').slice(0, 1500)}\n</data>` }]
+    : [{ role: 'system', content: `Rewrite this problem statement so it is specific: who has the problem, when it happens, what it costs them, and what they do today. Keep every fact it states; add no new facts or numbers. ${/short|concise|condense|tighten/i.test(instruction) ? '1 or 2 sentences, shorter than the original.' : '2 to 4 sentences.'} Output only the rewritten statement.${asked}` }, { role: 'user', content: `<data>\n${current.slice(0, IMPROVE_READS)}\n</data>` }]
+  const draft = (await collect(chat, messages, { num_predict: field === 'title' ? 40 : 300, signal, onToken })).trim().replace(/^["“]|["”]$/g, '')
+  if (!draft) return reply('The model returned nothing. Check the model in Settings, then try again.', 'none')
+  // Say so when the model could not read all of a long statement, so the draft is not taken as covering it.
+  const cut = field === 'problemStatement' && current.length > IMPROVE_READS
+    ? ` Your statement is long, so the model read the first ${IMPROVE_READS.toLocaleString('en-GB')} characters of ${current.length.toLocaleString('en-GB')}; check nothing you need from the rest is lost.`
+    : ''
+  // Applying replaces the text only when you select Apply, and Apply can be undone.
+  return propose(reply(`A ${instruction ? 'new' : 'sharper'} ${COPILOT_FIELDS[field].toLowerCase()}. Review, edit if you like, then apply; Undo puts yours back.${cut}`, 'model'), item ?? env.composer ?? null, { action: 'updateField', args: { field, value: draft } }, env)
+}
+
 function propose(out, item, proposal, env) {
   // A client project (Client Discovery D1) has no analysis or idea fields yet:
   // Copilot may only move between its phases.
   // Making images changes nothing in the project, so it is allowed there too.
   // A draft of the problem statement or title is allowed too (user, 2026-12-09:
-  // "Agent .0 should be able to improve or shorten the statement"): it is only a
+  // ".0 should be able to improve or shorten the statement"): it is only a
   // proposal; you edit it and select Apply, and Apply can be undone.
   const draftsYourText = proposal.action === 'updateField' && CLIENT_DRAFTABLE.has(proposal.args?.field)
-  if (isClientProject(item) && !draftsYourText && proposal.action !== 'navigate' && proposal.action !== 'generateImage' && proposal.action !== IMAGE_TOOL) {
-    out.refusals.push({ action: proposal.action, reason: 'Agent .0 cannot change a client project yet. You fill in Define yourself.' })
+  // Exporting the report changes nothing in the project either (user, 2026-12-09 stress test:
+  // "export the report as a PDF" was refused in a client project, which has a PDF button).
+  if (isClientProject(item) && !draftsYourText && !['navigate', 'generateImage', IMAGE_TOOL, 'exportPdf'].includes(proposal.action)) {
+    out.refusals.push({ action: proposal.action, reason: '.0 cannot change a client project yet. You fill in Define yourself.' })
     return out
   }
   const r = planAction(item, proposal, env)
@@ -275,22 +316,7 @@ export async function respond(o) {
         if (!out.proposals.length) out.text = 'The model did not return usable suggestions. Try again, or add your own evidence in Decide.'
         return out
       }
-      case 'improve': {
-        const field = /title/i.test(cmd.arg) ? 'title' : 'problemStatement'
-        const current = String(item?.[field] ?? env.composer?.[field] ?? '').trim()
-        if (!current && field === 'problemStatement') return reply('There is no problem statement to improve yet. Write a first version, then ask again.', 'none')
-        const messages = field === 'title'
-          ? [{ role: 'system', content: 'Write a short, specific title (at most 8 words) for this problem. Output only the title.' }, { role: 'user', content: `<data>\n${String(item?.problemStatement ?? env.composer?.problemStatement ?? '').slice(0, 1500)}\n</data>` }]
-          : [{ role: 'system', content: 'Rewrite this problem statement so it is specific: who has the problem, when it happens, what it costs them, and what they do today. Keep every fact it states; add no new facts or numbers. 2 to 4 sentences. Output only the rewritten statement.' }, { role: 'user', content: `<data>\n${current.slice(0, IMPROVE_READS)}\n</data>` }]
-        const draft = (await collect(chat, messages, { num_predict: field === 'title' ? 40 : 300, signal, onToken })).trim().replace(/^["“]|["”]$/g, '')
-        if (!draft) return reply('The model returned nothing. Check the model in Settings, then try again.', 'none')
-        // Say so when the model could not read all of a long statement, so the draft is not taken as covering it.
-        const cut = field === 'problemStatement' && current.length > IMPROVE_READS
-          ? ` Your statement is long, so the model read the first ${IMPROVE_READS.toLocaleString('en-GB')} characters of ${current.length.toLocaleString('en-GB')}; check nothing you need from the rest is lost.`
-          : ''
-        // Applying replaces the text only when you select Apply, and Apply can be undone.
-        return propose(reply(`A sharper ${COPILOT_FIELDS[field].toLowerCase()}. Review, edit if you like, then apply; Undo puts yours back.${cut}`, 'model'), item ?? env.composer ?? null, { action: 'updateField', args: { field, value: draft } }, env)
-      }
+      case 'improve': return improveDraft({ field: /title/i.test(cmd.arg) ? 'title' : 'problemStatement', item, env, chat, signal, onToken })
       case 'prd': {
         if (!item) return reply('Open a project first.', 'none')
         const p = buildGeneratePRDPayload(item)
@@ -337,7 +363,7 @@ export async function respond(o) {
         return propose(reply(`A fix for ${COPILOT_FIELDS[r.target].toLowerCase()}. Review the change, then apply; mark the item reviewed in Review afterwards.`, 'model'), item, { action: 'updateField', args: { field: r.target, value: draft } }, env)
       }
       case 'about': {
-        // Explain this, Agent .0's half (user, 2026-12-07: "explain what it
+        // Explain this, .0's half (user, 2026-12-07: "explain what it
         // is, and the context behind the content"): the guide has said what
         // the control is; the model says where this one came from and why it
         // matters, from the project's own facts. The item is content, in the
@@ -378,6 +404,27 @@ ${sprintFacts(item).slice(0, 1500)}
     }
   }
 
+  // What .0 can do on the page on screen: its .0 button's actions.
+  const pageActions = Array.isArray(env.pageActions) ? env.pageActions : []
+  const pageName = String(env.pageName ?? '')
+  const lastIdx = history.findLastIndex((m) => m?.role !== 'user' && String(m?.text ?? '').trim())
+  const last = lastIdx >= 0 ? history[lastIdx] : null
+
+  // "Yes" to what .0 just asked or offered is an answer, never small talk
+  // (user, 2026-12-09: .0 offered to add questions, and "yes" got a greeting).
+  if (isAffirm(text) && last && endsWithQuestion(last.text)) {
+    const asked = history.slice(0, lastIdx).findLast((m) => m?.role === 'user')?.text ?? ''
+    const m = matchPageAction(lastSentence(last.text), pageActions, pageName) ?? matchPageAction(asked, pageActions, pageName)
+    if (m) return pageActionReply(m)
+    const can = pageActions.filter((a) => !a.disabled)
+    return reply(can.length
+      ? `I cannot do that from the chat. What I can do on this page is what its .0 button does: ${can.map((a) => `“${a.label}”`).join(', ')}. Ask for one of those, or tell me what you want in other words.`
+      : 'I cannot do that from the chat, and this page has nothing for .0 to run. Tell me what you want in other words, or ask me about the page.', 'code', { choices: can.map((a) => a.label) })
+  }
+
+  // "No" to it: nothing is done, and .0 says so.
+  if (isDecline(text) && last && endsWithQuestion(last.text)) return reply('All right, nothing was done. What would you like to do instead?', 'none')
+
   // A greeting gets a greeting and a question, from code: no offer the page
   // cannot keep, no guess at what is wanted (user, 2026-12-08).
   if (isGreeting(text)) return reply(greetingReply(text), 'none')
@@ -388,6 +435,27 @@ ${sprintFacts(item).slice(0, 1500)}
 
   // "Start a research on …" outside a sprint: offer Do it for me.
   if (!item && DOIT_RE.test(text)) return reply('I can do this for you while you watch. First a few questions, then a plan for you to approve.', 'manifest', { doit: { request: text }, refs: ['concept.do-it-for-me'] })
+
+  // A request the page's .0 button carries out ("add the questions to this
+  // page", "create follow-up questions"): do it, rather than write text in
+  // the chat that nothing can save (user, 2026-12-09).
+  const onPage = matchPageAction(text, pageActions, pageName)
+  if (onPage) return pageActionReply(onPage)
+
+  // Answers code gives exactly, from the project and the page (projectAnswers.js;
+  // user, 2026-12-09: the model said there were no pain points when there were).
+  if (PAGE_FOR_RE.test(text) && pageName) {
+    const can = pageActions.filter((a) => !a.disabled).map((a) => `“${a.label}”`)
+    return reply(`This is ${pageName}.${env.pageAbout ? ` ${env.pageAbout}` : ''}${can.length ? `\n\nHere .0 can: ${can.join(', ')}. Ask for one, or use the .0 button at the top right.` : ''}`, 'code')
+  }
+  const shown = showFromProject(text, item)
+  if (shown) return reply(shown.text, 'project')
+  const nav = navTarget(text)
+  if (nav) return propose(reply(`Opening ${nav.label}.`, 'none'), item, { action: 'navigate', args: { to: nav.to, ...(nav.part ? { part: nav.part } : {}) } }, env)
+  if (item && EXPORT_RE.test(text)) return propose(reply('Export the project report:', 'none'), item, { action: 'exportPdf', args: {} }, env)
+  // "Make the problem statement shorter": a draft you review and apply, as /improve gives.
+  const rewrite = text.match(REWRITE_RE)
+  if (rewrite && (item || env.composer)) return improveDraft({ field: /title/i.test(text) ? 'title' : 'problemStatement', instruction: text, item, env, chat, signal, onToken })
 
   // Questions code answers exactly.
   if (SOURCES_RE.test(text) && ASKING_RE.test(text) && !ACTING_RE.test(text)) return listSources(item)
@@ -416,7 +484,7 @@ ${sprintFacts(item).slice(0, 1500)}
       return reply(`${names} ${ask.length === 1 ? 'is' : 'are'} stored only, so I have not read ${ask.length === 1 ? 'it' : 'them'}. ${ask.length === 1 ? 'It' : 'They'} may help with this. Allow me to read ${ask.length === 1 ? 'it' : 'them'}?`, 'none', { askFiles: ask, question: text, refs: ['concept.attachment-permission'] })
     }
   }
-  const { messages, refs, cited } = buildCopilotMessages({ question: text, item, phase: o.phase, manifest, numCtx, history, files: files.passages ?? [], page: o.page, composer: env.composer })
+  const { messages, refs, cited } = buildCopilotMessages({ question: text, item, phase: o.phase, manifest, numCtx, history, files: files.passages ?? [], page: o.page, composer: env.composer, pageName })
   const raw = await collect(chat, messages, { signal, onToken })
   if (!raw.trim()) return reply('The model returned nothing. Check the model in Settings (a thinking model can do this), then try again.', 'none')
   const used = (cited ?? []).map((f, i) => ({ ...f, tag: `F${i + 1}` })).filter((f) => raw.includes(`[${f.tag}]`))

@@ -27,10 +27,10 @@ describe('check-design', () => {
     expect(rules(`className="rounded-full"`)).toEqual(['radius'])
     expect(rules(`className="rounded-[9px] rounded-t-[4px]"`)).toEqual(['radius'])
     expect(rules(`border-radius: 9px;`)).toEqual(['radius'])
-    expect(rules(`style={{ borderRadius: 12 }}`)).toEqual(['radius'])
+    expect(rules(`style={{ borderRadius: 13 }}`)).toEqual(['radius'])
     expect(rules(`border-radius: 50%;`)).toEqual(['radius'])
     expect(rules(`className="rounded-md rounded-[3px]" border-radius: 4px; border-radius: var(--radius-md);`)).toEqual([])
-    expect(rules(`--radius-xl: 12px;`, { tokens: true })).toEqual(['radius'])
+    expect(rules(`--radius-xl: 13px;`, { tokens: true })).toEqual(['radius'])
   })
 
   it('allows weights 300 to 700 only', () => {

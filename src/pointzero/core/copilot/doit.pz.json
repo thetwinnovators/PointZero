@@ -11,7 +11,7 @@
           "required": true,
           "mustAnswer": true,
           "question": "What problem should the project look at? Who has it, and when?",
-          "why": "Every stage of the analysis is built on it, so Agent .0 cannot assume it.",
+          "why": "Every stage of the analysis is built on it, so .0 cannot assume it.",
           "options": []
         },
         {
@@ -138,7 +138,7 @@
           "id": "approve-path",
           "label": "Approve the path",
           "does": "Shows the outputs PointZero will make, in order, with the time each takes, for you to approve.",
-          "why": "The path decides what runs. Agent .0 cannot choose or change it without you.",
+          "why": "The path decides what runs. .0 cannot choose or change it without you.",
           "anchor": "home.composer.statement",
           "gate": {
             "id": "approve-path",
@@ -177,7 +177,7 @@
         {
           "id": "draft-discovery",
           "label": "Draft answers to the questions",
-          "does": "Answers the questions in the target user's voice, using what you told Agent .0.",
+          "does": "Answers the questions in the target user's voice, using what you told .0.",
           "why": "The analysis cannot run without answers. They are assumptions until you review them.",
           "anchor": "sprint.generated.text",
           "entity": "define.interview.generate",
@@ -273,8 +273,8 @@
         {
           "id": "confirm-sources",
           "label": "Your turn: confirm the sources you trust",
-          "does": "Opens the pillars so you can confirm or reject each source. Agent .0 waits.",
-          "why": "Only you can confirm evidence. Agent .0 never does.",
+          "does": "Opens the pillars so you can confirm or reject each source. .0 waits.",
+          "why": "Only you can confirm evidence. .0 never does.",
           "anchor": "decide.pillar.toggle",
           "gate": {
             "id": "confirm-evidence",
@@ -431,8 +431,8 @@
         {
           "id": "confirm-sources",
           "label": "Your turn: confirm the sources you trust",
-          "does": "Opens the pillars so you can confirm or reject each source. Agent .0 waits.",
-          "why": "Only you can confirm evidence. Agent .0 never does.",
+          "does": "Opens the pillars so you can confirm or reject each source. .0 waits.",
+          "why": "Only you can confirm evidence. .0 never does.",
           "anchor": "decide.pillar.toggle",
           "gate": {
             "id": "confirm-evidence",
@@ -493,7 +493,7 @@
     {
       "id": "action.draft-discovery",
       "name": "Draft the discovery answers",
-      "description": "Answers the discovery questions in the target user's voice from what the person told Agent .0; recorded as an assumption.",
+      "description": "Answers the discovery questions in the target user's voice from what the person told .0; recorded as an assumption.",
       "risk": "low",
       "gates": [
         "apply"

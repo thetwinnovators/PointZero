@@ -60,7 +60,7 @@ describe('stale outputs (CP-14; §7 test 7, second half)', () => {
   it('changing an input marks what was made from it stale, and what was made from that', () => {
     const it = withOutputStatus({ ...ran(), stage1: stage(1, { text: 'a different framing' }) }, { at: AT })
     expect(staleBecause(it, 'painMap')).toEqual({ key: 'painMap', by: 'framing', upstream: false })
-    expect(statusOf(it, 'painMap')).toMatchObject({ status: 'stale', note: 'Problem statement and framing changed after this was made. Regenerate?' })
+    expect(statusOf(it, 'painMap')).toMatchObject({ status: 'stale', note: 'Problem framing changed after this was made. Regenerate?' })
     expect(statusOf(it, 'concepts').status).toBe('stale')     // reads framing directly too
     expect(statusOf(it, 'framing').status).toBe('done')
     expect(outputCounts(it).stale).toBe(2)

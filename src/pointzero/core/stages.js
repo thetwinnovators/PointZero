@@ -100,7 +100,7 @@ export const OUTPUT_WORD = {
 
 /** Business context's sub-tabs, curated as views/client/BusinessPhase.jsx does. */
 const BUSINESS_TABS = [
-  { value: 'canvas', label: 'Business model' },
+  { value: 'canvas', label: 'Business canvas' },
   { value: 'operations', label: 'Operations' },
   { value: 'stakeholders', label: 'Stakeholders' },
 ]

@@ -29,7 +29,7 @@ export function TextareaDemo() {
         <TextArea pzId="ds.demo" data-pz-entity-id="textarea-error" label="Why this matters" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} required error={short ? 'Write at least 20 characters, so the reason makes sense on its own.' : null} />
         <TextArea pzId="ds.demo" data-pz-entity-id="textarea-ai" label="Problem statement" rows={2} value="Clinics lose about one booking in ten to no-shows, and staff learn of it too late to refill the slot." onChange={() => {}} aiFilled hint="AI-filled: the pill says to check it." />
         <TextArea pzId="ds.demo" data-pz-entity-id="textarea-focus" label="Focus visible" rows={2} value="The focus ring, shown here without focus." onChange={() => {}} className="outline-2 outline-offset-0 outline-focus" />
-        <TextArea pzId="ds.demo" data-pz-entity-id="textarea-disabled" label="Client's summary" rows={2} value="Locked while Agent .0 drafts the proposal." disabled hint="Disabled: you cannot change or select it." />
+        <TextArea pzId="ds.demo" data-pz-entity-id="textarea-disabled" label="Client's summary" rows={2} value="Locked while .0 drafts the proposal." disabled hint="Disabled: you cannot change or select it." />
         <TextArea pzId="ds.demo" data-pz-entity-id="textarea-readonly" label="Interview transcript" rows={2} value="Owner: We fill most gaps by calling the waiting list." readOnly hint="Read only: you can select and copy it." />
       </div>
     </Stage>

@@ -69,9 +69,9 @@ describe('Explain this (EX-1 to EX-6)', () => {
 })
 
 describe('the right-click menu (§5.1)', () => {
-  it('has Agent .0 items, the control\'s own quick actions, and Go to', () => {
+  it('has .0 items, the control\'s own quick actions, and Go to', () => {
     const g = menuGroups({ manifest, anchorId: 'decide.pillar.toggle', entityId: 'Viability', item: sprint(), inSprint: true })
-    expect(g.map((x) => x.group)).toEqual(['Agent .0', 'Quick actions', 'Comment', 'Go to'])
+    expect(g.map((x) => x.group)).toEqual(['.0', 'Quick actions', 'Comment', 'Go to'])
     expect(g[2].items[0]).toMatchObject({ id: 'add-comment', shortcut: 'C' })
     const quick = g[1].items
     expect(quick.map((i) => i.id)).toEqual(['draft-evidence', 'research-pillar'])

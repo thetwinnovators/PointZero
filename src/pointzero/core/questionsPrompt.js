@@ -1,4 +1,4 @@
-// src/pointzero/core/questionsPrompt.js — what Agent .0 is asked when it
+// src/pointzero/core/questionsPrompt.js — what .0 is asked when it
 // drafts "Questions to ask" (questions-to-ask/PLAN.md, approved 2026-12-08):
 // one call per audience, the gaps code found (G1, G2…), the people the
 // project names and the questions already recorded. The answer's shape is a

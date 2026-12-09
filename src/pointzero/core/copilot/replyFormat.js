@@ -1,4 +1,4 @@
-// src/pointzero/core/copilot/replyFormat.js — how Agent .0 lays out a reply
+// src/pointzero/core/copilot/replyFormat.js — how .0 lays out a reply
 // (chat formatting, phase 3; approved by the user 2026-12-09). It goes at the
 // very end of the system message, after the facts and files: tested on
 // qwen2.5:7b over 112 replies, the same rules in the middle of the prompt did

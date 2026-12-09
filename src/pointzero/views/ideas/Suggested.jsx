@@ -43,7 +43,7 @@ function Part({ label, text }) {
 
 const TAGS = (
   <div className="flex flex-wrap items-center gap-2">
-    <AiPill detail="Drafted by Agent .0 from your interests. The problem and why now are its own words, with no source behind them." />
+    <AiPill detail="Drafted by .0 from your interests. The problem and why now are its own words, with no source behind them." />
     <span className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink-soft">Hypothesis</span>
   </div>
 )
@@ -125,17 +125,17 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
   )
 }
 
-export default function Suggested({ proposals, busy, onApprove, onReject, onDefer, heading = 'Suggested by Agent .0' }) {
+export default function Suggested({ proposals, busy, onApprove, onReject, onDefer, heading = 'Suggested by .0' }) {
   if (!proposals.length) return null
   return (
     <section aria-labelledby="suggested-heading" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <h2 id="suggested-heading" className="flex items-center gap-2 text-h3 text-heading">
-          {/* Agent .0, not "Scout" (user, 2026-12-04). */}
+          {/* .0, not "Scout" (user, 2026-12-04). */}
           <PointIcon size={18} className="text-primary" />
           {heading} ({proposals.length})
         </h2>
-        <p className="text-body text-ink">Ideas Agent .0 drafted from your interests, not from evidence: each is a hypothesis until real people confirm it. None is in your list or scored until you approve it; Dismiss removes it.</p>
+        <p className="text-body text-ink">Ideas .0 drafted from your interests, not from evidence: each is a hypothesis until real people confirm it. None is in your list or scored until you approve it; Dismiss removes it.</p>
       </div>
       <ul className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
         {proposals.map((p) => (

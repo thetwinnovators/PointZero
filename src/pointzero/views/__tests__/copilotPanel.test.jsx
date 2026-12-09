@@ -46,17 +46,17 @@ function open(path) {
 beforeEach(() => { store.items = [sprint()]; store.saved = []; audit.mockClear(); model.reply = ''; setPanelOpen(false) })
 
 async function ask(text) {
-  const box = screen.getByLabelText('Message Agent .0')
+  const box = screen.getByLabelText('Message .0')
   fireEvent.change(box, { target: { value: text } })
   fireEvent.keyDown(box, { key: 'Enter' })
 }
 
-describe('Agent .0 panel', () => {
+describe('.0 panel', () => {
   it('Ctrl+K opens it; the verdict is explained from code, with the source said', async () => {
     open('/sprints/s1?phase=decide')
     await screen.findByText('Gym churn', { selector: 'h1' })
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
-    const panel = await screen.findByRole('complementary', { name: 'Agent .0' })
+    const panel = await screen.findByRole('complementary', { name: '.0' })
     await ask('Why is the verdict Validate?')
     expect(await within(panel).findByText(/The verdict is VALIDATE\. PointZero's reason:/, {}, { timeout: 5000 })).toBeTruthy()
     expect(within(panel).getByText("From PointZero's own calculation")).toBeTruthy()
@@ -66,9 +66,9 @@ describe('Agent .0 panel', () => {
     model.reply = 'Independent gym owners lose 20% of new members in 90 days without noticing.'
     open('/sprints/s1?phase=frame')
     await screen.findByText('Gym churn', { selector: 'h1' })
-    fireEvent.click(screen.getByRole('button', { name: /Improve with Agent .0/ }))
-    const panel = await screen.findByRole('complementary', { name: 'Agent .0' })
-    await within(panel).findByText(/Agent .0 draft: Draft into a field/, {}, { timeout: 5000 })
+    fireEvent.click(screen.getByRole('button', { name: /Improve with .0/ }))
+    const panel = await screen.findByRole('complementary', { name: '.0' })
+    await within(panel).findByText(/.0 draft: Draft into a field/, {}, { timeout: 5000 })
     expect(store.items[0].problemStatement).toBe('Gym owners lose members.')            // nothing yet
     fireEvent.click(within(panel).getByRole('button', { name: 'Edit' }))
     fireEvent.change(within(panel).getByLabelText(/Edit the draft/), { target: { value: 'Edited by me.' } })
@@ -86,7 +86,7 @@ describe('Agent .0 panel', () => {
     open('/sprints/s1?phase=decide')
     await screen.findByText('Gym churn', { selector: 'h1' })
     setPanelOpen(true)
-    await screen.findByRole('complementary', { name: 'Agent .0' })
+    await screen.findByRole('complementary', { name: '.0' })
     await ask('Make it a build')
     expect(await screen.findByText(/Not done: The verdict is computed by PointZero/, {}, { timeout: 5000 })).toBeTruthy()
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'updateField', outcome: 'refused' }))

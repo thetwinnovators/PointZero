@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: the admin portal, draft screens and the constitution</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Mockup only. Colours copied from src/pointzero/design/tokens.css. Fake data; example.com reaches nobody. */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --ink-muted:#939192; --line:#EBEBEB; --line-field:#D3D8DC;
+    --canvas:#F3F7F7; --subtle:#F4F5F6; --primary:#006E74; --primary-soft:#BFDBDC; --title:#027081; --primary-tint:#E8F6F7;
+    --copilot:#881E87; --copilot-soft:#F4EBF4; --build:#007C3C; --build-tint:#E8F8F3; --drop-tint:#FFF2F0; --drop:#B42318;
+    --provisional-tint:#FFF8E5; --action:#008AAF; --rail:#0F2A33;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.55 "Hanken Grotesk","Segoe UI",sans-serif; }
+  h1,h2,h3,h4 { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  p { margin:0; }
+  a { color:var(--title); font-weight:600; font-size:16px; }
+  .note { background:var(--heading); color:#fff; padding:10px 32px; font-size:14px; }
+  .frame-label { max-width:1280px; margin:40px auto 12px; padding:0 32px; font-size:14px; font-weight:600; color:var(--ink-soft); text-transform:none; }
+  .frame { max-width:1280px; margin:0 auto; padding:0 32px; }
+  .app { display:grid; grid-template-columns:240px minmax(0,1fr); min-height:720px; background:var(--canvas); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .rail { background:var(--rail); color:#fff; padding:24px 16px; display:flex; flex-direction:column; gap:4px; }
+  .rail .brand { font-family:"Public Sans",sans-serif; font-weight:600; font-size:18px; padding:0 12px 4px; }
+  .rail .who { font-size:14px; color:#C9D6DA; padding:0 12px 20px; }
+  .rail a { display:flex; align-items:center; gap:10px; color:#E6EEF0; text-decoration:none; font-weight:400; font-size:16px; padding:9px 12px; border-radius:6px; }
+  .rail a.on { background:rgba(255,255,255,.12); color:#fff; font-weight:600; }
+  .rail .count { margin-left:auto; font-size:13px; background:rgba(255,255,255,.16); border-radius:20px; padding:0 8px; }
+  .rail .foot { margin-top:auto; font-size:14px; color:#C9D6DA; padding:12px; border-top:1px solid rgba(255,255,255,.14); }
+  .canvas { padding:32px 40px 48px; display:flex; flex-direction:column; gap:28px; }
+  .eyebrow { font-size:16px; font-weight:600; color:var(--title); }
+  .title { display:flex; justify-content:space-between; align-items:flex-start; gap:24px; }
+  .title h1 { font-size:32px; line-height:1.2; }
+  .title p { margin-top:6px; max-width:80ch; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 18px; border:1px solid var(--action); background:var(--action); color:#fff; font-weight:600; font-size:16px; white-space:nowrap; }
+  .btn.sec { background:#fff; color:var(--title); border-color:var(--line-field); }
+  .btn.sm { height:32px; padding:0 12px; font-size:14px; }
+  .btn.agent { background:linear-gradient(90deg,var(--primary),var(--copilot)); border:0; }
+  .panel { background:var(--page); border-radius:10px; padding:28px 32px; box-shadow:0 1px 3px rgba(23,29,46,.08); display:flex; flex-direction:column; gap:18px; }
+  .panel h2 { font-size:20px; color:var(--title); }
+  .soft { color:var(--ink-soft); font-size:14px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 10px; border-radius:20px; font-size:13px; color:var(--heading); white-space:nowrap; }
+  .pill.wait { background:var(--provisional-tint); } .pill.ok { background:var(--build-tint); } .pill.built { background:var(--primary-tint); } .pill.ai { background:var(--copilot-soft); } .pill.no { background:var(--drop-tint); }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; }
+  .chipf { height:32px; padding:0 14px; border:1px solid var(--line-field); border-radius:20px; background:#fff; font-size:14px; display:inline-flex; align-items:center; }
+  .chipf.on { border-color:var(--primary); background:var(--primary-tint); color:var(--heading); font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
+  .shot { background:#fff; border-radius:8px; box-shadow:0 1px 3px rgba(23,29,46,.08); display:flex; flex-direction:column; overflow:hidden; }
+  .thumb { height:150px; background:linear-gradient(180deg,var(--subtle),#fff); border-bottom:1px solid var(--line); padding:16px; display:flex; flex-direction:column; gap:8px; }
+  .thumb i { display:block; height:10px; border-radius:3px; background:var(--line-field); }
+  .thumb i.t { width:45%; height:14px; background:var(--primary-soft); } .thumb i.h { width:80%; } .thumb i.s { width:60%; }
+  .thumb .boxes { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:6px; } .thumb .boxes b { height:46px; background:#fff; border:1px solid var(--line); border-radius:4px; }
+  .shot .body { padding:16px 18px 18px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .shot h3 { font-size:16px; }
+  .shot .meta { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:auto; padding-top:8px; }
+  /* Review view */
+  .review { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:24px; }
+  .viewer { background:#fff; border-radius:10px; box-shadow:0 1px 3px rgba(23,29,46,.08); overflow:hidden; display:flex; flex-direction:column; }
+  .viewer .bar { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); font-size:14px; color:var(--ink-soft); }
+  .viewer .stage { height:420px; background:var(--canvas); padding:24px; display:flex; flex-direction:column; gap:14px; }
+  .viewer .stage .mini { background:#fff; border-radius:8px; padding:18px 20px; display:flex; flex-direction:column; gap:10px; }
+  .side { display:flex; flex-direction:column; gap:16px; }
+  .field { display:flex; flex-direction:column; gap:6px; }
+  .field label { font-size:14px; font-weight:600; color:var(--heading); }
+  .field textarea { height:96px; border:1px solid var(--line-field); padding:10px 12px; font:inherit; font-size:14px; resize:none; }
+  .history { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; font-size:14px; }
+  .history li { display:flex; gap:10px; } .history .when { color:var(--ink-soft); min-width:72px; }
+  /* Constitution */
+  .cols { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:24px; align-items:start; }
+  .version { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .article { border-top:1px solid var(--line); padding-top:18px; display:flex; flex-direction:column; gap:10px; }
+  .article:first-of-type { border-top:0; padding-top:0; }
+  .article h3 { font-size:18px; }
+  .rules { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+  .rules li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px; align-items:baseline; }
+  .steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+  .steps li { background:var(--primary-tint); border-radius:8px; padding:14px 16px; display:flex; flex-direction:column; gap:4px; font-size:14px; }
+  .steps strong { font-family:"Public Sans",sans-serif; color:var(--heading); font-size:16px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th { text-align:left; font-weight:600; color:var(--heading); padding:8px 12px 8px 0; border-bottom:1px solid var(--line-field); }
+  td { padding:10px 12px 10px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  .q { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:14px; }
+  .q li { display:flex; flex-direction:column; gap:6px; }
+  .menu { width:300px; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(23,29,46,.14); padding:8px; }
+  .menu .me { padding:10px 12px 12px; border-bottom:1px solid var(--line); margin-bottom:6px; }
+  .menu .me strong { color:var(--heading); display:block; }
+  .menu .item { padding:9px 12px; border-radius:6px; font-size:16px; display:flex; justify-content:space-between; align-items:center; }
+  .menu .item.on { background:var(--primary-tint); color:var(--heading); font-weight:600; }
+  .entry { display:grid; grid-template-columns:320px minmax(0,1fr); gap:40px; align-items:start; }
+  ol.how { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:10px; }
+</style>
+</head>
+<body>
+<div class="note">Mockup for approval. Nothing here is built. Fake data. The admin portal shows draft screen concepts for review and holds the constitution (from pointzero-constitution-framework.md, 9 December 2026).</div>
+
+<!-- ───────────── Frame 1: getting in ───────────── -->
+<p class="frame-label">1. How you get in: the sign-in page stays as it is</p>
+<div class="frame">
+  <div class="panel">
+    <div class="entry">
+      <div class="menu" aria-label="Account menu">
+        <div class="me"><strong>Admin A.</strong><span class="soft">admin.a@example.com · Workspace admin</span></div>
+        <div class="item">Settings</div>
+        <div class="item">Help</div>
+        <div class="item on">Admin portal <span class="pill built">Admin</span></div>
+        <div class="item">Sign out</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <h2>Sign in as the admin</h2>
+        <ol class="how">
+          <li>On the sign-in page, enter <strong>admin.a@example.com</strong> and continue with single sign-on, as for any account. The sign-in page does not change.</li>
+          <li>PointZero gives that address the <strong>Workspace admin</strong> role. In this demo it is the only admin; nothing is checked and nothing leaves this computer.</li>
+          <li>Your account menu then shows <strong>Admin portal</strong>. Members never see it, and opening its address without the role shows "Only workspace admins can open this", with a link back to your projects.</li>
+        </ol>
+        <p class="soft">The admin is the consortium in the constitution: the people who write and amend the rules.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── Frame 2: draft screens ───────────── -->
+<p class="frame-label">2. Draft screens: every concept waiting for a decision</p>
+<div class="frame">
+  <div class="app">
+    <nav class="rail" aria-label="Admin portal">
+      <div class="brand">PointZero admin</div>
+      <div class="who">Admin A., workspace admin</div>
+      <a class="on" href="#">Draft screens <span class="count">3</span></a>
+      <a href="#">Constitution</a>
+      <a href="#">Contexts</a>
+      <a href="#">Amendments <span class="count">1</span></a>
+      <a href="#">Constitution checks</a>
+      <div class="foot">Governed by Constitution v1<br><a href="#" style="color:#fff;font-size:14px">Back to projects</a></div>
+    </nav>
+    <section class="canvas">
+      <div>
+        <p class="eyebrow">Admin portal</p>
+        <div class="title">
+          <div>
+            <h1>Draft screens</h1>
+            <p>Concepts of new or changed screens. Nothing in the app changes until a screen is approved and then built. Open one to see it at full size and decide.</p>
+          </div>
+        </div>
+      </div>
+      <div class="filters" role="group" aria-label="Show">
+        <span class="chipf on">Awaiting a decision (3)</span><span class="chipf">Approved, not built (2)</span><span class="chipf">Built (4)</span><span class="chipf">Changes asked (0)</span>
+      </div>
+      <div class="grid">
+        <article class="shot">
+          <div class="thumb"><i class="t"></i><i class="h"></i><i class="s"></i><div class="boxes"><b></b><b></b><b></b></div></div>
+          <div class="body">
+            <h3>Decision page for leadership</h3>
+            <p class="soft">Score, verdict and an honest read of what the project has compiled.</p>
+            <div class="meta"><span class="pill wait">Awaiting a decision</span><span class="soft">9 Dec</span></div>
+          </div>
+        </article>
+        <article class="shot">
+          <div class="thumb"><i class="t"></i><i class="h"></i><div class="boxes"><b></b><b></b><b></b></div><i class="s"></i></div>
+          <div class="body">
+            <h3>Admin portal</h3>
+            <p class="soft">This portal: draft screens and the constitution.</p>
+            <div class="meta"><span class="pill wait">Awaiting a decision</span><span class="soft">9 Dec</span></div>
+          </div>
+        </article>
+        <article class="shot">
+          <div class="thumb"><i class="t"></i><i class="s"></i><i class="h"></i><i class="h"></i><i class="s"></i></div>
+          <div class="body">
+            <h3>Proposed navigation</h3>
+            <p class="soft">The left rail and stage names.</p>
+            <div class="meta"><span class="pill wait">Awaiting a decision</span><span class="soft">8 Dec</span></div>
+          </div>
+        </article>
+      </div>
+
+      <div class="review" aria-label="One draft, opened">
+        <div class="viewer">
+          <div class="bar"><strong style="color:var(--heading)">Decision page for leadership</strong><span>decide-leadership-summary.html</span><span style="margin-left:auto">Shown as drawn, at full width</span></div>
+          <div class="stage">
+            <div class="mini"><p class="eyebrow">Decision</p><h3 style="font-size:24px">Should we build it?</h3><p class="soft">The mockup itself is shown here, read-only, exactly as the file draws it.</p></div>
+            <div class="mini" style="flex:1"><div style="display:flex;gap:20px"><div style="width:140px;height:140px;border-radius:50%;border:12px solid var(--primary-soft)"></div><div style="flex:1;background:var(--primary-tint);border-radius:4px;padding:16px"><strong style="color:var(--title);font-size:22px">Validate</strong></div></div></div>
+          </div>
+        </div>
+        <aside class="side">
+          <div class="panel" style="padding:22px 24px">
+            <h2 style="font-size:18px">Your decision</h2>
+            <p class="soft">Approving lets it be built; it does not change the app by itself.</p>
+            <button class="btn">Approve</button>
+            <div class="field"><label for="ask">Or ask for changes</label><textarea id="ask" placeholder="What should change"></textarea></div>
+            <button class="btn sec">Ask for changes</button>
+          </div>
+          <div class="panel" style="padding:22px 24px">
+            <h2 style="font-size:18px">History</h2>
+            <ul class="history">
+              <li><span class="when">9 Dec</span><span>Drafted. Score added beside the verdict.</span></li>
+              <li><span class="when">9 Dec</span><span>Verdict kept on the light teal of the Validate card.</span></li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ───────────── Frame 3: constitution ───────────── -->
+<p class="frame-label">3. Constitution: the rules .0 is checked against, before and after every action</p>
+<div class="frame">
+  <div class="app">
+    <nav class="rail" aria-label="Admin portal">
+      <div class="brand">PointZero admin</div>
+      <div class="who">Admin A., workspace admin</div>
+      <a href="#">Draft screens <span class="count">3</span></a>
+      <a class="on" href="#">Constitution</a>
+      <a href="#">Contexts</a>
+      <a href="#">Amendments <span class="count">1</span></a>
+      <a href="#">Constitution checks</a>
+      <div class="foot">Governed by Constitution v1<br><a href="#" style="color:#fff;font-size:14px">Back to projects</a></div>
+    </nav>
+    <section class="canvas">
+      <div>
+        <p class="eyebrow">Admin portal</p>
+        <div class="title">
+          <div>
+            <h1>Constitution</h1>
+            <p>One versioned rule set above every project. PointZero's code checks it before and after each .0 action, so it holds even though the model only sees 4,096 tokens. Members can read it; only admins can propose a change.</p>
+          </div>
+          <button class="btn sec">Propose an amendment</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="version"><h2>Version 1</h2><span class="pill ok">In force</span><span class="soft">Adopted 9 Dec 2026 by Admin A. · 4 articles, 12 rules · every rule checked in code</span></div>
+        <ol class="steps" aria-label="How a check runs">
+          <li><strong>1. Before</strong>Reads the project's context and the constitution; decides what .0 may do.</li>
+          <li><strong>2. During</strong>The agent does the work, in the chat or handed off.</li>
+          <li><strong>3. After</strong>The result is checked: AI label present, validated facts untouched, no verdict set by .0.</li>
+          <li><strong>4. Record</strong>The decision goes to the audit log; anything for a person goes to Review.</li>
+        </ol>
+      </div>
+
+      <div class="cols">
+        <div class="panel">
+          <section class="article">
+            <h3>Article 1. Data stays yours</h3>
+            <ul class="rules">
+              <li><span>Project text never leaves this computer. A new outbound call needs the owner's approval.</span><span class="pill ok">Checked in code</span></li>
+              <li><span>Anonymize runs before any AI step.</span><span class="pill ok">Checked in code</span></li>
+            </ul>
+          </section>
+          <section class="article">
+            <h3>Article 2. Authorship and provenance</h3>
+            <ul class="rules">
+              <li><span>Validated, client-reported or human-entered information is never overwritten, deleted or edited by a redraft.</span><span class="pill ok">Checked in code</span></li>
+              <li><span>Every generated field carries where it came from.</span><span class="pill ok">Checked in code</span></li>
+              <li><span>Conflicting facts stay flagged until a person resolves them.</span><span class="pill ok">Checked in code</span></li>
+            </ul>
+          </section>
+          <section class="article">
+            <h3>Article 3. Scoring and decisions</h3>
+            <ul class="rules">
+              <li><span>.0 never sets the score or the verdict.</span><span class="pill ok">Checked in code</span></li>
+              <li><span>.0 changes nothing until a person applies it, and never deletes.</span><span class="pill ok">Checked in code</span></li>
+            </ul>
+          </section>
+          <section class="article">
+            <h3>Article 4. Responsible AI</h3>
+            <ul class="rules">
+              <li><span>Every .0 action is written to an append-only audit log.</span><span class="pill ok">Checked in code</span></li>
+              <li><span>When .0 declines, it says why in plain words and offers what it can do instead.</span><span class="pill ok">Checked in code</span></li>
+              <li><span>Exports print the constitution version beside the provenance labels.</span><span class="pill wait">Not built yet</span></li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="side">
+          <div class="panel" style="padding:22px 24px">
+            <h2 style="font-size:18px">Who does what</h2>
+            <table>
+              <thead><tr><th>Layer</th><th>In PointZero</th></tr></thead>
+              <tbody>
+                <tr><td>Consortium</td><td>Workspace admins, who amend the rules</td></tr>
+                <tr><td>Contexts</td><td>Client discovery, your idea, each client</td></tr>
+                <tr><td>Syndicate</td><td>All .0 agents; guardrails are set here</td></tr>
+                <tr><td>Agencies</td><td>The six stage agents, web research, reuse, Idea Scout</td></tr>
+                <tr><td>Asked and answered</td><td>Ask .0 chat</td></tr>
+                <tr><td>Handed off</td><td>Do it for me and research runs, back to Review</td></tr>
+                <tr><td>Reports back</td><td>Review queue and the audit log</td></tr>
+              </tbody>
+            </table>
+            <p class="soft">The agent and run mapping is an interpretation of the framework, not part of it.</p>
+          </div>
+          <div class="panel" style="padding:22px 24px">
+            <h2 style="font-size:18px">Decisions needed</h2>
+            <ul class="q">
+              <li><span>Where do contexts sit relative to the consortium?</span><a href="#">Decide</a></li>
+              <li><span>Which roles make up the consortium in a team workspace?</span><a href="#">Decide</a></li>
+              <li><span>Rules shared across clients, or set per client?</span><a href="#">Decide</a></li>
+              <li><span>Build the dispute settler (the "Supreme Court") on the conflicts feature?</span><a href="#">Decide</a></li>
+            </ul>
+          </div>
+          <div class="panel" style="padding:22px 24px">
+            <h2 style="font-size:18px">A new context</h2>
+            <p>Registers its scope and the articles that apply. It inherits every rule and may add stricter ones; it can never loosen one.</p>
+            <button class="btn sec sm" style="align-self:flex-start">Register a context</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ───────────── Frame 4: what members see ───────────── -->
+<p class="frame-label">4. What members see elsewhere: one line, and plain reasons</p>
+<div class="frame" style="margin-bottom:48px">
+  <div class="panel">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <h3>In the Ask .0 panel and in Help</h3>
+        <p class="soft">Under the panel title, small and quiet:</p>
+        <p><span class="pill built">Governed by Constitution v1</span> <a href="#" style="font-size:14px">Read it</a></p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <h3>When .0 declines</h3>
+        <div style="background:var(--copilot-soft);border-radius:8px;padding:14px 16px">
+          <p>I can't set the verdict: under Article 3, a person decides it. I can draft the evidence for each pillar so you can decide. Shall I?</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

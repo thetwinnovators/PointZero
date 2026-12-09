@@ -1,7 +1,7 @@
 // src/pointzero/core/intentFix.js — "Do it for me" on one intent of the intent
 // map (user, 2026-12-06). Pure.
 //
-// Agent .0 (the model on this computer) reads the intent, its gaps and the
+// .0 (the model on this computer) reads the intent, its gaps and the
 // intents it could link to, and suggests how to close each gap: a link to an
 // intent that already exists, a new intent, or a hypothesis to test it. The
 // suggestions are shown first; only the ones you tick are applied. A new
@@ -112,6 +112,6 @@ export function applyIntentFix(item, id, chosen, { model = null } = {}) {
   }
   if (serves.size !== (e0.serves ?? []).length) next = updateEntry(next, 'intents', id, { serves: [...serves] })
   const hyp = chosen.find((x) => x.type === 'hypothesis')
-  if (hyp) next = sendToRegister(next, 'intents', id, { statement: hyp.statement, type: INTENT_KINDS[e0.kind].hypothesisType, basis: { kind: 'model', note: 'Worded by Agent .0' } }).item
+  if (hyp) next = sendToRegister(next, 'intents', id, { statement: hyp.statement, type: INTENT_KINDS[e0.kind].hypothesisType, basis: { kind: 'model', note: 'Worded by .0' } }).item
   return next
 }

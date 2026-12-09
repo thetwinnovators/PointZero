@@ -1,4 +1,4 @@
-// Agent .0 replies on screen (ui/chat/ReplyBody.jsx): markup a model writes
+// .0 replies on screen (ui/chat/ReplyBody.jsx): markup a model writes
 // stays inert text, only safe links render, the structure is real HTML
 // (headings h3 to h5, lists, tables with headers, labelled code), [F1] tags
 // become source buttons only for cited files, and a reply rendered at every

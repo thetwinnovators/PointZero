@@ -131,7 +131,7 @@ function EmotionLine({ curve, onRate = null }) {
 // `only`: the parts shown, when this is a sub-tab of another tab (user, 2026-12-08: the
 // navigation follows the discovery and ideation process); `title` and `description` head it.
 // `stack`: show every part in `only` one under the other, with no switch (user, 2026-12-09: "please no sub-sub tabs").
-export default function ResearchPhase({ s, next, only = null, title = null, description = null, stack = false }) {
+export default function ResearchPhase({ s, next, only = null, title = null, description = null, stack = false, level = null }) {
   const { item } = s
   // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
   const curated = curatedTabs(item, TABS, { journeys: ['journey'], pains: ['journey', 'painMap'], value: ['valueProp'], heuristics: ['usability'], plan: ['researchPlan'], interview: ['interviewGuide'] })
@@ -227,7 +227,7 @@ export default function ResearchPhase({ s, next, only = null, title = null, desc
   const noPersona = (
     <EmptyState icon={UserRound} title="No personas yet"
       action={<Button pzId="research.persona.draft" variant="agent" size="sm" icon={PointIcon} to="?phase=research&part=personas" onClick={() => requestDraft('draft-personas')}>Draft personas</Button>}>
-      A journey belongs to a persona. Agent .0 drafts them in Research, under Personas &amp; empathy maps; accept the ones that fit.
+      A journey belongs to a persona. .0 drafts them in Research, under Personas &amp; empathy maps; accept the ones that fit.
     </EmptyState>
   )
 
@@ -248,17 +248,47 @@ export default function ResearchPhase({ s, next, only = null, title = null, desc
     </>
   )
   const showPersona = tab === 'journeys' || tab === 'pains'
-  const tools = <>{showPersona && personaSelect}{buttons}</>
   // On a drawn journey map the persona and buttons sit in its title row; otherwise
   // the buttons go top right like every phase (user, 2026-12-08), the persona stays here.
   const onMap = tab === 'journeys' && personaId && journey.stages.length > 0
+  const mapTools = onMap ? (
+    <>
+      {/* Right above the map (user, 2026-12-09: "place this directly above the journey map"); the
+          label beside the picker so every control lines up on one centre line. */}
+      {personas.length > 0 && (
+        <div className="[&>div]:flex-row! [&>div]:items-center! [&>div]:gap-2! [&_label]:text-caption!">
+          <SelectField pzId="research.persona" label="Persona" size="sm" value={personaId ?? ''} onChange={(e) => { setPersona(e.target.value); setAdding(null) }}
+            options={personas.map((p) => ({ value: p.id, label: p.text.slice(0, 80) }))} className="min-w-[16rem] h-10!" />
+        </div>
+      )}
+      {buttons}
+      {/* Accept every draft on this map at once (user, 2026-12-06): stages first, then their cells. */}
+      {pendingJ > 0 && (
+        <Button pzId="research.journey.accept-all" variant="primary" size="inner" className="text-caption!" icon={CheckCheck}
+          onClick={() => save((it) => [...journey.stages, ...journey.cells].filter(isPending).reduce((acc, e) => acceptEntry(acc, 'journeys', e.id), it))}>
+          Accept all ({pendingJ})
+        </Button>
+      )}
+    </>
+  ) : null
+  const mapNote = onMap ? (
+    <>
+      {journey.stages.length} {journey.stages.length === 1 ? 'stage' : 'stages'}. Stages run left to right; each row is a lane. Every cell carries its own label.
+      {pendingJ > 0 ? ` ${pendingJ} ${pendingJ === 1 ? 'draft waits' : 'drafts wait'} for review: marked Pending review, they count for nothing until you accept them.` : ''}
+    </>
+  ) : null
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
-      <PhaseHeader level={only ? 3 : 2} title={title ?? 'CX & UX research'}
+      <PhaseHeader level={level ?? (only ? 3 : 2)} title={title ?? 'CX & UX research'}
         description={description ?? "How each persona likely moves through the client's service, where it hurts, which usability problems the interface may have, and the research that would check it. All of it is a hypothesis until you check it with real users."}
         download={onMap ? <DownloadArtifact item={item} outputKey="journey" name="Journey map" /> : null}
-        actions={onMap ? null : buttons} />
+        // One header (user, 2026-12-09: "consolidate the header"): on a drawn map the
+        // map's count and how to read it are the note under the description; the
+        // persona and the Add buttons sit right above the map, and Draft the journey
+        // goes to the page's one .0 button wherever it is drawn.
+        actions={onMap ? null : buttons}
+        note={onMap ? mapNote : null} />
 
       {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
       {/* Inside another tab's sub-tab, its own parts are a plain switcher (the dark bar is the tab's). */}
@@ -292,26 +322,8 @@ export default function ResearchPhase({ s, next, only = null, title = null, desc
           {adding === 'lane' && form('journeys', { fixed: { kind: 'lane', personaId }, initial: { kind: 'lane' }, label: 'Add the lane' })}
           {journey.stages.length ? (
             <>
-              <section aria-labelledby="jmap-h" data-pz-id="research.journey" className="pz-bleed flex flex-col gap-3">
-                <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-                <div className="flex flex-col gap-0.5">
-                  <h3 id="jmap-h" className="text-h3 text-heading">Journey map ({journey.stages.length} {journey.stages.length === 1 ? 'stage' : 'stages'})</h3>
-                  <p className="max-w-[80ch] text-caption font-normal text-ink-soft">
-                    Stages run left to right; each row is a lane. Every cell carries its own label.
-                    {pendingJ > 0 ? ` ${pendingJ} ${pendingJ === 1 ? 'draft waits' : 'drafts wait'} for review: marked Pending review, they count for nothing until you accept them.` : ''}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  {tools}
-                  {/* Accept every draft on this map at once (user, 2026-12-06): stages first, then their cells. */}
-                  {pendingJ > 0 && (
-                    <Button pzId="research.journey.accept-all" variant="primary" size="sm" icon={CheckCheck}
-                      onClick={() => save((it) => [...journey.stages, ...journey.cells].filter(isPending).reduce((acc, e) => acceptEntry(acc, 'journeys', e.id), it))}>
-                      Accept all ({pendingJ})
-                    </Button>
-                  )}
-                </div>
-                </div>
+              <section aria-label={`Journey map, ${journey.stages.length} ${journey.stages.length === 1 ? 'stage' : 'stages'}`} data-pz-id="research.journey" className="pz-bleed flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-2">{mapTools}</div>
                 <Card radius="md" className="overflow-x-auto">
                   <table className="w-full border-collapse text-left text-body text-ink" style={{ minWidth: `${160 + journey.stages.length * 260}px` }}>
                     <thead className="bg-subtle align-top">
@@ -508,7 +520,7 @@ function PainMap({ item, personaId, save, onJourneys, inline = false, addingStag
       return (
         <EmptyState icon={Flame} title="Drafts to review"
           action={<Button pzId="research.pains.review" variant="primary" icon={ArrowRight} onClick={onReview}>Review the drafts</Button>}>
-          {`Agent .0 drafted ${pending} ${pending === 1 ? 'part' : 'parts'} of this persona's journey. Accept the ones that fit on the journey map; their pain points then show here.`}
+          {`.0 drafted ${pending} ${pending === 1 ? 'part' : 'parts'} of this persona's journey. Accept the ones that fit on the journey map; their pain points then show here.`}
         </EmptyState>
       )
     }
@@ -644,7 +656,7 @@ function PlanTable({ item, plan, onAdd, onDraft = null }) {
       )}
       {plan.uncovered.length > 0 && (
         // The shared panel: title and count on the header, a grey tray, a white card (user, 2026-12-07).
-        <TrayPanel id="plan-uncovered" as="h3" data-pz-id="research.plan.uncovered" title="Open hypotheses no question checks yet" count={plan.uncovered.length}
+        <TrayPanel id="plan-uncovered" as="h3" icon={Target} data-pz-id="research.plan.uncovered" title="Open hypotheses no question checks yet" count={plan.uncovered.length}
           actions={<>
             {onDraft && <Button pzId="research.plan.uncovered.draft" variant="agent" size="sm" icon={PointIcon} onClick={onDraft}>Draft questions for these</Button>}
             <CopyButton pzId="research.plan.uncovered.copy" label="Copy the open hypotheses" text={plan.uncovered.map((h) => `- ${maskClient(h.statement, item)}`).join('\n')} />

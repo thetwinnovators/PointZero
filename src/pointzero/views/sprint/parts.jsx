@@ -1,10 +1,15 @@
 // src/pointzero/views/sprint/parts.jsx — pieces the four phases share.
 
+import PageAgentProvider from './PageAgent.jsx'
+import { PageEyebrowContext } from '../../design/components/pageAgent.js'
+import PhaseHeader from './PhaseHeader.jsx'
+import { TextArea } from '../../design/components/Field.jsx'
 import { StepNumber } from '../../design/components/StepNumber.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
 import { useContext, useId, useRef, useState } from 'react'
+import { usePageWidth } from '../../ui/fullBleed.js'
 import { SectionLook } from './sectionLook.js'
 import CopyButton from '../../ui/CopyButton.jsx'
 import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
@@ -37,7 +42,7 @@ export function Section({ title, icon: Icon, actions, children, description, id,
   const look = useContext(SectionLook)
   if (look === 'panel') {
     return (
-      <TrayPanel id={id} title={title} trayRef={body} className="scroll-mt-[var(--pz-sprint-top,8rem)]"
+      <TrayPanel id={id} title={title} icon={Icon} trayRef={body} className="scroll-mt-[var(--pz-sprint-top,8rem)]"
         actions={<>{actions}<CopyButton pzId="sprint.section.copy" label={`Copy ${typeof title === 'string' ? title : 'this section'}`} target={body} /></>}>
         {/* Sections inside this one keep the open look. */}
         <SectionLook.Provider value="open">
@@ -60,12 +65,15 @@ export function Section({ title, icon: Icon, actions, children, description, id,
     // Open on the canvas, not boxed: a heading row over the content, sections
     // parted by a hairline; the white cards inside are the objects (user,
     // 2026-12-05: "it shouldn't feel like a wireframe", "reimagine the design").
-    <section id={id} className="scroll-mt-[var(--pz-sprint-top,8rem)] border-t border-line pt-8 first:border-t-0 first:pt-0" aria-labelledby={id ? `${id}-h` : undefined}>
+    <section id={id} className={`scroll-mt-[var(--pz-sprint-top,8rem)] ${title || Icon ? 'border-t border-line pt-8 first:border-t-0 first:pt-0' : ''}`} aria-labelledby={id ? `${id}-h` : undefined}>
       <header className="flex min-h-8 flex-wrap items-center gap-3">
-        <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-heading">
-          {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
-          {title}
-        </h2>
+        {/* No heading when the page title above is this section's (asPage). */}
+        {(title || Icon) && (
+          <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-heading">
+            {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
+            {title}
+          </h2>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {actions}
           {/* Quick copy (user, 2026-12-04): the section's text, as shown. */}
@@ -127,11 +135,16 @@ const TWO_COLUMNS = 'md:[&_ol]:grid md:[&_ol]:max-w-none md:[&_ol]:grid-cols-2 m
  * Generate/Regenerate. Exported so a card can put them in its own title bar
  * (user, 2026-12-03) with the field `headless` and `editing` passed down.
  */
-export function GeneratedActions({ pzId, value, origin, generating, disabled, onGenerate, generateLabel, regenerateLabel = 'Regenerate', editLabel = 'Edit', readFirst = false, editing = false, onEditing, extraActions = null }) {
+// Regenerate names what it redoes (user, 2026-12-09: "Regenerate questions"): it sits in the
+// page's .0 list beside other actions, where a bare Regenerate says nothing.
+const againOf = (generateLabel) => (/^Generate /.test(generateLabel ?? '') ? generateLabel.replace(/^Generate (the )?/, 'Regenerate ') : 'Regenerate')
+
+export function GeneratedActions({ pzId, value, origin, generating, disabled, onGenerate, generateLabel, regenerateLabel = againOf(generateLabel), editLabel = 'Edit', readFirst = false, editing = false, onEditing, extraActions = null, showOrigin = true }) {
   const has = typeof value === 'string' && value.trim().length > 0
   return (
     <>
-      {!generating && <OriginChip origin={origin} />}
+      {/* Off when each card carries its own badge (user, 2026-12-09). */}
+      {!generating && showOrigin && <OriginChip origin={origin} />}
       {extraActions}
       {readFirst && has && !generating && (
         <Button pzId="sprint.generated.edit" data-pz-entity-id={pzId} variant="secondary" size="sm" icon={editing ? Check : Pencil} onClick={() => onEditing(!editing)} aria-expanded={editing}>
@@ -139,7 +152,7 @@ export function GeneratedActions({ pzId, value, origin, generating, disabled, on
         </Button>
       )}
       {!generating && (
-        // Agent .0's generate buttons: the teal-to-magenta fill (user, 2026-12-07).
+        // .0's generate buttons: the teal-to-magenta fill (user, 2026-12-07).
         <Button pzId={pzId} variant="agent" size="sm" icon={PointIcon} onClick={onGenerate} disabled={disabled}>
           {has ? regenerateLabel : generateLabel}
         </Button>
@@ -150,11 +163,14 @@ export function GeneratedActions({ pzId, value, origin, generating, disabled, on
 
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', editLabel = 'Edit', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
-  headless = false, editing: editingProp, onEditing, readAsDocument = false, formatted = false, questions = null,
+  generating, busyText, generateLabel, regenerateLabel = againOf(generateLabel), editLabel = 'Edit', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
+  headless = false, editing: editingProp, onEditing, readAsDocument = false, formatted = false, questions = null, questionsOrigin = null,
+  asPage = false,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
+  // One card's answer open to edit (user, 2026-12-09: "separate cards should have their own edit").
+  const [cardEdit, setCardEdit] = useState(null)
   const [editingOwn, setEditingOwn] = useState(false)
   // `editing` and `onEditing` from outside when the buttons sit in the card's title bar (headless).
   const editing = editingProp ?? editingOwn
@@ -165,17 +181,24 @@ export function GeneratedField({
   // `formatted` (user, 2026-12-06): the text box only while the model writes or you edit; otherwise the formatted text.
   const showFormatted = formatted && has && !editing && !generating
   const Wrap = bare ? SubBlock : Section
+  // A sub-tab that is only this field (user, 2026-12-09: "consolidate the title header"):
+  // its title and description are the page's title, the panel keeps only its buttons.
+  const head = asPage ? <PhaseHeader level={3} title={title} description={description} /> : null
   return (
+    <>
+    {head}
     <Wrap
-      title={headless ? null : title}
-      icon={icon}
-      description={headless ? null : description}
+      title={headless || asPage ? null : title}
+      icon={asPage ? null : icon}
+      description={headless || asPage ? null : description}
       actions={headless ? null : (
         <GeneratedActions pzId={pzId} value={value} origin={origin} generating={generating} disabled={disabled} onGenerate={onGenerate}
           generateLabel={generateLabel} regenerateLabel={regenerateLabel} editLabel={editLabel}
           // A document's edit icon is on the document; the header keeps Done editing while the text box is open.
           readFirst={(readFirst && (!readAsDocument || editing)) || formatted}
-          editing={editing} onEditing={setEditing} extraActions={extraActions} />
+          editing={editing} onEditing={setEditing} extraActions={extraActions}
+          // The answers' cards carry the badge themselves, beside each answer.
+          showOrigin={!(reading && questions && !summary && !readAsDocument)} />
       )}
     >
       <label htmlFor={id} className="sr-only">{title}</label>
@@ -202,25 +225,47 @@ export function GeneratedField({
       ) : reading ? (
         // Read first: the answers formatted, one question per cell, two columns on wide screens, row by row (1 2 / 3 4).
         <div data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
-          className={`grid gap-4 ${blocks.length > 1 ? 'md:grid-cols-2 2xl:grid-cols-3' : previewColumns ? TWO_COLUMNS : ''}`}>
+          // Each answer its own white container on the grey tray, as in the shared project container (user, 2026-12-09).
+          className={`grid gap-3 rounded-xs bg-tray p-3 ${blocks.length > 1 ? 'md:grid-cols-2 2xl:grid-cols-3' : previewColumns ? TWO_COLUMNS : ''}`}>
           {blocks.map((b, i) => {
             // The question on top, bigger and bold, then the answer (user, 2026-12-07).
             const m = questions ? /^\s*\**\s*Q(\d+)\s*[:.)]\s*\**\s*/i.exec(b) : null
             const q = m ? questions.find((x) => x.n === Number(m[1])) : null
             const { topic, question } = q ? splitTopic(q.text) : {}
             return (
-              <div key={i} className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-page px-5 py-4 [&_p]:max-w-none [&_ul]:max-w-none [&_li]:text-ink/80 [&_p]:text-ink/80 [&_p>strong:only-child]:text-lead [&_p>strong:only-child]:text-title [&_li>strong]:text-heading">
+              <TrayCard key={i} className="min-w-0 gap-3! px-6! py-5! [&_p]:max-w-none [&_ul]:max-w-none [&_li]:text-ink/80 [&_p]:text-ink/80 [&_p>strong:only-child]:text-lead [&_p>strong:only-child]:text-title [&_li>strong]:text-heading">
                 {q && (
                   <div className="flex flex-col gap-1">
-                    <p className="flex items-baseline gap-2 text-body font-normal text-ink">
-                      <StepNumber n={q.n} />
-                      {topic && <span>{topic}:</span>}
-                    </p>
+                    {/* Who wrote the question, beside it (user, 2026-12-09). */}
+                    <div className="flex items-start gap-2">
+                      <p className="flex flex-1 items-baseline gap-2 text-body font-normal text-ink">
+                        <StepNumber n={q.n} />
+                        {topic && <span>{topic}:</span>}
+                      </p>
+                      <OriginChip origin={questionsOrigin} />
+                    </div>
                     <h4 className="text-lead font-bold text-heading">{question}</h4>
                   </div>
                 )}
-                <ChatMessage content={q ? b.slice(m[0].length) : b} />
-              </div>
+                {/* And who wrote the answer, beside it, with this card's own Edit. */}
+                <div className="flex flex-col gap-2">
+                  <div className="flex min-h-8 items-center gap-2">
+                    <OriginChip origin={origin} />
+                    {!generating && (cardEdit === i ? (
+                      <Button pzId="sprint.generated.card.done" data-pz-entity-id={`${pzId}:${i}`} variant="secondary" size="sm" icon={Check} className="ml-auto" onClick={() => setCardEdit(null)}>Done</Button>
+                    ) : (
+                      <Button pzId="sprint.generated.card.edit" data-pz-entity-id={`${pzId}:${i}`} variant="tertiary" size="sm" icon={Pencil} className="ml-auto"
+                        aria-label={`Edit the answer to question ${q ? q.n : i + 1}`} onClick={() => setCardEdit(i)}>Edit</Button>
+                    ))}
+                  </div>
+                  {cardEdit === i ? (
+                    <TextArea pzId="sprint.generated.card.text" data-pz-entity-id={`${pzId}:${i}`} label="The answer" rows={8}
+                      value={q ? b.slice(m[0].length) : b}
+                      // Only this card's text changes; the others stay as they are.
+                      onChange={(e) => onChange(blocks.map((x, j) => (j === i ? `${q ? m[0] : ''}${e.target.value}` : x)).join('\n\n'))} />
+                  ) : <ChatMessage content={q ? b.slice(m[0].length) : b} />}
+                </div>
+              </TrayCard>
             )
           })}
         </div>
@@ -268,6 +313,7 @@ export function GeneratedField({
       )}
       </AIContent>
     </Wrap>
+    </>
   )
 }
 
@@ -337,7 +383,13 @@ export function PhaseTabs({ phases, states, current, onSelect, extra, busy = [] 
  * The project's body under its header: the work, full width on the canvas.
  * With a rail (no longer used by the project pages) it sits on the left.
  */
-export function WorkspaceBody({ rail = null, regionRef, regionLabel, children }) {
+export function WorkspaceBody({ rail = null, regionRef, regionLabel, eyebrow = null, children: content }) {
+  // One .0 button per page (user, 2026-12-09): PageAgent.jsx. The stage's name
+  // sits above the page title (PhaseHeader.jsx).
+  const children = <PageEyebrowContext.Provider value={eyebrow}><PageAgentProvider>{content}</PageAgentProvider></PageEyebrowContext.Provider>
+  // Full-width blocks (the Business Model Canvas, journey maps) span this column,
+  // not the whole page, so they never run under the rail (user, 2026-12-09).
+  usePageWidth(regionRef)
   if (!rail) {
     return (
       <div ref={regionRef} role="region" data-pz-bar-span="" className="w-full min-w-0 px-10 py-8 outline-none" aria-label={regionLabel}>
@@ -346,13 +398,15 @@ export function WorkspaceBody({ rail = null, regionRef, regionLabel, children })
     )
   }
   return (
-    <div className="grid w-full lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className="border-b border-line bg-page px-10 pt-3 lg:border-b-0 lg:border-r lg:px-0 lg:pt-0">
+    <div className="grid w-full lg:min-h-[calc(100vh-var(--pz-sprint-top,8rem))] lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <aside className="bg-bar px-10 pt-3 text-page lg:px-0 lg:pt-0">
         <div className="lg:sticky lg:top-[calc(var(--pz-sprint-top,8rem)-1rem)] lg:max-h-[calc(100vh-var(--pz-sprint-top,8rem))] lg:overflow-y-auto lg:px-4 lg:py-6">
           {rail}
         </div>
       </aside>
-      <div ref={regionRef} role="region" data-pz-bar-span="" className="w-full min-w-0 px-10 py-8 outline-none" aria-label={regionLabel}>
+      {/* A column as tall as the window, so a page's action bar (StickyActionBar full) sits at its
+          foot even when the page is short (user, 2026-12-09: "why is this sitting on the middle of the page?"). */}
+      <div ref={regionRef} role="region" data-pz-bar-span="" className="flex w-full min-w-0 flex-col px-10 py-8 outline-none" aria-label={regionLabel}>
         {children}
       </div>
     </div>
@@ -414,9 +468,10 @@ function Needle({ value, className, dashed }) {
  * The 0–100 score as a half-circle gauge, like a credit score (user,
  * 2026-12-08), in the brand gradient with breaks at the band edges 45, 55 and
  * 70. The number and the band are written out, never colour alone. `tried`
- * (Try other scores, not saved) adds a dashed Agent .0 needle.
+ * (Try other scores, not saved) adds a dashed .0 needle. `compact` (a stage card)
+ * leaves out the tick labels, which crowd a small arc; the number and band stay.
  */
-export function ScoreGauge({ score, tried = null }) {
+export function ScoreGauge({ score, tried = null, compact = false }) {
   const gid = `pz-gauge-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const s = Math.max(0, Math.min(100, Number(score) || 0))
   const t = tried == null ? null : Math.max(0, Math.min(100, Number(tried)))
@@ -439,7 +494,7 @@ export function ScoreGauge({ score, tried = null }) {
         <Needle value={s} className="stroke-heading" />
         <circle cx={G.cx} cy={G.cy} r="6" className="fill-heading" />
       </svg>
-      {[0, ...BANDS.slice(1).map((b) => b.from), 100].map((v) => {
+      {!compact && [0, ...BANDS.slice(1).map((b) => b.from), 100].map((v) => {
         const [x, y] = gxy(v, G.r + 20)
         return <span key={v} aria-hidden="true" className="absolute -translate-x-1/2 -translate-y-1/2 font-data text-caption text-ink-soft" style={{ left: `${(x / 320) * 100}%`, top: `${(y / 172) * 100}%` }}>{v}</span>
       })}

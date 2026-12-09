@@ -1,4 +1,4 @@
-// Agent .0's chips: whole questions for the page you are on, following the
+// .0's chips: whole questions for the page you are on, following the
 // conversation and the project (user, 2026-12-06).
 import { describe, it, expect } from 'vitest'
 import { quickReplies } from '../copilot/quickReplies.js'
@@ -42,6 +42,6 @@ describe('quickReplies', () => {
 
   it('with no project open, asks about the page you are on', () => {
     expect(sends(quickReplies({ path: '/settings' }))).toEqual(['Which local model should I use?', 'What leaves this computer?', 'How do I set up web research?'])
-    expect(sends(quickReplies({}))).toEqual(['How do I start a project?', 'What does the verdict mean?', 'What can Agent .0 do for me?'])
+    expect(sends(quickReplies({}))).toEqual(['How do I start a project?', 'What does the verdict mean?', 'What ca .0 do for me?'])
   })
 })

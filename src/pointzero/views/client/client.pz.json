@@ -24,7 +24,7 @@
         "page.client.research"
       ],
       "help": "Select the button at the top right; the text beside it says why that field matters.",
-      "explain": "The next step is computed by PointZero's code from what you have entered. Agent .0 does not choose it."
+      "explain": "The next step is computed by PointZero's code from what you have entered. .0 does not choose it."
     },
     {
       "id": "client.future.to-define",
@@ -43,7 +43,7 @@
     {
       "id": "client.run",
       "label": "Drafting your outputs",
-      "description": "The bar under the project header while Agent .0 drafts the outputs, and when it is done.",
+      "description": "The bar under the project header while .0 drafts the outputs, and when it is done.",
       "does": "Shows which output is being drafted and how far the run is, then how many drafts wait for review.",
       "help": "Keep working while it runs; select Review the drafts when it is done.",
       "explain": "A new project starts this run on its own: the outputs were chosen when the project started.",
@@ -153,7 +153,7 @@
       "id": "frame.fill-brief",
       "label": "Fill from the brief",
       "description": "The Fill from the brief button at the top of Define.",
-      "does": "Reads the client's files that Agent .0 may read, and fills the Define facts they state, each marked From client with the file as its source.",
+      "does": "Reads the client's files that .0 may read, and fills the Define facts they state, each marked From client with the file as its source.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -703,7 +703,7 @@
       "id": "client.assumptions.draft",
       "label": "Draft hypotheses",
       "description": "The button in the Info registry when the project has nothing in it yet and the problem is described.",
-      "does": "Closes the list, opens the register and has Agent .0 draft hypotheses from Define.",
+      "does": "Closes the list, opens the register and has .0 draft hypotheses from Define.",
       "appearsOn": [
         "page.client.frame",
         "page.client.business",

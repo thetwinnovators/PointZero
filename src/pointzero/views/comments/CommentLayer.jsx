@@ -8,14 +8,15 @@
 // comments; selecting it opens that thread in the Comments tab.
 // Saving goes through the project's own save and changes `comments` only.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { MessageSquarePlus, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { MessageSquarePlus, X, GripHorizontal } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextArea } from '../../design/components/Field.jsx'
 import { KeyCaps } from '../../design/components/KeyCaps.jsx'
 import { subscribeCopilotHost, getCopilotHost, setPanelOpen } from '../../core/copilot/host.js'
 import { addComment, openCounts, TEXT_MAX } from '../../core/comments.js'
 import { loadTeam } from '../../core/team.js'
+import { MentionPicker } from './mentions.jsx'
 import { commentable, describe, onScreen } from './commentTarget.js'
 import { manifest } from '../../manifest/index.js'
 import { showToast, dismissToast } from '../../ui/toastStore.js'
@@ -36,8 +37,45 @@ function Composer({ target, host }) {
   const left = r ? (r.right + 16 + W < window.innerWidth ? r.right + 16 : Math.max(12, Math.min(r.left, window.innerWidth - W - 12))) : (window.innerWidth - W) / 2
   const top = r ? (r.right + 16 + W < window.innerWidth ? Math.max(12, r.top) : Math.min(r.bottom + 12, window.innerHeight - 320)) : 120
   useEffect(() => { boxRef.current?.querySelector('textarea')?.focus() }, [])
-  const at = /@(\w*)$/.exec(text)
-  const team = at ? loadTeam(host?.commentsItem?.()?.id).filter((m) => m.name.toLowerCase().startsWith(at[1].toLowerCase())).slice(0, 5) : []
+  // Draggable by its top line (user, 2026-12-09), or moved with the arrow keys there; kept on screen.
+  const [pos, setPos] = useState(null)
+  const drag = useRef(null)
+  const place = (x, y) => setPos({
+    left: Math.max(0, Math.min(x, window.innerWidth - W)),
+    top: Math.max(0, Math.min(y, window.innerHeight - 64)),
+  })
+  const grab = (e) => {
+    if (e.button !== 0) return
+    const b = boxRef.current.getBoundingClientRect()
+    drag.current = { ox: e.clientX - b.left, oy: e.clientY - b.top }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    e.preventDefault()
+  }
+  const follow = (e) => { if (drag.current) place(e.clientX - drag.current.ox, e.clientY - drag.current.oy) }
+  const drop = () => { drag.current = null }
+  // Kept on screen as it grows (the hint and the @ picker add height): lifted by what runs past the bottom.
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    if (!box) return undefined
+    const fit = () => {
+      const b = box.getBoundingClientRect()
+      const over = b.bottom - (window.innerHeight - 12)
+      if (over > 0) setPos({ left: b.left, top: Math.max(12, b.top - over) })
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(fit)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [])
+  const nudge = (e) => {
+    const step = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key]
+    if (!step) return
+    e.preventDefault()
+    const b = boxRef.current.getBoundingClientRect()
+    place(b.left + step[0], b.top + step[1])
+  }
+  const team = loadTeam(host?.commentsItem?.()?.id)
 
   async function post() {
     setBusy(true)
@@ -51,23 +89,22 @@ function Composer({ target, host }) {
 
   return (
     <div ref={boxRef} data-pz-comment-ui="" data-pz-id="comments.composer" role="dialog" aria-label={`Comment on ${target.label}`}
-      style={{ left, top, width: W }}
-      className="fixed z-[96] flex flex-col gap-2.5 rounded-md border border-line bg-page p-4 shadow-raised"
+      style={{ left: pos?.left ?? left, top: pos?.top ?? top, width: W }}
+      className="fixed z-[96] flex max-h-[calc(100vh-24px)] flex-col gap-2.5 overflow-y-auto rounded-md border border-line bg-page p-4 shadow-raised"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeComposer() } }}>
-      <p className="text-caption font-normal text-ink-soft">On <span className="font-semibold text-heading">{target.label}</span></p>
+      {/* The handle: drag it, or focus it and use the arrow keys. */}
+      <div data-pz-id="comments.composer.move" tabIndex={0} aria-label="Move this comment box: drag, or use the arrow keys" title="Drag to move"
+        onPointerDown={grab} onPointerMove={follow} onPointerUp={drop} onPointerCancel={drop} onKeyDown={nudge}
+        className="-mx-2 -mt-2 flex cursor-grab touch-none select-none items-center gap-2 rounded-xs px-2 py-1 outline-none hover:bg-tray focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing">
+        <p className="min-w-0 flex-1 text-caption font-normal text-ink-soft">On <span className="font-semibold text-heading">{target.label}</span></p>
+        <GripHorizontal size={16} strokeWidth={1.5} className="shrink-0 text-ink-soft" aria-hidden="true" />
+      </div>
       {target.quote && <p className="line-clamp-2 rounded-xs bg-tray px-3 py-1.5 text-caption font-normal text-ink-soft">“{target.quote}”</p>}
       <TextArea pzId="comments.composer.text" label="Comment" rows={3} maxLength={TEXT_MAX} value={text}
-        hint="Type @ to mention a teammate. Comments never change the project."
+        hint="Type @ to mention someone invited to this project. Comments never change the project."
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim()) { e.preventDefault(); post() } }} />
-      {team.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" aria-label="Mention a teammate">
-          {team.map((m) => (
-            <Button key={m.id} pzId="comments.composer.mention" data-pz-entity-id={m.id} variant="secondary" size="sm"
-              onClick={() => setText((t) => t.replace(/@\w*$/, `@${m.name.split(/\s+/)[0]} `))}>@{m.name}</Button>
-          ))}
-        </div>
-      )}
+      <MentionPicker pzId="comments.composer.mention" text={text} team={team} onPick={setText} />
       <div className="flex flex-wrap items-center gap-2">
         <Button pzId="comments.composer.post" variant="primary" size="sm" disabled={busy || !text.trim()} onClick={post}>Post comment</Button>
         <Button pzId="comments.composer.cancel" variant="tertiary" size="sm" onClick={closeComposer}>Cancel</Button>

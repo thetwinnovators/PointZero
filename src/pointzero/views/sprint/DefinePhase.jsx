@@ -62,11 +62,11 @@ function ProblemTooLong({ text, onEdit }) {
         This problem statement is {words.toLocaleString()} words, more than the model reads well (about {limit}).
       </p>
       <p className="text-body text-ink">
-        A long statement leaves the analysis little room, and stages stop part-way. Keep the full document as an uploaded file, where Agent .0 still reads it, and write three to five sentences here.
+        A long statement leaves the analysis little room, and stages stop part-way. Keep the full document as an uploaded file, where .0 still reads it, and write three to five sentences here.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button pzId="define.problem.too-long.edit" variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>Shorten the statement</Button>
-        <Button pzId="define.problem.too-long.improve" variant="agent" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Ask Agent .0 to shorten it</Button>
+        <Button pzId="define.problem.too-long.improve" variant="agent" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Ask .0 to shorten it</Button>
       </div>
     </div>
   )
@@ -112,7 +112,7 @@ function ProblemCard({ s, heading = 'Problem discovery' }) {
         <OriginChip origin={originOf(item, 'problemStatement')} />
         {!s.running && (
           <>
-            <Button pzId="define.problem.improve" variant="agent" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Improve with Agent .0</Button>
+            <Button pzId="define.problem.improve" variant="agent" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Improve with .0</Button>
             <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={startEdit}>
               Edit
             </Button>
@@ -121,14 +121,14 @@ function ProblemCard({ s, heading = 'Problem discovery' }) {
       </>
     )
     return (
-      <Section id="define-problem" title={heading} actions={actions} cards>
+      <Section id="define-problem" title={heading} icon={Target} actions={actions} cards>
         <ProblemTooLong text={item.problemStatement} onEdit={startEdit} />
         {/* No statement yet: the step that writes it (user, 2026-12-09: no dead ends). */}
         {!blocks.length && (
           <TrayCard data-pz-review-target="problemStatement">
             <EmptyState icon={FileText} title="No problem statement yet"
               action={!s.running && <Button pzId="define.problem.empty.write" variant="secondary" size="sm" icon={Pencil} onClick={startEdit}>Add the problem statement</Button>}>
-              Say what is broken and for whom. The analysis, the questions and Agent .0 all start from it.
+              Say what is broken and for whom. The analysis, the questions and .0 all start from it.
             </EmptyState>
           </TrayCard>
         )}
@@ -327,13 +327,13 @@ function DiscoveryIntents({ intents, s }) {
   const action = (
     <Button pzId="define.intent.draft-intents" variant="agent" size="sm" icon={PointIcon}
       disabled={locked} onClick={() => s.generateDiscoveryIntents()}>
-      {intents ? 'Redraft intents' : 'Draft intents with Agent .0'}
+      {intents ? 'Redraft intents' : 'Draft intents with .0'}
     </Button>
   )
   if (!intents) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <p className="max-w-[80ch] text-body text-ink">This discovery was written before the intents step. Agent .0 can draft them from the analysis above: the business problem, the target users, and what the system should do for each intent.</p>
+        <p className="max-w-[80ch] text-body text-ink">This discovery was written before the intents step. .0 can draft them from the analysis above: the business problem, the target users, and what the system should do for each intent.</p>
         {action}
       </div>
     )
@@ -553,7 +553,10 @@ export function QuestionsAndAnswers({ s }) {
         <>
           <GeneratedActions pzId="define.questions.generate" value={questions} origin={originOf(item, 'followUpQuestions')}
             generating={s.generating === 'followUpQuestions'} disabled={questionsDisabled} onGenerate={generateQuestions}
-            generateLabel="Generate questions" editLabel="Add or edit" readFirst editing={editingQuestions} onEditing={setEditingQuestions} />
+            generateLabel="Generate questions" editLabel="Add or edit" readFirst editing={editingQuestions} onEditing={setEditingQuestions}
+            // Listed below with a badge on each question, so none in the title bar (user, 2026-12-09).
+            // Only where each question really shows its own badge: the live list, or simulated answers numbered Q1, Q2.
+            showOrigin={!(live.rows.length && (mode === 'live' || /^\s*\**\s*Q\d+\s*[:.)]/im.test(item.problemDiscovery ?? '')))} />
           {questions.trim() && <span aria-hidden="true" className="mx-1 h-6 w-px bg-line" />}
           {questions.trim() && switcher}
         </>
@@ -634,6 +637,7 @@ export function QuestionsAndAnswers({ s }) {
             rows={10}
             readFirst            // two columns, Edit opens the text box (user, 2026-12-03)
             questions={live.rows}  // each card opens with its question (user, 2026-12-07)
+            questionsOrigin={originOf(item, 'followUpQuestions')}
             reviewTarget="problemDiscovery"
             badge={<ReviewBadge item={item} target="problemDiscovery" />}
           />
@@ -688,7 +692,7 @@ export function DefineStart({ s }) {
     <SectionLook.Provider value="panel">
       <div className="flex flex-col gap-4">
         <h2 className="text-h2 text-heading">Define</h2>
-        <p className="max-w-[80ch] text-body text-ink">Say what you want to do, and add any files that help, such as briefs, notes or research. Problem definition, the analysis and Agent .0 read both.</p>
+        <p className="max-w-[80ch] text-body text-ink">Say what you want to do, and add any files that help, such as briefs, notes or research. Problem definition, the analysis and .0 read both.</p>
         <ProblemCard s={s} heading="What you want to do" />
         <AttachmentsPanel s={s} />
       </div>
@@ -735,12 +739,12 @@ export function ResearchStart({ s }) {
     // Personas with their empathy maps (user, 2026-12-03).
     personas: <SprintPersonas s={s} />,
     intents: <IdeaIntentMap s={s} />,
-    competitors: <Competitors s={s} />,
+    competitors: <Competitors s={s} asPage />,
   }
   const parts = partsFor('research', { inUse: outputsInUse(item), client: false }).map((p) => ({ ...p, node: node[p.id] }))
   return (
     <SectionLook.Provider value="panel">
-      <PhaseParts phase="research" title="Research" parts={parts}
+      <PhaseParts phase="research" title="CX research" parts={parts}
         description="Hear from the people who have the problem, and see what already exists. The analysis reads your interview answers." />
     </SectionLook.Provider>
   )

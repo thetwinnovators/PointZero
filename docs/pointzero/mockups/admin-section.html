@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: the admin section, constitution, amendments, contexts, seats, reviews and the decision log</title>
+<meta name="viewport" content="width=1440">
+<style>
+  /* Mockup only. Colours, radii and type copied from src/pointzero/design/tokens.css.
+     Fonts are named, not downloaded, as in admin-portal.html. Fictional people and companies; example.com reaches nobody. */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --ink-faint:#6B7580; --ink-muted:#939192;
+    --line:#EBEBEB; --line-field:#D3D8DC; --canvas:#F3F7F7; --subtle:#F3F2F4; --tray:#F9FBFB; --bar:#171D2E;
+    --primary:#006E74; --title:#027081; --primary-tint:#E8F6F7; --action:#008AAF;
+    --agent:#881E87; --agent-tint:#FBF7FB; --agent-soft:#F4EBF4;
+    --success:#007C3C; --success-tint:#E5FFEB; --success-dark:#025D2C; --warning:#8A5300; --warning-tint:#FEF5EC;
+    --error:#B42318; --error-tint:#FFF4F2; --info:#005974; --info-tint:#EDF9FF; --neutral-100:#E9EDF1;
+    --shadow-card:0 1px 2px rgba(35,31,32,.04), 0 4px 12px -4px rgba(35,31,32,.06);
+    --shadow-pop:0 2px 8px rgba(35,31,32,.08);
+    --shadow-button:0 1px 2px rgba(35,31,32,.12), inset 0 -1px 0 rgba(35,31,32,.12);
+    --gradient-agent:linear-gradient(135deg,#006E74 0%,#881E87 100%);
+    --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23231F20' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--neutral-100); color:var(--ink); font:16px/1.5 "Hanken Grotesk","Segoe UI",sans-serif; }
+  h1,h2,h3,h4 { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  p, ul, ol { margin:0; }
+  ul, ol { padding:0; list-style:none; }
+  a { color:var(--title); font-weight:600; font-size:16px; text-decoration:none; }
+  button { font-family:inherit; }
+
+  /* The mockup's own labels, not part of the design. */
+  .note { background:var(--heading); color:#fff; padding:12px 40px; font-size:14px; }
+  .flabel { width:1440px; margin:0 auto; padding:56px 40px 16px; display:flex; flex-direction:column; gap:4px; }
+  .flabel b { font-family:"Public Sans","Segoe UI",sans-serif; font-size:18px; font-weight:600; color:var(--heading); }
+  .flabel span { font-size:14px; color:var(--ink-soft); }
+
+  /* App shell: dark rail, canvas, .0 panel. */
+  .screen { width:1440px; margin:0 auto; display:grid; grid-template-columns:232px minmax(0,1fr) 320px; background:var(--canvas); min-height:900px; box-shadow:0 1px 3px rgba(23,29,46,.12); }
+  .rail { background:var(--bar); color:#fff; padding:24px 16px; display:flex; flex-direction:column; gap:4px; }
+  .rail .brand { display:flex; align-items:center; gap:10px; font-family:"Public Sans","Segoe UI",sans-serif; font-weight:600; font-size:18px; padding:0 12px; }
+  .rail .brand i { width:10px; height:10px; background:var(--action); display:inline-block; }
+  .rail .brand small { font-family:"Hanken Grotesk","Segoe UI",sans-serif; font-size:14px; font-weight:400; color:#C9D0DA; }
+  .rail .group { font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#AEB6C2; padding:24px 12px 6px; }
+  .rail a { display:flex; align-items:center; gap:10px; color:#E6EAF0; font-weight:400; font-size:16px; padding:10px 12px; border-radius:6px; }
+  .rail a.on { background:rgba(255,255,255,.12); color:#fff; font-weight:600; }
+  .rail .count { margin-left:auto; font-size:13px; font-weight:500; background:rgba(255,255,255,.16); border-radius:20px; padding:0 8px; line-height:20px; }
+  .rail .foot { margin-top:auto; padding:16px 4px 0; border-top:1px solid rgba(255,255,255,.14); display:flex; flex-direction:column; gap:6px; font-size:14px; color:#C9D0DA; }
+  .rail .foot strong { color:#fff; font-weight:600; }
+  .rail .foot a { padding:0; color:#fff; font-weight:600; }
+
+  .canvas { padding:32px 40px 56px; display:flex; flex-direction:column; gap:32px; min-width:0; }
+  .crumb { font-size:14px; color:var(--ink-soft); display:flex; gap:10px; align-items:center; }
+  .crumb .route { color:var(--ink-faint); background:#fff; border:1px solid var(--line); padding:0 8px; border-radius:20px; font-size:13px; line-height:20px; }
+  .titlerow { display:flex; align-items:flex-start; justify-content:space-between; gap:32px; }
+  .titlerow h1 { font-size:32px; line-height:40px; font-weight:600; }
+  .titlerow p { margin-top:8px; max-width:68ch; }
+  .titlerow .acts { display:flex; gap:12px; flex:none; align-items:center; }
+
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 18px; font:600 16px/1 "Hanken Grotesk","Segoe UI",sans-serif; border:1px solid var(--line-field); background:#fff; color:var(--heading); border-radius:0; white-space:nowrap; cursor:pointer; box-shadow:var(--shadow-button); }
+  .btn.primary { background:var(--action); border-color:var(--action); color:#fff; }
+  .btn.lg { height:48px; padding:0 22px; }
+  .btn.sm { height:32px; padding:0 12px; font-size:14px; }
+  .btn.agent { background:var(--gradient-agent); border:0; color:#fff; height:48px; padding:0 20px; }
+  .btn.agent .mk { font-family:"Public Sans","Segoe UI",sans-serif; font-weight:700; color:#fff; }
+  .btn:disabled { background:var(--subtle); color:var(--ink-muted); border-color:var(--line); box-shadow:none; cursor:not-allowed; }
+  .mk { font-family:"Public Sans","Segoe UI",sans-serif; font-weight:700; color:var(--agent); }
+
+  .panel { background:#fff; border-radius:10px; box-shadow:var(--shadow-card); padding:28px 32px; display:flex; flex-direction:column; gap:20px; }
+  .phead { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .phead .t { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .phead h2 { font-size:20px; line-height:28px; font-weight:600; }
+  .phead .acts { display:flex; gap:12px; }
+  .lbl { font-size:12px; line-height:16px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-faint); }
+  .soft { font-size:14px; color:var(--ink-soft); }
+  .lead { font-size:18px; line-height:26px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+
+  .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; }
+  .stat { background:#fff; border-radius:10px; box-shadow:var(--shadow-card); padding:20px 24px; display:flex; flex-direction:column; gap:6px; }
+  .stat .v { font-family:"Public Sans","Segoe UI",sans-serif; font-size:32px; line-height:40px; font-weight:600; color:var(--heading); display:flex; align-items:center; gap:10px; }
+  .stat a { margin-top:auto; padding-top:4px; }
+
+  .pill { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 10px; border-radius:20px; font-size:13px; font-weight:500; white-space:nowrap; background:var(--subtle); color:var(--ink); }
+  .pill::before { content:""; width:6px; height:6px; border-radius:20px; background:currentColor; }
+  .pill.plain::before { display:none; }
+  .pill.block { background:var(--error-tint); color:var(--error); }
+  .pill.warn { background:var(--warning-tint); color:var(--warning); }
+  .pill.log { background:var(--subtle); color:var(--ink); }
+  .pill.allowed, .pill.active { background:var(--success-tint); color:var(--success); }
+  .pill.routed, .pill.stricter { background:var(--info-tint); color:var(--info); }
+  .pill.byagent { background:var(--agent-soft); color:var(--agent); }
+  .pill.draft, .pill.inherited, .pill.retired { background:var(--subtle); color:var(--ink); }
+  .pill.locked::before { width:8px; height:7px; border-radius:1px; box-shadow:0 -3px 0 -1px var(--subtle), 0 -4px 0 0 currentColor; }
+  .pill.wait { background:var(--warning-tint); color:var(--warning); }
+
+  table { width:100%; border-collapse:collapse; font-size:14px; line-height:20px; }
+  th { text-align:left; font-weight:600; color:var(--heading); padding:10px 16px 10px 0; border-bottom:1px solid var(--line-field); white-space:nowrap; }
+  td { padding:14px 16px 14px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  th:first-child, td:first-child { padding-left:12px; }
+  tr:last-child td { border-bottom:0; }
+  tr.sel td { background:var(--primary-tint); }
+  td.code { font-weight:600; color:var(--heading); white-space:nowrap; }
+  table.big td { font-size:16px; line-height:24px; }
+  td .soft { display:block; margin-top:2px; }
+  .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+  .field { display:flex; flex-direction:column; gap:6px; }
+  .field .fl { font-size:14px; font-weight:600; color:var(--heading); }
+  .input { min-height:44px; border:1px solid var(--line-field); background:#fff; padding:0 12px; display:flex; align-items:center; font-size:16px; color:var(--ink); border-radius:0; }
+  .input.select { padding-right:36px; background:#fff var(--chevron) no-repeat right 8px center; }
+  .input.area { min-height:88px; align-items:flex-start; padding:10px 12px; }
+  .input .ph { color:var(--ink-soft); }
+  .grid2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 24px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px 24px; }
+
+  .seg { display:inline-flex; border:1px solid var(--line-field); background:#fff; align-self:flex-start; }
+  .seg span { height:42px; padding:0 20px; display:inline-flex; align-items:center; font-size:16px; border-right:1px solid var(--line-field); }
+  .seg span:last-child { border-right:0; }
+  .seg span.on { background:var(--primary-tint); font-weight:600; color:var(--heading); }
+
+  .listbox { border:1px solid var(--line-field); background:#fff; box-shadow:var(--shadow-pop); margin-top:4px; }
+  .opt { padding:10px 12px; font-size:14px; display:flex; flex-direction:column; gap:2px; border-bottom:1px solid var(--line); }
+  .opt:last-child { border-bottom:0; }
+  .opt.on { background:var(--primary-tint); font-weight:600; color:var(--heading); }
+  .opt.dis { background:var(--subtle); color:var(--ink-muted); cursor:not-allowed; }
+  .opt.dis .why { color:var(--ink-soft); font-size:14px; }
+
+  .diff { border:1px solid var(--line); border-radius:10px; padding:20px 24px; display:flex; flex-direction:column; gap:12px; }
+  .diff .h { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .diff .h strong { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); font-size:16px; }
+  del { background:var(--error-tint); color:var(--error); text-decoration:line-through; padding:0 3px; }
+  ins { background:var(--success-tint); color:var(--success-dark); text-decoration:none; padding:0 3px; font-weight:600; }
+  .legend { display:flex; gap:20px; font-size:14px; align-items:center; }
+
+  .ai { background:#fff; border-left:1px solid var(--line); padding:24px; display:flex; flex-direction:column; gap:18px; }
+  .ai .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); }
+  .ai .tab { padding:8px 14px; font-size:16px; color:var(--ink-soft); border-radius:6px 6px 0 0; }
+  .ai .tab.on { color:var(--heading); font-weight:600; background:var(--tray); }
+  .gov { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; color:var(--ink-soft); background:var(--tray); border-radius:10px; padding:10px 14px; }
+  .gov b { color:var(--heading); font-weight:600; }
+  .msg { border-radius:10px; padding:16px 18px; display:flex; flex-direction:column; gap:10px; font-size:16px; }
+  .msg.agent { background:var(--agent-tint); border:1px solid var(--agent-soft); }
+  .msg.me { background:var(--subtle); align-self:flex-end; max-width:88%; }
+  .msg > .pill, .msg > .btn { align-self:flex-start; }
+  .msg > .pill { white-space:normal; height:auto; min-height:22px; padding:2px 10px; line-height:18px; }
+  .msg .who { font-size:14px; font-weight:600; color:var(--agent); }
+  .msg .who.me { color:var(--heading); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { font-size:13px; font-weight:500; min-height:28px; padding:4px 12px; line-height:18px; border:1px solid var(--line-field); border-radius:20px; display:inline-flex; align-items:center; background:#fff; color:var(--heading); }
+  .composer { margin-top:8px; display:flex; gap:8px; }
+  .composer .input { flex:1; }
+  .composer .btn { height:44px; }
+
+  .path { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
+  .path li { background:#fff; border-radius:10px; box-shadow:var(--shadow-card); padding:20px 24px; display:flex; flex-direction:column; gap:8px; }
+  .path strong { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); font-size:16px; }
+
+  .comment { display:grid; grid-template-columns:36px minmax(0,1fr); gap:14px; padding:18px 0; border-top:1px solid var(--line); }
+  .av { width:36px; height:36px; border-radius:50%; background:var(--neutral-100); color:var(--heading); font-size:14px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
+  .logline { background:var(--tray); border:1px solid var(--line); border-radius:10px; padding:14px 16px; font-size:14px; display:flex; flex-direction:column; gap:4px; }
+  .logline code { font-family:inherit; color:var(--heading); }
+  .guard { display:flex; gap:12px; align-items:flex-start; background:var(--tray); border-radius:10px; padding:14px 16px; font-size:14px; }
+  .guard b { color:var(--heading); }
+  .checks { display:flex; flex-direction:column; gap:10px; font-size:14px; }
+  .checks li { display:flex; gap:10px; align-items:flex-start; }
+  .tick { width:18px; height:18px; flex:none; border-radius:50%; background:var(--success); position:relative; margin-top:1px; }
+  .tick::after { content:""; position:absolute; left:6px; top:3px; width:4px; height:8px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .empty { border:1px dashed var(--line-field); border-radius:10px; padding:18px 20px; display:flex; justify-content:space-between; align-items:center; gap:16px; }
+  .rule { height:1px; background:var(--line); }
+
+  /* Cover */
+  .cover { width:1440px; margin:0 auto; background:#fff; padding:56px 72px 64px; display:flex; flex-direction:column; gap:48px; box-shadow:0 1px 3px rgba(23,29,46,.12); }
+  .cover h1 { font-size:32px; line-height:40px; }
+  .cover h2 { font-size:20px; line-height:28px; }
+  .cover section { display:flex; flex-direction:column; gap:18px; }
+  .covers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 32px; }
+  .covers li { display:grid; grid-template-columns:28px minmax(0,1fr); gap:8px; }
+  .covers .n { font-family:"Public Sans","Segoe UI",sans-serif; font-weight:600; color:var(--heading); }
+  .decisions { display:flex; flex-direction:column; }
+  .decisions li { display:grid; grid-template-columns:40px minmax(0,1fr) 220px; gap:16px; padding:16px 0; border-top:1px solid var(--line); align-items:start; }
+  .decisions li:first-child { border-top:0; }
+  .decisions .n { font-family:"Public Sans","Segoe UI",sans-serif; font-weight:600; color:var(--heading); font-size:18px; }
+  .decisions strong { color:var(--heading); font-weight:600; }
+  .decisions .st { justify-self:end; }
+  .opts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:12px; }
+  .opts > div { border:1px solid var(--line); border-radius:10px; padding:16px 18px; display:flex; flex-direction:column; gap:6px; }
+  .opts > div.def { background:var(--primary-tint); border-color:var(--primary-tint); }
+  .menu { width:320px; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(23,29,46,.14); padding:8px; }
+  .menu .me { padding:10px 12px 12px; border-bottom:1px solid var(--line); margin-bottom:6px; display:flex; flex-direction:column; }
+  .menu .me strong { color:var(--heading); }
+  .menu .item { padding:10px 12px; border-radius:6px; font-size:16px; display:flex; justify-content:space-between; align-items:center; }
+  .menu .item.on { background:var(--primary-tint); color:var(--heading); font-weight:600; }
+  .glossary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px 32px; }
+  .glossary div { display:flex; flex-direction:column; gap:4px; font-size:14px; }
+  .glossary b { font-family:"Public Sans","Segoe UI",sans-serif; font-size:16px; color:var(--heading); font-weight:600; }
+
+  /* Export preview */
+  .sheet { background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .sheet .body { padding:28px 32px; display:flex; flex-direction:column; gap:10px; min-height:120px; }
+  .sheet .footer { border-top:1px solid var(--line); background:var(--tray); padding:14px 32px; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; font-size:14px; }
+  .sheet .footer .sep { color:var(--line-field); }
+  .ghost { height:10px; background:var(--neutral-100); border-radius:3px; }
+</style>
+</head>
+<body>
+<div class="note">Mockup for approval. Nothing here is built. Fictional people and companies. Draws section 7 of the admin portal build brief (9 December 2026). The earlier draft, admin-portal.html, is unchanged.</div>
+
+<!-- ============ Frame 0: cover ============ -->
+<div class="flabel"><b>0. Cover</b><span>What this draft covers, what the owner still decides, and where it sits in the build</span></div>
+<div class="cover">
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:64px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <p class="lbl">Admin section, draft 2</p>
+      <h1>Admin section: draft screens for the constitution</h1>
+      <p class="lead" style="max-width:62ch">Seven admin screens at /admin and the lines members see, drawn from the build brief. The constitution is the versioned rule set PointZero checks in code before and after every .0 action. Mockup only: nothing is built.</p>
+      <ul class="covers" style="margin-top:16px" aria-label="What this draft covers">
+        <li><span class="n">1</span><span>Admin overview</span></li>
+        <li><span class="n">2</span><span>Constitution, by article, with draft v4 against active v3</span></li>
+        <li><span class="n">3</span><span>Amendments, votes by seat and Owner approval</span></li>
+        <li><span class="n">4</span><span>Contexts: register one, inherited and stricter rules</span></li>
+        <li><span class="n">5</span><span>Seats and users, reassign a seat in one action</span></li>
+        <li><span class="n">6</span><span>Review queue, a proposal routed to the Finance seat</span></li>
+        <li><span class="n">7</span><span>Decision log, filters and export</span></li>
+        <li><span class="n">8a</span><span>What members see: the .0 panel line, a plain decline, the export footer</span></li>
+        <li><span class="n">8b</span><span>What members see: the read-only constitution and Help</span></li>
+      </ul>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <p class="lbl">How you get there</p>
+      <div class="menu" aria-label="Account menu">
+        <div class="me"><strong>Rosa Imbert</strong><span class="soft">Executive leadership seat, Owner</span></div>
+        <div class="item">Settings</div>
+        <div class="item">Help</div>
+        <div class="item on">Admin <span class="pill plain">Owner and consortium</span></div>
+        <div class="item">Sign out</div>
+      </div>
+      <p class="soft">Admin opens /admin. Only the Owner and Consortium member roles see it. The server checks the role on every request; the menu only hides the item.</p>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+
+  <section>
+    <div class="row" style="justify-content:space-between"><h2>Decisions the brief leaves open</h2><span class="soft">From section 11. The screens show one answer for each so they can be read; none is decided.</span></div>
+    <ol class="decisions">
+      <li><span class="n">1</span>
+        <div><strong>Identity, and where shared data lives</strong>
+          <div class="opts">
+            <div class="def"><span class="row"><strong>Option A</strong><span class="pill active">Default, used in these screens</span></span><span>Local accounts in the existing SQLite database on one machine. Other devices reach it over Tailscale. Fits the rule that project text stays on the machine.</span></div>
+            <div><strong>Option B</strong><span>A shared server that several people sign in to. Needs a decision on where project data lives.</span></div>
+          </div>
+        </div>
+        <span class="st pill draft">Owner to decide</span></li>
+      <li><span class="n">2</span><div><strong>Consortium seats and the voting rule</strong><p>Majority of voting seats, or Owner approval only. Screens show a majority of the three voting seats, then Owner approval.</p></div><span class="st pill draft">Shown as an example</span></li>
+      <li><span class="n">3</span><div><strong>The proposal value above which finance review is required</strong><p>Screens use $25,000 in active v3, and a draft that lowers it to $15,000.</p></div><span class="st pill draft">Shown as an example</span></li>
+      <li><span class="n">4</span><div><strong>Rules shared across clients, or set per client</strong><p>Screens show shared base rules that each context can make stricter, never looser.</p></div><span class="st pill draft">Shown as an example</span></li>
+      <li><span class="n">5</span><div><strong>The "Supreme Court" idea, and how</strong><p>A way to settle disputes between contexts. The existing conflicts feature is one candidate. Not drawn here.</p></div><span class="st pill draft">Not drawn</span></li>
+      <li><span class="n">6</span><div><strong>Where contexts sit relative to the consortium</strong><p>Screens show the consortium registering contexts, and contexts sitting under the constitution beside it.</p></div><span class="st pill draft">Shown as an example</span></li>
+      <li><span class="n">7</span><div><strong>Whether project kind may change after start</strong><p>Client discovery or your idea. Already open in the handoff. Not drawn here.</p></div><span class="st pill draft">Not drawn</span></li>
+    </ol>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <div class="row" style="justify-content:space-between"><h2>Build phases</h2><span class="soft">From section 9. Each phase stops for approval.</span></div>
+    <table class="big">
+      <thead><tr><th style="width:120px">Phase</th><th>What it does</th><th style="width:260px">State</th></tr></thead>
+      <tbody>
+        <tr><td class="code">1. Identity</td><td>Option A or B, real sign-in, users, seats, role checks on the server</td><td><span class="pill draft">Mockup only, nothing built</span></td></tr>
+        <tr><td class="code">2. Data and engine</td><td>Tables, articles A-01 to A-11, checks before and after each .0 action, the decision log. Tests only</td><td><span class="pill draft">Mockup only, nothing built</span></td></tr>
+        <tr class="sel"><td class="code">3. Mockups</td><td>These screens. Waiting for approval</td><td><span class="pill draft">Mockup only, nothing built</span></td></tr>
+        <tr><td class="code">4. Admin screens</td><td>Overview, constitution, amendments, contexts, seats, review queue, decision log</td><td><span class="pill draft">Mockup only, nothing built</span></td></tr>
+        <tr><td class="code">5. Wire in</td><td>Checks around .0 actions, the member lines, routing proposals to reviewers (A-07 to A-11)</td><td><span class="pill draft">Mockup only, nothing built</span></td></tr>
+        <tr><td class="code">6. Hardening</td><td>Version stamps in exports, backups of the new tables, help text, manifest, full gates</td><td><span class="pill draft">Mockup only, nothing built</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="rule"></div>
+
+  <section>
+    <h2>One name for each term</h2>
+    <div class="glossary">
+      <div><b>Constitution</b><span>The versioned rule set above every context.</span></div>
+      <div><b>Article</b><span>One rule in it, with a code such as A-07, a layer and an enforcement.</span></div>
+      <div><b>Amendment</b><span>A proposed change that becomes a new version when approved.</span></div>
+      <div><b>Consortium</b><span>The seats that draft and vote on amendments.</span></div>
+      <div><b>Seat</b><span>A role held by one person at a time, such as Account lead.</span></div>
+      <div><b>Context</b><span>A brand, domain or client lane with its own scope.</span></div>
+      <div><b>Syndicate</b><span>All .0 agents together. Guardrails are set here.</span></div>
+      <div><b>Agency</b><span>A group of .0 agents, such as the stage agents.</span></div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ Frame 1: overview ============ -->
+<div class="flabel"><b>1. Admin overview</b><span>/admin. Signed in as Rosa Imbert, Executive leadership seat (Owner)</span></div>
+<div class="screen">
+  <nav class="rail" aria-label="Admin">
+    <div class="brand"><i></i>PointZero <small>Admin</small></div>
+    <p class="group">Admin</p>
+    <a class="on" href="#">Overview</a>
+    <a href="#">Constitution</a>
+    <a href="#">Amendments <span class="count">1</span></a>
+    <a href="#">Contexts</a>
+    <a href="#">Seats and users</a>
+    <a href="#">Review queue <span class="count">2</span></a>
+    <a href="#">Decision log</a>
+    <div class="foot"><strong>Rosa Imbert</strong><span>Executive leadership, Owner</span><span>Governed by Constitution v3</span><a href="#">Back to projects</a></div>
+  </nav>
+  <section class="canvas">
+    <p class="crumb">Admin <span class="route">/admin</span></p>
+    <div class="titlerow">
+      <div><h1>Admin overview</h1><p>The active constitution, what waits on the consortium, and what .0 was stopped from doing this week.</p></div>
+      <div class="acts"><button class="btn agent" title="Interactive Research Agent"><span class="mk">.0</span> Brief me</button></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><p class="lbl">Active constitution</p><p class="v">v3 <span class="pill locked">Locked</span></p><p class="soft">Active since 2 Dec 2026. 11 articles.</p><a href="#">Read v3</a></div>
+      <div class="stat"><p class="lbl">Pending amendments</p><p class="v">1</p><p class="soft">AM-07 waits on the Account lead vote.</p><a href="#">Open AM-07</a></div>
+      <div class="stat"><p class="lbl">Blocked, 7 days</p><p class="v">4</p><p class="soft">Two were proposal figures.</p><a href="#">Go to the log</a></div>
+      <div class="stat"><p class="lbl">Open reviews</p><p class="v">2</p><p class="soft">Both routed to the Finance seat.</p><a href="#">Go to reviews</a></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Pending amendments</h2></div></div>
+      <table class="big">
+        <thead><tr><th style="width:90px">Code</th><th>Summary</th><th>Proposed by</th><th>Votes</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="code">AM-07</td><td>Lower the finance review value, make provenance blocking, add A-12<span class="soft">Proposes v4. Approval activates a new version; v3 is never edited.</span></td><td>Dev team lead seat</td><td>2 of 3</td><td><span class="pill wait">In review</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Recent blocked actions</h2><span class="soft">Each one gave a plain reason and an allowed alternative.</span></div></div>
+      <table>
+        <thead><tr><th>When</th><th>Action</th><th>Article</th><th>Context and project</th><th>Actor</th><th>Version</th></tr></thead>
+        <tbody>
+          <tr><td>9 Dec, 11:42</td><td>Ask .0 draft typed a 12% discount into a proposal<span class="soft">Alternative taken: the saved discount</span></td><td class="code">A-07</td><td>Copperleaf Foods<span class="soft">Loyalty app discovery</span></td><td>.0 for Maya Okafor</td><td>v3</td></tr>
+          <tr><td>9 Dec, 10:05</td><td>Reuse tried to copy a rate card from another client</td><td class="code">A-10</td><td>Copperleaf Foods<span class="soft">Loyalty app discovery</span></td><td>.0 for Kenji Arda</td><td>v3</td></tr>
+          <tr><td>8 Dec, 16:20</td><td>Web research tried to send interview notes to a search service</td><td class="code">A-03</td><td>Brightwater Clinics<span class="soft">Clinic booking revamp</span></td><td>.0, research run</td><td>v3</td></tr>
+          <tr><td>7 Dec, 09:31</td><td>Do it for me tried to set the verdict to Build</td><td class="code">A-01</td><td>Larkfield Design<span class="soft">Studio site refresh</span></td><td>.0 for Kenji Arda</td><td>v3</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Open reviews</h2></div></div>
+      <table class="big">
+        <thead><tr><th>Item</th><th>Why it was routed</th><th>Routed to</th><th>Waiting</th></tr></thead>
+        <tbody>
+          <tr><td>Copperleaf Foods, Stage 2 proposal<span class="soft">$38,760</span></td><td>A-09: above the set value of $25,000</td><td>Finance seat</td><td>1 day</td></tr>
+          <tr><td>Brightwater Clinics, Stage 3 proposal<span class="soft">$21,600</span></td><td>A-09: custom payment terms, 60 days</td><td>Finance seat</td><td>3 hours</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <aside class="ai" aria-label="Ask .0">
+    <div class="tabs"><span class="tab on" title="Interactive Research Agent">Ask <span class="mk">.0</span></span><span class="tab">Help</span></div>
+    <div class="gov"><span>Governed by <b>Constitution v3</b></span></div>
+    <div class="msg agent">
+      <span class="who">.0</span>
+      <p>This week I was stopped four times. Two were proposal figures on Copperleaf Foods (A-07 and A-10). Each time the person took the allowed alternative within a minute.</p>
+      <p>AM-07 needs one more vote. Maya Okafor has not voted yet.</p>
+      <span class="pill byagent">Read only. .0 changes nothing here.</span>
+    </div>
+    <div class="chips"><span class="chip">What changed in v3?</span><span class="chip">Which rule blocks most?</span></div>
+    <div class="composer"><div class="input"><span class="ph">Ask .0 about this page</span></div><button class="btn">Send</button></div>
+  </aside>
+</div>
+
+<!-- ============ Frame 2: constitution ============ -->
+<div class="flabel"><b>2. Constitution</b><span>/admin/constitution. Active v3 read by article, and draft v4 in progress with its diff, before it is submitted as AM-07</span></div>
+<div class="screen">
+  <nav class="rail" aria-label="Admin">
+    <div class="brand"><i></i>PointZero <small>Admin</small></div>
+    <p class="group">Admin</p>
+    <a href="#">Overview</a>
+    <a class="on" href="#">Constitution</a>
+    <a href="#">Amendments <span class="count">1</span></a>
+    <a href="#">Contexts</a>
+    <a href="#">Seats and users</a>
+    <a href="#">Review queue <span class="count">2</span></a>
+    <a href="#">Decision log</a>
+    <div class="foot"><strong>Kenji Arda</strong><span>Dev team lead, Consortium member</span><span>Governed by Constitution v3</span><a href="#">Back to projects</a></div>
+  </nav>
+  <section class="canvas">
+    <p class="crumb">Admin <span class="route">/admin/constitution</span></p>
+    <div class="titlerow">
+      <div><h1>Constitution</h1><p>The rules PointZero checks in code before and after every .0 action. Read the active version by article. Changes go into a new draft; the active version is never edited.</p></div>
+      <div class="acts"><button class="btn agent" title="Interactive Research Agent"><span class="mk">.0</span> Explain the changes</button></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><p class="lbl">Active</p><p class="v">v3</p><p class="soft">Approved 2 Dec 2026 by the Executive leadership seat.</p></div>
+      <div class="stat"><p class="lbl">Articles</p><p class="v">11</p><p class="soft">9 block, 1 warn, 1 log.</p></div>
+      <div class="stat"><p class="lbl">Draft</p><p class="v">v4</p><p class="soft">2 changed, 1 added, 8 unchanged.</p></div>
+      <div class="stat"><p class="lbl">Retired</p><p class="v">2</p><p class="soft">v1 and v2, kept read only.</p><a href="#">See history</a></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead">
+        <div class="t"><h2>Version 3</h2><span class="pill active">Active</span><span class="pill locked">Locked, read only</span></div>
+        <span class="soft">To change a rule, edit draft v4 below.</span>
+      </div>
+      <p class="soft">Layers: <b style="color:var(--heading)">Constitution</b> binds every context. <b style="color:var(--heading)">Syndicate</b> holds the guardrails for all .0 agents and their agencies. <b style="color:var(--heading)">Context</b> rules apply per brand, domain or client and may be made stricter there.</p>
+      <table class="big">
+        <thead><tr><th style="width:80px">Code</th><th>Article</th><th style="width:130px">Layer</th><th style="width:120px">Enforcement</th></tr></thead>
+        <tbody>
+          <tr><td class="code">A-01</td><td>.0 never sets the score or verdict.</td><td>Syndicate</td><td><span class="pill block">Block</span></td></tr>
+          <tr><td class="code">A-02</td><td>Validated, client-reported or human-entered data is never overwritten.</td><td>Constitution</td><td><span class="pill block">Block</span></td></tr>
+          <tr><td class="code">A-03</td><td>Project text stays on the machine. New outbound calls need owner approval.</td><td>Constitution</td><td><span class="pill block">Block</span></td></tr>
+          <tr><td class="code">A-04</td><td>Every generated field carries provenance.</td><td>Syndicate</td><td><span class="pill warn">Warn</span></td></tr>
+          <tr><td class="code">A-05</td><td>Anonymize before any AI step, report or proposal.</td><td>Syndicate</td><td><span class="pill block">Block</span></td></tr>
+          <tr><td class="code">A-06</td><td>Reuse across clients needs review and an engagement terms check.</td><td>Constitution</td><td><span class="pill block">Block</span></td></tr>
+          <tr><td class="code">A-07</td><td>Proposal figures (rates, totals, discounts, tax, payment terms) come from saved proposal settings or a person, never from the model.</td><td>Syndicate</td><td><span class="pill block">Block</span></td></tr>
+          <tr><td class="code">A-08</td><td>Totals and accounting math run in tested code, not in the model.</td><td>Syndicate</td><td><span class="pill block">Block</span></td></tr>
+          <tr><td class="code">A-09</td><td>A proposal stays a draft until a named role approves it. Route to the finance reviewer above $25,000 or when terms are custom.</td><td>Context</td><td><span class="pill block">Block</span><span class="soft">Routes to a reviewer</span></td></tr>
+          <tr><td class="code">A-10</td><td>Rates and terms from one client never appear in another client's proposal.</td><td>Constitution</td><td><span class="pill block">Block</span></td></tr>
+          <tr><td class="code">A-11</td><td>Proposals are estimates, not accounting or tax advice, unless a reviewer signs off.</td><td>Context</td><td><span class="pill log">Log</span><span class="soft">Adds the estimate notice</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="phead">
+        <div class="t"><h2>Draft version 4</h2><span class="pill draft">Draft, not submitted</span></div>
+        <div class="acts"><button class="btn">Edit articles</button><button class="btn primary">Submit for review</button></div>
+      </div>
+      <p class="soft">Started 6 Dec 2026 by the Dev team lead seat. Compared with active v3. Submitting creates amendment AM-07 for the voting seats.</p>
+      <div class="legend"><span><del>Removed</del></span><span><ins>Added</ins></span><span class="soft">Unchanged text is plain.</span></div>
+
+      <div class="diff">
+        <div class="h"><strong>A-04</strong><span class="pill warn">Changed</span><span class="soft">Enforcement only</span></div>
+        <p>Every generated field carries provenance.</p>
+        <div class="row"><span class="soft">Enforcement</span><del>Warn</del><span class="soft">to</span><ins>Block</ins></div>
+        <p class="soft">Why: a field with no source should not reach an export.</p>
+      </div>
+      <div class="diff">
+        <div class="h"><strong>A-09</strong><span class="pill warn">Changed</span><span class="soft">Text</span></div>
+        <p>A proposal stays a draft until a named role approves it. Route to the finance reviewer above <del>$25,000</del> <ins>$15,000</ins> or when terms are custom<ins>, including payment terms over 30 days</ins>.</p>
+      </div>
+      <div class="diff">
+        <div class="h"><strong>A-12</strong><span class="pill allowed">Added</span><span class="soft">Syndicate, warn</span></div>
+        <p><ins>Web research records the source address and the date it was read.</ins></p>
+      </div>
+      <a href="#">Show the 8 unchanged articles</a>
+    </div>
+  </section>
+  <aside class="ai" aria-label="Ask .0">
+    <div class="tabs"><span class="tab on" title="Interactive Research Agent">Ask <span class="mk">.0</span></span><span class="tab">Help</span></div>
+    <div class="gov"><span>Governed by <b>Constitution v3</b></span></div>
+    <div class="msg agent">
+      <span class="who">.0</span>
+      <p>Draft v4 changes two articles and adds one.</p>
+      <p>The largest effect is A-09. At $15,000, three more proposals last month would have gone to the Finance seat.</p>
+      <p>A-04 as Block would have stopped two exports on Brightwater Clinics until their fields had a source.</p>
+      <span class="pill byagent">Read only. .0 cannot edit articles.</span>
+    </div>
+    <div class="chips"><span class="chip">Which projects does A-04 touch?</span><span class="chip">Is A-12 enforceable in code?</span></div>
+    <div class="composer"><div class="input"><span class="ph">Ask .0 about this page</span></div><button class="btn">Send</button></div>
+  </aside>
+</div>
+
+<!-- ============ Frame 3: amendments ============ -->
+<div class="flabel"><b>3. Amendments</b><span>/admin/amendments. AM-07 is draft v4 after it was submitted. Signed in as Rosa Imbert (Owner)</span></div>
+<div class="screen">
+  <nav class="rail" aria-label="Admin">
+    <div class="brand"><i></i>PointZero <small>Admin</small></div>
+    <p class="group">Admin</p>
+    <a href="#">Overview</a>
+    <a href="#">Constitution</a>
+    <a class="on" href="#">Amendments <span class="count">1</span></a>
+    <a href="#">Contexts</a>
+    <a href="#">Seats and users</a>
+    <a href="#">Review queue <span class="count">2</span></a>
+    <a href="#">Decision log</a>
+    <div class="foot"><strong>Rosa Imbert</strong><span>Executive leadership, Owner</span><span>Governed by Constitution v3</span><a href="#">Back to projects</a></div>
+  </nav>
+  <section class="canvas">
+    <p class="crumb">Admin <span class="route">/admin/amendments</span></p>
+    <div class="titlerow">
+      <div><h1>Amendments</h1><p>Each amendment proposes a new version. The voting seats vote, the Owner approves, and the new version becomes active. An active version is never edited in place.</p></div>
+      <div class="acts"><button class="btn agent" title="Interactive Research Agent"><span class="mk">.0</span> Summarise the votes</button></div>
+    </div>
+
+    <ol class="path" aria-label="How a version changes">
+      <li><span class="row"><strong>v3</strong><span class="pill active">Active</span><span class="pill locked">Locked</span></span><span class="soft">Stays exactly as approved on 2 Dec. No edit control exists for it.</span></li>
+      <li><span class="row"><strong>AM-07, proposes v4</strong><span class="pill wait">In review</span></span><span class="soft">2 of 3 voting seats approve. The majority is met.</span></li>
+      <li><span class="row"><strong>Owner approval</strong></span><span class="soft">v4 becomes active as a new version. v3 retires and stays readable in history.</span></li>
+    </ol>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>All amendments</h2></div></div>
+      <table class="big">
+        <thead><tr><th style="width:90px">Code</th><th>Summary</th><th>Proposed by</th><th>Votes</th><th>Status</th><th>Decided</th></tr></thead>
+        <tbody>
+          <tr class="sel"><td class="code">AM-07</td><td>Lower the finance review value, make provenance blocking, add A-12</td><td>Dev team lead</td><td>2 of 3</td><td><span class="pill wait">In review</span></td><td>Open</td></tr>
+          <tr><td class="code">AM-06</td><td>Add A-10 and A-11 for proposals</td><td>Account lead</td><td>3 of 3</td><td><span class="pill active">Approved, made v3</span></td><td>2 Dec 2026</td></tr>
+          <tr><td class="code">AM-05</td><td>Let client contexts set their own discount cap</td><td>Account lead</td><td>1 of 3</td><td><span class="pill block">Rejected</span><span class="soft">Would have loosened A-07</span></td><td>28 Nov 2026</td></tr>
+          <tr><td class="code">AM-04</td><td>Add proposal articles A-07 to A-09</td><td>Executive leadership</td><td>3 of 3</td><td><span class="pill active">Approved, made v2</span></td><td>20 Nov 2026</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>AM-07: lower the finance review value, make provenance blocking, add A-12</h2></div><span class="pill wait">In review</span></div>
+      <p class="soft">Proposes v4 from v3. Submitted 8 Dec 2026 by the Dev team lead seat. Rule for this amendment: a majority of the voting seats, then Owner approval.</p>
+      <ul class="checks" aria-label="What changes">
+        <li><span class="pill plain">A-04</span><span>Enforcement from <del>Warn</del> to <ins>Block</ins></span></li>
+        <li><span class="pill plain">A-09</span><span>Finance review above <del>$25,000</del> <ins>$15,000</ins>, and payment terms over 30 days count as custom</span></li>
+        <li><span class="pill plain">A-12</span><span><ins>New:</ins> web research records the source address and the date it was read</span></li>
+      </ul>
+      <a href="#">See the full diff in Constitution</a>
+
+      <div class="rule"></div>
+      <h3 style="font-size:18px">Votes by seat</h3>
+      <table class="big">
+        <thead><tr><th>Seat</th><th>Held by</th><th>Vote</th><th>Note</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td>Executive leadership<span class="soft">Approver, Owner</span></td><td>Rosa Imbert</td><td><span class="pill allowed">Approve</span></td><td>The lower value matches how much risk we accept on a first proposal.</td><td>8 Dec</td></tr>
+          <tr><td>Dev team lead<span class="soft">Checks enforceability</span></td><td>Kenji Arda</td><td><span class="pill allowed">Approve</span></td><td>All three are enforceable in code. Tests are drafted.</td><td>8 Dec</td></tr>
+          <tr><td>Account lead<span class="soft">Client impact</span></td><td>Maya Okafor</td><td><span class="pill draft">Not voted yet</span></td><td><span class="soft">Asked a question below.</span></td><td>Open</td></tr>
+          <tr><td>Finance<span class="soft">Participant with a reviewer duty</span></td><td>Tomas Reyes</td><td><span class="pill plain">No vote</span></td><td><span class="soft">Participants comment; they do not vote.</span></td><td>8 Dec</td></tr>
+        </tbody>
+      </table>
+
+      <div class="rule"></div>
+      <h3 style="font-size:18px">Comments</h3>
+      <div>
+        <div class="comment"><span class="av">TR</span><div><p class="row"><b style="color:var(--heading)">Tomas Reyes</b><span class="soft">Finance seat, 8 Dec</span></p><p>At $15,000 I expect about six reviews a month. That works if a review stays one decision.</p></div></div>
+        <div class="comment"><span class="av">MO</span><div><p class="row"><b style="color:var(--heading)">Maya Okafor</b><span class="soft">Account lead seat, 9 Dec</span></p><p>Checking with two clients whether 30-day terms are normal for them before I vote.</p></div></div>
+      </div>
+      <div class="field"><span class="fl">Add a comment</span><div class="input area"><span class="ph">Your comment is saved with your seat and the time</span></div></div>
+      <button class="btn" style="align-self:flex-start">Post comment</button>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Owner approval</h2></div></div>
+      <p>Approving activates <b>version 4</b> as a new version. Version 3 retires and stays readable in history. Nothing in v3 is edited. Every project is checked against v4 from the moment of approval.</p>
+      <div class="guard"><span class="pill locked">Locked</span><span>v3 is active, so it has no edit control. To change it again later, start a new draft.</span></div>
+      <div class="row"><button class="btn primary lg">Approve and activate v4</button><button class="btn lg">Reject amendment</button><span class="soft">You hold the Owner role on the Executive leadership seat. You can approve now or wait for the Account lead.</span></div>
+    </div>
+  </section>
+  <aside class="ai" aria-label="Ask .0">
+    <div class="tabs"><span class="tab on" title="Interactive Research Agent">Ask <span class="mk">.0</span></span><span class="tab">Help</span></div>
+    <div class="gov"><span>Governed by <b>Constitution v3</b></span></div>
+    <div class="msg agent">
+      <span class="who">.0</span>
+      <p>Two of three voting seats approve, so the majority is met.</p>
+      <p>Maya Okafor has not voted. Her question is whether 30-day terms are normal for clients. Tomas Reyes, who has no vote, expects about six reviews a month.</p>
+      <span class="pill byagent">Read only. .0 never votes or approves.</span>
+    </div>
+    <div class="chips"><span class="chip">What if v4 had been active last month?</span><span class="chip">Show AM-05 and why it failed</span></div>
+    <div class="composer"><div class="input"><span class="ph">Ask .0 about this page</span></div><button class="btn">Send</button></div>
+  </aside>
+</div>
+
+<!-- ============ Frame 4: contexts ============ -->
+<div class="flabel"><b>4. Contexts</b><span>/admin/contexts. Registering a client context; inherited and stricter rules; looser is never offered</span></div>
+<div class="screen">
+  <nav class="rail" aria-label="Admin">
+    <div class="brand"><i></i>PointZero <small>Admin</small></div>
+    <p class="group">Admin</p>
+    <a href="#">Overview</a>
+    <a href="#">Constitution</a>
+    <a href="#">Amendments <span class="count">1</span></a>
+    <a class="on" href="#">Contexts</a>
+    <a href="#">Seats and users</a>
+    <a href="#">Review queue <span class="count">2</span></a>
+    <a href="#">Decision log</a>
+    <div class="foot"><strong>Maya Okafor</strong><span>Account lead, Consortium member</span><span>Governed by Constitution v3</span><a href="#">Back to projects</a></div>
+  </nav>
+  <section class="canvas">
+    <p class="crumb">Admin <span class="route">/admin/contexts</span></p>
+    <div class="titlerow">
+      <div><h1>Contexts</h1><p>A context is a brand, domain or client lane. It inherits every article of the constitution and may add stricter rules. It can never loosen a base rule.</p></div>
+      <div class="acts"><button class="btn agent" title="Interactive Research Agent"><span class="mk">.0</span> Suggest stricter rules</button></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><p class="lbl">Brands</p><p class="v">2</p><p class="soft">Larkfield Design, Fernway Labs</p></div>
+      <div class="stat"><p class="lbl">Domains</p><p class="v">1</p><p class="soft">Health and wellbeing</p></div>
+      <div class="stat"><p class="lbl">Clients</p><p class="v">2</p><p class="soft">One more being registered</p></div>
+      <div class="stat"><p class="lbl">Stricter rules in use</p><p class="v">4</p><p class="soft">Base rules loosened: none, by design.</p></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Registered contexts</h2></div></div>
+      <table class="big">
+        <thead><tr><th>Name</th><th>Kind</th><th>Sits under</th><th>Scope</th><th>Stricter rules</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Larkfield Design</td><td>Brand</td><td>Constitution</td><td>All work under the Larkfield name</td><td>1</td><td><span class="pill active">Active</span></td></tr>
+          <tr><td>Fernway Labs</td><td>Brand</td><td>Constitution</td><td>Internal product ideas</td><td>0</td><td><span class="pill active">Active</span></td></tr>
+          <tr><td>Health and wellbeing</td><td>Domain</td><td>Larkfield Design</td><td>Clinics, physio and fitness</td><td>1</td><td><span class="pill active">Active</span></td></tr>
+          <tr><td>Brightwater Clinics</td><td>Client</td><td>Health and wellbeing</td><td>Clinic booking revamp</td><td>2</td><td><span class="pill active">Active</span></td></tr>
+          <tr><td>Tidepool Outfitters</td><td>Client</td><td>Larkfield Design</td><td>Retail store audit</td><td>0</td><td><span class="pill active">Active</span></td></tr>
+          <tr class="sel"><td>Copperleaf Foods</td><td>Client</td><td>Larkfield Design</td><td>Loyalty app discovery</td><td>2</td><td><span class="pill draft">Registering</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Register a context</h2></div><span class="soft">Registering writes a line to the decision log.</span></div>
+      <div class="field"><span class="fl">Kind</span><div class="seg" role="radiogroup"><span>Brand</span><span>Domain</span><span class="on">Client</span></div></div>
+      <div class="grid2">
+        <div class="field"><span class="fl">Name</span><div class="input">Copperleaf Foods</div></div>
+        <div class="field"><span class="fl">Sits under</span><div class="input select">Larkfield Design (brand)</div></div>
+      </div>
+      <div class="field"><span class="fl">Scope</span><div class="input area">Loyalty app discovery and its Stage 2 proposal. Shopper data stays anonymized. No store-level sales figures leave the project.</div></div>
+
+      <div class="rule"></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <h3 style="font-size:18px">Which articles apply, and how strictly</h3>
+        <p class="soft">Every article applies. For each one, keep the base rule or make it stricter. A looser setting is shown but cannot be chosen.</p>
+      </div>
+      <div class="legend"><span class="pill inherited">Inherited</span><span class="soft">Same as the rule above it.</span><span class="pill stricter">Stricter</span><span class="soft">Adds to the rule above it.</span></div>
+      <table class="big">
+        <thead><tr><th style="width:70px">Code</th><th>Base rule</th><th style="width:320px">In Copperleaf Foods</th><th style="width:200px">Effective rule</th></tr></thead>
+        <tbody>
+          <tr><td class="code">A-03</td><td>Project text stays on the machine.<span class="soft">Constitution, block</span></td><td><div class="input select">Inherited</div></td><td><span class="pill inherited">Inherited</span><span class="soft">Block</span></td></tr>
+          <tr><td class="code">A-05</td><td>Anonymize before any AI step, report or proposal.<span class="soft">Syndicate, block</span></td><td><div class="input select">Stricter: also anonymize store names</div></td><td><span class="pill stricter">Stricter</span><span class="soft">Block, plus store names</span></td></tr>
+          <tr><td class="code">A-09</td><td>Route to the finance reviewer above $25,000.<span class="soft">Context, block</span></td><td><div class="input select">Stricter: route above $10,000</div></td><td><span class="pill stricter">Stricter</span><span class="soft">Routes above $10,000</span></td></tr>
+          <tr><td class="code">A-10</td><td>No rates or terms from another client.<span class="soft">Constitution, block</span></td><td>Inherited from Larkfield Design<span class="soft">The brand already hides past rate cards from reuse search.</span></td><td><span class="pill stricter">Stricter, from brand</span><span class="soft">Block</span></td></tr>
+          <tr><td class="code">A-11</td><td>Proposals are estimates, not advice.<span class="soft">Context, log</span></td>
+            <td><div class="input select">Inherited</div>
+              <div class="listbox" role="listbox" aria-label="A-11 in this context">
+                <div class="opt on" role="option" aria-selected="true">Inherited: log and add the estimate notice</div>
+                <div class="opt" role="option">Stricter: warn before every export</div>
+                <div class="opt dis" role="option" aria-disabled="true">Looser: turn the notice off<span class="why">Not available. A context can add stricter rules but never loosen a base rule. Change the base rule through an amendment.</span></div>
+              </div>
+            </td>
+            <td><span class="pill inherited">Inherited</span><span class="soft">Log</span></td></tr>
+        </tbody>
+      </table>
+      <a href="#">Show the 6 other articles, all inherited</a>
+      <div class="row"><button class="btn primary lg">Register context</button><button class="btn lg">Cancel</button></div>
+    </div>
+  </section>
+  <aside class="ai" aria-label="Ask .0">
+    <div class="tabs"><span class="tab on" title="Interactive Research Agent">Ask <span class="mk">.0</span></span><span class="tab">Help</span></div>
+    <div class="gov"><span>Governed by <b>Constitution v3</b></span></div>
+    <div class="msg me"><span class="who me">You</span><p>Can Copperleaf turn off the estimate notice? They find it noisy.</p></div>
+    <div class="msg agent">
+      <span class="who">.0</span>
+      <p>Not in this context. A context can only add to a rule. A-11 comes from the constitution, so turning it off needs an amendment.</p>
+      <p>A stricter option is available: warn before every export.</p>
+      <span class="pill byagent">Read only. Nothing changes until you register.</span>
+    </div>
+    <div class="chips"><span class="chip">Draft an amendment for A-11</span><span class="chip">What do Brightwater's stricter rules do?</span></div>
+    <div class="composer"><div class="input"><span class="ph">Ask .0 about this page</span></div><button class="btn">Send</button></div>
+  </aside>
+</div>
+
+<!-- ============ Frame 5: seats and users ============ -->
+<div class="flabel"><b>5. Seats and users</b><span>/admin/seats. Roles belong to seats. Reassigning the Account lead seat in one action, with its log line</span></div>
+<div class="screen">
+  <nav class="rail" aria-label="Admin">
+    <div class="brand"><i></i>PointZero <small>Admin</small></div>
+    <p class="group">Admin</p>
+    <a href="#">Overview</a>
+    <a href="#">Constitution</a>
+    <a href="#">Amendments <span class="count">1</span></a>
+    <a href="#">Contexts</a>
+    <a class="on" href="#">Seats and users</a>
+    <a href="#">Review queue <span class="count">2</span></a>
+    <a href="#">Decision log</a>
+    <div class="foot"><strong>Rosa Imbert</strong><span>Executive leadership, Owner</span><span>Governed by Constitution v3</span><a href="#">Back to projects</a></div>
+  </nav>
+  <section class="canvas">
+    <p class="crumb">Admin <span class="route">/admin/seats</span></p>
+    <div class="titlerow">
+      <div><h1>Seats and users</h1><p>Roles belong to seats, not to people. Reassign a seat in one action; every change is logged. At least one owner always exists.</p></div>
+      <div class="acts"><button class="btn agent" title="Interactive Research Agent"><span class="mk">.0</span> Check seat coverage</button></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><p class="lbl">Seats</p><p class="v">4</p><p class="soft">All filled</p></div>
+      <div class="stat"><p class="lbl">Owners</p><p class="v">1</p><p class="soft">The minimum is one</p></div>
+      <div class="stat"><p class="lbl">Voting seats</p><p class="v">3</p><p class="soft">Executive leadership, Dev team lead, Account lead</p></div>
+      <div class="stat"><p class="lbl">Users</p><p class="v">5</p><p class="soft">One without a seat, read only</p></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Seats</h2></div><span class="soft">Select a seat to reassign it.</span></div>
+      <table class="big">
+        <thead><tr><th>Seat</th><th>Role</th><th>Duty</th><th>Held by</th><th>Since</th></tr></thead>
+        <tbody>
+          <tr><td>Executive leadership</td><td>Owner<span class="soft">Votes</span></td><td>Approver: approves amendments, assigns roles</td><td>Rosa Imbert <span class="pill locked">Last owner</span></td><td>12 Nov 2026</td></tr>
+          <tr><td>Dev team lead</td><td>Consortium member<span class="soft">Votes</span></td><td>Checks that each rule is enforceable</td><td>Kenji Arda</td><td>12 Nov 2026</td></tr>
+          <tr class="sel"><td>Account lead</td><td>Consortium member<span class="soft">Votes</span></td><td>Judges client impact</td><td>Maya Okafor</td><td>12 Nov 2026</td></tr>
+          <tr><td>Finance</td><td>Participant<span class="soft">No vote</span></td><td>Reviewer duty: proposals above the set value or with custom terms</td><td>Tomas Reyes</td><td>20 Nov 2026</td></tr>
+        </tbody>
+      </table>
+      <div class="guard"><span class="pill locked">Owner</span><span><b>At least one owner always exists.</b> The Executive leadership seat holds the last Owner role, so it cannot be left empty or moved to another role. Give the Owner role to a second seat first.</span></div>
+      <div class="empty"><div><p><b style="color:var(--heading)">Finance consortium seat</b> <span class="pill plain">Optional</span></p><p class="soft">Not created. It would give finance a vote on amendments as well as the reviewer duty.</p></div><button class="btn">Create the seat</button></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Reassign the Account lead seat</h2></div></div>
+      <div class="grid2">
+        <div class="field"><span class="fl">Held now by</span><div class="input" style="background:var(--tray)">Maya Okafor</div></div>
+        <div class="field"><span class="fl">Give the seat to</span><div class="input select">Lena Varga, lena.varga@example.com</div></div>
+      </div>
+      <div class="field"><span class="fl">Reason (optional)</span><div class="input">Maya moves to the Brightwater account full time.</div></div>
+      <ul class="checks">
+        <li><span class="tick"></span><span>Lena gets the Account lead vote, including the open vote on AM-07.</span></li>
+        <li><span class="tick"></span><span>Maya keeps her account. With no seat she can read, but not edit.</span></li>
+      </ul>
+      <div class="logline"><span class="lbl">This line goes to the decision log</span><code>9 Dec 2026, 14:12 · Seat reassigned · Account lead · from Maya Okafor to Lena Varga · by Rosa Imbert (Owner) · Constitution v3</code></div>
+      <div class="row"><button class="btn primary lg">Reassign seat</button></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Users</h2></div><div class="acts"><button class="btn">Add user</button></div></div>
+      <p class="soft">Option A: local accounts on this computer. Other devices sign in over Tailscale.</p>
+      <table class="big">
+        <thead><tr><th>Name</th><th>Email</th><th>Seat</th><th>Signs in from</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Rosa Imbert</td><td>rosa.imbert@example.com</td><td>Executive leadership</td><td>This computer</td><td><span class="pill active">Active</span></td></tr>
+          <tr><td>Kenji Arda</td><td>kenji.arda@example.com</td><td>Dev team lead</td><td>Tailscale device</td><td><span class="pill active">Active</span></td></tr>
+          <tr><td>Maya Okafor</td><td>maya.okafor@example.com</td><td>Account lead</td><td>Tailscale device</td><td><span class="pill active">Active</span></td></tr>
+          <tr><td>Tomas Reyes</td><td>tomas.reyes@example.com</td><td>Finance</td><td>Tailscale device</td><td><span class="pill active">Active</span></td></tr>
+          <tr><td>Lena Varga</td><td>lena.varga@example.com</td><td><span class="soft" style="margin:0">No seat, Viewer</span></td><td>Tailscale device</td><td><span class="pill active">Active</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Seat changes</h2></div><a href="#">Open in decision log</a></div>
+      <ul class="checks" style="font-size:16px;gap:12px">
+        <li><span class="soft" style="min-width:110px">20 Nov 2026</span><span>Seat created · Finance · held by Tomas Reyes · by Rosa Imbert (Owner) · v2</span></li>
+        <li><span class="soft" style="min-width:110px">12 Nov 2026</span><span>Seats created · Executive leadership, Dev team lead, Account lead · by Rosa Imbert (Owner) · v1</span></li>
+      </ul>
+    </div>
+  </section>
+  <aside class="ai" aria-label="Ask .0">
+    <div class="tabs"><span class="tab on" title="Interactive Research Agent">Ask <span class="mk">.0</span></span><span class="tab">Help</span></div>
+    <div class="gov"><span>Governed by <b>Constitution v3</b></span></div>
+    <div class="msg agent">
+      <span class="who">.0</span>
+      <p>Every voting seat is filled. There is one owner, which is the minimum.</p>
+      <p>If you reassign Account lead now, Lena Varga takes over the open vote on AM-07.</p>
+      <span class="pill byagent">Read only. .0 cannot assign roles.</span>
+    </div>
+    <div class="chips"><span class="chip">Who can approve amendments?</span><span class="chip">What can a reviewer see?</span></div>
+    <div class="composer"><div class="input"><span class="ph">Ask .0 about this page</span></div><button class="btn">Send</button></div>
+  </aside>
+</div>
+
+<!-- ============ Frame 6: review queue ============ -->
+<div class="flabel"><b>6. Review queue</b><span>/reviews, as the Finance seat sees it. A reviewer cannot open /admin; Owner and consortium see the same queue under Admin, read only</span></div>
+<div class="screen">
+  <nav class="rail" aria-label="PointZero">
+    <div class="brand"><i></i>PointZero</div>
+    <p class="group">Work</p>
+    <a href="#">Projects</a>
+    <a class="on" href="#">Review queue <span class="count">2</span></a>
+    <a href="#">Constitution</a>
+    <a href="#">Help</a>
+    <div class="foot"><strong>Tomas Reyes</strong><span>Finance, Participant with a reviewer duty</span><span>Governed by Constitution v3</span></div>
+  </nav>
+  <section class="canvas">
+    <p class="crumb">Review queue <span class="route">/reviews</span></p>
+    <div class="titlerow">
+      <div><h1>Review queue</h1><p>Items the constitution routed to your seat. A routed proposal cannot be exported until you approve it.</p></div>
+      <div class="acts"><button class="btn agent" title="Interactive Research Agent"><span class="mk">.0</span> Check the figures</button></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><p class="lbl">Routed to you</p><p class="v">2</p><p class="soft">Both proposals</p></div>
+      <div class="stat"><p class="lbl">Oldest waiting</p><p class="v">1 day</p><p class="soft">Copperleaf Foods</p></div>
+      <div class="stat"><p class="lbl">Decided this month</p><p class="v">5</p><p class="soft">4 approved, 1 rejected</p></div>
+      <div class="stat"><p class="lbl">Set value, A-09</p><p class="v">$25,000</p><p class="soft">Example value; the owner sets it</p></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Waiting for you</h2></div></div>
+      <table class="big">
+        <thead><tr><th>Item</th><th>Why it was routed</th><th>From</th><th>Waiting</th></tr></thead>
+        <tbody>
+          <tr class="sel"><td>Copperleaf Foods, Stage 2 proposal<span class="soft">$38,760</span></td><td>A-09: above the set value of $25,000</td><td>Maya Okafor, Account lead</td><td>1 day</td></tr>
+          <tr><td>Brightwater Clinics, Stage 3 proposal<span class="soft">$21,600</span></td><td>A-09: custom payment terms, 60 days</td><td>Maya Okafor, Account lead</td><td>3 hours</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Copperleaf Foods, Stage 2 proposal</h2><span class="pill wait">Waiting for you</span></div><span class="pill routed">Routed by A-09</span></div>
+      <p>The total, <b>$38,760</b>, is above the set value of $25,000. Export is held until you decide.</p>
+      <table class="big">
+        <thead><tr><th>Line</th><th class="num">Amount</th><th>Where the figure came from</th></tr></thead>
+        <tbody>
+          <tr><td>Discovery workshops, 6 days at $2,400</td><td class="num">$14,400</td><td><span class="pill plain">From proposal settings</span></td></tr>
+          <tr><td>Research and synthesis, 7 days at $2,400</td><td class="num">$16,800</td><td><span class="pill plain">From proposal settings</span></td></tr>
+          <tr><td>Prototype testing, fixed fee</td><td class="num">$9,600</td><td><span class="pill plain">Entered by Maya Okafor</span></td></tr>
+          <tr><td>Discount, 5%</td><td class="num">-$2,040</td><td><span class="pill plain">From proposal settings</span></td></tr>
+          <tr><td><b style="color:var(--heading)">Total</b><span class="soft">Payment terms: 30 days, from proposal settings</span></td><td class="num"><b style="color:var(--heading)">$38,760</b></td><td><span class="pill plain">Computed in tested code</span></td></tr>
+        </tbody>
+      </table>
+      <ul class="checks" aria-label="Checks passed">
+        <li><span class="tick"></span><span>A-07: every figure comes from proposal settings or a person.</span></li>
+        <li><span class="tick"></span><span>A-08: the total was computed in tested code.</span></li>
+        <li><span class="tick"></span><span>A-10: no rates or terms from another client.</span></li>
+        <li><span class="tick"></span><span>A-11: the estimate notice is on every page.</span></li>
+      </ul>
+      <div class="rule"></div>
+      <div class="field"><span class="fl">Note (needed to reject)</span><div class="input area"><span class="ph">What should change before you can approve</span></div></div>
+      <div class="row"><button class="btn primary lg">Approve proposal</button><button class="btn lg">Reject</button><span class="soft">Approving lets the Account lead export it. Rejecting returns it as a draft with your note. Both are logged with v3.</span></div>
+    </div>
+  </section>
+  <aside class="ai" aria-label="Ask .0">
+    <div class="tabs"><span class="tab on" title="Interactive Research Agent">Ask <span class="mk">.0</span></span><span class="tab">Help</span></div>
+    <div class="gov"><span>Governed by <b>Constitution v3</b></span></div>
+    <div class="msg agent">
+      <span class="who">.0</span>
+      <p>I checked the figures. Each comes from proposal settings or a person, and the total matches the tested calculation.</p>
+      <p>I can't approve or reject. Under A-09 that decision is yours.</p>
+      <span class="pill byagent">Read only</span>
+    </div>
+    <div class="chips"><span class="chip">Compare with the last proposal</span><span class="chip">Where is the rate set?</span></div>
+    <div class="composer"><div class="input"><span class="ph">Ask .0 about this page</span></div><button class="btn">Send</button></div>
+  </aside>
+</div>
+
+<!-- ============ Frame 7: decision log ============ -->
+<div class="flabel"><b>7. Decision log</b><span>/admin/log. Append only. Filters, export, and rows that were allowed, blocked, warned and routed</span></div>
+<div class="screen">
+  <nav class="rail" aria-label="Admin">
+    <div class="brand"><i></i>PointZero <small>Admin</small></div>
+    <p class="group">Admin</p>
+    <a href="#">Overview</a>
+    <a href="#">Constitution</a>
+    <a href="#">Amendments <span class="count">1</span></a>
+    <a href="#">Contexts</a>
+    <a href="#">Seats and users</a>
+    <a href="#">Review queue <span class="count">2</span></a>
+    <a class="on" href="#">Decision log</a>
+    <div class="foot"><strong>Kenji Arda</strong><span>Dev team lead, Consortium member</span><span>Governed by Constitution v3</span><a href="#">Back to projects</a></div>
+  </nav>
+  <section class="canvas">
+    <p class="crumb">Admin <span class="route">/admin/log</span></p>
+    <div class="titlerow">
+      <div><h1>Decision log</h1><p>Every check before and after a .0 action, every routing and every approval. Each row is written once and never changed.</p></div>
+      <div class="acts"><button class="btn agent" title="Interactive Research Agent"><span class="mk">.0</span> Find patterns</button></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><p class="lbl">Allowed</p><p class="v">214</p><p class="soft">In the dates below</p></div>
+      <div class="stat"><p class="lbl">Blocked</p><p class="v">4</p><p class="soft">Each with an alternative offered</p></div>
+      <div class="stat"><p class="lbl">Warned</p><p class="v">7</p><p class="soft">Mostly A-04, provenance</p></div>
+      <div class="stat"><p class="lbl">Routed</p><p class="v">3</p><p class="soft">All to the Finance seat</p></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Filters</h2></div><div class="acts"><button class="btn">Export Markdown</button><button class="btn">Export CSV</button></div></div>
+      <div class="grid3" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+        <div class="field"><span class="fl">Article</span><div class="input select">All articles</div></div>
+        <div class="field"><span class="fl">Context</span><div class="input select">All contexts</div></div>
+        <div class="field"><span class="fl">Project</span><div class="input select">All projects</div></div>
+        <div class="field"><span class="fl">Date</span><div class="input select">1 to 9 Dec 2026</div></div>
+      </div>
+      <div class="field"><span class="fl">Outcome</span>
+        <div class="chips" role="group" aria-label="Outcome"><span class="chip" style="background:var(--primary-tint);border-color:var(--primary)">Allowed</span><span class="chip" style="background:var(--primary-tint);border-color:var(--primary)">Blocked</span><span class="chip" style="background:var(--primary-tint);border-color:var(--primary)">Warned</span><span class="chip" style="background:var(--primary-tint);border-color:var(--primary)">Routed</span></div>
+      </div>
+      <p class="soft">Exports include the filters used, the constitution version of each row and the time of export.</p>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>228 rows</h2><span class="soft">Newest first. Showing 10.</span></div></div>
+      <table>
+        <thead><tr><th>When</th><th>Outcome</th><th>Action</th><th>Article</th><th>Context</th><th>Project</th><th>Actor</th><th>Version</th></tr></thead>
+        <tbody>
+          <tr><td>9 Dec, 14:12</td><td><span class="pill allowed">Allowed</span></td><td>Seat reassigned: Account lead</td><td class="soft" style="margin:0">None</td><td class="soft">None</td><td class="soft">None</td><td>Rosa Imbert, Owner</td><td>v3</td></tr>
+          <tr><td>9 Dec, 11:50</td><td><span class="pill routed">Routed</span></td><td>Proposal total $38,760 is above $25,000<span class="soft">To the Finance seat</span></td><td class="code">A-09</td><td>Copperleaf Foods</td><td>Loyalty app discovery</td><td>Maya Okafor</td><td>v3</td></tr>
+          <tr><td>9 Dec, 11:43</td><td><span class="pill allowed">Allowed</span></td><td>Discount read from proposal settings</td><td class="code">A-07</td><td>Copperleaf Foods</td><td>Loyalty app discovery</td><td>Maya Okafor</td><td>v3</td></tr>
+          <tr><td>9 Dec, 11:42</td><td><span class="pill block">Blocked</span></td><td>Ask .0 draft typed a 12% discount</td><td class="code">A-07</td><td>Copperleaf Foods</td><td>Loyalty app discovery</td><td>.0 for Maya Okafor</td><td>v3</td></tr>
+          <tr><td>9 Dec, 10:05</td><td><span class="pill block">Blocked</span></td><td>Reuse: rate card from another client</td><td class="code">A-10</td><td>Copperleaf Foods</td><td>Loyalty app discovery</td><td>.0 for Kenji Arda</td><td>v3</td></tr>
+          <tr><td>9 Dec, 08:30</td><td><span class="pill routed">Routed</span></td><td>Custom payment terms, 60 days<span class="soft">To the Finance seat</span></td><td class="code">A-09</td><td>Brightwater Clinics</td><td>Clinic booking revamp</td><td>Maya Okafor</td><td>v3</td></tr>
+          <tr><td>8 Dec, 16:20</td><td><span class="pill block">Blocked</span></td><td>Web research: send interview notes out</td><td class="code">A-03</td><td>Brightwater Clinics</td><td>Clinic booking revamp</td><td>.0, research run</td><td>v3</td></tr>
+          <tr><td>8 Dec, 15:02</td><td><span class="pill warn">Warned</span></td><td>Export with 2 fields that have no source</td><td class="code">A-04</td><td>Brightwater Clinics</td><td>Clinic booking revamp</td><td>Kenji Arda</td><td>v3</td></tr>
+          <tr><td>7 Dec, 09:31</td><td><span class="pill block">Blocked</span></td><td>Do it for me: set the verdict to Build</td><td class="code">A-01</td><td>Larkfield Design</td><td>Studio site refresh</td><td>.0 for Kenji Arda</td><td>v3</td></tr>
+          <tr><td>1 Dec, 17:40</td><td><span class="pill warn">Warned</span></td><td>Export with 1 field that has no source</td><td class="code">A-04</td><td>Tidepool Outfitters</td><td>Retail store audit</td><td>Maya Okafor</td><td>v2</td></tr>
+        </tbody>
+      </table>
+      <div class="row" style="justify-content:space-between"><span class="soft">Append only. Rows cannot be edited or deleted, by anyone.</span><button class="btn">Show 25 more</button></div>
+    </div>
+  </section>
+  <aside class="ai" aria-label="Ask .0">
+    <div class="tabs"><span class="tab on" title="Interactive Research Agent">Ask <span class="mk">.0</span></span><span class="tab">Help</span></div>
+    <div class="gov"><span>Governed by <b>Constitution v3</b></span></div>
+    <div class="msg agent">
+      <span class="who">.0</span>
+      <p>Two of the four blocks were proposal figures on Copperleaf Foods. In both, the person took the allowed alternative within a minute.</p>
+      <p>Warnings under A-04 come from two projects. Draft v4 would turn them into blocks.</p>
+      <span class="pill byagent">Read only. The log cannot be changed.</span>
+    </div>
+    <div class="chips"><span class="chip">Show only blocks</span><span class="chip">Which actor is stopped most?</span></div>
+    <div class="composer"><div class="input"><span class="ph">Ask .0 about this log</span></div><button class="btn">Send</button></div>
+  </aside>
+</div>
+
+<!-- ============ Frame 8a: member, .0 decline and export footer ============ -->
+<div class="flabel"><b>8a. What members see: the .0 panel line, a plain decline and the export footer</b><span>A project page, as Maya Okafor. .0 declines a figure, gives the reason, the rule code and an allowed alternative</span></div>
+<div class="screen">
+  <nav class="rail" aria-label="PointZero">
+    <div class="brand"><i></i>PointZero</div>
+    <p class="group">Work</p>
+    <a class="on" href="#">Projects</a>
+    <a href="#">Constitution</a>
+    <a href="#">Help</a>
+    <p class="group">Loyalty app discovery</p>
+    <a href="#">Stage 1, Discover</a>
+    <a href="#">Stage 2, Define</a>
+    <a href="#">Proposal</a>
+    <div class="foot"><strong>Maya Okafor</strong><span>Account lead</span><span>Governed by Constitution v3</span></div>
+  </nav>
+  <section class="canvas">
+    <p class="crumb">Projects · Copperleaf Foods · Loyalty app discovery <span class="route">/projects/loyalty-app/proposal</span></p>
+    <div class="titlerow">
+      <div><h1>Stage 2 proposal</h1><p>Figures come from your saved proposal settings or from you. .0 can draft the wording around them.</p></div>
+      <div class="acts"><button class="btn agent" title="Interactive Research Agent"><span class="mk">.0</span> Draft the scope</button></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Figures</h2><span class="pill routed">Goes to Finance review</span></div></div>
+      <p class="soft">At $40,800 this proposal is above $25,000, so the Finance seat approves it before export (A-09).</p>
+      <table class="big">
+        <thead><tr><th>Line</th><th class="num">Amount</th><th>Where the figure came from</th></tr></thead>
+        <tbody>
+          <tr><td>Discovery workshops, 6 days at $2,400</td><td class="num">$14,400</td><td><span class="pill plain">From proposal settings</span></td></tr>
+          <tr><td>Research and synthesis, 7 days at $2,400</td><td class="num">$16,800</td><td><span class="pill plain">From proposal settings</span></td></tr>
+          <tr><td>Prototype testing, fixed fee</td><td class="num">$9,600</td><td><span class="pill plain">Entered by Maya Okafor</span></td></tr>
+          <tr><td>Discount</td><td class="num">None</td><td><span class="soft" style="margin:0">Not applied yet</span></td></tr>
+          <tr><td><b style="color:var(--heading)">Total</b></td><td class="num"><b style="color:var(--heading)">$40,800</b></td><td><span class="pill plain">Computed in tested code</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Export preview</h2></div><button class="btn" disabled>Export PDF</button></div>
+      <div class="guard"><span class="pill wait">Held</span><span>Export opens once the Finance seat approves. <a href="#">Track the review</a></span></div>
+      <div class="sheet">
+        <div class="body"><p class="lbl">Page 2 of 4</p><div class="ghost" style="width:60%"></div><div class="ghost" style="width:88%"></div><div class="ghost" style="width:74%"></div><div class="ghost" style="width:40%"></div></div>
+        <div class="footer">
+          <span>Copperleaf Foods, Stage 2 proposal</span><span class="sep">|</span>
+          <span>Estimate only, not accounting or tax advice</span><span class="sep">|</span>
+          <span class="soft" style="margin:0">Figures:</span><span class="pill plain">From proposal settings</span><span class="pill plain">Entered by a person</span><span class="pill plain">Computed in code</span>
+          <span class="pill plain" style="background:#fff;border:1px solid var(--line-field)">Constitution v3</span>
+        </div>
+      </div>
+      <p class="soft">The footer prints on every page. The constitution version sits next to the provenance labels.</p>
+    </div>
+  </section>
+  <aside class="ai" aria-label="Ask .0">
+    <div class="tabs"><span class="tab on" title="Interactive Research Agent">Ask <span class="mk">.0</span></span><span class="tab">Help</span></div>
+    <div class="gov"><span>Governed by <b>Constitution v3</b></span><a href="#">Read it</a></div>
+    <div class="msg me"><span class="who me">You</span><p>Add a 12% loyalty discount to the total.</p></div>
+    <div class="msg agent">
+      <span class="who">.0</span>
+      <p>I can't add that discount myself. Proposal figures come from your saved proposal settings or from a person, never from me.</p>
+      <p class="row"><span class="pill byagent">Rule A-07</span><span class="soft">Constitution v3</span></p>
+      <p>Your settings have a 5% discount for returning clients. I can apply that, or you can type 12% in the Discount line yourself.</p>
+      <button class="btn primary sm" style="align-self:flex-start">Use the saved 5% discount</button>
+    </div>
+    <div class="chips"><span class="chip">Why can't .0 set figures?</span><span class="chip">Draft a note on the discount</span></div>
+    <div class="composer"><div class="input"><span class="ph">Ask .0 about this page</span></div><button class="btn">Send</button></div>
+  </aside>
+</div>
+
+<!-- ============ Frame 8b: member, read-only constitution and Help ============ -->
+<div class="flabel"><b>8b. What members see: the read-only constitution and the line in Help</b><span>/constitution, as Tomas Reyes (Participant). Every role can read it; only the consortium changes it</span></div>
+<div class="screen">
+  <nav class="rail" aria-label="PointZero">
+    <div class="brand"><i></i>PointZero</div>
+    <p class="group">Work</p>
+    <a href="#">Projects</a>
+    <a href="#">Review queue <span class="count">2</span></a>
+    <a class="on" href="#">Constitution</a>
+    <a href="#">Help</a>
+    <div class="foot"><strong>Tomas Reyes</strong><span>Finance, Participant</span><span>Governed by Constitution v3</span></div>
+  </nav>
+  <section class="canvas">
+    <p class="crumb">Constitution <span class="route">/constitution</span></p>
+    <div class="titlerow">
+      <div><h1>Constitution v3</h1><p>The rules PointZero and .0 follow on every project. You can read them here. The consortium changes them through amendments, and you can propose a change.</p></div>
+      <div class="acts"><button class="btn agent" title="Interactive Research Agent"><span class="mk">.0</span> Explain a rule</button></div>
+    </div>
+
+    <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="stat"><p class="lbl">Active since</p><p class="v">2 Dec 2026</p><p class="soft">Approved by the Executive leadership seat</p></div>
+      <div class="stat"><p class="lbl">Articles</p><p class="v">11</p><p class="soft">9 block, 1 warn, 1 log</p></div>
+      <div class="stat"><p class="lbl">Your access</p><p class="v">Read only</p><p class="soft">Participants can propose a change, without a vote</p></div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Constitution layer</h2></div><span class="soft">Binds every brand, domain and client</span></div>
+      <table class="big"><tbody>
+        <tr><td class="code" style="width:80px">A-02</td><td>Validated, client-reported or human-entered data is never overwritten.</td><td style="width:110px"><span class="pill block">Block</span></td></tr>
+        <tr><td class="code">A-03</td><td>Project text stays on the machine. New outbound calls need owner approval.</td><td><span class="pill block">Block</span></td></tr>
+        <tr><td class="code">A-06</td><td>Reuse across clients needs review and an engagement terms check.</td><td><span class="pill block">Block</span></td></tr>
+        <tr><td class="code">A-10</td><td>Rates and terms from one client never appear in another client's proposal.</td><td><span class="pill block">Block</span></td></tr>
+      </tbody></table>
+    </div>
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Syndicate layer</h2></div><span class="soft">Guardrails for every .0 agent and agency</span></div>
+      <table class="big"><tbody>
+        <tr><td class="code" style="width:80px">A-01</td><td>.0 never sets the score or verdict.</td><td style="width:110px"><span class="pill block">Block</span></td></tr>
+        <tr><td class="code">A-04</td><td>Every generated field carries provenance.</td><td><span class="pill warn">Warn</span></td></tr>
+        <tr><td class="code">A-05</td><td>Anonymize before any AI step, report or proposal.</td><td><span class="pill block">Block</span></td></tr>
+        <tr><td class="code">A-07</td><td>Proposal figures (rates, totals, discounts, tax, payment terms) come from saved proposal settings or a person, never from the model.</td><td><span class="pill block">Block</span></td></tr>
+        <tr><td class="code">A-08</td><td>Totals and accounting math run in tested code, not in the model.</td><td><span class="pill block">Block</span></td></tr>
+      </tbody></table>
+    </div>
+    <div class="panel">
+      <div class="phead"><div class="t"><h2>Context layer</h2></div><span class="soft">A context may make these stricter, never looser</span></div>
+      <table class="big"><tbody>
+        <tr><td class="code" style="width:80px">A-09</td><td>A proposal stays a draft until a named role approves it. Route to the finance reviewer above $25,000 or when terms are custom.</td><td style="width:110px"><span class="pill block">Block</span></td></tr>
+        <tr><td class="code">A-11</td><td>Proposals are estimates, not accounting or tax advice, unless a reviewer signs off.</td><td><span class="pill log">Log</span></td></tr>
+      </tbody></table>
+      <div class="row" style="justify-content:space-between"><span class="soft">Retired versions v1 and v2 stay readable.</span><button class="btn">Propose a change</button></div>
+    </div>
+  </section>
+  <aside class="ai" aria-label="Help">
+    <div class="tabs"><span class="tab" title="Interactive Research Agent">Ask <span class="mk">.0</span></span><span class="tab on">Help</span></div>
+    <div class="gov"><span>Governed by <b>Constitution v3</b></span><span>You are reading it</span></div>
+    <div class="field"><span class="fl">Search help</span><div class="input"><span class="ph">For example: why did .0 decline</span></div></div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <p class="lbl">About the rules</p>
+      <a href="#">Why .0 sometimes declines</a>
+      <a href="#">Brand, domain and client contexts</a>
+      <a href="#">Who the consortium is</a>
+      <a href="#">How a rule changes</a>
+      <a href="#">Where a figure came from</a>
+    </div>
+    <div class="msg" style="background:var(--tray);border:1px solid var(--line)">
+      <p><b style="color:var(--heading)">When .0 declines</b></p>
+      <p>It tells you why in plain words, names the rule, such as A-07, and offers what it can do instead.</p>
+    </div>
+  </aside>
+</div>
+<div style="height:72px"></div>
+</body>
+</html>

@@ -27,7 +27,7 @@ export const input = [
     id: 'textarea', name: 'Textarea', relevance: 'R', status: 'Reuse', source: 'TextArea', phase: 5,
     purpose: 'Several sentences of typed text, with the same label, hint, error and counter as a textbox.',
     use: ['Answers, notes, problem statements and anything longer than one line.', 'Boxes where people may want to speak instead of type: three rows or more get the Dictate button.'],
-    avoid: ['One short fact: use a textbox.', 'Asking Agent .0 something: use the Agent .0 panel.'],
+    avoid: ['One short fact: use a textbox.', 'Asking .0 something: use the .0 panel.'],
     do: { text: 'Size it for the answer you expect, and show a counter when there is a limit.' },
     dont: { text: 'A one-row textarea for a long answer: people stop at what they can see.' },
     keyboard: 'Tab in and type; Enter starts a new line; Tab leaves the box. The Dictate button inside the box is the next tab stop.',
@@ -36,8 +36,8 @@ export const input = [
     variants: 'Empty, filled (teal edge on light teal), focus, error, AI-filled (with the AI pill), disabled, read only, with counter, with Dictate (three rows or more).',
     tokens: ['--color-line-field', '--color-primary', '--color-primary-tint', '--color-focus', '--color-drop-accent', '--color-ink-soft', '--color-subtle', '--text-body', '--text-caption'],
     builtFrom: ['Form field', 'Control', 'Provenance label (AI pill)', 'Button (icon only: Dictate)'],
-    usedBy: ['Entry form', 'Hypothesis form', 'Question form', 'Record answer', 'Research phase', 'Problem framing', 'Define phase', 'Evidence panel', 'Interview answers', 'Pain and solution map', 'Proposal details', 'Review', 'Flag dialog', 'Conflict card', 'Agent .0 Do it panel', 'Home start questions', 'Suggested ideas'],
-    notFor: 'Rich text with headings and lists (there is no editor), and chat with Agent .0 (the Agent .0 panel).',
+    usedBy: ['Entry form', 'Hypothesis form', 'Question form', 'Record answer', 'Research phase', 'Problem framing', 'Define phase', 'Evidence panel', 'Interview answers', 'Pain and solution map', 'Proposal details', 'Review', 'Flag dialog', 'Conflict card', '.0 Do it panel', 'Home start questions', 'Suggested ideas'],
+    notFor: 'Rich text with headings and lists (there is no editor), and chat with .0 (the .0 panel).',
     Demo: TextareaDemo,
   },
   {
@@ -73,7 +73,7 @@ export const input = [
     tokens: ['--color-line-field', '--color-focus', '--color-primary-tint', '--text-body', '--text-caption'],
     builtFrom: ['Form field', 'Textbox', 'Icon', 'Button (icon only)', 'Visually hidden text'],
     usedBy: ['Global search', 'Info registry', 'This page'],
-    notFor: 'Asking Agent .0 a question (the Agent .0 panel).',
+    notFor: 'Asking .0 a question (the .0 panel).',
     Demo: SearchBarDemo,
   },
   {

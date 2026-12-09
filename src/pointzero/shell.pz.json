@@ -177,6 +177,17 @@
       "explain": "A demo: no password and no real provider. Nothing leaves this computer."
     },
     {
+      "id": "auth.role",
+      "label": "Sign in as",
+      "description": "Member or Admin, under the work email on the sign-in page.",
+      "does": "Chooses the role for this demo sign-in: Admin opens the draft of the admin portal.",
+      "appearsOn": [
+        "page.sign-in"
+      ],
+      "help": "Choose Admin to see the admin portal draft.",
+      "explain": "A demo role: nothing is enforced yet."
+    },
+    {
       "id": "auth.continue",
       "label": "Continue with single sign-on",
       "description": "Primary button under the work email field.",
@@ -252,6 +263,20 @@
       "explain": "The photo stays on this computer."
     },
     {
+      "id": "shell.user.admin",
+      "label": "Admin portal (draft)",
+      "description": "Item in your account menu when you signed in as admin.",
+      "does": "Opens the draft of the admin portal.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.settings",
+        "page.admin"
+      ],
+      "help": "Only shown when you sign in as admin.",
+      "explain": "The admin portal is a draft to review; nothing in it works yet."
+    },
+    {
       "id": "shell.user.settings",
       "label": "Settings",
       "description": "Settings item in your account menu.",
@@ -262,7 +287,7 @@
         "page.sprint.define",
         "page.settings"
       ],
-      "help": "Select it to change the model, web research or Agent .0.",
+      "help": "Select it to change the model, web research or .0.",
       "explain": "The same page as the gear icon in the top bar."
     },
     {

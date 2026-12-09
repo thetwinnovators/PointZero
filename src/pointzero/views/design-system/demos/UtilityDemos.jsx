@@ -32,7 +32,7 @@ export function ScrollbarDemo() {
   )
 }
 
-const ICONS = [['Search', Search], ['Edit', Pencil], ['Add', Plus], ['Delete', Trash2], ['File', FileText], ['Agent .0', Sparkles]]
+const ICONS = [['Search', Search], ['Edit', Pencil], ['Add', Plus], ['Delete', Trash2], ['File', FileText], ['.0', Sparkles]]
 
 export function IconDemo() {
   return (

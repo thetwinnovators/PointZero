@@ -811,7 +811,7 @@
     {
       "id": "outputs.row",
       "label": "Output",
-      "description": "One output on your path, with its status and what to do next.",
+      "description": "A small card in Outputs, the same for every output: the tick, the name, one status, then Show me or Start.",
       "does": "Shows the status as an icon and a word, and why when it needs you.",
       "appearsOn": [
         "page.sprint.define",
@@ -845,25 +845,6 @@
       ],
       "help": "Go to the output to read, edit or make it.",
       "explain": "Opens the phase; it does not change anything."
-    },
-    {
-      "id": "outputs.regenerate",
-      "label": "Regenerate",
-      "description": "Regenerate, with a shield icon, on an analysis output that is done or stale.",
-      "does": "Runs that one analysis stage again; the other stages stay as they are.",
-      "appearsOn": [
-        "page.sprint.define",
-        "page.sprint.ideate",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "Use it when an output is stale. The shield means your protected data is kept: anything you wrote, edited, validated or sourced stays as it is.",
-      "explain": "Runs the model for that stage only, as Retry this stage does."
     },
     {
       "id": "outputs.keep",
@@ -906,7 +887,7 @@
     {
       "id": "outputs.edit",
       "label": "Order, depth and templates",
-      "description": "A link at the foot of the Add or remove outputs panel in Outputs.",
+      "description": "The link at the top right of Outputs.",
       "does": "Opens the full path editor: the order of the steps, the depth of each, templates and a time limit.",
       "appearsOn": [
         "page.sprint.define",
@@ -923,10 +904,10 @@
       "explain": "What is already made stays on the project."
     },
     {
-      "id": "outputs.row.edit-path",
-      "label": "Take it off the path",
-      "description": "Link on an output's card when this kind of project does not show that output yet.",
-      "does": "Moves the focus to that output in the Add or remove outputs panel, where you can untick it.",
+      "id": "outputs.side",
+      "label": "Outputs by stage",
+      "description": "The Outputs view: one section per stage, a card per output on the path and a small card per output not on it.",
+      "does": "Shows each output under the stage it appears in, with its status and actions, and a tick to add it to the path or take it off.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.ideate",
@@ -938,14 +919,14 @@
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "Untick the output there, then select Save the path.",
-      "explain": "What the output already made stays on the project."
+      "help": "Tick to add, untick to remove, then Save the path.",
+      "explain": "Nothing changes until you save. What an output already made stays on the project."
     },
     {
-      "id": "outputs.side",
-      "label": "Add or remove outputs",
-      "description": "The panel down the left of Outputs. It stays put while the cards scroll.",
-      "does": "Lists every output by group, ticked when it is on your path.",
+      "id": "outputs.side.stage",
+      "label": "A stage's outputs",
+      "description": "A section of Outputs, headed by the stage name and how many of its outputs are on the path.",
+      "does": "Lists the outputs that appear in this stage and how many are on your path.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.ideate",
@@ -957,13 +938,13 @@
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "Tick to add, untick to remove, then Save the path. Hidden on narrow screens, where Add or remove outputs opens the editor.",
-      "explain": "Nothing changes until you save. What an output already made stays on the project."
+      "help": "Untick a card to take it off the path; tick a small card to add it.",
+      "explain": "Each output appears in one stage of the project."
     },
     {
       "id": "outputs.side.toggle",
       "label": "Output on the path",
-      "description": "A tick box for one output in the Add or remove outputs panel.",
+      "description": "The tick on each output card.",
       "does": "Adds the output to the path, or takes it off, once you save.",
       "appearsOn": [
         "page.sprint.define",
@@ -982,7 +963,7 @@
     {
       "id": "outputs.side.save",
       "label": "Save the path",
-      "description": "The button at the foot of the Add or remove outputs panel.",
+      "description": "The button at the foot of Outputs.",
       "does": "Saves the ticked outputs as the path and says what was added and removed.",
       "appearsOn": [
         "page.sprint.define",
@@ -1001,7 +982,7 @@
     {
       "id": "outputs.side.reset",
       "label": "Undo these changes",
-      "description": "A link at the foot of the Add or remove outputs panel, shown after you change a tick.",
+      "description": "A link at the foot of Outputs, shown after you change a tick.",
       "does": "Puts every tick back as it was saved.",
       "appearsOn": [
         "page.sprint.define",
@@ -1020,7 +1001,7 @@
     {
       "id": "outputs.side.confirm",
       "label": "Remove them",
-      "description": "Shown in the Add or remove outputs panel when an output you untick is needed by others.",
+      "description": "Shown in Outputs when an output you untick is needed by others.",
       "does": "Takes the output and the outputs that need it off the ticks.",
       "appearsOn": [
         "page.sprint.define",
@@ -1039,7 +1020,7 @@
     {
       "id": "outputs.side.keep",
       "label": "Keep them",
-      "description": "Shown beside Remove them in the Add or remove outputs panel.",
+      "description": "Shown beside Remove them in Outputs.",
       "does": "Leaves the ticks as they were.",
       "appearsOn": [
         "page.sprint.define",
@@ -1054,25 +1035,6 @@
       ],
       "help": "Closes the question.",
       "explain": "Nothing changes."
-    },
-    {
-      "id": "outputs.edit.narrow",
-      "label": "Add or remove outputs",
-      "description": "A button above the Outputs cards on narrow screens, where the panel on the left is hidden.",
-      "does": "Opens the path editor to add or remove outputs.",
-      "appearsOn": [
-        "page.sprint.define",
-        "page.sprint.ideate",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "Shown only on narrow screens.",
-      "explain": "Nothing changes until you save the path."
     },
     {
       "id": "outputs.edit.save",
@@ -1154,9 +1116,9 @@
     },
     {
       "id": "path.copilot",
-      "label": "Agent .0 suggestion",
-      "description": "Under the presets in the picker, in Agent .0's colour.",
-      "does": "Holds Ask Agent .0 to recommend and what it says.",
+      "label": ".0 suggestion",
+      "description": "Under the presets in the picker, in .0's colour.",
+      "does": "Holds Ask .0 to recommend and what it says.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
@@ -1169,15 +1131,15 @@
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "Ask Agent .0, then change what it fills in.",
-      "explain": "Agent .0 reads what you wrote and your answers on this computer. Anonymize masks the client's name first.",
+      "help": "Ask .0, then change what it fills in.",
+      "explain": ".0 reads what you wrote and your answers on this computer. Anonymize masks the client's name first.",
       "demoRoute": "/?sample=path"
     },
     {
       "id": "path.copilot.recommend",
-      "label": "Ask Agent .0 to recommend",
+      "label": "Ask .0 to recommend",
       "description": "Button under the presets in the picker.",
-      "does": "Asks Agent .0 which outputs fit what you wrote and your answers, and fills the picker with them. Undo puts back what you had.",
+      "does": "Asks .0 which outputs fit what you wrote and your answers, and fills the picker with them. Undo puts back what you had.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
@@ -1191,14 +1153,14 @@
         "page.client.validate"
       ],
       "help": "Select it, then check the outputs it chose.",
-      "explain": "Agent .0 only suggests outputs. PointZero checks each against the catalog, adds what they need and orders the steps. Without a model it uses its own rules and says so.",
+      "explain": ".0 only suggests outputs. PointZero checks each against the catalog, adds what they need and orders the steps. Without a model it uses its own rules and says so.",
       "demoRoute": "/?sample=path"
     },
     {
       "id": "path.copilot.stop",
       "label": "Stop",
-      "description": "Next to Ask Agent .0 to recommend while Agent .0 is reading.",
-      "does": "Stops Agent .0. Your outputs stay as they were.",
+      "description": "Next to Ask .0 to recommend while .0 is reading.",
+      "does": "Stops .0. Your outputs stay as they were.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
@@ -1215,7 +1177,7 @@
       "explain": "Nothing is changed.",
       "instead": {
         "anchor": "path.copilot.recommend",
-        "when": "beside this button while Agent .0 is reading."
+        "when": "beside this button while .0 is reading."
       }
     },
     {
@@ -1486,25 +1448,6 @@
       ],
       "help": "Open Outputs to regenerate it, or keep it as it is.",
       "explain": "A stale output is not wrong, only made from older inputs."
-    },
-    {
-      "id": "outputs.rerun",
-      "label": "Draft from Define",
-      "description": "Draft from Define, on a stale output card in a client project.",
-      "does": "Drafts that output again from what the project holds now, and opens its phase.",
-      "appearsOn": [
-        "page.sprint.define",
-        "page.sprint.ideate",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "The new drafts wait for your review; what you accepted before is kept.",
-      "explain": "It uses the model on this computer."
     }
   ]
 }

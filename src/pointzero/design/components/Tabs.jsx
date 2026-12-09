@@ -12,9 +12,9 @@
 //
 // TabList is one row on its own, for a screen that keeps its own panels
 // (rollout, 2026-12-09): look "tray" (the top row), "underline" (the
-// sub-tab look as a single row; tone "agent" underlines in the Agent .0
+// sub-tab look as a single row; tone "agent" underlines in the .0
 // colour), "folder" (each tab its own box, the chosen one open into its
-// panel: the Agent .0 window, user 2026-12-09) or "bar" (the dark bar of a section's parts). idFor(id) and panelFor(id) keep a screen's own tab and panel ids;
+// panel: the .0 window, user 2026-12-09) or "bar" (the dark bar of a section's parts). idFor(id) and panelFor(id) keep a screen's own tab and panel ids;
 // a tab may carry entityId, title and content (drawn in place of the label,
 // which then stays the accessible name). onChange(id, how) says how:
 // 'click' or 'key'.

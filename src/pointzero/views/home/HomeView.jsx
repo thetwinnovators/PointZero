@@ -141,7 +141,7 @@ const FIRST_STEP = {
 /** The page title and lead for each step of the start (user, 2026-12-03). */
 const PAGE_TITLES = {
   start: { text: 'What problem are we solving today', mark: '?', lead: 'Describe it in your own words, and PointZero asks a few questions and guides you towards an outcome.' },
-  questions: { text: 'Tell us a little more', mark: '.', lead: 'A few quick questions. Answer, skip, or let Agent .0 decide; you can change everything later.' },
+  questions: { text: 'Tell us a little more', mark: '.', lead: 'A few quick questions. Answer, skip, or let .0 decide; you can change everything later.' },
   path: { text: 'Your path to an outcome', mark: '.', lead: 'What happens first, and the outputs you will get. Change any step, then start.' },
 }
 
@@ -204,7 +204,7 @@ export default function HomeView() {
         navigate(asClient ? `/sprints/${id}?phase=frame` : `/sprints/${id}?phase=frame`)
         setTimeout(() => document.getElementById('define-files')?.scrollIntoView({ block: 'start' }), 300)
       } }] })
-    else showToast({ severity: 'success', title: list.length === 1 ? 'File attached' : `${list.length} files attached`, body: 'Agent .0 can read them. They are in Files in the project.', durationMs: 4000 })
+    else showToast({ severity: 'success', title: list.length === 1 ? 'File attached' : `${list.length} files attached`, body: '.0 can read them. They are in Files in the project.', durationMs: 4000 })
     return list.length - failed.length
   }
   const [inProgress, setInProgress] = useState(null)
@@ -245,7 +245,7 @@ export default function HomeView() {
 
   // The intents set the type; "Change intent" (typeChoice) still wins for Other.
   const intentType = typeForIntents(intents)
-  // Question 3 is pre-selected with the recommended preset once the situation is known, as Agent .0's choice (user, 2026-12-09).
+  // Question 3 is pre-selected with the recommended preset once the situation is known, as .0's choice (user, 2026-12-09).
   const all = useMemo(() => withOutputsDefault({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : intentType ? { projectType: { value: intentType, by: 'you' } } : {}) }), [fromStart, answers, typeChoice, intentType])
   const inferred = inferProjectType(all)
   const typeWhy = useMemo(() => explainProjectType(all, statement), [all, statement])
@@ -272,7 +272,7 @@ export default function HomeView() {
 
   const anonNow = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
   // One proposed name for either kind of project, from your own words (usability test, 2026-12-03).
-  // Agent .0 proposes a name in context once you pause (user, 2026-12-04); the code's name stands until then.
+  // .0 proposes a name in context once you pause (user, 2026-12-04); the code's name stands until then.
   const agentTitle = useAgentTitle({ statement, client: asClient, clientName: clientName.trim(), anonymize: anonNow, off: titleEdited || step !== 'start' })
   const proposed = agentTitle.title || (asClient ? clientProjectTitle({ clientName: clientName.trim(), problem: statement }, anonNow) : proposeTitle(statement))
   const effectiveTitle = titleEdited ? title : proposed
@@ -386,7 +386,7 @@ export default function HomeView() {
         const typed = titleEdited && title.trim() ? maskClient(title.trim(), { clientProfile: { clientName: name }, anonymize: anon }) : null
         item = withOrigins({
           ...createItem(typed ?? uniqueName(agentTitle.title ? maskClient(agentTitle.title, { clientProfile: { clientName: name }, anonymize: anon }) : clientProjectTitle({ clientName: name, problem: text }, anon), taken), text, { mode: 'client_discovery', type }),
-          // Agent .0's name counts as one you chose: Define does not swap it for the code's (ownName).
+          // .0's name counts as one you chose: Define does not swap it for the code's (ownName).
           titleSource: typed ? 'user' : agentTitle.title ? 'suggested' : 'proposed',
           ...start,
           clientProfile: { problemYours: text, ...(name ? { clientName: name } : {}) },
@@ -465,8 +465,8 @@ export default function HomeView() {
           aiFilled={!titleEdited && !!agentTitle.title}
           onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
           hint={titleEdited || !statement.trim() ? undefined
-            : agentTitle.busy ? 'Agent .0 is proposing a name from what you wrote…'
-              : agentTitle.title ? `Proposed by Agent .0 from what you wrote.${asClient ? ' Optional;' : ''} Change it if you like.`
+            : agentTitle.busy ? '.0 is proposing a name from what you wrote…'
+              : agentTitle.title ? `Proposed by .0 from what you wrote.${asClient ? ' Optional;' : ''} Change it if you like.`
                 : asClient ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
           error={tried && !asClient && titleCheck.errors.title}
           maxLength={160}
@@ -491,7 +491,7 @@ export default function HomeView() {
           action={(
             <span className="flex items-center gap-1">
               <Button pzId="home.composer.improve" size="sm" variant="tertiary" icon={PointIcon} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
-                Improve with Agent .0
+                Improve with .0
               </Button>
               <DictateButton pzId="home.composer.dictate" onText={(t) => { setStatement((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t)); youEdit('problemStatement') }} />
             </span>

@@ -30,7 +30,7 @@ export function provisional(item) {
   const parts = []
   if (open.length) {
     const first = open.slice(0, 2).map((a) => a.text.replace(/\s*\(.*\)$/, '')).join('; ')
-    parts.push(`${open.length} ${open.length === 1 ? 'assumption' : 'assumptions'} Agent .0 made ${open.length === 1 ? 'has' : 'have'} not been reviewed (${first}${open.length > 2 ? '; …' : ''})`)
+    parts.push(`${open.length} ${open.length === 1 ? 'assumption' : 'assumptions'} .0 made ${open.length === 1 ? 'has' : 'have'} not been reviewed (${first}${open.length > 2 ? '; …' : ''})`)
   }
   if (queued.length) parts.push(`${queued.length} ${queued.length === 1 ? 'item waits' : 'items wait'} in the review queue`)
   const count = open.length + queued.length

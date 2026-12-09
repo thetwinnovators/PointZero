@@ -6,7 +6,7 @@
 // future context" (stored only). The choice can be changed per file at any
 // time (AT-2) and shows as an icon and a label (AT-5). The server enforces it
 // when Copilot asks for passages; this page only shows and changes it.
-// Agent .0 reads every file it may read, the whole file, and keeps notes on
+// .0 reads every file it may read, the whole file, and keeps notes on
 // it that go with every prompt about the project (user, 2026-12-07; see
 // core/fileKnowledge.js). The notes wait for your review (AT-13). Open shows
 // the text, passage by passage (Show me for citations, AT-6); Delete asks
@@ -42,21 +42,21 @@ import { mb, toBase64 } from '../../ui/fileData.js'
 const REMEMBER_KEY = 'pz_attach_choice'
 const readRemembered = () => { try { return localStorage.getItem(REMEMBER_KEY) } catch { return null } }
 const CHOICES = [
-  { id: 'read', label: 'Upload and read file', hint: "Agent .0 reads the whole file and keeps notes on it in the project's context, for every answer and draft. You can check the notes." },
-  { id: 'stored_only', label: 'Upload file for future context', hint: 'Stored with the project. Agent .0 does not read it until you allow it.' },
+  { id: 'read', label: 'Upload and read file', hint: ".0 reads the whole file and keeps notes on it in the project's context, for every answer and draft. You can check the notes." },
+  { id: 'stored_only', label: 'Upload file for future context', hint: 'Stored with the project. .0 does not read it until you allow it.' },
 ]
 
-/** What Agent .0 knows from a file: reading it, its notes, or why there are none. */
+/** What .0 knows from a file: reading it, its notes, or why there are none. */
 function FileKnowledge({ a, state, review }) {
   if (state && !state.error) {
     return (
       <p role="status" className="text-caption font-normal text-ink-soft">
-        Agent .0 is reading the whole file{state.total ? `: part ${Math.min(state.done + 1, state.total)} of ${state.total}` : ''}. Its notes then go into the project's context.
+        .0 is reading the whole file{state.total ? `: part ${Math.min(state.done + 1, state.total)} of ${state.total}` : ''}. Its notes then go into the project's context.
       </p>
     )
   }
-  if (state?.error) return <p role="alert" className="text-caption font-normal text-ink-soft">Agent .0 could not read it: {state.error}</p>
-  if (a.permission !== 'read') return a.readable ? <p className="text-caption font-normal text-ink-soft">Not in the project's context. Set it to Readable by Agent .0 to add it.</p> : null
+  if (state?.error) return <p role="alert" className="text-caption font-normal text-ink-soft">.0 could not read it: {state.error}</p>
+  if (a.permission !== 'read') return a.readable ? <p className="text-caption font-normal text-ink-soft">Not in the project's context. Set it to Readable by .0 to add it.</p> : null
   if (!a.notes) return null
   return (
     // No grey fill (user, 2026-12-08): a plain disclosure with a chevron, the
@@ -64,7 +64,7 @@ function FileKnowledge({ a, state, review }) {
     <details className="group flex flex-col gap-1">
       <summary data-pz-id="define.files.notes" className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-caption text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
         <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" className="transition-transform duration-150 ease-out-soft group-open:rotate-90" />
-        Agent .0's notes, in the project's context {review && ['pending', 'skipped', 'stale'].includes(review.state) && <PendingReview />}
+        .0's notes, in the project's context {review && ['pending', 'skipped', 'stale'].includes(review.state) && <PendingReview />}
       </summary>
       <p className="max-w-[80ch] whitespace-pre-wrap pl-5 pt-1 text-caption font-normal text-ink-soft">{a.notes}</p>
     </details>
@@ -73,13 +73,13 @@ function FileKnowledge({ a, state, review }) {
 
 function PermissionToggle({ a, onChange }) {
   const opts = [
-    { id: 'read', icon: Eye, label: 'Readable by Agent .0' },
+    { id: 'read', icon: Eye, label: 'Readable by .0' },
     { id: 'stored_only', icon: Lock, label: 'Stored only' },
   ]
   return (
     // The app's segmented look: a soft track, the chosen side raised in white,
     // no dark outline (user, 2026-12-08).
-    <div role="radiogroup" aria-label={`Agent .0 access to ${a.name}`} className="inline-flex gap-0.5 rounded-card bg-line p-0.5">
+    <div role="radiogroup" aria-label={`.0 access to ${a.name}`} className="inline-flex gap-0.5 rounded-card bg-line p-0.5">
       {opts.map((o) => {
         const Icon = o.icon
         const on = a.permission === o.id
@@ -119,7 +119,7 @@ export function Viewer({ s, a, passage, onClose, onDownload }) {
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <FileTypeIcon name={a.name} ext={a.ext} size={18} />
           <h2 className="flex-1 truncate text-h3 text-heading">{a.name}</h2>
-          <span className="text-caption font-normal text-ink-soft">{a.permission === 'read' ? 'Readable by Agent .0' : 'Stored only: Agent .0 reads it only when you allow it'}</span>
+          <span className="text-caption font-normal text-ink-soft">{a.permission === 'read' ? 'Readable by .0' : 'Stored only: .0 reads it only when you allow it'}</span>
           <Button pzId="define.files.viewer-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
         </header>
         <div className="flex-1 overflow-y-auto px-4 py-3">
@@ -178,7 +178,7 @@ export default function AttachmentsPanel({ s }) {
   }).catch((e) => setError(String(e?.message ?? e))), [id])
   useEffect(() => { refresh(); attachmentInfo().then(setInfo).catch(() => {}) }, [refresh])
 
-  /** Agent .0 reads a file and keeps its notes, pending your review (AT-13). */
+  /** .0 reads a file and keeps its notes, pending your review (AT-13). */
   const readInto = useCallback(async (a) => {
     if (queue.current.has(a.id)) return
     // Notes you edited or replaced are yours: reading the file again never writes over them (user, 2026-12-09).
@@ -193,8 +193,8 @@ export default function AttachmentsPanel({ s }) {
       const saved = await readFileIntoProject(id, a, { chat: streamChat, onProgress: (p) => setReading((cur) => ({ ...cur, [a.id]: p })) })
       setReading((cur) => { const n = { ...cur }; delete n[a.id]; return n })
       await s.save(addReviewItems(s.latest.current, [newReviewItem({
-        id: `rv_file_${a.id}`, group: 'content', kind: 'attachment-summary', target: `file:${a.id}`, title: `Agent .0's notes on “${a.name}”`, text: saved.notes,
-        what: "Agent .0 read the whole file and wrote these notes. They go with every answer and draft about this project.", why: 'Check that they say what the file says before relying on them.',
+        id: `rv_file_${a.id}`, group: 'content', kind: 'attachment-summary', target: `file:${a.id}`, title: `.0's notes on “${a.name}”`, text: saved.notes,
+        what: ".0 read the whole file and wrote these notes. They go with every answer and draft about this project.", why: 'Check that they say what the file says before relying on them.',
         alternatives: 'Read the file again, or set it to stored only to take it out of the project.', sources: [{ name: a.name, passages: a.passages }], anchor: 'define.files.open', entity: a.id, risk: 'low',
       })]))
       // Does it say otherwise about what was validated? Flagged, never decided (core/conflictCheck.js).
@@ -217,7 +217,7 @@ export default function AttachmentsPanel({ s }) {
     }
   }, [id, refresh, s, setParams])
 
-  // Every file Agent .0 may read, and has no notes on yet, is read once, one at a time.
+  // Every file .0 may read, and has no notes on yet, is read once, one at a time.
   useEffect(() => {
     const todo = (files ?? []).filter((a) => a.permission === 'read' && a.readable && !a.notes && !reading[a.id] && !queue.current.has(a.id))
     if (!todo.length || Object.keys(reading).some((k) => !reading[k]?.error)) return
@@ -273,7 +273,7 @@ export default function AttachmentsPanel({ s }) {
     <Section id="define-files" title="Upload documents" icon={Paperclip} cards
       actions={<UploadGuide maxSize={info ? mb(info.maxBytes) : '20 MB'} />}>
       <TrayCard data-pz-id="define.files.uploader">
-      <p className="max-w-[80ch] text-body text-ink">Interview notes, survey results, support tickets, figures or competitor research: anything that shows the problem through the people who have it. For each file you choose whether Agent .0 may read it.</p>
+      <p className="max-w-[80ch] text-body text-ink">Interview notes, survey results, support tickets, figures or competitor research: anything that shows the problem through the people who have it. For each file you choose whether .0 may read it.</p>
       {/* Drag and drop, or browse (user, 2026-12-03). */}
       {!pending && (
         <FileDropZone pzId="define.files.attach" onFiles={choose} onBrowse={() => input.current?.click()} disabled={busy}
@@ -284,17 +284,17 @@ export default function AttachmentsPanel({ s }) {
       {files && files.length === 0 && !pending && (
         <EmptyState icon={Paperclip} title="No files yet"
           action={<Button pzId="define.files.empty.browse" variant="secondary" size="sm" icon={FolderOpen} disabled={busy} onClick={() => input.current?.click()}>Choose files</Button>}>
-          Add a brief, notes or research. For each file you choose whether Agent .0 may read it.
+          Add a brief, notes or research. For each file you choose whether .0 may read it.
         </EmptyState>
       )}
 
       {pending && (
         <div role="group" aria-label="Choose for each file" className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3">
-          <p className="text-body text-ink">Choose what Agent .0 may do with {pending.length === 1 ? 'this file' : 'each file'}.</p>
+          <p className="text-body text-ink">Choose what .0 may do with {pending.length === 1 ? 'this file' : 'each file'}.</p>
           <p className="text-caption font-normal text-ink-soft">Readable: PDF, DOCX, PPTX, TXT, Markdown, CSV, up to {info ? mb(info.maxBytes) : '20 MB'} each. Other files are stored only.</p>
           {info?.ollamaRemote && (
             <p className="flex items-start gap-1.5 text-caption font-normal text-ink-soft" role="alert"><AlertTriangle size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
-              Your model server is on another computer. When Agent .0 reads a file, passages from it are sent there.</p>
+              Your model server is on another computer. When .0 reads a file, passages from it are sent there.</p>
           )}
           {pending.map((p, i) => (
             <RadioGroup key={`${p.file.name}-${i}`} pzId="define.files.choice" className="border-t border-line pt-2"
@@ -317,7 +317,7 @@ export default function AttachmentsPanel({ s }) {
         </div>
       )}
 
-      {busy && <Generating label="Uploading. Agent .0 then reads each file it may read and keeps notes on it in the project's context…" lines={2} />}
+      {busy && <Generating label="Uploading. .0 then reads each file it may read and keeps notes on it in the project's context…" lines={2} />}
 
       {error && <p className="text-body text-ink" role="alert">{error}</p>}
       </TrayCard>
@@ -339,13 +339,13 @@ export default function AttachmentsPanel({ s }) {
               <Card as="li" radius="md" key={a.id} className="flex flex-col gap-3 border border-line px-4 pb-2 pt-4" data-pz-entity="attachment" data-pz-entity-id={a.id}>
                 <div className="flex flex-wrap items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-tray">
-                    <FileTypeIcon name={a.name} ext={a.ext} size={20} />
+                    <FileTypeIcon name={a.name} ext={a.ext} size={30} />
                   </span>
                   <div className="flex min-w-[10rem] flex-1 flex-col gap-0.5">
                     <span className="break-words text-body font-semibold text-heading">{a.name}</span>
                     <p className="text-caption font-normal text-ink-soft">
                       {a.ext.toUpperCase() || 'File'} · {mb(a.size)}{a.pages ? ` · ${a.pages} ${a.pages === 1 ? 'page' : 'pages'}` : ''} · uploaded {String(a.uploadedAt).slice(0, 10)}
-                      {a.lastReadAt ? ` · last read by Agent .0 ${String(a.lastReadAt).slice(0, 10)}` : ' · not read by Agent .0'}
+                      {a.lastReadAt ? ` · last read by .0 ${String(a.lastReadAt).slice(0, 10)}` : ' · not read by .0'}
                     </p>
                   </div>
                   <PermissionToggle a={a} onChange={(p) => setPermission(a, p)} />

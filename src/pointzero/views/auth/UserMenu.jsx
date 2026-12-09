@@ -4,8 +4,8 @@
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Camera, LogOut, Settings as SettingsIcon, ShieldCheck, X } from 'lucide-react'
-import { useSession, signOut, providerOf, setSessionPhoto } from '../../core/session.js'
+import { Camera, Landmark, LogOut, Settings as SettingsIcon, ShieldCheck, X } from 'lucide-react'
+import { useSession, signOut, providerOf, setSessionPhoto, isAdmin } from '../../core/session.js'
 import { squarePhoto } from '../../ui/squarePhoto.js'
 import { showToast } from '../../ui/toastStore.js'
 import { initials } from '../../core/team.js'
@@ -31,6 +31,7 @@ export default function UserMenu() {
   const items = [
     { id: 'photo', pzId: 'shell.user.photo', label: session.photo ? 'Change photo' : 'Add a photo', icon: Camera, onSelect: () => fileEl?.click() },
     ...(session.photo ? [{ id: 'photo-remove', pzId: 'shell.user.photo.remove', label: 'Remove photo', icon: X, onSelect: () => setSessionPhoto(null) }] : []),
+    ...(isAdmin(session) ? [{ id: 'admin', pzId: 'shell.user.admin', label: 'Admin portal (draft)', icon: Landmark, onSelect: () => navigate('/admin') }] : []),
     { id: 'settings', pzId: 'shell.user.settings', label: 'Settings', icon: SettingsIcon, onSelect: () => navigate('/settings') },
     { id: 'signout', pzId: 'shell.user.signout', label: 'Sign out', icon: LogOut, onSelect: () => signOut() },
   ]
@@ -46,7 +47,7 @@ export default function UserMenu() {
         </div>
       </div>
       <p className="mx-3 mb-2 flex items-center gap-1.5 border-t border-line pt-2 text-caption font-normal text-ink-soft">
-        <ShieldCheck size={14} strokeWidth={2} className="text-primary" aria-hidden="true" />Signed in with {provider.label} (demo)
+        <ShieldCheck size={14} strokeWidth={2} className="text-primary" aria-hidden="true" />Signed in with {provider.label}{isAdmin(session) ? ' as admin' : ''} (demo)
       </p>
     </div>
   )

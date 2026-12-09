@@ -39,7 +39,7 @@ describe('the component library catalog', () => {
   it('keeps visible wording to the house rules', () => {
     const text = JSON.stringify(ALL_ENTRIES.map(({ Demo, do: d, dont, ...rest }) => ({ ...rest, d: d?.text, n: dont?.text }))) // eslint-disable-line no-unused-vars
     expect(text).not.toMatch(/—/)          // no em dashes
-    expect(text).not.toMatch(/\bCopilot\b/)     // Agent .0, never Copilot
+    expect(text).not.toMatch(/\bCopilot\b/)     // .0, never Copilot
   })
 })
 

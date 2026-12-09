@@ -65,6 +65,11 @@ export default function ValidatePhase({ s }) {
 
   // Every save stores the H-01 labels, so they stay put when one is removed.
   const save = (fn) => s.save(withRefs(fn(s.latest.current)))
+  const HEAD = {
+    register: { title: 'Hypotheses', description: `Everything here is a hypothesis until you check it with ${client ? 'the client or real users' : 'real users'}. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.` },
+    questions: { title: 'Questions to ask', description: 'Each question comes from a gap in this project: an unknown fact, an untested hypothesis, a conflict, a workflow step nobody owns, or an answer that needs a follow-up.' },
+    sources: { title: 'Research sources', description: 'Where to look for evidence on the open hypotheses, and the searches to run yourself. What you find is a lead until you check it.' },
+  }
   const refs = hypothesisRefs(item)
   const show = useShowInRegister()
 
@@ -114,10 +119,12 @@ export default function ValidatePhase({ s }) {
 
   return (
       <div className="flex min-w-0 flex-col gap-8">
-        <PhaseHeader title="Hypotheses & validation plan"
-          description={`Everything here is a hypothesis until you check it with ${client ? 'the client or real users' : 'real users'}. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.`}
+        {/* One title, the open tab's name as in the rail (user, 2026-12-09: "consolidate
+            the page title"). The research plan draws its own header, with its buttons. */}
+        {tab !== 'plan' && <PhaseHeader title={HEAD[tab].title}
+          description={HEAD[tab].description}
           note={hasProblem ? null : <FrameFirst pzId="validate.to-frame" phase={client ? 'frame' : 'define'}>{`Describe the problem in ${source.name} to draft hypotheses.`}</FrameFirst>}
-          actions={<ReadinessButton item={item} onAdd={add} />} />
+          actions={<ReadinessButton item={item} onAdd={add} />} />}
 
         {/* Three tabs (user, 2026-12-08, mockup approved), at the top as you scroll, like the other phases.
             Not when the stage rail lists them (railContext.js). */}
@@ -132,10 +139,10 @@ export default function ValidatePhase({ s }) {
         </div>}
 
         {tab === 'questions' && (
-          <QuestionsToAsk s={s} onShowHypothesis={show} onEditHypothesis={(id) => { setEditing(id); setAdding(false); show(id) }} onAddHypothesis={() => { setTab('register'); add() }} />
+          <QuestionsToAsk asPage s={s} onShowHypothesis={show} onEditHypothesis={(id) => { setEditing(id); setAdding(false); show(id) }} onAddHypothesis={() => { setTab('register'); add() }} />
         )}
         {tab === 'plan' && withPlan && (
-          <ResearchPhase s={s} only={['plan']} title="Research plan"
+          <ResearchPhase s={s} only={['plan']} level={2} title="Research plan"
             description="What you need to learn to check the open hypotheses, and how you will learn it. Each question is a hypothesis until it is answered." />
         )}
         {tab === 'sources' && <ResearchSources item={item} save={(next) => save(() => next)} />}

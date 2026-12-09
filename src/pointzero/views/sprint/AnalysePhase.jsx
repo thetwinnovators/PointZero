@@ -347,13 +347,15 @@ export function StageReport({ s }) {
 }
 
 /** Competitors & market, in Research: who else solves this. */
-export function Competitors({ s }) {
+export function Competitors({ s, asPage = false }) {
   const { item } = s
   return (
     <GeneratedField
       pzId="analyse.competitors.generate"
+      asPage={asPage}
       origin={originOf(item, 'competitiveResearch')}
-      title="Competitive research"
+      // As a page, the name in the stage rail (user, 2026-12-09: "All of the title needs to make the navigation").
+      title={asPage ? 'Competitors & market' : 'Competitive research'}
       icon={Swords}
       description="Searches the web through your search service, then maps who else solves this, with [n] citations. Anything from the model's memory is labelled unverified. These are notes, not confirmed evidence; confirm sources in Decide."
       value={item.competitiveResearch ?? ''}
@@ -366,7 +368,7 @@ export function Competitors({ s }) {
       placeholder="Research competitors, or paste your own notes."
       disabled={!!s.generating && s.generating !== 'competitiveResearch'}
       rows={14}
-      // Once Agent .0 has written it, only the formatted result shows (user, 2026-12-07); Edit opens the text box.
+      // Once .0 has written it, only the formatted result shows (user, 2026-12-07); Edit opens the text box.
       formatted
       previewColumns   // two columns (user, 2026-12-07)
     />

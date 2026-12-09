@@ -2,11 +2,11 @@
 // the project's context (user, 2026-12-07: "make sure that ollama is reading
 // the documents and keeping the knowledge in the project's context").
 //
-// Agent .0 (the local Ollama model) reads each file it may read once, the
+// .0 (the local Ollama model) reads each file it may read once, the
 // whole file in batches, and writes notes on it: the facts, figures, names,
 // decisions and quotes that matter. The notes are kept with the file on this
 // computer's server (they go when the file is deleted or set to stored only)
-// and travel with every prompt about the project: Agent .0's answers, the
+// and travel with every prompt about the project: .0's answers, the
 // discovery drafts and the client proposal. Asking a question still pulls the
 // best-matching passages too, for detail the notes leave out.
 //
@@ -26,7 +26,7 @@ const cache = new Map()
 const listeners = new Set()
 const emit = () => { for (const f of listeners) f() }
 
-/** Keep the notes of the files Agent .0 may read, from a list of attachments. */
+/** Keep the notes of the files .0 may read, from a list of attachments. */
 export function rememberFiles(sprintId, attachments) {
   if (!sprintId) return
   cache.set(sprintId, (attachments ?? []).filter((a) => a?.permission === 'read' && a?.readable && String(a?.notes ?? '').trim())
@@ -52,7 +52,7 @@ export function fileKnowledgeFacts(sprintId, { chars = FACTS_CHARS } = {}) {
   const each = Math.max(400, Math.floor(chars / notes.length))
   const cut = (s) => (s.length > each ? `${s.slice(0, each - 1).trimEnd()}…` : s)
   return [
-    "WHAT THE PROJECT'S FILES SAY (Agent .0's notes on files the person allowed it to read; cite the file by name):",
+    "WHAT THE PROJECT'S FILES SAY (.0's notes on files the person allowed it to read; cite the file by name):",
     ...notes.map((n) => `File "${n.name}":\n${cut(n.notes)}`),
   ].join('\n')
 }
@@ -95,7 +95,7 @@ export async function readFileIntoProject(sprintId, a, { chat, onProgress = () =
     passages.push(...got)
     if (got.length < 8) break
   }
-  if (!passages.length) throw new Error('Agent .0 could not read any text from this file.')
+  if (!passages.length) throw new Error('.0 could not read any text from this file.')
   passages.sort((x, y) => x.n - y.n)
   const batches = []
   for (let i = 0; i < passages.length; i += BATCH) batches.push(passages.slice(i, i + BATCH))

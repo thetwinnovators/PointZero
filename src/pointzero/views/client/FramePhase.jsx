@@ -8,7 +8,10 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { FileText, Square } from 'lucide-react'
+import { FileText, Square, Building2, Target, Flag, Users } from 'lucide-react'
+
+// An icon on each Define group's header (user, 2026-12-09: "Add iconography").
+const GROUP_ICON = { client: Building2, problem: Target, goals: Flag, context: Users }
 import { useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../design/components/Button.jsx'
 import { Card } from '../../design/components/Misc.jsx'
@@ -170,16 +173,18 @@ export default function FramePhase({ s }) {
   }
 
   return (
+    <div className="flex min-w-0 flex-col gap-8">
+      {/* The header spans both columns, so the .0 button is at the page's top right (user, 2026-12-09). */}
+      {/* .0's buttons on the right, as on every phase (user, 2026-12-08). */}
+      <PhaseHeader title="Define"
+        description="Say what you know about the client and the problem, and where each fact came from. Leave out what you don't know: the tracker shows what is most worth finding out."
+        note={`Fill from the brief reads the client's files in Upload documents that .0 may read, and copies only what they say. ${canGuess ? 'Guess the rest: the model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}`}
+        actions={<>
+          <Button pzId="frame.fill-brief" variant="agent" icon={FileText} onClick={fillBrief} disabled={filling || guessing}>Fill from the brief</Button>
+          <Button pzId="frame.guess" variant="agent" icon={PointIcon} onClick={guess} disabled={guessing || filling || !canGuess}>Guess the rest</Button>
+        </>} />
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
       <div className="flex min-w-0 flex-col gap-8 lg:order-1">
-        {/* Agent .0's buttons on the right, as on every phase (user, 2026-12-08). */}
-        <PhaseHeader title="Define"
-          description="Say what you know about the client and the problem, and where each fact came from. Leave out what you don't know: the tracker shows what is most worth finding out."
-          note={`Fill from the brief reads the client's files in Upload documents that Agent .0 may read, and copies only what they say. ${canGuess ? 'Guess the rest: the model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}`}
-          actions={<>
-            <Button pzId="frame.fill-brief" variant="agent" icon={FileText} onClick={fillBrief} disabled={filling || guessing}>Fill from the brief</Button>
-            <Button pzId="frame.guess" variant="agent" icon={PointIcon} onClick={guess} disabled={guessing || filling || !canGuess}>Guess the rest</Button>
-          </>} />
 
         {filling && (
           <Generating label="Reading the brief…"
@@ -206,7 +211,7 @@ export default function FramePhase({ s }) {
         {/* Each section in its own container, the panel design (user, 2026-12-06). */}
         <SectionLook.Provider value="panel">
         {INTAKE_GROUPS.map((g) => (
-          <Section key={g.key} id={`frame-${g.key}`} title={g.title}>
+          <Section key={g.key} id={`frame-${g.key}`} title={g.title} icon={GROUP_ICON[g.key]}>
             {/* Two columns from medium screens up (user, 2026-12-07: "2 column design";
                 was three on wide), one on narrow; long answers and notes take the full row. */}
             <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 md:grid-cols-2">
@@ -318,6 +323,7 @@ export default function FramePhase({ s }) {
       <aside aria-label="What you know" className="flex flex-col gap-4 lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2">
         <KnownTracker item={item} onFind={focusIntake} />
       </aside>
+    </div>
     </div>
   )
 }

@@ -57,8 +57,8 @@ export default function ControlLayer() {
       e.preventDefault(); e.stopPropagation()
       pauseDoIt(why)
     }
-    const onKey = block('You pressed a key, so Agent .0 paused. Nothing you typed reached the page.')
-    const onPointer = block('You clicked the page, so Agent .0 paused. The click did not reach the page.')
+    const onKey = block('You pressed a key, so .0 paused. Nothing you typed reached the page.')
+    const onPointer = block('You clicked the page, so .0 paused. The click did not reach the page.')
     // Moving the mouse is not using the page (user, 2026-12-02): you can
     // follow along, point at things or rest your hand without pausing Copilot.
     // Only a click or a key interrupts it.
@@ -70,16 +70,16 @@ export default function ControlLayer() {
   if (!inControl) return null
   const c = st.cursor
   const glide = reducedMotion() ? 0 : (SPEEDS[st.speed] ?? SPEEDS.normal).glide
-  const waiting = s.state === 'awaiting-gate' ? 'Your turn: change anything Agent .0 wrote, here or in Agent .0, then continue.' : s.state === 'paused' ? 'Paused. Choose what to do in Agent .0.' : s.state === 'stopping' ? 'Stopping after this step…' : null
+  const waiting = s.state === 'awaiting-gate' ? 'Your turn: change anything .0 wrote, here or in .0, then continue.' : s.state === 'paused' ? 'Paused. Choose what to do in .0.' : s.state === 'stopping' ? 'Stopping after this step…' : null
 
   return (
     <div data-pz-guide="" className="pointer-events-none fixed inset-0 z-[60]">
       <div aria-hidden="true" className="absolute inset-0 shadow-control" />
       <div role="status" className="absolute left-1/2 top-2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-sm border border-copilot bg-copilot-tint px-3 py-1.5 text-caption text-ink-soft shadow-pop">
         <PointIcon size={14} className="text-copilot" />
-        <span>{s.mode === 'dry' ? 'Agent .0 is showing you how; nothing will change. Press Esc to stop.'
-          : s.mode === 'unattended' ? 'Agent .0 is running unattended. Keep this window open and your computer awake. Press Esc to stop.'
-            : 'Agent .0 is in control. Press Esc to stop.'}</span>
+        <span>{s.mode === 'dry' ? '.0 is showing you how; nothing will change. Press Esc to stop.'
+          : s.mode === 'unattended' ? '.0 is running unattended. Keep this window open and your computer awake. Press Esc to stop.'
+            : '.0 is in control. Press Esc to stop.'}</span>
         {waiting && <span className="font-normal">{waiting}</span>}
       </div>
       {/* Fades out of the Copilot logo, then glides to each control on a steady arc. */}

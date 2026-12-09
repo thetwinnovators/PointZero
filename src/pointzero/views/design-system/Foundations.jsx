@@ -41,7 +41,7 @@ function Sub({ children }) {
 }
 
 const RAMPS = [
-  ['teal', 'Teal, the primary ramp'], ['cyan', 'Cyan, section titles'], ['magenta', 'Magenta, Agent .0'], ['neutral', 'Neutral'],
+  ['teal', 'Teal, the primary ramp'], ['cyan', 'Cyan, section titles'], ['magenta', 'Magenta, .0'], ['neutral', 'Neutral'],
   ['red', 'Red, errors'], ['amber', 'Amber, warnings'], ['green', 'Green, success'], ['blue', 'Blue, information'],
 ]
 const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]
@@ -89,9 +89,9 @@ const PAIRS = [
   ['--color-ink-soft', '--color-canvas', 'Soft text on the canvas'], ['--color-primary', '--color-page', 'Links on white'],
   ['--color-title', '--color-page', 'Section titles on white'], ['--color-title', '--color-canvas', 'Section titles on the canvas'],
   ['--color-page', '--color-action', 'White on a filled button'], ['--color-page', '--color-bar', 'White on the dark bar'],
-  ['--color-agent', '--color-agent-soft', 'Agent .0 on its pill'], ['--color-error', '--color-error-tint', 'Error text on its tint'],
+  ['--color-agent', '--color-agent-soft', '.0 on its pill'], ['--color-error', '--color-error-tint', 'Error text on its tint'],
   ['--color-warning', '--color-warning-tint', 'Warning text on its tint'], ['--color-success', '--color-success-tint', 'Success text on its tint'],
-  ['--color-info', '--color-info-tint', 'Information text on its tint'], ['--color-focus', '--color-agent-soft', 'Focus ring on the Agent .0 pill (3:1 needed)'],
+  ['--color-info', '--color-info-tint', 'Information text on its tint'], ['--color-focus', '--color-agent-soft', 'Focus ring on the .0 pill (3:1 needed)'],
   ['--color-ink-muted', '--color-page', 'Disabled text only (exempt)'],
 ]
 
@@ -106,7 +106,7 @@ const FAMILIES = [
   ['Surfaces and lines', 'The page, the canvas behind cards, trays, the dark top bar, and the two line weights.', pick(/^--color-(page|canvas|tray|subtle|bar|bar-control|line|line-field)$/)],
   ['Text', 'Headings, body text, soft text for help and placeholders, and muted text for disabled controls only.', pick(/^--color-(heading|ink|ink-soft|ink-muted|title|open)$/)],
   ['Brand and actions', 'Teal is the one accent: links, selected states, filled buttons, the focus ring and the logo dot.', pick(/^--color-(primary|action|focus|signal)/)],
-  ['Agent .0', 'Magenta marks what Agent .0 wrote or can do. The agent names are aliases of the older copilot names; use the agent names in new code.', pick(/^--color-(agent|copilot|claude)/)],
+  ['.0', 'Magenta marks what .0 wrote or can do. The agent names are aliases of the older copilot names; use the agent names in new code.', pick(/^--color-(agent|copilot|claude)/)],
   ['Status', 'Each comes with an icon and a word.', pick(/^--color-(success|warning|error|info|provisional)/)],
   ['Verdicts', 'Build, Validate, Park and Drop: text colour, tint and accent for each badge.', pick(/^--color-(build|validate|park|drop)/)],
   ['Sticky notes', 'For notes on the boards only, never for status or data.', pick(/^--color-note-/)],
@@ -115,8 +115,8 @@ const FAMILIES = [
 
 const GRADIENTS = [
   ['--gradient-agent', 'Every Draft button: teal to magenta, top left to bottom right.'],
-  ['--gradient-copilot', 'The Agent .0 button in the header; hover slides it toward the darker magenta.'],
-  ['--gradient-ai-wash', 'A very light wash behind text Agent .0 wrote.'],
+  ['--gradient-copilot', 'The .0 button in the header; hover slides it toward the darker magenta.'],
+  ['--gradient-ai-wash', 'A very light wash behind text .0 wrote.'],
 ]
 
 // "linear-gradient(135deg, var(--color-primary) 0%, …)" → "135 degrees: primary, copilot"
@@ -129,7 +129,7 @@ const gradientStops = (v = '') => {
 // Written out in full so Tailwind sees each class.
 const RADIUS_CLASS = {
   '--radius-xs': 'rounded-xs', '--radius-sm': 'rounded-sm', '--radius-md': 'rounded-md', '--radius-card': 'rounded-card',
-  '--radius-lg': 'rounded-lg', '--radius-xl': 'rounded-xl', '--radius-2xl': 'rounded-2xl', '--radius-3xl': 'rounded-3xl',
+  '--radius-lg': 'rounded-lg', '--radius-xl': 'rounded-xl', '--radius-modal': 'rounded-modal', '--radius-2xl': 'rounded-2xl', '--radius-3xl': 'rounded-3xl',
   '--radius-4xl': 'rounded-4xl', '--radius-pill': 'rounded-pill',
 }
 
@@ -171,7 +171,7 @@ export function ColourSection() {
       ))}
       <div>
         <Sub>Gradients</Sub>
-        <p className="mb-3 max-w-[68ch] text-caption font-normal text-ink-soft">Only for Agent .0. Each is made from palette colours, so it changes when they do. Text never sits on the strong gradients unless it is white and semibold.</p>
+        <p className="mb-3 max-w-[68ch] text-caption font-normal text-ink-soft">Only for .0. Each is made from palette colours, so it changes when they do. Text never sits on the strong gradients unless it is white and semibold.</p>
         <ul className="grid gap-5 md:grid-cols-3">
           {GRADIENTS.map(([name, use]) => (
             <li key={name} className="flex flex-col gap-1.5">
@@ -304,7 +304,7 @@ export function LayoutSection() {
         <div>
           <Sub>Breakpoints</Sub>
           <ul className="flex flex-col gap-1.5 text-caption text-ink">{bps.map((t) => <li key={t.name}><code>{t.name.replace('--pz-breakpoint-', '')}</code> from {t.value}</li>)}</ul>
-          <p className="mt-2 text-caption font-normal text-ink-soft">One-offs at 399 and 560 px stay where they are used. The page grid is one column below 768 px; the left rail and Agent .0 panel appear from 1024 px.</p>
+          <p className="mt-2 text-caption font-normal text-ink-soft">One-offs at 399 and 560 px stay where they are used. The page grid is one column below 768 px; the left rail and .0 panel appear from 1024 px.</p>
         </div>
         <div>
           <Sub>Density</Sub>
@@ -367,7 +367,7 @@ export function MotionSection() {
       <div>
         <Sub>Icons</Sub>
         <ul className="flex flex-wrap items-center gap-5 text-caption text-ink">
-          {[[Search, 'Search'], [Sparkles, 'Agent .0'], [FileText, 'Document'], [CheckCircle2, 'Done'], [AlertTriangle, 'Warning']].map(([Icon, label]) => (
+          {[[Search, 'Search'], [Sparkles, '.0'], [FileText, 'Document'], [CheckCircle2, 'Done'], [AlertTriangle, 'Warning']].map(([Icon, label]) => (
             <li key={label} className="inline-flex items-center gap-2"><Icon size={20} strokeWidth={1.5} aria-hidden="true" className="text-heading" />{label}</li>
           ))}
         </ul>

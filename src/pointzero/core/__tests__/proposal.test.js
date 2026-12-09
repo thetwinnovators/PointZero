@@ -179,7 +179,7 @@ describe('copy', () => {
   })
 })
 
-describe("Agent .0's rewrite", () => {
+describe(".0's rewrite", () => {
   it('takes the JSON asked for, and flags a number the project does not have', () => {
     const p = draft()
     const known = knownNumbers(projectFacts(ITEM, NOW))
@@ -208,7 +208,7 @@ describe('versions', () => {
   })
 })
 
-describe('checks for what Agent .0 can get wrong (user, 2026-12-07)', () => {
+describe('checks for what .0 can get wrong (user, 2026-12-07)', () => {
   it('flags a shortened client name, but not the name itself', () => {
     const find = nameVariants('Harbourline Physiotherapy')
     expect(find('For Harb Phiz, we deliver a plan.')).toBe('Harb Phiz')
@@ -242,7 +242,7 @@ describe('checks for what Agent .0 can get wrong (user, 2026-12-07)', () => {
     expect(draft().clientTasks[0].text).toMatch(/^Access to operations director/)
   })
 
-  it("tells Agent .0 the client's full name and the currency", () => {
+  it("tells .0 the client's full name and the currency", () => {
     const pr = slidePrompt('cover', draft(), projectFacts(ITEM))
     expect(pr.system).toContain('exactly "Northwind Pharmacies"')
     expect(pr.system).toContain('Money is in US dollars')

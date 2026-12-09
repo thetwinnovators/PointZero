@@ -17,8 +17,8 @@ export function pathStagesOf(item) {
 
 export const STAGE_LABELS = {
   // The names your path uses (core/outputs.js), so the path and the analysis agree (usability test, 2026-12-03).
-  stage1: 'Problem statement and framing',
-  stage2: 'Pain point map',
+  stage1: 'Problem framing',
+  stage2: 'Pain points',
   stage3: 'Solution concepts',
   stage4: 'Feasibility matrix',
   stage5: 'Idea scorecard and verdict',

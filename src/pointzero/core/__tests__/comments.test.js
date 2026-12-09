@@ -1,6 +1,6 @@
 // Comments (user, 2026-12-09: "build comments"). Fake project and people only.
 import { describe, it, expect } from 'vitest'
-import { addComment, replyTo, resolveThread, reopenThread, threadsOf, openCounts, filterThreads, groupByWhere, commentEvents, mentions } from '../comments.js'
+import { addComment, replyTo, resolveThread, reopenThread, threadsOf, openCounts, filterThreads, groupByWhere, commentEvents, mentions, mentionMatches, withMention } from '../comments.js'
 import { projectAudit } from '../projectAudit.js'
 
 const NOW = new Date('2026-12-09T10:00:00Z')
@@ -62,5 +62,21 @@ describe('comments', () => {
     ])
     const audit = projectAudit(item, [])
     expect(audit.filter((e) => e.kind === 'comment')).toHaveLength(3)
+  })
+})
+
+// @ in a comment or a reply offers the people invited to the project (user, 2026-12-09).
+describe('mentioning invited people', () => {
+  const team = [{ id: 'm1', name: 'Kelly Moss' }, { id: 'm2', name: 'Kevin Ode' }, { id: 'm3', name: 'Ana Ruiz' }]
+  it('offers everyone after a bare @, narrows by first or last name, and offers no one without a trailing @', () => {
+    expect(mentionMatches('Thanks @', team).map((m) => m.id)).toEqual(['m1', 'm2', 'm3'])
+    expect(mentionMatches('Thanks @ke', team).map((m) => m.id)).toEqual(['m1', 'm2'])
+    expect(mentionMatches('Thanks @ru', team).map((m) => m.id)).toEqual(['m3'])
+    expect(mentionMatches('Thanks', team)).toEqual([])
+  })
+  it('picking puts @ and the first name in place, which Mentions you then finds', () => {
+    const text = withMention('Can you check this @kel', team[0])
+    expect(text).toBe('Can you check this @Kelly ')
+    expect(mentions({ messages: [{ text }] }, 'Kelly Moss')).toBe(true)
   })
 })

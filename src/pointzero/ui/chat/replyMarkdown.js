@@ -1,4 +1,4 @@
-// src/pointzero/ui/chat/replyMarkdown.js — Agent .0 replies, from the model's
+// src/pointzero/ui/chat/replyMarkdown.js — .0 replies, from the model's
 // Markdown to plain data (chat formatting, phase 4; style guide in the shared
 // notes, chat-format/phase-2-style-guide.md).
 //

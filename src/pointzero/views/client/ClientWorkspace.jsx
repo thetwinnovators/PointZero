@@ -62,7 +62,7 @@ import ProjectOverview from '../project/ProjectOverview.jsx'
 import StageRail from '../project/StageRail.jsx'
 import StageInvite from '../project/StageInvite.jsx'
 import { InRail } from '../sprint/railContext.js'
-import { projectStages } from '../../core/stages.js'
+import { projectStages, stageOfPhase } from '../../core/stages.js'
 import PresenceLayer from '../team/PresenceLayer.jsx'
 import OpenAssumptions from './OpenAssumptions.jsx'
 import ClientRunBar from './ClientRunBar.jsx'
@@ -154,7 +154,7 @@ export default function ClientWorkspace({ s, headRef }) {
   // One primary, no button twice (PZ-UX-011): where this screen has the step's own button, the header gives only the reason.
   const headerButton = nba && !(reviewing === false && nba.onScreen === phase)
 
-  // Agent .0 sees the project only as a masked copy; it has no idea actions here.
+  // .0 sees the project only as a masked copy; it has no idea actions here.
   // It may draft the problem statement or title, which you apply (user,
   // 2026-12-09). Only that field is written onto the real project, with the
   // client's name put back for the alias; Undo restores your exact text.
@@ -186,7 +186,7 @@ export default function ClientWorkspace({ s, headRef }) {
     // Comments are kept on the real project (not the masked copy); only `comments` changes.
     commentsItem: () => s.latest.current,
     saveComments: (fn) => s.save(fn(s.latest.current)),
-    navigate: (to) => (PHASE_KEYS.includes(to) ? goTo(to) : undefined),
+    navigate: (to, a) => (PHASE_KEYS.includes(to) ? goTo(to, a?.part ?? null) : undefined),
     // /export and Export the PDF: the client report, masked like the rest (UX review G4).
     exportPdf: async () => {
       try { showToast({ severity: 'success', title: 'Report saved', body: await downloadSprintPdf(s.latest.current) }) }
@@ -207,7 +207,6 @@ export default function ClientWorkspace({ s, headRef }) {
 
   const labels = Object.fromEntries(phases.map((p) => [p.key, p.label]))
   const phaseList = phases.map((p) => ({ id: p.key, label: p.label }))
-  const regenerate = phases.some((p) => p.key === 'ideate' || p.key === 'decide') ? (ref) => { goTo(...(STAGE_HOME[ref] ?? ['define'])); s.run({ only: [ref] }) } : null
   const startRow = (row) => { if (START_DRAFT[row.key]) requestDraft(START_DRAFT[row.key]); goTo(row.home, row.part) }
   // The title row. The overview keeps Review, the assumptions, the PDF and Share: its
   // stage cards carry the counts (user, 2026-12-09, project stages). Inside a stage the tools are back.
@@ -229,7 +228,7 @@ export default function ClientWorkspace({ s, headRef }) {
       <OpenAssumptions item={item} goTo={goTo} save={(fn) => s.save(fn(s.latest.current))} />
       {/* The analysis, when the path has it: run it here, each stage opens where its result is (user, 2026-12-08). */}
       {!overview && <AnalysisMenu s={s} phases={phaseList} goTo={goTo} />}
-      {!overview && <OutputsPanel s={s} onShow={goTo} onStart={startRow} onRegenerate={regenerate} />}
+      {!overview && <OutputsPanel s={s} onShow={goTo} onStart={startRow} />}
       <ReportButton item={item} latest={s.latest} />
       <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing || overview ? null : phase} />
     </div>
@@ -241,14 +240,14 @@ export default function ClientWorkspace({ s, headRef }) {
         <ProjectOverview s={s} header={titleRow} phases={phaseList} states={states} nextPhase={nba?.phase} members={team} saveMembers={saveTeamList} goTo={goTo}
           notice={<>{isPractice(item) && <PracticeBanner client />}<ClientRunBar run={run} onReview={openReview} goTo={(p, draft, part) => { if (draft) requestDraft(draft); goTo(p, part) }} /></>} />
         {/* Add to path opens the Outputs panel's path editor (editPath.js). */}
-        <OutputsPanel s={s} onShow={goTo} onStart={startRow} onRegenerate={regenerate} button={false} />
+        <OutputsPanel s={s} onShow={goTo} onStart={startRow} button={false} />
       </div>
     )
   }
 
   return (
     <div ref={pageRef} className="flex flex-col">
-      <div ref={headRef} className="sticky top-4 z-20 bg-page shadow-raised">
+      <div ref={headRef} data-pz-project-head="" className="pz-project-head sticky top-4 z-20 bg-page shadow-raised">
         {/* The stages and their tabs are in the rail on the left (user, 2026-12-09, project stages). */}
         <div className="flex w-full flex-col gap-2 px-10 pb-4 pt-4">
           {titleRow}
@@ -257,9 +256,9 @@ export default function ClientWorkspace({ s, headRef }) {
 
       {isPractice(item) && <PracticeBanner client />}
       <ClientRunBar run={run} onReview={openReview} goTo={(p, draft, part) => { if (draft) requestDraft(draft); goTo(p, part) }} />
-      <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${current.label} phase`}
+      <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${current.label} phase`} eyebrow={reviewing ? null : stageOfPhase(phase)?.label ?? null}
         rail={<StageRail item={item} stages={projectStages(PHASE_KEYS)} labels={labels} phaseStates={states} phase={reviewing ? null : phase} part={params.get('part')}
-          nextPhase={nba?.phase} members={team} busy={busy} onSelect={goTo} onOverview={toOverview} onInvite={setInviting} />}>
+          nextPhase={nba?.phase} busy={busy} onSelect={goTo} onOverview={toOverview} />}>
         {/* The simulated teammates you invited: their cursors and where they are (user, 2026-12-06: as on idea projects). */}
         <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASE_KEYS} goTo={goTo} regionRef={phaseRegion} projectId={item.id} />
         {reviewing ? <ReviewView s={s} /> : View ? <InRail.Provider value><View s={s} next={headerButton ? null : nba?.id} /></InRail.Provider> : (

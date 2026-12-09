@@ -334,13 +334,13 @@ function CopilotRecommend({ context, ask, onApply }) {
     setBusy(false)
     if (r?.stopped) { setSaid('Stopped. Your outputs are as they were.'); return }
     const names = r.outputs.map((k) => outputOf(k).name).join(', ')
-    onApply([...r.outputs], r.by === 'copilot' ? `Agent .0 suggests: ${names}. Why: ${r.why}` : `${r.note} ${r.why} Suggested: ${names}.`)
+    onApply([...r.outputs], r.by === 'copilot' ? `.0 suggests: ${names}. Why: ${r.why}` : `${r.note} ${r.why} Suggested: ${names}.`)
   }
   return (
     <div data-pz-id="path.copilot" className="flex flex-col gap-2 rounded-md border border-copilot bg-copilot-tint p-3">
-      <p className="text-caption text-ink-soft">Agent .0 reads what you wrote and your answers, on this computer, and fills in the outputs. You can change them or Undo before you start.</p>
+      <p className="text-caption text-ink-soft">.0 reads what you wrote and your answers, on this computer, and fills in the outputs. You can change them or Undo before you start.</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button pzId="path.copilot.recommend" size="sm" variant="agent" disabled={busy} onClick={go}>{busy ? 'Agent .0 is reading…' : 'Ask Agent .0 to recommend'}</Button>
+        <Button pzId="path.copilot.recommend" size="sm" variant="agent" disabled={busy} onClick={go}>{busy ? '.0 is reading…' : 'Ask .0 to recommend'}</Button>
         {busy && <Button pzId="path.copilot.stop" size="sm" variant="tertiary" onClick={() => { ctrl.current?.abort(); ctrl.current = null; setBusy(false); setSaid('Stopped. Your outputs are as they were.') }}>Stop</Button>}
       </div>
       {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}

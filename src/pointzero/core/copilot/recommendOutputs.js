@@ -49,7 +49,7 @@ export function parseRecommendation(text) {
   const raw = str(text).trim()
   const json = raw.match(/\{[\s\S]*\}/)?.[0]
   let data
-  try { data = JSON.parse(json ?? '') } catch { return { ok: false, error: 'Agent .0 did not answer with a list of outputs.' } }
+  try { data = JSON.parse(json ?? '') } catch { return { ok: false, error: '.0 did not answer with a list of outputs.' } }
   const keys = Array.isArray(data?.outputs) ? data.outputs.map((k) => str(k).trim()) : []
   const outputs = []
   const dropped = []
@@ -58,7 +58,7 @@ export function parseRecommendation(text) {
     if (!o || o.ready === false) { dropped.push(k); continue }
     if (!outputs.includes(k)) outputs.push(k)
   }
-  if (!outputs.length) return { ok: false, error: 'Agent .0 named no output PointZero can make.' }
+  if (!outputs.length) return { ok: false, error: '.0 named no output PointZero can make.' }
   const why = str(data?.why).replace(/\s+/g, ' ').trim().slice(0, 240)
   return { ok: true, outputs: outputs.slice(0, MAX_RECOMMENDED), why, dropped }
 }
@@ -68,8 +68,8 @@ export function parseRecommendation(text) {
  * rule-based one, with where it came from.
  */
 export function recommendationFrom(text, answers = {}) {
-  const r = text == null ? { ok: false, error: 'Agent .0 is not available.' } : parseRecommendation(text)
-  if (r.ok) return { by: 'copilot', outputs: r.outputs, why: r.why || 'Agent .0\'s reading of your answers.', dropped: r.dropped }
+  const r = text == null ? { ok: false, error: '.0 is not available.' } : parseRecommendation(text)
+  if (r.ok) return { by: 'copilot', outputs: r.outputs, why: r.why || '.0\'s reading of your answers.', dropped: r.dropped }
   const rules = recommend(answers)
   return { by: 'rules', outputs: rules.outputs, why: `From your answers: ${rules.from}.`, note: `${r.error} PointZero used its own rules instead.` }
 }

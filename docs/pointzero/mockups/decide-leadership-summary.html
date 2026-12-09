@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: the Decision page for leadership</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Mockup only. Colours copied from src/pointzero/design/tokens.css. Fake data. */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --line:#EBEBEB; --line-field:#D3D8DC;
+    --canvas:#F3F7F7; --tray:#F9FBFB; --primary:#006E74; --primary-soft:#BFDBDC; --title:#027081; --primary-tint:#E8F6F7;
+    --copilot:#881E87; --copilot-soft:#F4EBF4; --build:#007C3C; --build-tint:#E8F8F3; --drop-tint:#FFF2F0; --drop-accent:#F92C1F; --park-tint:#F7F5EF; --action:#008AAF;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.55 "Hanken Grotesk","Segoe UI",sans-serif; }
+  h1,h2,h3 { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  p { margin:0; }
+  .note { background:var(--heading); color:#fff; padding:10px 32px; font-size:14px; }
+  main { padding:32px; display:flex; flex-direction:column; gap:24px; max-width:1100px; margin:0 auto; }
+  .head { display:flex; justify-content:space-between; gap:32px; align-items:flex-start; }
+  .head h1 { font-size:32px; line-height:1.2; }
+  .head p { margin-top:6px; }
+  .panel { background:var(--page); border-radius:10px; padding:32px 36px; box-shadow:0 1px 3px rgba(23,29,46,.08); display:flex; flex-direction:column; gap:20px; }
+  .panel h2 { font-size:20px; color:var(--title); }
+  .soft { color:var(--ink-soft); font-size:14px; }
+  .verdict { display:grid; grid-template-columns:320px minmax(0,1fr); gap:32px; align-items:stretch; }
+  .gauge { display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; }
+  .gauge .big { font-size:14px; color:var(--ink-soft); }
+  .gauge .big span { font-family:"Public Sans",sans-serif; font-size:44px; font-weight:600; color:var(--heading); margin-right:6px; }
+  /* Same light teal as the app's Validate verdict card. */
+  .vbox { background:var(--primary-tint); border-radius:4px; padding:28px 32px; display:flex; flex-direction:column; gap:12px; justify-content:center; }
+  .vbox .word { display:flex; align-items:center; gap:10px; font-family:"Public Sans",sans-serif; font-size:36px; font-weight:500; color:var(--title); line-height:1.1; }
+  .vbox .sub { font-weight:600; color:var(--heading); font-size:18px; }
+  .vbox .read { font-size:16px; color:var(--ink); max-width:62ch; border-top:1px solid var(--primary-soft); padding-top:12px; }
+  .compiled { list-style:none; margin:0; padding:0; }
+  .compiled li { display:grid; grid-template-columns:200px minmax(0,1fr) 150px; gap:16px; padding:14px 0; border-top:1px solid var(--line); align-items:baseline; }
+  .compiled li:first-child { border-top:0; padding-top:0; }
+  .compiled strong { color:var(--heading); font-weight:600; }
+  .tag { justify-self:start; display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 10px; border-radius:20px; font-size:13px; color:var(--heading); }
+  .tag.ok { background:var(--build-tint); } .tag.ai { background:var(--copilot-soft); } .tag.none { background:var(--drop-tint); }
+  .read2 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px; }
+  .read2 h3 { font-size:16px; margin-bottom:6px; }
+  .next { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; }
+  .choices { display:flex; flex-wrap:wrap; gap:8px; }
+  .choice { height:40px; padding:0 16px; font:600 14px "Hanken Grotesk",sans-serif; border:1px solid var(--line-field); background:var(--page); color:var(--heading); }
+  .choice.rec { background:var(--action); border-color:var(--action); color:#fff; }
+  a { color:var(--primary); font-weight:600; text-decoration:none; font-size:16px; }
+  .more { display:flex; flex-wrap:wrap; gap:24px; align-items:center; }
+</style>
+</head>
+<body>
+<div class="note">Mockup for approval, fake data. The Decision page, kept simple for leadership: the verdict, an honest account of what the project has compiled, a short read, and the decision. The detail (pillars and evidence, priority matrix, assumptions) stays one link away.</div>
+<main>
+  <div class="head">
+    <div><h1>Decision</h1>
+      <p>Is it worth doing? The verdict and the honest state of the work behind it, for the people who decide.</p></div>
+  </div>
+
+  <section class="panel" aria-label="Score and verdict">
+    <div class="verdict">
+      <div class="gauge">
+        <p class="soft">Score, computed by PointZero from the five pillars</p>
+        <svg viewBox="0 0 320 172" width="300" role="img" aria-label="Score 69 of 100. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.">
+          <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="45" y1="0" x2="275" y2="0"><stop offset="0" stop-color="#881E87"/><stop offset="1" stop-color="#006E74"/></linearGradient></defs>
+          <path d="M45 150 A115 115 0 0 1 275 150" fill="none" stroke="url(#g)" stroke-width="20"/>
+          <g stroke="#fff" stroke-width="3"><line x1="143.6" y1="46.3" x2="140.4" y2="26.5"/><line x1="176.4" y1="46.3" x2="179.6" y2="26.5"/><line x1="221.7" y1="65.1" x2="233.5" y2="48.9"/></g>
+          <g font-size="13" fill="#5C6670" text-anchor="middle"><text x="30" y="155">0</text><text x="292" y="155">100</text><text x="138" y="18">45</text><text x="182" y="18">55</text><text x="243" y="42">70</text></g>
+          <line x1="160" y1="150" x2="213.4" y2="71.4" stroke="#231F20" stroke-width="2.5"/><circle cx="160" cy="150" r="7" fill="#231F20"/>
+        </svg>
+        <p class="big"><span>69</span> out of 100</p>
+        <p>In the <strong>Validate</strong> band, 1 below Build</p>
+        <p><span class="tag ai">AI&nbsp;Pillar scores</span></p>
+        <p class="soft">PointZero computes the score from them; the AI does not set it.</p>
+      </div>
+      <div class="vbox">
+        <p class="soft">Verdict</p>
+        <p class="word"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#006E74" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></svg>Validate</p>
+        <p class="sub">Promising, not proven: test the riskiest assumptions before you build.</p>
+        <p class="read">Worth testing, not yet worth building. People seem to want it, but none of the score rests on evidence from outside the model yet. Two checks would settle it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="compiled-h">
+    <h2 id="compiled-h">What the project has compiled</h2>
+    <ul class="compiled">
+      <li><strong>Client brief and files</strong><span>1 brief and 3 documents, read by .0</span><span class="tag ok">From the client</span></li>
+      <li><strong>User interviews</strong><span>8 answers, all simulated by .0. No real interviews yet.</span><span class="tag ai">AI simulated</span></li>
+      <li><strong>Personas and journeys</strong><span>3 personas and 2 journey maps, drafted by AI, not checked with users</span><span class="tag ai">AI drafted</span></li>
+      <li><strong>Hypotheses</strong><span>6 in all: 2 confirmed by the client, 4 still assumed (3 high priority)</span><span class="tag ok">2 of 6 checked</span></li>
+      <li><strong>Evidence</strong><span>No confirmed sources. 3 web sources wait for review.</span><span class="tag none">None yet</span></li>
+      <li><strong>Score</strong><span>All five pillars are the model's estimates; none is backed</span><span class="tag ai">Estimated</span></li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="read-h">
+    <h2 id="read-h">The honest read</h2>
+    <div class="read2">
+      <div><h3>Strongest</h3><p>People want it: the pain is severe and frequent (Desirability 8 of 10).</p></div>
+      <div><h3>Weakest</h3><p>Harder to build than it looks: it needs live data from 4 operators (Feasibility 6 of 10).</p></div>
+      <div><h3>Not known</h3><p>Whether real commuters would switch. Nothing has been tested with them.</p></div>
+    </div>
+    <div>
+      <h3 style="font-size:16px;margin-bottom:6px">What would change the decision</h3>
+      <ul class="next">
+        <li>Five interviews with commuters about seat uncertainty.</li>
+        <li>A yes or no from the operators on sharing live seat counts.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="decide-h">
+    <h2 id="decide-h">Your decision</h2>
+    <div class="choices">
+      <button class="choice">Build</button>
+      <button class="choice rec">Validate</button>
+      <button class="choice">Park</button>
+      <button class="choice">Drop</button>
+    </div>
+    <p class="soft">Recorded with your name and the date, and shown on the report. The verdict above is PointZero's; the decision is yours.</p>
+  </section>
+
+  <div class="more"><span class="soft">The detail behind this:</span><a href="#">Pillars and evidence</a><a href="#">Priority matrix</a><a href="#">Assumptions</a></div>
+</main>
+</body>
+</html>

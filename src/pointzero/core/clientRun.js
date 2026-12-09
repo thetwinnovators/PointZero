@@ -17,7 +17,7 @@ import { register } from './hypotheses.js'
 
 /** The steps, in order: the section drafted and the path outputs it makes. */
 export const RUN_STEPS = [
-  { section: 'canvas', outputs: ['businessModel'], label: 'Business model' },
+  { section: 'canvas', outputs: ['businessModel'], label: 'Business canvas' },
   { section: 'operations', outputs: ['operations'], label: 'Operations map' },
   { section: 'stakeholders', outputs: ['stakeholders'], label: 'Stakeholder map' },
   { section: 'intents', outputs: ['intents'], label: 'Intents' },

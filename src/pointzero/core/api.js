@@ -229,7 +229,7 @@ export const setAttachmentPermission = (id, aid, permission) => call(`/sprints/$
 export const deleteAttachment = (id, aid) => call(`/sprints/${id}/attachments/${aid}`, { method: 'DELETE' })
 export const attachmentText = (id, aid) => call(`/sprints/${id}/attachments/${aid}/text`)
 export const retrieveAttachments = (id, query, { k, allowOnce, only, start } = {}) => call(`/sprints/${id}/attachments/retrieve`, { method: 'POST', body: { query, k, allowOnce, only, start } })
-// Agent .0's notes on a file it may read (fileKnowledge.js); the server refuses them for a stored-only file.
+// .0's notes on a file it may read (fileKnowledge.js); the server refuses them for a stored-only file.
 export const saveAttachmentNotes = (id, aid, notes) => call(`/sprints/${id}/attachments/${aid}/notes`, { method: 'PUT', body: { notes } })
 
 /** The attached file itself, as a Blob (for Download). */

@@ -89,8 +89,8 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(screen.getByRole('radio', { name: /^I want to validate my own idea.*Selected/ }).checked).toBe(true)   // selected: mark and word, not colour alone
     expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }))
-    fireEvent.click(screen.getByRole('button', { name: /^Let Agent .0 decide: How much time/ }))
-    expect(screen.getByText(/Assumed by Agent .0: About an hour/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Let .0 decide: How much time/ }))
+    expect(screen.getByText(/Assumed by .0: About an hour/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Skip: Who will see/ }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue to your path' }))
@@ -113,9 +113,9 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(saved.pathPlan.steps.find((s) => s.key === 'feasibility')).toMatchObject({ autoAdded: true })
   })
 
-  it('a client start: the situation is not asked again, Improve with Agent .0 fills the box, Save as draft keeps it', async () => {
+  it('a client start: the situation is not asked again, Improve with .0 fills the box, Save as draft keeps it', async () => {
     at('/', <HomeView />)
-    const improve = screen.getByRole('button', { name: 'Improve with Agent .0' })
+    const improve = screen.getByRole('button', { name: 'Improve with .0' })
     expect(improve.disabled).toBe(true)
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'My client: patients ring the pharmacy' } })
     expect(improve.disabled).toBe(false)
@@ -159,14 +159,14 @@ describe('IdeasView', () => {
     expect(within(card).getByLabelText('5 of 5 pillars scored')).toBeTruthy()
     expect(within(card).getByLabelText('0 of 5 pillars backed')).toBeTruthy()   // the number only, no bar (user, 2026-12-05)
     expect(within(card).getByText('Validate')).toBeTruthy()     // capped: no evidence
-    expect(screen.queryByText(/Suggested by Agent .0/)).toBeNull()                // Scout's ideas wait on Review (user, 2026-12-04)
+    expect(screen.queryByText(/Suggested by .0/)).toBeNull()                // Scout's ideas wait on Review (user, 2026-12-04)
     expect(screen.getAllByRole('article').filter((a) => a.dataset.pzEntity === 'sprint')).toHaveLength(2)
   })
 
   it('puts the Scout suggestions in the Review modal, labelled AI and Hypothesis', async () => {
     openReview()
     at('/', <ReviewRepository />)
-    const section = (await screen.findByRole('heading', { name: /Suggested by Agent \.0 \(1\)/ })).closest('section')
+    const section = (await screen.findByRole('heading', { name: /Suggested by \.0 \(1\)/ })).closest('section')
     const card = within(section).getByRole('article')
     expect(within(card).getByText('Hypothesis')).toBeTruthy()
     expect(within(card).getByText('AI')).toBeTruthy()

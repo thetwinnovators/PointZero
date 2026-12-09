@@ -45,7 +45,7 @@
         "page.home"
       ],
       "help": "Start is available once there is at least one output in the path. Questions you did not answer count as skipped.",
-      "explain": "Start saves the project, your answers (marked as yours, assumed by Agent .0, or skipped) and the path you approved, then opens it.",
+      "explain": "Start saves the project, your answers (marked as yours, assumed by .0, or skipped) and the path you approved, then opens it.",
       "demoRoute": "/?sample=path"
     },
     {
@@ -194,8 +194,8 @@
       "label": "Quick questions",
       "description": "The questions after the start box: the situation, what you know, what you want to walk away with, who will see it, your time, and web research.",
       "does": "Records your answers, which decide the project type and the outputs PointZero proposes.",
-      "help": "Answer, Skip, or Let Agent .0 decide. Each question says why it is asked.",
-      "explain": "Answers are stored with who gave them: you, Agent .0 (assumed), or skipped. Nothing is asked that what you wrote already says.",
+      "help": "Answer, Skip, or Let .0 decide. Each question says why it is asked.",
+      "explain": "Answers are stored with who gave them: you, .0 (assumed), or skipped. Nothing is asked that what you wrote already says.",
       "demoRoute": "/?sample=questions"
     },
     {
@@ -206,7 +206,7 @@
       "label": "Question",
       "description": "One quick question, with why it is asked.",
       "does": "Takes one answer.",
-      "help": "Pick an answer, or use Skip or Let Agent .0 decide.",
+      "help": "Pick an answer, or use Skip or Let .0 decide.",
       "explain": "Every question can be skipped; a skipped question is recorded as skipped, not guessed.",
       "demoRoute": "/?sample=questions"
     },
@@ -251,11 +251,11 @@
         "page.home"
       ],
       "id": "home.questions.decide",
-      "label": "Let Agent .0 decide",
+      "label": "Let .0 decide",
       "description": "Under each quick question: Let Agent, the .0 mark, decide.",
-      "does": "Fills in a reasonable answer from your other answers, marked \"Assumed by Agent .0\".",
-      "help": "Let Agent .0 decide when you are not sure; pick an answer later to replace it.",
-      "explain": "In this version the answer comes from fixed rules (for example, web research stays off), so it works with Agent .0 turned off. It is always marked as assumed.",
+      "does": "Fills in a reasonable answer from your other answers, marked \"Assumed by .0\".",
+      "help": "Let .0 decide when you are not sure; pick an answer later to replace it.",
+      "explain": "In this version the answer comes from fixed rules (for example, web research stays off), so it works with .0 turned off. It is always marked as assumed.",
       "demoRoute": "/?sample=questions"
     },
     {
@@ -342,7 +342,7 @@
         "page.home"
       ],
       "help": "Select Upload files and choose PDF, DOCX, TXT, Markdown or CSV files. They are listed above the buttons until the project is created.",
-      "explain": "The files are uploaded as \"Upload and read file\", so Agent .0 can read them. Change that, or add more files, in Files in the project."
+      "explain": "The files are uploaded as \"Upload and read file\", so .0 can read them. Change that, or add more files, in Files in the project."
     },
     {
       "id": "home.composer.file-input",

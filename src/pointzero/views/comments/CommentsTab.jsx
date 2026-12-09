@@ -12,7 +12,8 @@ import { EmptyState } from '../../design/components/Misc.jsx'
 import { ChoiceChips } from '../../design/components/Tag.jsx'
 import { KeyCaps } from '../../design/components/KeyCaps.jsx'
 import { threadsOf, filterThreads, groupByWhere, replyTo, resolveThread, reopenThread, FILTERS, TEXT_MAX } from '../../core/comments.js'
-import { OWNER, initials } from '../../core/team.js'
+import { OWNER, initials, loadTeam } from '../../core/team.js'
+import { MentionPicker, MentionText } from './mentions.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import { showMe } from '../copilot/guideStore.js'
 import { subscribeComments, getComments, startCommentMode, commitComments } from './commentStore.js'
@@ -25,7 +26,7 @@ const when = (iso) => {
 }
 const who = (by) => (by === 'you' ? 'You' : by)
 
-function Thread({ t, focused }) {
+function Thread({ t, focused, team = [] }) {
   const [replying, setReplying] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -55,7 +56,7 @@ function Thread({ t, focused }) {
             </span>
             <div className="flex min-w-0 flex-col">
               <p className="text-caption font-normal text-ink-soft"><span className="font-semibold text-heading">{who(m.by)}</span>, <time dateTime={m.at}>{when(m.at)}</time></p>
-              <p className="whitespace-pre-wrap break-words text-body text-ink">{m.text}</p>
+              <p className="whitespace-pre-wrap break-words text-body text-ink"><MentionText text={m.text} /></p>
             </div>
           </li>
         ))}
@@ -65,7 +66,9 @@ function Thread({ t, focused }) {
         <div className="flex flex-col gap-2">
           <TextArea pzId="comments.thread.reply.text" label="Reply" rows={2} maxLength={TEXT_MAX} value={text} autoFocus
             onChange={(e) => setText(e.target.value)}
+            hint="Type @ to mention someone invited to this project."
             onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setReplying(false) } }} />
+          <MentionPicker pzId="comments.thread.reply.mention" text={text} team={team} onPick={setText} />
           <div className="flex gap-2">
             <Button pzId="comments.thread.reply.post" variant="primary" size="sm" disabled={busy || !text.trim()}
               onClick={async () => { if (await run((it) => replyTo(it, t.id, text), null)) { setText(''); setReplying(false) } }}>Post reply</Button>
@@ -88,6 +91,8 @@ function Thread({ t, focused }) {
 export default function CommentsTab({ host }) {
   const c = useSyncExternalStore((fn) => subscribeComments(() => fn()), getComments)
   const all = threadsOf(host?.commentsItem?.())
+  // The people invited to this project, to @ in a reply.
+  const team = loadTeam(host?.commentsItem?.()?.id)
   const [filter, setFilter] = useState('open')
   // A pin opens its thread: switch to the list that has it.
   const focusId = c.focus?.id ?? null
@@ -124,7 +129,7 @@ export default function CommentsTab({ host }) {
         <section key={where} aria-label={where} className="flex flex-col gap-2">
           <h3 className="text-body font-semibold text-heading">{where}</h3>
           <ul className="flex flex-col gap-2.5">
-            {threads.map((t) => <Thread key={t.id} t={t} focused={t.id === focusId} />)}
+            {threads.map((t) => <Thread key={t.id} t={t} focused={t.id === focusId} team={team} />)}
           </ul>
         </section>
       ))}

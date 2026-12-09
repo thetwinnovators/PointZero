@@ -292,7 +292,7 @@ export default function FeasibilityTable({ factors, item, onChange, onRetry = nu
                           onClick={() => handleReset(index)}
                         />
                       )}
-                      {/* Its own border and fill say who set the score: you (teal), Agent .0 just now, or neither. */}
+                      {/* Its own border and fill say who set the score: you (teal), .0 just now, or neither. */}
                       <div className="w-16">
                         <TextField
                           pzId="analyse.feasibility.score"

@@ -1,4 +1,4 @@
-// src/pointzero/views/home/useAgentTitle.js — asks Agent .0 for a project
+// src/pointzero/views/home/useAgentTitle.js — asks .0 for a project
 // name once you stop typing the problem (core/titleSuggest.js). Runs on this
 // computer's model; when it cannot answer, the start keeps the name made by
 // code, and nothing is said about it.
@@ -9,7 +9,7 @@ import { titleMessages, parseTitle, TITLE_MIN_STATEMENT } from '../../core/title
 
 const PAUSE_MS = 1200
 
-/** { title, busy }: the last name Agent .0 proposed, and whether it is working on a new one. */
+/** { title, busy }: the last name .0 proposed, and whether it is working on a new one. */
 export function useAgentTitle({ statement, client, clientName, anonymize, off }) {
   const [state, setState] = useState({ title: '', busy: false })
   const enabled = !!anonymize?.enabled

@@ -65,7 +65,7 @@ import ProjectOverview from '../project/ProjectOverview.jsx'
 import StageRail from '../project/StageRail.jsx'
 import StageInvite from '../project/StageInvite.jsx'
 import { InRail } from './railContext.js'
-import { projectStages } from '../../core/stages.js'
+import { projectStages, stageOfPhase } from '../../core/stages.js'
 
 // The discovery and ideation process (user, 2026-12-08): the analysis is not a tab; its results are in Problem definition, Ideate, Decide and Build.
 const PHASE_VIEW = { frame: DefineStart, research: ResearchStart, define: DefinePhase, ideate: IdeatePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
@@ -160,7 +160,7 @@ export default function SprintWorkspace() {
     setReviewHost({ projectId: id, latest: () => s.latest.current, save: s.save })
     return () => setReviewHost(null)
   }, [id, s.latest, s.save])
-  // Agent .0's notes on this project's files go with every prompt about it (user, 2026-12-07).
+  // .0's notes on this project's files go with every prompt about it (user, 2026-12-07).
   useEffect(() => { if (id) loadFileKnowledge(id) }, [id])
   // Another phase starts at the top of the page (usability test, 2026-12-03). Focus on a
   // phase tab or header button stays there; focus that was in the old phase moves to the new one.
@@ -196,7 +196,7 @@ export default function SprintWorkspace() {
       saveComments: (fn) => s.save(fn(s.latest.current)),
       run: s.run,
       cancelRun: s.cancelRun,
-      navigate: (to) => goTo(to),
+      navigate: (to, a) => goTo(to, a?.part ?? null),
       exportPdf: async () => {
         try { showToast({ severity: 'success', title: 'PDF saved', body: await downloadSprintPdf(s.latest.current) }) }
         catch (e) { showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e}` }); throw e }
@@ -284,7 +284,6 @@ export default function SprintWorkspace() {
   const nbaBusy = (nba.id === 'run' || nba.id === 'retry-failed') ? s.running : (nba.id === 'generate-questions' || nba.id === 'generate-prd') && !!s.generating
 
   const phaseList = shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))
-  const regenerate = (ref) => { goTo(...(STAGE_HOME[ref] ?? ['define'])); s.run({ only: [ref] }) }
   // The title row. The overview keeps Review, the PDF and Share: its stage cards carry
   // the counts (user, 2026-12-09, project stages mockup). Inside a stage the tools are back.
   const titleRow = (
@@ -303,14 +302,14 @@ export default function SprintWorkspace() {
         <StatusChip status={s.running ? 'running' : item.status} />
         {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
         {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}
-        {/* One Review for Agent .0 and Claude: the Review modal, this project (user, 2026-12-04). */}
+        {/* One Review for .0 and Claude: the Review modal, this project (user, 2026-12-04). */}
         {waiting > 0 && (
           <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={() => openReviewHub(id)}>Review ({waiting})</Button>
         )}
         {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
         {/* The analysis is run from here, and each stage opens where its result is (user, 2026-12-08). */}
         {!overview && <AnalysisMenu s={s} phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} goTo={goTo} />}
-        {!overview && <OutputsPanel s={s} onShow={goTo} onRegenerate={regenerate} />}
+        {!overview && <OutputsPanel s={s} onShow={goTo} />}
         <ReportButton item={item} latest={s.latest} onGo={goTo} openPhases={shown.filter((p) => states[p]?.state !== 'locked')} />
         <TeamBar projectId={id} members={team} onSave={saveTeamList} myPhase={reviewing || overview ? null : phase} />
       </div>
@@ -331,7 +330,7 @@ export default function SprintWorkspace() {
         <ProjectContext.Provider value>
           <ProjectOverview s={s} header={titleRow} notice={isPractice(item) ? <PracticeBanner /> : null} phases={phaseList} states={states} nextPhase={nba?.phase} members={team} saveMembers={saveTeamList} goTo={goTo} />
           {/* Add to path opens the Outputs panel's path editor (editPath.js). */}
-          <OutputsPanel s={s} onShow={goTo} onRegenerate={regenerate} button={false} />
+          <OutputsPanel s={s} onShow={goTo} button={false} />
         </ProjectContext.Provider>
       </TechFrame>
     )
@@ -342,7 +341,7 @@ export default function SprintWorkspace() {
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
       <ProjectContext.Provider value>
       <div className="flex flex-col">
-        <div ref={headRef} className="sticky top-4 z-20 bg-page shadow-raised">
+        <div ref={headRef} data-pz-project-head="" className="pz-project-head sticky top-4 z-20 bg-page shadow-raised">
           {/* The stages and their tabs are in the rail on the left (user, 2026-12-09, project stages). */}
           {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
               name, its status, then Outputs and the PDF. The next step is not up
@@ -358,9 +357,9 @@ export default function SprintWorkspace() {
         </div>
 
         {isPractice(item) && <PracticeBanner />}
-        <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}
+        <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`} eyebrow={reviewing ? null : stageOfPhase(phase)?.label ?? null}
           rail={<StageRail item={item} stages={projectStages(shown)} labels={PHASE_LABELS} phaseStates={states} phase={reviewing ? null : phase} part={params.get('part')}
-            nextPhase={nba?.phase} members={team} busy={busy} onSelect={goTo} onOverview={toOverview} onInvite={setInviting} />}>
+            nextPhase={nba?.phase} busy={busy} onSelect={goTo} onOverview={toOverview} />}>
           {s.generateError && (
             <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
               <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />

@@ -1,5 +1,5 @@
 // src/pointzero/views/client/IntentFix.jsx — "Do it for me" in the intent
-// window (user, 2026-12-06). Agent .0 suggests how to close the intent's gaps
+// window (user, 2026-12-06). .0 suggests how to close the intent's gaps
 // (core/intentFix.js); you tick what to apply. Nothing changes until Apply.
 import { Check, Square } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -12,21 +12,21 @@ import { Generating } from '../../design/components/Generating.jsx'
 export function DoItButton({ fix }) {
   return (
     <Button pzId="users.map.doit" variant="agent" icon={PointIcon} onClick={fix.run} disabled={!fix.canRun || fix.busy}
-      title={fix.canRun ? 'Agent .0 suggests how to close the gaps; you choose what to apply' : 'Nothing to fix: it has no gaps'}>
+      title={fix.canRun ? '.0 suggests how to close the gaps; you choose what to apply' : 'Nothing to fix: it has no gaps'}>
       Do it for me
     </Button>
   )
 }
 
-/** What Agent .0 suggests, at the top of the window. */
+/** What .0 suggests, at the top of the window. */
 export function IntentFixPanel({ fix }) {
-  if (fix.busy) return <Generating label="Agent .0 is looking for ways to close the gaps…" action={<Button pzId="users.map.doit.stop" variant="secondary" size="sm" icon={Square} onClick={fix.stop}>Stop</Button>} />
+  if (fix.busy) return <Generating label=".0 is looking for ways to close the gaps…" action={<Button pzId="users.map.doit.stop" variant="secondary" size="sm" icon={Square} onClick={fix.stop}>Stop</Button>} />
   if (fix.problem && !fix.suggestions?.length) return <Card as="p" radius="xs" role="alert" className="p-4 text-body text-ink">{fix.problem} Nothing was changed.</Card>
   if (!fix.suggestions?.length) return null
   return (
     <Card as="section" radius="xs" aria-labelledby="fix-h" className="flex flex-col gap-3 p-4">
       <div className="flex flex-col gap-1">
-        <h3 id="fix-h" className="text-h3 text-heading">Agent .0 suggests</h3>
+        <h3 id="fix-h" className="text-h3 text-heading">.0 suggests</h3>
         <p className="text-caption font-normal text-ink-soft">Untick anything you do not want. New intents are added as drafts for you to review.</p>
       </div>
       <ul className="flex flex-col gap-2">

@@ -71,8 +71,9 @@ describe('CX & UX research (phase 4)', () => {
     fireEvent.click(draft)
     await waitFor(() => expect(store.items[0].journeys).toHaveLength(4))
     expect(chat.calls[0].messages[1].content).toMatch(/Persona: Shift worker/)
-    const map = await screen.findByRole('region', { name: /Journey map \(1 stage\)/ })
-    expect(map.textContent).toMatch(/4 drafts wait for review/)
+    const map = await screen.findByRole('region', { name: /Journey map, 1 stage/ })
+    // The count and the review note are in the page header (user, 2026-12-09: one header).
+    expect(screen.getByText(/4 drafts wait for review/)).toBeTruthy()
     expect(within(map).getAllByText('Pending review').length).toBe(4)
     expect(screen.queryByRole('figure')?.textContent ?? '').toMatch(/0 of 0|^$/)
     const stage = map.querySelector('thead [data-pz-id="discovery.entry"]')

@@ -30,9 +30,9 @@ export const OUTPUT_HOME = {
   register: ['validate', 'register'],
   researchPlan: ['validate', 'plan'],
   feasibility: ['decide', 'feasibility'],
-  scorecard: ['decide', 'pillars'],
-  // Web research and its evidence are on Pillars and evidence.
-  evidence: ['decide', 'pillars'],
+  scorecard: ['decide', 'decision'],
+  // Web research and its evidence are in Pillars and evidence, on the Decision page (user, 2026-12-09).
+  evidence: ['decide', 'decision'],
   launchKit: ['build', 'tasks'],
   prd: ['build', 'prd'],
   summary: ['build', 'report'],
@@ -44,7 +44,7 @@ export const STAGE_HOME = {
   stage2: ['define', 'pains'],
   stage3: ['ideate', 'concepts'],
   stage4: ['decide', 'feasibility'],
-  stage5: ['decide', 'pillars'],
+  stage5: ['decide', 'decision'],
   stage6: ['build', 'report'],
 }
 
@@ -80,11 +80,11 @@ export const PARTS = {
     { id: 'plan', label: 'Research plan', outputs: ['researchPlan'], client: true },
     { id: 'sources', label: 'Research sources', outputs: [] },
   ],
+  // Decision first: the page for leadership, the detail after it (user, 2026-12-09: "build the new decision page").
   decide: [
-    { id: 'pillars', label: 'Pillars and evidence', outputs: [] },
+    { id: 'decision', label: 'Decision', outputs: [] },
     { id: 'feasibility', label: 'Priority matrix', outputs: ['feasibility'] },
     { id: 'assumptions', label: 'Assumptions', outputs: [] },
-    { id: 'decision', label: 'Leadership decision', outputs: [] },
   ],
   build: [
     { id: 'tasks', label: 'Launch readiness tasks', outputs: [] },
@@ -109,7 +109,7 @@ export function partsFor(phase, { inUse, client }) {
 }
 
 /** Business context keeps its own sub-tabs (views/client/BusinessPhase.jsx); their names here. */
-const BUSINESS_PARTS = { canvas: 'Business model', operations: 'Operations', stakeholders: 'Stakeholders' }
+const BUSINESS_PARTS = { canvas: 'Business canvas', operations: 'Operations', stakeholders: 'Stakeholders' }
 
 /** A sub-tab's name, for links such as Outputs' Show me; null when there is none. */
 export function partLabel(phase, part) {

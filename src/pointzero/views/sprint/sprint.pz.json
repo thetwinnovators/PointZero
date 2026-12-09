@@ -4,7 +4,7 @@
       "id": "page.sprint.frame",
       "title": "Define",
       "route": "/sprints/:id?phase=frame",
-      "purpose": "The first tab of an idea project: say what you want to do, and add the files that help. Problem definition, the analysis and Agent .0 read both.",
+      "purpose": "The first tab of an idea project: say what you want to do, and add the files that help. Problem definition, the analysis and .0 read both.",
       "phase": "Define",
       "prerequisites": [
         "A sprint created from the home page"

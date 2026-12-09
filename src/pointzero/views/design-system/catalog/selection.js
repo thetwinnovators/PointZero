@@ -39,7 +39,7 @@ export const selection = [
     variants: 'Stacked, inline, with descriptions; selected, focus visible, disabled option, disabled group, error.',
     tokens: FIELD_TOKENS,
     builtFrom: ['Form field', 'Visually hidden text'],
-    usedBy: ['Evidence age (EvidencePanel)', 'Model choice (SettingsView)', 'Agent .0 trust level (SettingsView)', 'Do it plan mode', 'Files: choose for each file', 'Your path time box'],
+    usedBy: ['Evidence age (EvidencePanel)', 'Model choice (SettingsView)', '.0 trust level (SettingsView)', 'Do it plan mode', 'Files: choose for each file', 'Your path time box'],
     notFor: 'Views and tabs (Segmented button), or on and off (Checkbox).',
     Demo: RadioDemo,
   },

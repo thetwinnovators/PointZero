@@ -5,7 +5,7 @@
 // returns a copy of the project with only `comments` changed: nothing else is
 // touched, so a comment can never edit, overwrite or regenerate the project,
 // and it is never evidence, validated or client-reported. Comments stay on the
-// project on this computer; exports do not include them. Agent .0 has no
+// project on this computer; exports do not include them. .0 has no
 // action that posts one.
 //
 // A thread: { id, anchor, entity, label, where, quote, at, by, status,
@@ -80,6 +80,20 @@ export function mentions(thread, name) {
   const re = new RegExp(`@${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
   return thread.messages.some((m) => re.test(m.text))
 }
+
+// @ mentions while typing (views/comments/mentions.jsx).
+const AT_END = /@(\w*)$/
+
+/** Invited people whose name starts with what follows the last @; none when the text does not end in a mention. */
+export function mentionMatches(text, team) {
+  const at = AT_END.exec(String(text ?? ''))
+  if (!at) return []
+  const q = at[1].toLowerCase()
+  return team.filter((m) => m.name.toLowerCase().startsWith(q) || m.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q))).slice(0, 6)
+}
+
+/** The text with the trailing @word replaced by the person's first name. */
+export const withMention = (text, m) => String(text ?? '').replace(AT_END, `@${m.name.split(/\s+/)[0]} `)
 
 export const FILTERS = [
   { id: 'open', label: 'Open' },

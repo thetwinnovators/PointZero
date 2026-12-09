@@ -1,6 +1,6 @@
 // src/pointzero/views/copilot/ProjectAudit.jsx — the Project audit tab in the
-// Agent .0 window (user, 2026-12-04): a timeline of the open project, by day,
-// newest first. Who did it (Agent .0, you, PointZero), when, where, and which
+// .0 window (user, 2026-12-04): a timeline of the open project, by day,
+// newest first. Who did it (.0, you, PointZero), when, where, and which
 // events were decisions or validations. Past comments still show; the box to
 // add one was removed (user, 2026-12-04).
 
@@ -51,7 +51,7 @@ function Event({ e }) {
         {/* 13 px through the audit list, tags without an outline (user, 2026-12-08). */}
         <p className="flex flex-wrap items-center gap-1.5 text-chip font-semibold text-heading">
           <span>{e.title}</span>
-          {e.actor === 'agent' && <Chip tone="agent" className="text-chip!">Agent .0</Chip>}
+          {e.actor === 'agent' && <Chip tone="agent" className="text-chip!">.0</Chip>}
           {KIND_TAG[e.kind] && <Chip className="text-chip!">{KIND_TAG[e.kind]}</Chip>}
         </p>
         {e.body && <p className={`break-words text-chip font-normal text-ink/80 ${e.kind === 'comment' ? 'whitespace-pre-wrap' : ''}`}>{e.body}</p>}
@@ -94,7 +94,7 @@ export default function ProjectAudit({ host }) {
     return (
       <EmptyState icon={History} title="No project open"
         action={<Button pzId="audit.open-projects" variant="secondary" size="sm" icon={FolderOpen} to="/ideas">Open Projects</Button>}>
-        Open a project to see its audit: what Agent .0, you and PointZero did, and who decided or validated what, and when.
+        Open a project to see its audit: what .0, you and PointZero did, and who decided or validated what, and when.
       </EmptyState>
     )
   }
@@ -111,7 +111,7 @@ export default function ProjectAudit({ host }) {
 
       {offline && (
         <div role="note" className="flex flex-col items-start gap-2 rounded-md border border-park-accent bg-provisional-tint px-3 py-2">
-          <p className="text-caption font-normal text-ink-soft">Agent .0&apos;s log and comments could not be loaded, so only what the project itself records is shown.</p>
+          <p className="text-caption font-normal text-ink-soft">.0&apos;s log and comments could not be loaded, so only what the project itself records is shown.</p>
           <Button pzId="audit.retry" variant="secondary" size="sm" icon={RefreshCw} onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
         </div>
       )}
@@ -132,7 +132,7 @@ export default function ProjectAudit({ host }) {
           ) : (
             <EmptyState icon={History} title="Nothing recorded yet"
               action={<Button pzId="audit.check-again" variant="secondary" size="sm" icon={RefreshCw} onClick={() => setAttempt((n) => n + 1)}>Check again</Button>}>
-              What Agent .0, you and PointZero do on this project is logged here as it happens. Check again after your next change.
+              What .0, you and PointZero do on this project is logged here as it happens. Check again after your next change.
             </EmptyState>
           )
         )

@@ -137,7 +137,7 @@
   --color-primary-pressed: #002F35;
   --color-primary-tint: #E8F6F7; /* selected rows, active step */
   --color-primary-soft: #BFDBDC;
-  /* The focus ring (2026-12-09): 4.3:1 on white, 3.7:1 on the Agent .0 pill
+  /* The focus ring (2026-12-09): 4.3:1 on white, 3.7:1 on the .0 pill
      fill and 3.9:1 on the dark bar, so it passes 3:1 everywhere. */
   --color-focus: #00869A;
   /* The brand's bright teal: the logo dot, the active-tab marker on the dark
@@ -203,7 +203,7 @@
   /* ── Colour: review states (unattended update §2.7) ──────────────────── */
   --color-provisional-tint: #F7F5EF;
 
-  /* ── Agent .0 aliases (2026-12-09): the names the component library shows.
+  /* ── .0 aliases (2026-12-09): the names the component library shows.
      Same values as the copilot tokens, so nothing changes on screen. ── */
   --color-agent: var(--color-copilot);
   --color-agent-tint: var(--color-copilot-tint);
@@ -227,7 +227,7 @@
      chroma, colour-blind and normal-vision separation, and 3:1 on white.
      Series are always labelled too; status colours are never series. ── */
   --color-data-1: #0193A9;         /* Defined (the old section-title teal) */
-  --color-data-2: #881E87;         /* Defined (Agent .0) */
+  --color-data-2: #881E87;         /* Defined (.0) */
   --color-data-3: #5B6BD6;         /* Derived (indigo) */
   --color-data-4: #B5791A;         /* Derived (ochre) */
   --color-data-other: #7A858E;     /* Derived (neutral-500): a fifth series and beyond, as "Other" */
@@ -257,7 +257,7 @@
   --color-cyan-700: #005765;   /* Derived */
   --color-cyan-800: #04424D;   /* Derived */
   --color-cyan-900: #022F37;   /* Derived */
-  /* magenta (Agent .0) */
+  /* magenta (.0) */
   --color-magenta-50: #F4EBF4;    /* Defined */
   --color-magenta-100: #FFE2FD;   /* Derived */
   --color-magenta-200: #F6C8F2;   /* Derived */
@@ -336,6 +336,8 @@
   --radius-card: 8px;
   --radius-lg: 14px;
   --radius-xl: 18px;
+  /* Modal dialogs (user, 2026-12-09: "modal curve radius = 12px"). */
+  --radius-modal: 12px;
   --radius-2xl: 22px;
   --radius-3xl: 24px;
   --radius-4xl: 24px;

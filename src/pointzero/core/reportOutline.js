@@ -129,7 +129,7 @@ export function clientReportMarkdown(raw, { at = new Date().toISOString() } = {}
     '## Client brief and known facts', '', it.problemStatement || '', '',
     '| Fact | Value | Basis |', '|---|---|---|',
     ...INTAKE_FIELDS.map((f) => `| ${f.label} | ${plain(it.clientProfile?.[f.key]).replace(/\|/g, '/').replace(/\n/g, ' ') || 'Not known'} | ${BASIS[basisOf(it, f.key)].label} |`), '',
-    ...block('Business model', list(it, 'businessModel'), 'No Canvas cards yet.'),
+    ...block('Business canvas', list(it, 'businessModel'), 'No Canvas cards yet.'),
     ...block('Operations', list(it, 'operationsMap'), 'No steps yet.'),
     ...block('Stakeholders', list(it, 'stakeholders'), 'No stakeholders yet.'),
     ...block('Intents', list(it, 'intents').filter((e) => e.kind !== 'conflict'), 'No intents yet.'),

@@ -17,8 +17,9 @@ export default function TrayPanel({ title, icon: Icon, count, actions, as: Headi
     <section id={id} aria-labelledby={headingId} className={`flex flex-col gap-4 rounded-xs bg-page p-5 shadow-card ${className}`} {...rest}>
       {(title || actions) && (
         <header className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
-          <Heading id={headingId} className="flex items-baseline gap-2 text-body font-semibold text-title">
-            {Icon && <Icon size={16} strokeWidth={1.5} className="self-center text-primary" aria-hidden="true" />}
+          {/* Larger, with the panel's icon (user, 2026-12-09: "make these headers larger. Add iconography"). */}
+          <Heading id={headingId} className="flex items-baseline gap-2.5 text-h3 font-semibold text-title">
+            {Icon && <Icon size={20} strokeWidth={1.5} className="self-center text-primary" aria-hidden="true" />}
             {title}
             {count > 0 && <span className="font-data font-normal text-ink">{count}</span>}
           </Heading>

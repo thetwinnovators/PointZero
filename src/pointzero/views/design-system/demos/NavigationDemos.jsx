@@ -39,12 +39,12 @@ export function HeaderPicture() {
           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-bar-control text-page"><CircleHelp size={18} strokeWidth={1.5} /></span>
           <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-bar-control text-page sm:inline-flex"><SettingsIcon size={18} strokeWidth={1.5} /></span>
           <span className="pz-copilot-button inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xs px-4 text-body font-medium text-page shadow-button">
-            Ask Agent<LogoMark size={20} tone="light" className="-ml-0.5" />
+            Ask<LogoMark size={20} tone="light" className="-ml-0.5" />
           </span>
           <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-primary text-caption font-semibold text-page">AM</span>
         </div>
       </div>
-      <p className={NOTE}>A replica of the dark app bar: home logo, the two places (the open one underlined), search, Help, Settings, Ask Agent .0 and your account. On a project page it folds to a 16 px strip that opens on hover or focus.</p>
+      <p className={NOTE}>A replica of the dark app bar: home logo, the two places (the open one underlined), search, Help, Settings, Ask .0 and your account. On a project page it folds to a 16 px strip that opens on hover or focus.</p>
     </Stage>
   )
 }
@@ -155,7 +155,7 @@ export function ContextMenuDemo() {
   const [at, setAt] = useState(null)
   const [last, setLast] = useState('Nothing yet')
   const items = [
-    { group: 'Agent .0', items: [
+    { group: '.0', items: [
       { id: 'explain', label: 'Explain this', icon: Sparkles, shortcut: 'E', onSelect: () => setLast('Explain this') },
       { id: 'show', label: 'Show me where it is used', icon: Crosshair, onSelect: () => setLast('Show me') },
     ] },
@@ -193,7 +193,7 @@ export function ContextMenuDemo() {
       <Stage label="Open, as drawn">
         <div inert aria-hidden="true">
           <MenuList pzId="ds.demo" look="dark" label="Card menu, picture" focus={null} items={[
-            { group: 'Agent .0', items: [
+            { group: '.0', items: [
               { id: 'p-explain', label: 'Explain this', icon: Sparkles, shortcut: 'E' },
               { id: 'p-show', label: 'Show me where it is used', icon: Crosshair, forceState: 'hover' },
             ] },
@@ -493,7 +493,7 @@ export function FooterPicture() {
           </span>
         </div>
       </div>
-      <p className={NOTE}>A replica of the footer on every page: stuck to the bottom of the window, inside the page column so it never covers the Agent .0 panel. No links; it says where your work lives.</p>
+      <p className={NOTE}>A replica of the footer on every page: stuck to the bottom of the window, inside the page column so it never covers the .0 panel. No links; it says where your work lives.</p>
     </Stage>
   )
 }

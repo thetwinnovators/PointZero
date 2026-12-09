@@ -98,7 +98,7 @@ function ModelSettings() {
   }
 
   return (
-    <Section id="settings-model" title="AI models" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis. The analysis, web research summaries, cover photo searches and Agent .0's idea suggestions all use the model you choose here.">
+    <Section id="settings-model" title="AI models" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis. The analysis, web research summaries, cover photo searches and .0's idea suggestions all use the model you choose here.">
       <HealthLine health={h.health} checking={h.checking} />
       <Button pzId="settings.model.test" variant="secondary" size="sm" icon={RefreshCw} loading={h.checking} onClick={() => refreshHealth()} className="self-start">Test the model</Button>
 
@@ -294,10 +294,10 @@ function CopilotSettings() {
   const [trust, setTrust] = useState(getTrustSetting)
   const choose = (v) => {
     setTrust(setTrustSetting(v))
-    showToast({ severity: 'success', title: 'Agent .0 will use this from its next plan', body: TRUST_LEVELS.find((t) => t.id === v)?.label, durationMs: 3000 })
+    showToast({ severity: 'success', title: '.0 will use this from its next plan', body: TRUST_LEVELS.find((t) => t.id === v)?.label, durationMs: 3000 })
   }
   return (
-    <Section id="settings-copilot" title="Agent .0" icon={PointIcon} description="How often Do it for me stops to ask you before it acts. It applies to the next plan Agent .0 makes.">
+    <Section id="settings-copilot" title=".0 preferences" icon={PointIcon} description="How often Do it for me stops to ask you before it acts. It applies to the next pla .0 makes.">
       <RadioCards pzId="settings.copilot.trust" legend="Ask before acting" columns={1}
         value={trust} onChange={choose}
         options={TRUST_LEVELS.map((t) => ({
@@ -307,7 +307,7 @@ function CopilotSettings() {
         }))} />
       <p className="flex items-start gap-2 text-caption font-normal text-ink-soft">
         <Lock size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />
-        Whatever you choose, Agent .0 always asks before running the model, searching the web and making the report, and only you can confirm evidence or record your decision.
+        Whatever you choose, .0 always asks before running the model, searching the web and making the report, and only you can confirm evidence or record your decision.
       </p>
     </Section>
   )
@@ -320,7 +320,7 @@ const SETTINGS_NAV = [
   { id: 'settings-research', label: 'Web research', icon: Globe },
   { id: 'settings-covers', label: 'Card photos', icon: ImageIcon },
   { id: 'settings-images', label: 'Image generation', icon: Wand2 },
-  { id: 'settings-copilot', label: 'Agent .0', icon: PointIcon },
+  { id: 'settings-copilot', label: '.0 preferences', icon: PointIcon },
   { id: 'settings-mcp', label: 'MCP connector', icon: Plug },
   { id: 'settings-company', label: 'Your company', icon: Building2 },
   { id: 'settings-backups', label: 'Backups', icon: Archive },
@@ -415,7 +415,7 @@ export default function SettingsView() {
         <div className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-h1 text-heading">Settings</h1>
-            <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, who your client proposals are from, and backups of your projects.</p>
+            <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often .0 asks, who your client proposals are from, and backups of your projects.</p>
           </div>
           <OutsideServices />
           <ModelSettings />

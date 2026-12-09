@@ -1,8 +1,8 @@
 // src/pointzero/views/review/ReviewRepository.jsx — the one Review modal
 // (user, 2026-12-04: "combine all of the review items into one review
 // repository modal"; "add spacing between each card"). Everything waiting for
-// you, in every project: what Agent .0 did or assumed, Claude's proposals, and
-// Agent .0's suggested ideas. Approve or Dismiss right here; Open goes to the
+// you, in every project: what .0 did or assumed, Claude's proposals, and
+// .0's suggested ideas. Approve or Dismiss right here; Open goes to the
 // project's own Review for edits, sources and Show me. Opened from Review in
 // the top bar (all projects) or a project's header (that project).
 
@@ -78,7 +78,7 @@ function pointAt(el, label) {
   setTimeout(clear, 8000)
 }
 
-/** Who it came from: Agent .0's mark, or the teammate's avatar with the Claude mark. */
+/** Who it came from: .0's mark, or the teammate's avatar with the Claude mark. */
 function Source({ e }) {
   if (e.source === 'agent') {
     return <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill border border-copilot bg-copilot-tint text-copilot"><PointIcon size={16} /></span>
@@ -109,7 +109,7 @@ function Card({ e, project, busy, onDecide, onOpen, onShow }) {
             <Chip>{e.label}</Chip>
           </p>
           <p className="flex flex-wrap items-center gap-1 text-caption font-normal text-ink-soft">
-            {e.source === 'agent' ? <span>Agent .0</span> : <>{e.p.who}<ClaudeMark size={12} label="Claude" /><span>via Claude</span></>}
+            {e.source === 'agent' ? <span>.0</span> : <>{e.p.who}<ClaudeMark size={12} label="Claude" /><span>via Claude</span></>}
             {e.at && <> · <time dateTime={e.at}>{time(e.at)}</time></>}{e.where ? ` · ${e.where}` : ''}
             {/* Which project it belongs to, on every card (user, 2026-12-04). */}
             <> · <FolderOpen size={12} strokeWidth={1.5} aria-hidden="true" /><span className="sr-only">Project: </span>{project}</>
@@ -118,7 +118,7 @@ function Card({ e, project, busy, onDecide, onOpen, onShow }) {
       </div>
       {e.detail && <p className="text-caption font-normal text-ink">{e.detail}</p>}
       {e.text && (
-        // Formatted, as Agent .0's replies are (user, 2026-12-09: the notes showed raw ** marks).
+        // Formatted, as .0's replies are (user, 2026-12-09: the notes showed raw ** marks).
         <div className="flex items-start gap-2 rounded-xs bg-tray px-3 py-2">
           {e.source === 'claude' && <ClaudeMark size={14} className="mt-1" />}
           <div className="min-w-0 flex-1"><ChatMessage content={e.text} /></div>
@@ -292,7 +292,7 @@ export default function ReviewRepository() {
     // search and filter fixed under it, the sections beside the list, Close in a footer bar.
     <Dialog open={hub.open} onClose={closeReview} pzId="review.hub" width="max-w-[960px]" surface="bg-canvas" height="h-[80vh]"
       title={items === null ? 'Review' : `Review (${inScope})`}
-      description="Everything that needs you before it is final: what Agent .0 did or assumed, and what Claude proposed. Nothing Claude proposes changes a project until you approve it."
+      description="Everything that needs you before it is final: what .0 did or assumed, and what Claude proposed. Nothing Claude proposes changes a project until you approve it."
       toolbar={toolbar}
       side={navItems.length > 1 ? <SectionNav pzId="review.hub.nav" linkPzId="review.hub.nav.link" label="Review sections" items={navItems} /> : null}
       close={<Button pzId="review.hub.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={closeReview} />}
@@ -321,7 +321,7 @@ export default function ReviewRepository() {
       ) : (
         <EmptyState icon={CheckCheck} title="Nothing is waiting for you"
           action={<Button pzId="review.hub.empty.close" variant="secondary" size="sm" onClick={closeReview}>Back to your work</Button>}>
-          What Agent .0 drafts or assumes, and what Claude proposes, waits here for you to approve. Nothing is waiting now.
+          What .0 drafts or assumes, and what Claude proposes, waits here for you to approve. Nothing is waiting now.
         </EmptyState>
       ))}
 

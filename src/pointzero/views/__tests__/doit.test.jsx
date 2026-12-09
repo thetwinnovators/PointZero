@@ -67,15 +67,15 @@ function app() {
     </MemoryRouter>,
   )
 }
-const panel = () => screen.getByRole('complementary', { name: 'Agent .0' })
+const panel = () => screen.getByRole('complementary', { name: '.0' })
 const inPanel = () => within(panel())
-const banner = () => screen.queryByText('Agent .0 is in control. Press Esc to stop.')
+const banner = () => screen.queryByText('.0 is in control. Press Esc to stop.')
 const T = { timeout: 8000 }
 
 async function askDoIt(statement = HEALTH) {
   fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: statement } })
   fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
-  await screen.findByRole('complementary', { name: 'Agent .0' })
+  await screen.findByRole('complementary', { name: '.0' })
 }
 async function answerHealthQuestions({ web = 'No' } = {}) {
   await inPanel().findByText('Who is the primary user?')
@@ -110,7 +110,7 @@ describe('Do it for me: questions fitted to the request (user, 2026-12-02)', () 
     app()
     await askDoIt()
     await inPanel().findByText('What do they do today to see whether training helps their health?')
-    expect(inPanel().queryByRole('button', { name: 'Let Agent .0 assume' })).toBeNull()
+    expect(inPanel().queryByRole('button', { name: 'Let .0 assume' })).toBeNull()
     fireEvent.click(inPanel().getByRole('button', { name: 'Two apps and a spreadsheet' }))
     await inPanel().findByText('Who tracks both lifting and health readings?')
     expect(inPanel().getByRole('button', { name: 'Strength athletes' })).toBeTruthy()
@@ -124,7 +124,7 @@ describe('Do it for me: questions fitted to the request (user, 2026-12-02)', () 
     expect(inPanel().queryByText('A few questions before I plan this')).toBeNull()
     const plan = inPanel().getByRole('region', { name: 'Plan: start a research project' })
     expect(plan.textContent).toMatch(/did not ask any questions/)
-    expect(plan.textContent).toContain("Primary user: Gym members who lift (Agent .0 assumed this)")
+    expect(plan.textContent).toContain("Primary user: Gym members who lift (.0 assumed this)")
   })
 })
 
@@ -165,7 +165,7 @@ describe('Do it for me: the health and gym example (test 17)', () => {
 
     // Gate 2 (CP-15): the path. Still nothing created.
     await inPanel().findByText('Approve this path?', {}, T)
-    expect(inPanel().getByText(/1\. Problem statement and framing;.*Feasibility matrix \(needed by another output\)/)).toBeTruthy()
+    expect(inPanel().getByText(/1\. Problem framing;.*Feasibility matrix \(needed by another output\)/)).toBeTruthy()
     expect(store.saved.some((x) => x.id !== 'old')).toBe(false)
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
@@ -173,7 +173,7 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     await inPanel().findByText('Approve the drafted answers?', {}, T)
     const id = store.items.find((x) => x.id !== 'old').id
     expect(screen.getByTestId('where').textContent).toBe(`/sprints/${id}?phase=research`)
-    expect(store.items.find((x) => x.id === id).problemDiscovery).toMatch(/^> Drafted by Agent .0 from your answers/)
+    expect(store.items.find((x) => x.id === id).problemDiscovery).toMatch(/^> Drafted by .0 from your answers/)
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
     // Gate 4: the analysis.
@@ -255,7 +255,7 @@ describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
     expect(inPanel().getByText('Not done (10)')).toBeTruthy()
   }, 20_000)
 
-  it('using the page while Agent .0 works pauses it, and the keystroke never reaches the page (DF-7, DF-8)', async () => {
+  it('using the page while .0 works pauses it, and the keystroke never reaches the page (DF-7, DF-8)', async () => {
     let release
     model.gate = new Promise((r) => { release = r })
     app()
@@ -266,7 +266,7 @@ describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
     const field = screen.getByLabelText(/In your own words/)
     const delivered = fireEvent.keyDown(field, { key: 'x' })
     expect(delivered).toBe(false)                                                           // prevented
-    await inPanel().findByText('Agent .0 paused')
+    await inPanel().findByText('.0 paused')
     expect(inPanel().getByText(/Nothing you typed reached the page/)).toBeTruthy()
     await act(async () => { release() })
     await waitFor(() => expect(getDoIt().session.steps[1].status).toBe('done'), T)        // the step's write is kept
@@ -296,7 +296,7 @@ describe('walk-through and trust', () => {
     await askDoIt()
     await answerHealthQuestions()
     fireEvent.click(inPanel().getByRole('button', { name: 'Walk me through it' }))
-    expect(screen.getByText(/Agent .0 is showing you how; nothing will change/)).toBeTruthy()
+    expect(screen.getByText(/.0 is showing you how; nothing will change/)).toBeTruthy()
     await inPanel().findByText('Walk-through finished', {}, { timeout: 30000 })
     expect(store.saved).toEqual([])
     expect(screen.getByLabelText(/In your own words/).value).toBe(HEALTH)
@@ -344,7 +344,7 @@ describe('walk-through and trust', () => {
     } finally { localStorage.removeItem('pz_copilot_trust') }
   }, 30_000)
 
-  it('in the first three sessions Agent .0 asks before every step', async () => {
+  it('in the first three sessions .0 asks before every step', async () => {
     store.items = []
     app()
     await askDoIt()
@@ -361,24 +361,24 @@ describe('walk-through and trust', () => {
     fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
     await inPanel().findByText(/What problem should the project look at/)
     expect(inPanel().getByText('Question 1 of 5')).toBeTruthy()                                 // one at a time
-    expect(inPanel().queryByRole('button', { name: 'Let Agent .0 assume' })).toBeNull()          // never for the problem
+    expect(inPanel().queryByRole('button', { name: 'Let .0 assume' })).toBeNull()          // never for the problem
     expect(inPanel().getByRole('button', { name: 'Next' }).disabled).toBe(true)                // it must be answered
     fireEvent.change(inPanel().getByLabelText('Your answer'), { target: { value: 'Lifters cannot see whether training improves their health' } })
     fireEvent.click(inPanel().getByRole('button', { name: 'Next' }))
     expect(await inPanel().findByText('Question 2 of 5')).toBeTruthy()
-    expect(inPanel().getByRole('button', { name: 'Let Agent .0 assume' })).toBeTruthy()
+    expect(inPanel().getByRole('button', { name: 'Let .0 assume' })).toBeTruthy()
     fireEvent.click(inPanel().getByRole('button', { name: 'Back' }))
     expect(await inPanel().findByText('Question 1 of 5')).toBeTruthy()
     expect(inPanel().getByLabelText('Your answer').value).toMatch(/^Lifters cannot see/)       // kept
     fireEvent.click(inPanel().getByRole('button', { name: 'Just start' }))
     const plan = await inPanel().findByRole('region', { name: 'Plan: start a research project' })
-    expect(plan.textContent).toMatch(/Primary user: Individual consumers \(Agent .0 assumed this\)/)
-    expect(plan.textContent).toMatch(/Web research: No \(Agent .0 assumed this\)/)
+    expect(plan.textContent).toMatch(/Primary user: Individual consumers \(.0 assumed this\)/)
+    expect(plan.textContent).toMatch(/Web research: No \(.0 assumed this\)/)
   }, 20_000)
 })
 
 describe('working together (user, 2026-12-02)', () => {
-  it('moving the mouse never pauses Agent .0; at a later gate you edit what it wrote, and it continues from your version', async () => {
+  it('moving the mouse never pauses .0; at a later gate you edit what it wrote, and it continues from your version', async () => {
     app()
     await askDoIt()
     await answerHealthQuestions()
@@ -393,7 +393,7 @@ describe('working together (user, 2026-12-02)', () => {
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
     await inPanel().findByText('Start the analysis (6 stages)?', {}, T)
     // The analysis gate lists what Copilot wrote earlier, editable.
-    expect(inPanel().getByText('What Agent .0 has written so far')).toBeTruthy()
+    expect(inPanel().getByText('What .0 has written so far')).toBeTruthy()
     fireEvent.click(inPanel().getByRole('button', { name: 'Edit' }))
     const mine = '1. How often do you check your blood pressure?\n2. What would make you trust a reading?'
     fireEvent.change(inPanel().getByLabelText('Follow-up questions'), { target: { value: mine } })

@@ -81,7 +81,7 @@ describe('Your path', () => {
   it('sets depth per step, with the choice marked by a check and a word, and the estimate follows', () => {
     render(<Harness start={['framing']} />)
     expect(screen.getByText(/1 step, about 3 minutes/)).toBeTruthy()
-    change('Problem statement and framing')
+    change('Problem framing')
     const deep = screen.getByRole('radio', { name: /^Deep/ })
     fireEvent.click(deep)
     expect(deep.checked).toBe(true)

@@ -43,7 +43,7 @@ describe("Can't find out", () => {
     expect(factUnits(cant(base, 'size')).at(-1)).toMatchObject({ key: 'size', state: 'unavailable', title: "Size: Can't find out" })
   })
 
-  it('is not guessed by Agent .0 and raises no question to ask', () => {
+  it('is not guessed by .0 and raises no question to ask', () => {
     const empty = { ...base, clientProfile: { ...profile, size: '' } }
     expect(guessableFields(empty).map((f) => f.key)).toContain('size')
     expect(guessableFields(cant(empty, 'size')).map((f) => f.key)).not.toContain('size')

@@ -9,7 +9,7 @@
         "page.sprint.frame"
       ],
       "help": "PDF, DOCX, PPTX, TXT, Markdown and CSV are readable, up to 20 MB each.",
-      "explain": "For every file you choose whether Agent .0 may read it."
+      "explain": "For every file you choose whether .0 may read it."
     },
     {
       "id": "define.files.empty.browse",
@@ -19,13 +19,13 @@
       "appearsOn": [
         "page.sprint.frame"
       ],
-      "help": "Select it, pick files, then choose what Agent .0 may do with each.",
+      "help": "Select it, pick files, then choose what .0 may do with each.",
       "explain": "Nothing uploads until you choose for every file."
     },
     {
       "id": "define.files.notes",
-      "label": "Agent .0's notes",
-      "description": "A disclosure under a readable file with what Agent .0 took from it.",
+      "label": ".0's notes",
+      "description": "A disclosure under a readable file with what .0 took from it.",
       "does": "Opens and closes the notes that go into the project's context.",
       "appearsOn": [
         "page.sprint.frame"
@@ -37,25 +37,25 @@
       "id": "define.files.uploader",
       "label": "Add files",
       "description": "The first container in Upload documents: what to upload and the drop area.",
-      "does": "Takes files you drag in or browse to, then asks what Agent .0 may do with each.",
+      "does": "Takes files you drag in or browse to, then asks what .0 may do with each.",
       "appearsOn": [
         "page.sprint.frame",
         "page.client.frame"
       ],
       "help": "Drag files onto the area, or select Browse files.",
-      "explain": "Files stay on this computer. You choose for each one whether Agent .0 may read it."
+      "explain": "Files stay on this computer. You choose for each one whether .0 may read it."
     },
     {
       "id": "define.files.list",
       "label": "Uploaded files",
       "description": "The second container in Upload documents: one card per file.",
-      "does": "Lists each file with its type, size, when Agent .0 last read it, who may read it, and its actions.",
+      "does": "Lists each file with its type, size, when .0 last read it, who may read it, and its actions.",
       "appearsOn": [
         "page.sprint.frame",
         "page.client.frame"
       ],
-      "help": "Switch a file between Readable by Agent .0 and Stored only, or open, read again, download or delete it.",
-      "explain": "Agent .0's notes on a file open from the line under its details."
+      "help": "Switch a file between Readable by .0 and Stored only, or open, read again, download or delete it.",
+      "explain": ".0's notes on a file open from the line under its details."
     },
     {
       "id": "define.files.guide",
@@ -105,12 +105,12 @@
       "id": "define.files.choice",
       "label": "Upload choice",
       "description": "The choice for one file: Upload and read file, or Upload file for future context.",
-      "does": "Sets whether Agent .0 may read the file.",
+      "does": "Sets whether .0 may read the file.",
       "appearsOn": [
         "page.sprint.frame"
       ],
       "help": "There is no default: choose for every file.",
-      "explain": "Stored-only files are never read by Agent .0 until you allow it."
+      "explain": "Stored-only files are never read by .0 until you allow it."
     },
     {
       "id": "define.files.apply-all",
@@ -143,7 +143,7 @@
         "page.sprint.frame"
       ],
       "help": "Enabled once every file has a choice.",
-      "explain": "Files uploaded to be read get a short summary from Agent .0, pending your review."
+      "explain": "Files uploaded to be read get a short summary from .0, pending your review."
     },
     {
       "id": "define.files.cancel",
@@ -158,14 +158,14 @@
     },
     {
       "id": "define.files.permission",
-      "label": "Agent .0 access",
-      "description": "Readable by Agent .0 or Stored only, for one file.",
-      "does": "Changes whether Agent .0 may read the file. It takes effect at once and is logged.",
+      "label": ".0 access",
+      "description": "Readable by .0 or Stored only, for one file.",
+      "does": "Changes whether .0 may read the file. It takes effect at once and is logged.",
       "appearsOn": [
         "page.sprint.frame"
       ],
       "help": "Files PointZero cannot read stay stored only.",
-      "explain": "PointZero's server enforces this: Agent .0 never gets text from a stored-only file unless you allow it."
+      "explain": "PointZero's server enforces this: .0 never gets text from a stored-only file unless you allow it."
     },
     {
       "id": "define.files.open",
@@ -175,19 +175,19 @@
       "appearsOn": [
         "page.sprint.frame"
       ],
-      "help": "Agent .0's citations open the file at the passage they used.",
-      "explain": "This is your view of the file; it does not let Agent .0 read it."
+      "help": ".0's citations open the file at the passage they used.",
+      "explain": "This is your view of the file; it does not let .0 read it."
     },
     {
       "id": "define.files.reread",
       "label": "Read again",
-      "description": "Have Agent .0 read the whole file again and rewrite its notes.",
-      "does": "Agent .0 reads the file part by part and replaces its notes on it. The notes go with every answer and draft about this project.",
+      "description": "Have .0 read the whole file again and rewrite its notes.",
+      "does": ".0 reads the file part by part and replaces its notes on it. The notes go with every answer and draft about this project.",
       "appearsOn": [
         "page.sprint.frame"
       ],
-      "help": "Use it after replacing a file, or when the notes miss something. Only for files Agent .0 may read.",
-      "explain": "Agent .0 reads each readable file once when it is added. Its notes, not the whole file, travel with every prompt; a question also brings in the best-matching passages."
+      "help": "Use it after replacing a file, or when the notes miss something. Only for files .0 may read.",
+      "explain": ".0 reads each readable file once when it is added. Its notes, not the whole file, travel with every prompt; a question also brings in the best-matching passages."
     },
     {
       "id": "define.files.viewer-close",
@@ -275,7 +275,7 @@
         "page.sprint.frame"
       ],
       "help": "Esc or Close closes it.",
-      "explain": "Opening a file does not let Agent .0 read it."
+      "explain": "Opening a file does not let .0 read it."
     }
   ]
 }

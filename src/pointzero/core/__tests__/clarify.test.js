@@ -1,4 +1,4 @@
-// Agent .0 finds out what you mean before it answers (user, 2026-12-08).
+// .0 finds out what you mean before it answers (user, 2026-12-08).
 // Made-up project data only.
 import { describe, it, expect, vi } from 'vitest'
 import { isGreeting, unclearRequest, clarifyReply } from '../copilot/clarify.js'
@@ -12,7 +12,7 @@ const noModel = () => vi.fn(() => { throw new Error('the model must not be calle
 
 describe('clarify', () => {
   it('tells a greeting from a request', () => {
-    for (const t of ['hi', 'Hello!', 'hey there', 'thanks', 'Thank you so much', 'good morning', 'hi Agent .0']) expect(isGreeting(t)).toBe(true)
+    for (const t of ['hi', 'Hello!', 'hey there', 'thanks', 'Thank you so much', 'good morning', 'hi .0']) expect(isGreeting(t)).toBe(true)
     for (const t of ['hi, can you improve my title?', 'hello what is the verdict', 'thanks, now run it']) expect(isGreeting(t)).toBe(false)
   })
 

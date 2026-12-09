@@ -27,7 +27,7 @@ describe('the path Do it for me proposes', () => {
 
   it('names the analysis by the stages it runs', () => {
     expect(analysisLabel({ stages: ['stage1', 'stage2'] })).toMatchObject({ label: 'Run the analysis (2 stages)', n: 2 })
-    expect(analysisLabel({ stages: ['stage1'] }).does).toMatch(/^Runs the stage your path needs \(Problem statement and framing\)/)
+    expect(analysisLabel({ stages: ['stage1'] }).does).toMatch(/^Runs the stage your path needs \(Problem framing\)/)
   })
 })
 
@@ -41,7 +41,7 @@ describe('the plan with a path (CP-15)', () => {
     const gate = plan.steps.find((s) => s.id === 'approve-path')
     expect(gate.gate).toEqual({ id: 'approve-path', class: 'hard' })
     expect(gate.approval).toBe(true)
-    expect(gate.does).toMatch(/Problem statement and framing, Pain point map, .*Executive summary \(7 steps/)
+    expect(gate.does).toMatch(/Problem framing, Pain points, .*Executive summary \(7 steps/)
     expect(plan.steps.find((s) => s.id === 'create-sprint').dependsOn).toContain('approve-path')
     expect(plan.path).toBe(path)
   })
@@ -87,7 +87,7 @@ describe('the plan with a path (CP-15)', () => {
   })
 })
 
-describe('Agent .0 cannot change the path (§7 test 11)', () => {
+describe('.0 cannot change the path (§7 test 11)', () => {
   for (const field of ['pathPlan', 'desiredOutputs', 'outputStatus', 'projectType']) {
     it(`refuses to write ${field}`, () => {
       const r = planAction({ id: 'p1' }, { action: 'updateField', args: { field, value: '[]' } })

@@ -1,5 +1,5 @@
 // src/pointzero/core/copilot/clarify.js — find out what the person means
-// before answering (user, 2026-12-08: "make sure Agent .0 finds out what the
+// before answering (user, 2026-12-08: "make sure .0 finds out what the
 // user's intention is before it starts to assume"). On a client project's
 // intent map, "hi" got an offer to improve a problem statement and run /do,
 // and "What problem statement?" got a page of figures it had assumed were
@@ -10,7 +10,7 @@
 
 const words = (t) => String(t ?? '').trim().split(/\s+/).filter(Boolean)
 
-const GREETING_RE = /^(hi|hello|hey|hiya|howdy|yo|good (morning|afternoon|evening|day)|thanks|thank you|thank u|thx|cheers|ok|okay|great|nice|cool)( there| agent( ?\.? ?0)?| again| a lot| so much)?[\s!.,:)]*$/i
+const GREETING_RE = /^(hi|hello|hey|hiya|howdy|yo|good (morning|afternoon|evening|day)|thanks|thank you|thank u|thx|cheers|ok|okay|great|nice|cool)( there| agent( ?\.? ?0)?| \.0| again| a lot| so much)?[\s!.,:)]*$/i
 
 /** Only a greeting, thanks or small talk, with no request in it. */
 export const isGreeting = (text) => GREETING_RE.test(String(text ?? '').trim())
@@ -32,7 +32,7 @@ const VAGUE_RE = /^(what|huh|eh|sorry|pardon|\?+|what do you mean|meaning|i don'
 
 /**
  * Is this message too short or too open to answer without guessing?
- * `lastAnswer` is Agent .0's previous reply, to tell "What problem statement?"
+ * `lastAnswer` is .0's previous reply, to tell "What problem statement?"
  * (which one did you mean?) from a fresh question.
  * @returns {null | { kind: 'echo', topic: string, mentioned: boolean } | { kind: 'vague' }}
  */

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Agent .0 reply Markdown (ui/chat/replyMarkdown.js): the normalizer repairs
+// .0 reply Markdown (ui/chat/replyMarkdown.js): the normalizer repairs
 // small-model habits without changing a word, the parser gives real blocks,
 // links keep only safe targets, hostile input stays fast, and a reply cut at
 // any point never shows half-written markup. Fixtures are 84 real replies

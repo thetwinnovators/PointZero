@@ -102,7 +102,7 @@ export function TrayPanelDemo() {
 
 /** Shortcuts drawn as keys: pressed together, and one after another. */
 export function KeyCapsDemo() {
-  const rows = [['Open or close Agent .0', 'Mod+K'], ['Explain this', 'Mod+Shift+E'], ['Go to Decide', 'G C'], ['Keyboard shortcuts', '?']]
+  const rows = [['Open or close .0', 'Mod+K'], ['Explain this', 'Mod+Shift+E'], ['Go to Decide', 'G C'], ['Keyboard shortcuts', '?']]
   return (
     <Stage label="Windows names; Mac shows Cmd and Option">
       <ul className="flex max-w-md flex-col">
@@ -258,7 +258,7 @@ export function BadgeTagChipDemo() {
           <Tag icon={TagIcon}>Bookings</Tag>
           <Tag>Physiotherapy</Tag>
           <Tag tone="primary" icon={Users}>Clinic owners</Tag>
-          <Tag tone="agent" icon={Sparkles}>Drafted by Agent .0</Tag>
+          <Tag tone="agent" icon={Sparkles}>Drafted by .0</Tag>
         </div>
       </Stage>
       <Stage label="Filter chips: on and off, with counts">
@@ -362,7 +362,7 @@ export function TimelineDemo() {
         label="Project activity"
         className="max-w-2xl"
         items={[
-          { id: 't1', at: '2026-12-09T10:42', when: 'Today, 10:42', icon: Sparkles, tone: 'agent', text: 'Agent .0 drafted 3 hypotheses', badge: <PendingReview />, detail: 'From what Define says about after-hours calls.' },
+          { id: 't1', at: '2026-12-09T10:42', when: 'Today, 10:42', icon: Sparkles, tone: 'agent', text: '.0 drafted 3 hypotheses', badge: <PendingReview />, detail: 'From what Define says about after-hours calls.' },
           { id: 't2', at: '2026-12-09T09:15', when: 'Today, 09:15', icon: FileText, tone: 'primary', text: 'Kel Adeyemi added Clinic survey, March' },
           { id: 't3', at: '2026-12-08T16:30', when: 'Yesterday, 16:30', icon: CheckCircle2, tone: 'success', text: 'Clinics lose bookings after hours is now supported', badge: <VerdictBadge verdict="BUILD" /> },
           { id: 't4', at: '2026-12-08T11:05', when: 'Yesterday, 11:05', icon: UserPlus, text: 'Ama Osei joined the project as an editor' },

@@ -1,41 +1,35 @@
 // src/pointzero/views/path/OutputsPanel.jsx — Outputs (One Start,
 // Curated Path update CP-13 and CP-14; phase P4).
 //
-// Always in the project header: what the path makes and where each output
-// stands (not started, in progress, done, needs review, stale), with Show me,
-// Regenerate and Keep as it is. A fixed panel on the left adds or removes
-// outputs mid-project (user, 2026-12-09: not a separate page); the full path
-// editor (order, depth, templates) is one click from it. Changing the path never deletes anything: what an output made
-// stays on the project; only new steps start as "not started".
+// Always in the project header: what the path makes, by stage, and where each
+// output stands (not started, in progress, done, needs review, stale), with
+// Show me, Regenerate and Keep as it is. The same view adds or removes outputs
+// mid-project with a tick on each card (user, 2026-12-09: "combine these
+// view"); the full path editor (order, depth, templates) is one click from it.
+// Changing the path never deletes anything: what an output made stays on the
+// project; only new steps start as "not started".
 //
 // Statuses come from outputState.js (code); this file only shows them.
 
 import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import { EDIT_PATH_EVENT } from './editPath.js'
-import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, CircleDashed, Play, ShieldCheck, X } from 'lucide-react'
-import { PointIcon } from '../../design/components/Logo.jsx'
+import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, CircleDashed, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { Card } from '../../design/components/Misc.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
-import { Checkbox } from '../../design/components/Field.jsx'
 import PathScreen from './PathScreen.jsx'
-import DownloadArtifact from './DownloadArtifact.jsx'
 import { outputRows, outputCounts, planOf, selectionOf, changePath, keepAsIs, derivedSelection, STATUS } from '../../core/outputState.js'
 import { partLabel } from '../../core/navigation.js'
 import { outputIcon } from './outputIcons.js'
 import { recommend } from '../../core/questionnaire.js'
+import { Checkbox } from '../../design/components/Field.jsx'
 import { CATALOG, GROUPS } from '../../core/outputs.js'
+import { STAGES, stageOfPhase } from '../../core/stages.js'
+import { OUTPUT_HOME } from '../../core/navigation.js'
+import { STAGE_ICON } from '../project/stageIcons.js'
 import { addOutput, buildPath, removalEffect, removeOutput } from '../../core/pathBuilder.js'
-import { isClientProject } from '../../core/clientDiscovery.js'
-import { SECTIONS } from '../../core/discovery.js'
-import { draftSection } from '../client/draftSection.js'
-import { draftFromFrame } from '../client/draftHypotheses.js'
-import { showToast } from '../../ui/toastStore.js'
 
-// The client sections a stale card can draft again (user, 2026-12-06: "Add a rerun button to the stale cards").
-// A journey needs its persona, so it is drafted again in Problem definition, Pain points.
-const RERUN = { canvas: 'canvas', operations: 'operations', stakeholders: 'stakeholders', intents: 'intents', valueProp: 'valueProp', personas: 'personas', 'personas.empathy': 'personas', heuristics: 'heuristics', questions: 'questions', hypotheses: 'hypotheses' }
 
 // Each status: an icon and a word on a tinted pill, so done, stale and not
 // started tell apart at a glance, never by colour alone. No coloured edge on
@@ -64,7 +58,7 @@ function StatusMark({ status, label }) {
 }
 
 const PHASE_NAME = {
-  frame: 'Define', business: 'Business context', research: 'Research', define: 'Problem definition', ideate: 'Ideate',
+  frame: 'Define', business: 'Business context', research: 'CX research', define: 'Problem definition', ideate: 'Ideate',
   validate: 'Hypotheses & validation plan', decide: 'Decide', build: 'Build',
 }
 
@@ -78,69 +72,58 @@ function placeName(row) {
   return part ? `${phase}, ${part}` : phase
 }
 
-function Row({ item, row, client, busy, onShow, onStart, onRegenerate, onKeep, onRerun, onEditPath }) {
-  const stageOut = row.kind === 'stage'
-  const canRegenerate = !!onRegenerate && stageOut && row.home && (row.status === 'stale' || row.status === 'done') && !busy
-  const mark = row.skip ? 'skipped' : row.status
-  const canRerun = !!onRerun && client && row.status === 'stale' && !!RERUN[row.ref]
-  // One note line at most, the same place on every card (user, 2026-12-09: "make the cards uniformed").
-  const note = !row.home
-    ? (row.kind === 'new' ? 'PointZero does not make this output yet.' : client ? 'Client projects do not show this output yet; idea projects do.' : 'Idea projects do not show this output yet; client projects do.')
-    : row.note ?? (row.autoAdded && row.reason ? `Added for you: ${row.reason}` : null)
+function Row({ row, output, step, checked, onToggle, onShow, onStart, onKeep }) {
+  const saved = !!row
+  const key = saved ? row.key : output.key
+  const name = saved ? row.name : output.name
+  const ready = saved || output.ready !== false
+  const mark = saved ? (row.skip ? 'skipped' : row.status) : null
+  // One short line at most: why it is stale, that it comes off or goes on at save, or that it is not built yet.
+  const note = saved
+    ? (!checked ? 'Comes off when you save; what it made stays.'
+      : !row.home ? (row.kind === 'new' ? 'PointZero does not make this yet.' : 'Not shown for this kind of project yet.')
+      : row.status === 'stale' ? (row.note ?? '').replace(/\s*Regenerate\?$/, '') : null)
+    : !ready ? 'Not built yet' : step ? (step.autoAdded ? 'Added at save; another output needs it' : 'Added when you save') : null
   return (
-    // Every card the same: name and status, one note, then its actions and
-    // downloads along the bottom (user, 2026-12-09).
-    <Card as="li" radius="xs" data-pz-id="outputs.row" data-output={row.key} data-status={mark}
-      className="flex h-full flex-col gap-3 px-5 py-4">
-      <div className="flex items-start justify-between gap-3">
-        {/* The output's icon, as on the path (user, 2026-12-09: "add icon to the card that best represent the output"). */}
-        <span className="flex min-w-0 items-start gap-2.5">
-          {createElement(outputIcon(row.key), { size: 20, strokeWidth: 1.5, 'aria-hidden': 'true', className: 'mt-0.5 shrink-0 text-primary' })}
-          <span className="text-body font-semibold text-heading">{row.name}</span>
-        </span>
-        {row.skip ? <StatusMark status="skipped" label="Skipped for now" /> : <StatusMark status={row.status} />}
-      </div>
-      {note && <p className="line-clamp-2 text-caption font-normal text-ink-soft" title={note}>{note}</p>}
-      <div className="mt-auto flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {row.home ? (
-            row.status === 'not-started' && !row.skip ? (
-              // Not started: Start opens the phase that makes it (user, 2026-12-06).
-              <Button pzId="outputs.start" data-pz-entity-id={row.key} size="sm" variant="secondary" icon={Play} onClick={() => (onStart ? onStart(row) : onShow(row.home, row.part))}
-                title={`Opens ${placeName(row)}, where it is made`}>
-                Start: {placeName(row)}
-              </Button>
-            ) : (
-              <Button pzId="outputs.show" data-pz-entity-id={row.key} variant="inline" className="text-caption" onClick={() => onShow(row.home, row.part)}>
-                Show me: {placeName(row)}
-              </Button>
-            )
+    // Tick, name, status, then where it is; nothing else (no .0 actions, no downloads).
+    <li data-pz-id="outputs.row" data-output={key} data-status={mark ?? (checked ? 'adding' : 'off')}
+      className={`flex h-full min-h-24 min-w-0 flex-col justify-between gap-4 rounded-card border px-4 py-4 transition-colors duration-150 ease-out-soft ${!ready ? 'border-line bg-subtle' : checked ? (saved ? 'border-line bg-page' : 'border-primary bg-primary-tint') : 'border-line bg-page hover:border-ink-muted'}`}>
+      <Checkbox size="sm" pzId="outputs.side.toggle" data-pz-entity-id={key} checked={checked} disabled={!ready}
+        onChange={(e) => onToggle(key, e.target.checked)} className="min-w-0 [&_label]:min-w-0 [&_label]:font-semibold [&_label]:text-heading"
+        label={(
+          <span className="flex min-w-0 items-center gap-1.5" title={name}>
+            {createElement(outputIcon(key), { size: 16, strokeWidth: 1.5, 'aria-hidden': 'true', className: 'shrink-0 text-primary' })}
+            <span className="truncate">{name}</span>
+          </span>
+        )} />
+      {/* Every card the same two rows (user, 2026-12-09: "make all of the cards uniformed"), at most four a row so
+          each is wide enough for its name, status and links with room between them ("make the card wider"). */}
+      <div className="flex min-h-6 items-center justify-between gap-3">
+      <span className="flex min-w-0" title={note ?? undefined}>
+        {saved && !checked ? <Chip tone="neutral" className="shrink-0">Comes off at save</Chip>
+          : mark ? (row.skip ? <StatusMark status="skipped" label="Skipped" /> : <StatusMark status={mark} />)
+          : <Chip tone={!ready ? 'neutral' : checked ? 'primary' : 'neutral'} className="shrink-0">{!ready ? 'Not built yet' : checked ? 'Added at save' : 'Not on the path'}</Chip>}
+      </span>
+      {note && <span className="sr-only">{note}</span>}
+      <span className="flex shrink-0 items-center gap-x-4">
+        {saved && row.home && checked && (<>
+          {row.status === 'not-started' && !row.skip ? (
+            // Not started: Start opens the phase that makes it (user, 2026-12-06).
+            <Button pzId="outputs.start" data-pz-entity-id={key} variant="inline" className="text-caption"
+              onClick={() => (onStart ? onStart(row) : onShow(row.home, row.part))} title={`Opens ${placeName(row)}, where it is made`}
+              aria-label={`Start: ${placeName(row)}`}>Start</Button>
           ) : (
-            // Never a dead end (user, 2026-12-08): the panel on the left takes it off the path.
-            onEditPath && <Button pzId="outputs.row.edit-path" data-pz-entity-id={row.key} variant="inline" className="text-caption" onClick={() => onEditPath(row.key)}>Take it off the path</Button>
-          )}
-          {canRerun && (
-            <Button pzId="outputs.rerun" data-pz-entity-id={row.key} size="sm" variant="agent" icon={PointIcon} disabled={busy}
-              aria-label={`Draft ${row.name} from Define again`} title="Draft it again from what the project holds now; new drafts wait for your review" onClick={() => onRerun(row)}>
-              Draft from Define
-            </Button>
-          )}
-          {canRegenerate && (
-            <Button pzId="outputs.regenerate" data-pz-entity-id={row.key} size="sm" variant="agent" icon={ShieldCheck}
-              title="Your protected data is kept: anything you wrote, edited, validated or sourced stays as it is"
-              aria-label={`Regenerate ${row.name}`} onClick={() => onRegenerate(row.ref)}>
-              Regenerate
-            </Button>
+            <Button pzId="outputs.show" data-pz-entity-id={key} variant="inline" className="text-caption" onClick={() => onShow(row.home, row.part)}
+              title={`Opens ${placeName(row)}`} aria-label={`Show me: ${placeName(row)}`}>Show me</Button>
           )}
           {row.status === 'stale' && (
-            <Button pzId="outputs.keep" data-pz-entity-id={row.key} size="sm" variant="tertiary" onClick={() => onKeep(row.key)}>
-              Keep it as it is
-            </Button>
+            <Button pzId="outputs.keep" data-pz-entity-id={key} variant="inline" className="text-caption" onClick={() => onKeep(key)}
+              aria-label="Keep it as it is" title="Keep it as it is: no longer marked stale">Keep</Button>
           )}
-        </div>
-        <DownloadArtifact item={item} outputKey={row.key} name={row.name} />
+        </>)}
+      </span>
       </div>
-    </Card>
+    </li>
   )
 }
 
@@ -149,21 +132,32 @@ const sameKeys = (a, b) => {
   return k(a) === k(b)
 }
 
+// The stage an output appears in: its home tab's stage, else its group's.
+const GROUP_STAGE = { situation: 'brief', people: 'discovery', solution: 'ideation', decide: 'decision', handoff: 'build' }
+const stageOfOutput = (o) => stageOfPhase(OUTPUT_HOME[o.key]?.[0])?.key ?? GROUP_STAGE[o.group] ?? 'build'
+
 /**
- * The fixed panel on the left of Outputs: every output, ticked when it is on
- * the path (user, 2026-12-09). Ticks wait for Save the path, so nothing
+ * Outputs, one view (user, 2026-12-09: "combine these view"): every output
+ * under the stage it appears in. One on the path is a full card with its
+ * status, actions and downloads, and a tick to take it off; one not on the
+ * path is a small card to tick on. Ticks wait for Save the path, so nothing
  * changes by accident; taking off one that others need says what else goes
  * and asks first. What an output already made always stays on the project.
  */
-function PathSide({ item, onSave, onMore, focus }) {
+function OutputsView({ item, s, rows, said, focus, onSave, onMore, cardProps }) {
   const plan = planOf(item)
+  const env = { running: s.running, generating: s.generating }
+  const counts = outputCounts(item, env)
   const start = useMemo(() => selectionOf(item), [item])
   const [selection, setSelection] = useState(start)
   const [confirm, setConfirm] = useState(null) // { key, text }
-  const heading = useRef(null)
+  const lead = useRef(null)
   const opts = { order: plan.order ?? [], settings: plan.settings ?? {} }
   const path = buildPath(selection, { ...opts, item })
   const inPath = new Map(path.steps.map((st) => [st.key, st]))
+  // Chosen or needed: an output this kind of project cannot make yet stays ticked while it is chosen.
+  const chosen = new Set(selection.map((x) => (typeof x === 'string' ? x : x?.key)))
+  const onPath = (key) => inPath.has(key) || chosen.has(key)
   const changed = !sameKeys(start, selection)
 
   useEffect(() => {
@@ -172,14 +166,13 @@ function PathSide({ item, onSave, onMore, focus }) {
     const t = requestAnimationFrame(() => {
       const el = focus.key
         ? document.querySelector(`[data-pz-id="outputs.side.toggle"][data-pz-entity-id="${CSS.escape(focus.key)}"]`)
-        : heading.current
-      // Hidden on a narrow screen: the full editor is the way in there.
-      if (!el || window.matchMedia?.('(min-width: 768px)')?.matches === false) { onMore(); return }
+        : lead.current
+      if (!el) return
       el.scrollIntoView?.({ block: 'nearest' })
       el.focus()
     })
     return () => cancelAnimationFrame(t)
-  }, [focus, onMore])
+  }, [focus])
 
   function toggle(key, on) {
     setConfirm(null)
@@ -189,47 +182,84 @@ function PathSide({ item, onSave, onMore, focus }) {
     else setSelection(removeOutput(selection, key))
   }
 
+  // Every output in the catalog, and any on the path the catalog no longer lists.
+  const outputs = [...CATALOG.filter((o) => GROUPS.some((g) => g.key === o.group)),
+    ...rows.filter((r) => !CATALOG.some((o) => o.key === r.key)).map((r) => ({ key: r.key, name: r.name }))]
+  const saved = new Map(rows.map((r) => [r.key, r]))
   return (
-    <section aria-labelledby="outputs-side-h" data-pz-id="outputs.side" className="flex min-h-full flex-col gap-4 px-2 pt-4">
-      <div className="flex flex-col gap-1 px-3">
-        <h3 ref={heading} id="outputs-side-h" tabIndex={-1} className="text-body font-semibold text-heading outline-none">Add or remove outputs</h3>
-        <p className="text-caption font-normal text-ink-soft">{path.totals.steps} {path.totals.steps === 1 ? 'step' : 'steps'}, about {path.totals.minutes} minutes. What is already made stays on the project.</p>
-      </div>
-      {GROUPS.map((g) => {
-        const outs = CATALOG.filter((o) => o.group === g.key)
-        if (!outs.length) return null
-        return (
-          <fieldset key={g.key} className="flex flex-col gap-0.5">
-            <legend className="px-3 pb-1 text-caption font-semibold text-ink-soft">{g.title}</legend>
-            {outs.map((o) => {
-              const step = inPath.get(o.key)
-              const ready = o.ready !== false
-              return (
-                <Checkbox key={o.key} size="sm" pzId="outputs.side.toggle" data-pz-entity-id={o.key} checked={!!step} disabled={!ready}
-                  onChange={(e) => toggle(o.key, e.target.checked)} label={o.name}
-                  description={!ready ? 'Not built yet' : step?.autoAdded ? 'Added: another output needs it' : null}
-                  className="rounded-sm px-3 py-1.5 hover:bg-subtle" />
-              )
+    <section aria-label="Outputs by stage" data-pz-id="outputs.side" className="flex min-h-full flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* A count per status, in the cards' colours. */}
+          <ul aria-label="Outputs by status" className="flex flex-wrap gap-2">
+            {ORDER.map((st) => {
+              const n = rows.filter((r) => !r.skip && r.status === st).length
+              return n ? <li key={st}><StatusMark status={st} label={`${STATUS[st]?.label ?? st}: ${n}`} /></li> : null
             })}
-          </fieldset>
-        )
-      })}
-      {confirm && (
-        <Card role="alert" radius="xs" className="mx-3 flex flex-col gap-2 p-3">
-          <p className="text-caption text-ink">{confirm.text}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button pzId="outputs.side.confirm" size="sm" variant="secondary"
-              onClick={() => { setSelection(removeOutput(selection, confirm.key, { confirmed: true })); setConfirm(null) }}>Remove them</Button>
-            <Button pzId="outputs.side.keep" size="sm" variant="tertiary" onClick={() => setConfirm(null)}>Keep them</Button>
-          </div>
-        </Card>
-      )}
-      <div className="sticky bottom-0 -mx-2 mt-auto flex flex-col items-start gap-2 rounded-b-md border-t border-line bg-page px-5 py-4">
-        <Button pzId="outputs.side.save" variant="primary" size="sm" disabled={!changed || !selection.length}
-          onClick={() => onSave(selection, opts)}>Save the path</Button>
-        {changed && <Button pzId="outputs.side.reset" variant="inline" className="text-caption" onClick={() => { setSelection(start); setConfirm(null) }}>Undo these changes</Button>}
-        <Button pzId="outputs.edit" variant="inline" className="text-caption" onClick={onMore}>Order, depth and templates</Button>
+          </ul>
+          <Button pzId="outputs.edit" variant="inline" className="ml-auto text-caption" onClick={onMore}>Order, depth and templates</Button>
+        </div>
+        <p ref={lead} tabIndex={-1} className="text-caption font-normal text-ink-soft outline-none">
+          {counts.done} of {counts.total} done{counts.review ? `, ${counts.review} to review` : ''}. {plan.derived ? 'This project was started before paths, so PointZero worked this path out from what it holds.' : `Path version ${plan.version}.`} Tick an output to add it to the path, untick it to take it off; nothing changes until you save.
+        </p>
+        {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
       </div>
+
+      {/* A row per stage, its name on the left and its cards in a grid, so the whole path fits
+          the dialog (user, 2026-12-09: "fit everything within the view port"). */}
+      <div className="flex flex-col gap-4">
+        {STAGES.map((st) => {
+          const outs = outputs.filter((o) => stageOfOutput(o) === st.key)
+          if (!outs.length) return null
+          const Icon = STAGE_ICON[st.key]
+          // Saved outputs first, in path order; then the rest, to tick on.
+          const ordered = [...rows.filter((r) => outs.some((o) => o.key === r.key)).map((r) => ({ key: r.key, row: r })),
+            ...outs.filter((o) => !saved.has(o.key)).map((o) => ({ key: o.key, output: o }))]
+          const on = outs.filter((o) => onPath(o.key)).length
+          return (
+            <section key={st.key} data-pz-id="outputs.side.stage" data-pz-entity-id={st.key} aria-labelledby={`outputs-stage-${st.key}`}
+              className="grid items-start gap-x-5 gap-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0 md:grid-cols-[8.5rem_minmax(0,1fr)]">
+              <div className="flex flex-col gap-0.5 pt-1">
+                <h3 id={`outputs-stage-${st.key}`} className="flex items-center gap-1.5 text-body font-semibold text-title">
+                  {Icon && <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />}
+                  {st.label}
+                </h3>
+                <span className="text-caption font-normal text-ink-soft">{on} of {outs.length} on the path</span>
+              </div>
+              <ol className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                {ordered.map((x) => (
+                  <Row key={x.key} row={x.row} output={x.output} step={inPath.get(x.key)}
+                    checked={x.row ? onPath(x.key) : !!inPath.get(x.key)} onToggle={toggle} {...cardProps} />
+                ))}
+              </ol>
+            </section>
+          )
+        })}
+      </div>
+
+      {(changed || confirm) && (
+        // Only once something is ticked or unticked: save or undo, at the foot of the view.
+        <div className="sticky bottom-0 mt-auto flex flex-col gap-3 border-t border-line bg-canvas py-4">
+          {confirm && (
+            <Card role="alert" radius="card" className="flex flex-col gap-2 p-3">
+              <p className="text-caption text-ink">{confirm.text}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button pzId="outputs.side.confirm" size="sm" variant="secondary"
+                  onClick={() => { setSelection(removeOutput(selection, confirm.key, { confirmed: true })); setConfirm(null) }}>Remove them</Button>
+                <Button pzId="outputs.side.keep" size="sm" variant="tertiary" onClick={() => setConfirm(null)}>Keep them</Button>
+              </div>
+            </Card>
+          )}
+          {changed && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Button pzId="outputs.side.save" variant="primary" size="sm" disabled={!selection.length}
+                onClick={() => onSave(selection, opts)}>Save the path</Button>
+              <Button pzId="outputs.side.reset" variant="inline" className="text-caption" onClick={() => { setSelection(start); setConfirm(null) }}>Undo these changes</Button>
+              <span className="text-caption font-normal text-ink-soft">{path.totals.steps} {path.totals.steps === 1 ? 'step' : 'steps'}, about {path.totals.minutes} minutes once saved.</span>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   )
 }
@@ -264,19 +294,18 @@ function EditPath({ item, onSave, onCancel }) {
  * projects only).
  */
 // `button={false}`: only the panel, opened by openEditPath() (the project overview's Add to path).
-export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate = null, button = true }) {
+export default function OutputsPanel({ s, onShow, onStart = null, button = true }) {
   const { item } = s
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [said, setSaid] = useState(null)
-  const [focusSide, setFocusSide] = useState(null) // { key? }: focus the panel on the left
+  const [focusSide, setFocusSide] = useState(null) // { key? }: what to focus when Outputs opens
   const openEditor = useMemo(() => () => { setSaid(null); setEditing(true) }, [])
   const env = { running: s.running, generating: s.generating }
   const rows = outputRows(item, env)
   const counts = outputCounts(item, env)
-  const client = isClientProject(item)
   const plan = planOf(item)
-  // "Not in your path" elsewhere in the project opens Outputs with the panel on the left (editPath.js).
+  // "Not in your path" elsewhere in the project opens Outputs, ready to tick (editPath.js).
   useEffect(() => {
     const show = () => { setSaid(null); setOpen(true); setEditing(false); setFocusSide({}) }
     window.addEventListener(EDIT_PATH_EVENT, show)
@@ -295,30 +324,6 @@ export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate =
     setEditing(false)
   }
   const close = () => { setOpen(false); setEditing(false); setSaid(null); setFocusSide(null) }
-  const [rerunning, setRerunning] = useState(null)
-  // Draft a stale client output again, in its phase. What you accepted stays; the new drafts wait for review.
-  async function rerun(row) {
-    const sec = RERUN[row.ref]
-    close()
-    if (row.home) onShow(row.home, row.part)
-    setRerunning(row.key)
-    showToast({ severity: 'info', title: `Drafting ${row.name} again`, body: 'Agent .0 is drafting it again from what the project holds now.', durationMs: 4000 })
-    try {
-      const r = sec === 'hypotheses' ? await draftFromFrame(s) : await draftSection(s, sec)
-      if (r.stopped) return
-      if (r.problem && !r.added?.length && !/nothing usable|nothing new|no new/i.test(r.problem)) showToast({ severity: 'error', title: `Nothing new for ${row.name}`, body: r.problem, durationMs: 8000 })
-      // Nothing new from the model: what is there is up to date, so the card is no longer stale (user, 2026-12-07).
-      else if (!r.added?.length) {
-        await s.save(keepAsIs(s.latest.current, row.key))
-        showToast({ severity: 'success', title: `${row.name} is up to date`, body: 'Agent .0 found nothing new to add, so it is no longer marked stale.', durationMs: 6000 })
-      }
-      else showToast({ severity: 'success', title: `${r.added.length} new ${r.added.length === 1 ? 'draft' : 'drafts'} for ${row.name}`, body: `Review them in ${SECTIONS[sec]?.title ?? 'the register'}. What you accepted before is kept.`, durationMs: 8000 })
-    } finally {
-      setRerunning(null)
-    }
-  }
-
-  const summary = `${counts.done} of ${counts.total} done${counts.review ? `, ${counts.review} to review` : ''}`
   return (
     <>
       {button && <Button pzId="sprint.outputs" variant="secondary" size="sm" icon={Layers} aria-haspopup="dialog" onClick={() => setOpen(true)}
@@ -336,44 +341,22 @@ export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate =
           </span>
         )}
       </Button>}
-      <Dialog open={open} onClose={close} pzId="outputs.panel" width="max-w-[1240px]" height="h-[88vh]" surface="bg-canvas" sideClass="mb-6 ml-3 rounded-md bg-page pb-0! pl-0! pt-0! shadow-card" title={editing ? 'Edit your path' : 'Outputs'}
-        sideWidth="w-72"
-        side={editing ? null : <PathSide key={plan.version ?? 'derived'} item={item} onSave={save} onMore={openEditor} focus={focusSide} />}
+      <Dialog open={open} onClose={close} pzId="outputs.panel" width="max-w-[1520px]" height="h-[92vh]" surface="bg-canvas" title={editing ? 'Edit your path' : 'Outputs'}
         description={editing
           ? 'Add or remove outputs. What is already made stays on the project; only new steps start from the beginning.'
-          : 'What your path makes, and where each output stands. Statuses are worked out by PointZero from the project.'}
+          : 'What your path makes, by the stage each output appears in, and where each one stands. Statuses are worked out by PointZero from the project.'}
         close={<Button pzId="outputs.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}>
         {editing ? (
           <EditPath item={item} onCancel={() => setEditing(false)} onSave={save} />
         ) : (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              {/* A count per status, in the cards' colours. */}
-              <ul aria-label="Outputs by status" className="flex flex-wrap gap-2">
-                {ORDER.map((st) => {
-                  const n = rows.filter((r) => !r.skip && r.status === st).length
-                  return n ? <li key={st}><StatusMark status={st} label={`${STATUS[st]?.label ?? st}: ${n}`} /></li> : null
-                })}
-              </ul>
-              {/* No "Draft everything" button (user, 2026-12-07): each output has its tab, and Start opens it.
-                  Adding or removing outputs is in the panel on the left; on a narrow screen, where it is hidden, this opens the editor. */}
-              <Button pzId="outputs.edit.narrow" variant="secondary" size="sm" className="ml-auto md:hidden" onClick={openEditor}>Add or remove outputs</Button>
-            </div>
-            <p className="text-caption font-normal text-ink-soft">
-              {summary}. {plan.derived ? 'This project was started before paths, so PointZero worked this path out from what it holds.' : `Path version ${plan.version}.`}
-            </p>
-            {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
-            <ol className="grid auto-rows-fr grid-cols-1 gap-3 lg:grid-cols-2">
-              {rows.map((r) => (
-                <Row key={r.key} item={item} row={r} client={client} busy={s.running || !!s.generating || !!rerunning} onRerun={rerun}
-                  onEditPath={(key) => { setSaid(null); setFocusSide({ key }) }}
-                  onShow={(phase, part) => { close(); onShow(phase, part) }}
-                  onStart={onStart ? (row) => { close(); onStart(row) } : null}
-                  onRegenerate={onRegenerate ? (ref) => { close(); onRegenerate(ref) } : null}
-                  onKeep={(key) => s.save(keepAsIs(s.latest.current ?? item, key))} />
-              ))}
-            </ol>
-          </div>
+          // One view: status, actions and the path's ticks together (user, 2026-12-09: "combine these view").
+          <OutputsView key={plan.version ?? 'derived'} item={item} s={s} rows={rows} said={said} focus={focusSide}
+            onSave={save} onMore={openEditor}
+            cardProps={{
+              onShow: (phase, part) => { close(); onShow(phase, part) },
+              onStart: onStart ? (row) => { close(); onStart(row) } : null,
+              onKeep: (key) => s.save(keepAsIs(s.latest.current ?? item, key)),
+            }} />
         )}
       </Dialog>
     </>

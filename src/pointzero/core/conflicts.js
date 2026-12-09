@@ -14,7 +14,7 @@
 //  - fact: two client documents give different values for one intake fact
 //    (found by code when the figures differ).
 //  - hypothesis: a client document says otherwise about a validated or
-//    sourced hypothesis (found by Agent .0, kept only when both quotes are
+//    sourced hypothesis (found by .0, kept only when both quotes are
 //    found word for word).
 //  - source: a source offered from another project differs from a fact here.
 // Pure; no React.

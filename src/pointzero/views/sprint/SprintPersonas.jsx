@@ -6,7 +6,7 @@
 // form are Understand a client's (views/client), without the register.
 
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Square, UserRound } from 'lucide-react'
+import { CheckCheck, Plus, Square, UserRound } from 'lucide-react'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Card, EmptyState } from '../../design/components/Misc.jsx'
@@ -87,9 +87,15 @@ export default function SprintPersonas({ s }) {
 
         {drafts.length > 0 && (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-0.5">
-              <h3 className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
-              <p className="text-caption font-normal text-ink-soft">Nothing here counts until you accept it.</p>
+            {/* Accept all beside the heading, as in Business context and Research (user, 2026-12-09:
+                "Where is the approve all button?"). Secondary: the page's bar holds its one primary. */}
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+              <div className="flex flex-col gap-0.5">
+                <h3 className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
+                <p className="text-caption font-normal text-ink-soft">Nothing here counts until you accept it.</p>
+              </div>
+              <Button pzId="define.personas.accept-all" variant="secondary" icon={CheckCheck} disabled={drafting}
+                onClick={() => save((it) => drafts.reduce((acc, e) => acceptEntry(acc, 'personas', e.id), it))}>Accept all ({drafts.length})</Button>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">{drafts.map(card)}</div>
           </div>

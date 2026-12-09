@@ -918,8 +918,8 @@
     {
       "id": "copilot.tab",
       "kind": "components",
-      "label": "Agent .0 or Help",
-      "text": "Select Help to look something up; select Agent .0 to ask or have it draft.",
+      "label": ".0 or Help",
+      "text": "Select Help to look something up; select .0 to ask or have it draft.",
       "page": "page.home",
       "route": null
     },
@@ -1022,8 +1022,8 @@
     {
       "id": "home.client.improve",
       "kind": "components",
-      "label": "Improve with Agent .0",
-      "text": "Write a first version of the problem, then select Improve with Agent .0.",
+      "label": "Improve with .0",
+      "text": "Write a first version of the problem, then select Improve with .0.",
       "page": "page.home",
       "route": null
     },

@@ -1,5 +1,5 @@
 // src/pointzero/views/client/QuestionForm.jsx — add your own question, or
-// edit one (inline, like the hypothesis form). The same fields Agent .0 fills,
+// edit one (inline, like the hypothesis form). The same fields .0 fills,
 // so whatever it can draft you can write yourself. A question must end in a
 // question mark and support at least one thing in the project.
 

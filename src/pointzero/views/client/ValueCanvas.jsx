@@ -108,7 +108,16 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
             {block('product')}{block('customer')}
           </div>
         </section>
-        <ArrowLeft size={20} strokeWidth={1.5} className="hidden self-center text-ink-muted xl:block" aria-hidden="true" />
+        {/* The link between the sides, as a labelled connector (user, 2026-12-09: "no one
+            notices the arrow"): what the customer wants is answered by the product. */}
+        <div aria-hidden="true" className="hidden flex-col items-center gap-2 pt-12 xl:flex">
+          <span className="w-px flex-1 bg-line" />
+          <span className="flex h-11 w-11 items-center justify-center rounded-pill border border-primary bg-primary-tint text-primary">
+            <ArrowLeft size={22} strokeWidth={2} />
+          </span>
+          <span className="max-w-[9ch] text-center text-caption font-semibold text-primary">Answered by</span>
+          <span className="w-px flex-1 bg-line" />
+        </div>
         <section aria-labelledby="vp-side-customer" className="flex flex-col gap-4">
           <h3 id="vp-side-customer" className="text-h3 text-heading">Customer</h3>
           <div role="list" aria-label="Customer side" className="grid gap-4 md:grid-cols-2">

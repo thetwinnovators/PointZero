@@ -19,7 +19,7 @@ import { STAGE_HOME } from './navigation.js'
 // definition says so and links there. The analysis is not a tab: each stage's
 // result is in the tab of its step (core/navigation.js).
 export const PHASES = ['frame', 'define', 'research', 'ideate', 'validate', 'decide', 'build']
-export const PHASE_LABELS = { frame: 'Define', research: 'Research', define: 'Problem definition', ideate: 'Ideate', analyse: 'Analysis', validate: 'Hypotheses & validation plan', decide: 'Decide', build: 'Build' }
+export const PHASE_LABELS = { frame: 'Define', research: 'CX research', define: 'Problem definition', ideate: 'Ideate', analyse: 'Analysis', validate: 'Hypotheses & validation plan', decide: 'Decide', build: 'Build' }
 
 const text = (v) => typeof v === 'string' && v.trim().length > 0
 

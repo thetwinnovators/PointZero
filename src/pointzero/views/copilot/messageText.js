@@ -1,4 +1,4 @@
-// src/pointzero/views/copilot/messageText.js — words for the Agent .0 message
+// src/pointzero/views/copilot/messageText.js — words for the .0 message
 // layout (MessageParts.jsx): the time a message was sent, and a plain reason
 // for an error, never the raw error text.
 

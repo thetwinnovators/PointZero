@@ -1,11 +1,11 @@
 // src/pointzero/core/projectAudit.js — the Project audit (user, 2026-12-04):
-// one timeline of what happened on a project. What Agent .0 did, what you
+// one timeline of what happened on a project. What .0 did, what you
 // did, what PointZero worked out, who decided or validated what and when, and
 // the comments made.
 //
 // Built by code from what the project already records (provenance, the
 // verdict history, your decision, sources confirmed, reviews, hypotheses,
-// discovery entries, research runs) and from Agent .0's append-only audit log
+// discovery entries, research runs) and from .0's append-only audit log
 // on the server, where comments are kept too. Nothing is inferred: an event
 // without a recorded time is left out. Pure.
 
@@ -16,13 +16,13 @@ import { STATUS as HYP_STATUS } from './hypotheses.js'
 import { canonicalPillar } from './pillars.js'
 import { INTAKE_FIELDS } from './clientDiscovery.js'
 
-export const ACTORS = { agent: 'Agent .0', you: 'You', system: 'PointZero', team: 'Teammate' }
+export const ACTORS = { agent: '.0', you: 'You', system: 'PointZero', team: 'Teammate' }
 
 /** Filters, in the order the tab shows them. */
 export const AUDIT_FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'decisions', label: 'Decisions and validations' },
-  { id: 'agent', label: 'Agent .0' },
+  { id: 'agent', label: '.0' },
   { id: 'you', label: 'You' },
   // The simulated team's activity (user, 2026-12-04).
   { id: 'team', label: 'Teammates' },
@@ -32,7 +32,7 @@ export const AUDIT_FILTERS = [
 
 const FIELD_LABEL = { ...COPILOT_FIELDS, ...STAGE_LABELS }
 const DISCOVERY = {
-  businessModel: 'Business model', operationsMap: 'Operations map', stakeholders: 'Stakeholders', intents: 'Intents',
+  businessModel: 'Business canvas', operationsMap: 'Operations map', stakeholders: 'Stakeholders', intents: 'Intents',
   valueProposition: 'Value proposition', personas: 'Personas', journeys: 'Journey maps', uxFindings: 'Usability findings',
 }
 const DISPOSITION = { validated: 'Go ahead', parked: 'Park it', dropped: 'Drop it' }
@@ -42,7 +42,7 @@ const isTime = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v))
 const clip = (s, n = 160) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t }
 const who = (by) => (by === 'you' ? 'you' : by === 'PointZero' || by === 'model' || by === 'ai' || by === 'agent' ? 'agent' : 'system')
 
-/** Agent .0 log outcomes made by the person (the rest are Agent .0's own). */
+/** .0 log outcomes made by the person (the rest are .0's own). */
 const PERSON_OUTCOMES = new Set(['applied', 'discarded', 'undone', 'approved', 'skipped', 'cancelled', 'stop', 'resumed', 'answered', 'allowed-once', 'declined', 'edited', 'replaced', 'rejected', 'flagged', 'signed-off', 'reopened', 'helpful', 'not-helpful', 'mismatch', 'uploaded', 'deleted', 'permission', 'clear'])
 const DECIDING_OUTCOMES = new Set(['applied', 'approved', 'rejected', 'signed-off', 'replaced', 'edited'])
 const OUTCOME_TEXT = {
@@ -68,7 +68,7 @@ const NOT_ACTIVITY = new Set(['missing-anchor'])
 /**
  * Every event, newest first.
  * @param item  the project
- * @param log   Agent .0's audit entries for it: [{ id, at, action, outcome, args, detail }]
+ * @param log   .0's audit entries for it: [{ id, at, action, outcome, args, detail }]
  * @returns Array<{ id, at, actor: 'agent'|'you'|'system', kind: 'event'|'decision'|'validation'|'comment', title, body, where }>
  */
 export function projectAudit(item, log = []) {
@@ -83,7 +83,7 @@ export function projectAudit(item, log = []) {
     const label = FIELD_LABEL[key] ?? key
     if (p?.by === 'ai' || p?.by === 'ai-edited') add({ at: p.at, actor: 'agent', title: `Wrote ${label}`, body: p.model ? `Model: ${p.model}` : '', where: label })
     if (p?.by === 'you') add({ at: p.at, actor: 'you', title: `Wrote ${label}`, where: label })
-    if (p?.by === 'ai-edited') add({ at: p.editedAt, actor: 'you', title: `Edited ${label}`, body: 'Changed what Agent .0 wrote.', where: label })
+    if (p?.by === 'ai-edited') add({ at: p.editedAt, actor: 'you', title: `Edited ${label}`, body: 'Changed what .0 wrote.', where: label })
   }
 
   // The verdict: PointZero's own computation.
@@ -110,7 +110,7 @@ export function projectAudit(item, log = []) {
     add({ at: r.startedAt, actor: 'agent', title: 'Searched the web', body: `${(r.pillars ?? []).map((p) => p.pillar).join(', ')}: ${r.status}${r.finishedAt ? `, ${claims} sourced ${claims === 1 ? 'claim' : 'claims'} drafted` : ''}`, where: 'Decide · Web research' })
   }
 
-  // Assumptions Agent .0 made, and your review of them.
+  // Assumptions .0 made, and your review of them.
   for (const a of Array.isArray(item.copilotAssumptions) ? item.copilotAssumptions : []) {
     add({ at: a.at ?? a.createdAt, actor: a.origin === 'skipped' ? 'you' : 'agent', title: a.origin === 'skipped' ? 'Skipped a question' : 'Made an assumption', body: clip(a.text), where: 'Decide · Assumptions' })
     if (a.reviewedAt) add({ at: a.reviewedAt, actor: 'you', kind: 'validation', title: 'Reviewed an assumption', body: clip(a.text), where: 'Decide · Assumptions' })
@@ -157,7 +157,7 @@ export function projectAudit(item, log = []) {
   // Comments, replies and resolves (core/comments.js; user, 2026-12-09).
   for (const e of commentEvents(item)) add(e)
 
-  // Agent .0's audit log (server): its actions, your answers to them, and comments.
+  // .0's audit log (server): its actions, your answers to them, and comments.
   for (const l of Array.isArray(log) ? log : []) {
     if (l.action === 'comment') {
       add({ id: `log${l.id}`, at: l.at, actor: 'you', kind: 'comment', title: 'Comment', body: String(l.detail ?? ''), where: l.args?.where ?? '' })
@@ -168,8 +168,8 @@ export function projectAudit(item, log = []) {
     add({
       id: `log${l.id}`, at: l.at, actor: mine ? 'you' : 'agent',
       kind: mine && DECIDING_OUTCOMES.has(l.outcome) ? 'decision' : 'event',
-      title: `${mine ? 'You' : 'Agent .0'} ${OUTCOME_TEXT[l.outcome] ?? l.outcome}: ${actionText(l.action)}`,
-      body: clip(l.detail, 200), where: 'Agent .0',
+      title: `${mine ? 'You' : '.0'} ${OUTCOME_TEXT[l.outcome] ?? l.outcome}: ${actionText(l.action)}`,
+      body: clip(l.detail, 200), where: '.0',
     })
   }
 

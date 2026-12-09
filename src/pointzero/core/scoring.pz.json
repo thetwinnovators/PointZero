@@ -41,7 +41,7 @@
     {
       "id": "rule.code-decides",
       "title": "Code decides the score and the verdict",
-      "explanation": "The score, the verdict and its reason are computed by PointZero's code from the pillar scores and evidence. Neither the model nor Agent .0 can set them."
+      "explanation": "The score, the verdict and its reason are computed by PointZero's code from the pillar scores and evidence. Neither the model nor .0 can set them."
     }
   ]
 }

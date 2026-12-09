@@ -248,7 +248,7 @@ export function findGaps(item) {
     const value = str(item?.clientProfile?.[f.key], 200)
     add(state === 'unknown'
       ? { key: `fact:${f.key}`, source: 1, type: 'clarification', audience: FACT_AUDIENCE[f.key], about: `The brief does not say: ${f.ask}`, supports: [{ kind: 'fact', key: f.key }], need: FACT_NEED[f.key] ?? null }
-      : { key: `fact:${f.key}`, source: 2, type: 'verification', audience: FACT_AUDIENCE[f.key], about: `${f.label} is ${ai ? 'a guess by Agent .0' : 'assumed'}, not confirmed: "${value}"`, supports: [{ kind: 'fact', key: f.key }], need: FACT_NEED[f.key] ?? null })
+      : { key: `fact:${f.key}`, source: 2, type: 'verification', audience: FACT_AUDIENCE[f.key], about: `${f.label} is ${ai ? 'a guess by .0' : 'assumed'}, not confirmed: "${value}"`, supports: [{ kind: 'fact', key: f.key }], need: FACT_NEED[f.key] ?? null })
   }
 
   // 2, 4. Open hypotheses with no evidence, no way to check them or no risk set.
@@ -476,12 +476,12 @@ export function addQuestion(item, fields, { at = iso() } = {}) {
   return { item: withList(item, [...questionsOf(item), q]), question: q }
 }
 
-/** Agent .0's questions, waiting for you (like hypothesis drafts). Keeps the run (newest five). */
+/** .0's questions, waiting for you (like hypothesis drafts). Keeps the run (newest five). */
 export function addQuestionDrafts(item, drafts, { model = null, at = iso(), run = null, followUpOf = null } = {}) {
   const qs = drafts.map((d) => ({
     id: newId(), ...clean(d), status: 'open', answer: null, answeredBy: null, answeredAt: null, source: null, outcome: null,
     createdBy: 'agent', model, reusedFrom: null, gapKey: d.gapKey ?? null, followUpOf, review: 'pending',
-    createdAt: at, updatedAt: at, history: [{ at, by: 'Agent .0', change: 'drafted' }],
+    createdAt: at, updatedAt: at, history: [{ at, by: '.0', change: 'drafted' }],
   }))
   const runs = run ? [{ at, model, ...run }, ...(Array.isArray(item?.questionRuns) ? item.questionRuns : [])].slice(0, 5) : item?.questionRuns
   return { item: { ...withList(item, [...questionsOf(item), ...qs]), ...(run ? { questionRuns: runs } : {}) }, added: qs }
@@ -513,7 +513,7 @@ export function reuseResearchQuestions(item, { at = iso() } = {}) {
 
 const EDITABLE = ['text', 'type', 'audience', 'askWho', 'why', 'supportsIds', 'answerEffect', 'method']
 
-/** Edit a question. Its links are kept unless you change them; an Agent .0 draft you edit is accepted. */
+/** Edit a question. Its links are kept unless you change them; a .0 draft you edit is accepted. */
 export function updateQuestion(item, id, patch, { at = iso() } = {}) {
   return withList(item, questionsOf(item).map((q) => {
     if (q.id !== id) return q
@@ -652,7 +652,7 @@ export function supportsChoices(item) {
   return [...seen].map(([value, label]) => ({ value, label }))
 }
 
-// ── Out: the meeting sheet, the report, Agent .0 ─────────────────────────────
+// ── Out: the meeting sheet, the report, .0 ─────────────────────────────
 
 /** "Take to the meeting": the filtered questions, top five first, then by audience, with room for notes. */
 export function meetingSheet(item, list, { title = 'the client', at = iso() } = {}) {
@@ -720,7 +720,7 @@ export function compiledQuestions(item) {
 export function compiledQuestionsMarkdown(item) {
   const c = compiledQuestions(item)
   if (!c.total && !c.drafts) return []
-  const out = ['## Compiled questions', '', `Every question in Questions to ask, grouped by who to ask: ${c.total} ${c.total === 1 ? 'question' : 'questions'}, ${c.open} open, ${c.answered} answered.${c.drafts ? ` ${c.drafts} Agent .0 ${c.drafts === 1 ? 'draft is' : 'drafts are'} left out until you accept ${c.drafts === 1 ? 'it' : 'them'}.` : ''}`, '']
+  const out = ['## Compiled questions', '', `Every question in Questions to ask, grouped by who to ask: ${c.total} ${c.total === 1 ? 'question' : 'questions'}, ${c.open} open, ${c.answered} answered.${c.drafts ? ` ${c.drafts} .0 ${c.drafts === 1 ? 'draft is' : 'drafts are'} left out until you accept ${c.drafts === 1 ? 'it' : 'them'}.` : ''}`, '']
   for (const g of c.groups) {
     out.push(`### ${g.who}`, '')
     if (g.suggested) out.push(`_Suggested: ${g.suggested}._`, '')
@@ -749,7 +749,7 @@ export function highOpenQuestions(item, { limit = 3 } = {}) {
   return sortQuestions(item, questionsOf(item).filter((q) => !isDraft(q) && isOpen(q) && priorityOf(item, q, refs).level === 'High')).slice(0, limit).map((q) => q.text)
 }
 
-/** What Agent .0 reads. Labels and priority computed by PointZero. */
+/** What .0 reads. Labels and priority computed by PointZero. */
 export function questionsFacts(item, { limit = 6 } = {}) {
   const s = summary(item)
   if (!s.total) return 'Questions to ask: none yet.'

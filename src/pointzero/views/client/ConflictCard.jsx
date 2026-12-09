@@ -81,7 +81,7 @@ export default function ConflictCard({ item, conflict: c, save }) {
         </h4>
         <span className="text-caption font-normal text-ink-soft">
           {c.found === 'agent'
-            ? 'Found by Agent .0 when it read the file. Both quotes were checked word for word.'
+            ? 'Found by .0 when it read the file. Both quotes were checked word for word.'
             : `Found by PointZero: the figures differ${pct ? ` by ${pct}%` : ''}.`}
         </span>
       </div>

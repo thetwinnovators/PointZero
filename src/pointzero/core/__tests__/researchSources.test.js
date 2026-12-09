@@ -49,7 +49,7 @@ describe('researchSources', () => {
   })
 })
 
-describe('Agent .0 and sources', () => {
+describe('.0 and sources', () => {
   const chat = async function* () { yield 'model answer' }
   it('answers a sources question from the project, with every address, never the model', async () => {
     const out = await respond({ text: 'Where can I see research sources?', item, chat })

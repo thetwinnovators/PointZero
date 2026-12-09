@@ -78,7 +78,7 @@ export default function ReadinessButton({ item, onAdd }) {
   const r = readiness(item)
   return (
     <>
-      <Button pzId="validate.readiness.open" variant="secondary" size="sm" icon={Gauge} onClick={() => setOpen(true)} aria-haspopup="dialog"
+      <Button pzId="validate.readiness.open" variant="secondary" size="inner" className="text-caption!" icon={Gauge} onClick={() => setOpen(true)} aria-haspopup="dialog"
         title="Readiness to validate: the details">
         Readiness: {r.total} {r.total === 1 ? 'hypothesis' : 'hypotheses'}, {r.high} high priority
       </Button>

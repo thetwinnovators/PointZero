@@ -3,7 +3,7 @@
     {
       "id": "copilot.reply.cite",
       "label": "Source tag",
-      "description": "A small tag such as F1 right after a sentence in an Agent .0 answer.",
+      "description": "A small tag such as F1 right after a sentence in a .0 answer.",
       "does": "Opens the attached file at the passage the sentence is based on.",
       "appearsOn": [
         "page.home",
@@ -17,13 +17,13 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Only files Agent .0 was allowed to read can be cited. A tag that matches no file stays as plain text.",
+      "help": "Only files .0 was allowed to read can be cited. A tag that matches no file stays as plain text.",
       "explain": "A file can be wrong or out of date; check the passage before you rely on it."
     },
     {
       "id": "copilot.reply.link",
       "label": "Link in an answer",
-      "description": "A web, email or PointZero link inside an Agent .0 answer.",
+      "description": "A web, email or PointZero link inside a .0 answer.",
       "does": "Opens the page: web links in a new tab, PointZero pages in place.",
       "appearsOn": [
         "page.home",
@@ -38,12 +38,12 @@
         "page.sprint.review"
       ],
       "help": "Only web, email and PointZero links work; any other address shows as plain text.",
-      "explain": "Agent .0 can be wrong about a link. Check where it goes before you rely on it."
+      "explain": ".0 can be wrong about a link. Check where it goes before you rely on it."
     },
     {
       "id": "copilot.reply.copy",
       "label": "Copy reply",
-      "description": "The copy icon beside an Agent .0 answer.",
+      "description": "The copy icon beside a .0 answer.",
       "does": "Copies the answer as plain text: lists keep their dashes and numbers, tables become tab-separated rows.",
       "appearsOn": [
         "page.home",
@@ -63,7 +63,7 @@
     {
       "id": "copilot.reply.copy-code",
       "label": "Copy code",
-      "description": "The copy icon above a block of code in an Agent .0 answer.",
+      "description": "The copy icon above a block of code in a .0 answer.",
       "does": "Copies the code exactly as shown.",
       "appearsOn": [
         "page.home",
@@ -77,13 +77,13 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Check code from Agent .0 before you run it.",
-      "explain": "Agent .0 writes code as a draft; nothing runs in PointZero."
+      "help": "Check code from .0 before you run it.",
+      "explain": ".0 writes code as a draft; nothing runs in PointZero."
     },
     {
       "id": "copilot.reply.retry",
       "label": "Try again",
-      "description": "The Try again button after Agent .0 could not answer, or answered with nothing.",
+      "description": "The Try again button after .0 could not answer, or answered with nothing.",
       "does": "Asks the same question again.",
       "appearsOn": [
         "page.home",

@@ -1,7 +1,7 @@
 // src/pointzero/core/reviewRepository.js — everything waiting for a person,
 // in one list (user, 2026-12-04: "combine all of the review items into one
-// review repository modal"): Agent .0's review queue for every project and
-// Claude's proposals. Agent .0's suggested ideas are listed by the modal from
+// review repository modal"): .0's review queue for every project and
+// Claude's proposals. .0's suggested ideas are listed by the modal from
 // the same project list. Pure, apart from reading Claude's proposals.
 
 import { queue, decide, GROUPS, targetLabel } from './review.js'
@@ -12,7 +12,7 @@ import { waitingFor, KIND_LABEL } from './claudeReview.js'
 
 export const SOURCES = [
   { id: 'all', label: 'All' },
-  { id: 'agent', label: 'Agent .0' },
+  { id: 'agent', label: '.0' },
   { id: 'claude', label: 'Claude' },
 ]
 const GROUP_LABEL = Object.fromEntries(GROUPS.map((g) => [g.id, g.label]))
@@ -38,7 +38,7 @@ export function collect(items) {
 export const countBy = (entries, source) => (source === 'all' ? entries.length : entries.filter((e) => e.source === source).length)
 
 /**
- * Whether an Agent .0 item can be decided here. Approving a decision continues
+ * Whether a .0 item can be decided here. Approving a decision continues
  * a run, and an assumption can only be confirmed or edited: those open the
  * project's own review instead.
  */
@@ -48,7 +48,7 @@ export function inline(entry, action) {
   return entry.r.source !== 'assumption'
 }
 
-/** The project after approving or dismissing one of Agent .0's items (as the project's Review does it). */
+/** The project after approving or dismissing one of .0's items (as the project's Review does it). */
 export function applyAgent(item, r, action) {
   const ok = action === 'approve'
   if (r.source === 'assumption') return ok ? reviewAssumption(item, r.id, {}) : item

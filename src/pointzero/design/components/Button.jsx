@@ -8,10 +8,11 @@
 // (PRD §7.7). `to` renders a router link styled as a button. `pzId` is the
 // Copilot anchor (required by lint at every call site).
 
-import { useContext } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { ClassicContext, ProjectContext } from './classic.js'
+import { PageAgentContext, textOf } from './pageAgent.js'
 
 // Motion: colour, shadow and a 1 px press, 150 ms on the soft ease-out curve.
 // Button text is semibold (user, 2026-12-03). Square corners (user, 2026-12-05).
@@ -42,7 +43,7 @@ const VARIANTS = {
 // a link (teal, semibold, always underlined, 16 px through base.css). No
 // height or padding, and the label may wrap (screen rollout, 2026-12-09).
 const INLINE = 'inline-flex items-center gap-1 text-left font-semibold text-primary underline underline-offset-2 select-none transition-colors duration-150 ease-out-soft hover:text-primary-hover disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline'
-// A source marker inside a sentence, such as [1] in an Agent .0 reply: a
+// A source marker inside a sentence, such as [1] in a .0 reply: a
 // small outlined box in the line of text that opens the source (rollout,
 // 2026-12-09). 20 px tall, 14 px text, the focus ring on the keyboard.
 const MARKER = 'mx-0.5 inline-flex h-5 items-center rounded-xs border border-line bg-page px-1.5 align-baseline text-caption font-medium text-primary transition-colors duration-150 ease-out-soft hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
@@ -61,7 +62,7 @@ const SIZES = {
   // Page-level calls to action are 48 px tall (user, 2026-12-04, again 2026-12-05).
   // Inside a card or panel (user, 2026-12-05): `inner` is 40 px where there is
   // room, `sm` is 32 px in dense rows, lists, toolbars and popovers.
-  // icon stays compact for Agent .0 and the top bar.
+  // icon stays compact for .0 and the top bar.
   lg: 'h-12 px-6 text-body',
   md: 'h-12 px-6 text-body',
   inner: 'h-10 px-4 text-body',
@@ -86,10 +87,26 @@ function buttonClass({ variant = 'secondary', size = 'md', className = '', class
 
 export default function Button({
   pzId, variant = 'secondary', size = 'md', icon: Icon, iconRight: IconRight, loading = false,
-  to, type = 'button', disabled, className = '', children, ...rest
+  to, type = 'button', disabled, className = '', children, agentInline = false, ...rest
 }) {
   const classic = useContext(ClassicContext)
   const project = useContext(ProjectContext)
+  // On a project page a .0 button hands its action to the page's one
+  // .0 button (pageAgent.js) and draws nothing here; `agentInline` keeps it.
+  const agents = useContext(PageAgentContext)
+  const hoist = variant === 'agent' && !!agents && !agentInline
+  const id = useId()
+  const latest = useRef(null)
+  useLayoutEffect(() => { latest.current = { onClick: rest.onClick, to } })
+  const label = textOf(children).trim()
+  const entity = rest['data-pz-entity-id']
+  useEffect(() => {
+    if (!agents) return
+    if (!hoist) { agents.remove(id); return }
+    agents.set(id, { pzId, entity, label, icon: Icon, title: rest.title ?? null, disabled: !!disabled, loading: !!loading, latest })
+  }, [agents, hoist, id, pzId, entity, label, Icon, rest.title, disabled, loading])
+  useEffect(() => () => agents?.remove(id), [agents, id])
+  if (hoist) return null
   const cls = buttonClass({ variant, size, className, classic, project })
   const content = (
     <>

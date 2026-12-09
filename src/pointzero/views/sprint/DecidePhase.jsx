@@ -7,7 +7,7 @@
 import PillarsPanel from './PillarsPanel.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
 import { originOf, isAI } from '../../core/provenance.js'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Gauge, Lock, ArrowRight, Play, Scale, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck, Route, RotateCcw, BookCheck, ChevronDown, ChevronUp, MessageCircleQuestion, BadgeCheck, PenLine } from 'lucide-react'
 import HypothesisBadge from '../client/HypothesisBadge.jsx'
@@ -40,6 +40,8 @@ import { itemVerdict, stageStates, needsWork, discoveryDone, hasOutput, PHASE_LA
 import { isClientProject } from '../../core/clientDiscovery.js'
 import { setDisposition, DISPOSITIONS } from '../../core/evidenceOps.js'
 import { provisional, reviewAssumption, reopenAssumption } from '../../core/assumptions.js'
+import { compiled, honestRead } from '../../core/decisionSummary.js'
+import { fileNotes } from '../../core/fileKnowledge.js'
 
 // The choices are actions (usability test, 2026-12-03: "Validated" read as something that had already happened).
 const DISPOSITION_LABEL = { validated: 'Go ahead', parked: 'Park it', dropped: 'Drop it' }
@@ -61,7 +63,7 @@ function RerunScorecard({ s, entity }) {
   )
 }
 
-const ORIGIN = { assumed: 'Agent .0 assumed', skipped: 'You skipped the question', 'copilot-draft': 'Agent .0 drafted' }
+const ORIGIN = { assumed: '.0 assumed', skipped: 'You skipped the question', 'copilot-draft': '.0 drafted' }
 
 /** How each kind of knowing reads in What you now know. */
 const KNOWN_LABEL = { validated: 'Confirmed', invalidated: 'Ruled out', 'client-reported': 'From the client', sourced: 'From a source' }
@@ -137,8 +139,8 @@ function Assumptions({ s }) {
     return (
       <Section id="decide-assumptions" title="Assumptions" icon={ClipboardCheck}>
         <EmptyState icon={ClipboardCheck} title="Nothing is assumed for you"
-          action={<Button pzId="decide.assumptions.next" variant="primary" iconRight={ArrowRight} onClick={() => toPart('decision')}>Go to Leadership decision</Button>}>
-          Agent .0 has not drafted any answers on this project, so there is nothing to review here. When it does, each draft is listed here to correct and mark reviewed before the verdict is final.
+          action={<Button pzId="decide.assumptions.next" variant="primary" iconRight={ArrowRight} onClick={() => toPart('decision')}>Go to Decision</Button>}>
+          .0 has not drafted any answers on this project, so there is nothing to review here. When it does, each draft is listed here to correct and mark reviewed before the verdict is final.
         </EmptyState>
       </Section>
     )
@@ -202,7 +204,7 @@ function SignedDecision({ r, current }) {
   )
 }
 
-function Disposition({ s }) {
+function Disposition({ s, title = 'Your decision', onReady = null, yieldPrimary = false }) {
   const d = s.item.disposition
   const [value, setValue] = useState(d?.value ?? null)
   const [reason, setReason] = useState('')
@@ -210,16 +212,18 @@ function Disposition({ s }) {
   const [whoId, setWhoId] = useState('')
   const by = LEADERS.find((p) => p.id === whoId) ?? null
   const ready = !!value && !!by && reason.trim().length > 0
+  // One primary on the page: Save and sign takes it once the decision is filled in.
+  useEffect(() => { onReady?.(ready) }, [onReady, ready])
   const record = [...(Array.isArray(s.item.dispositionHistory) ? s.item.dispositionHistory : d ? [d] : [])].reverse()
-  const [, setParams] = useSearchParams()
   // Locked until the pillars are scored (user, 2026-12-09): the decision rests on
   // the score and its evidence. A choice made earlier is kept, never cleared.
   if (computeCompositeScore(s.item.stage5?.pillars) == null) {
-    const toPillars = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', 'pillars'); return n }, { replace: true })
+    // To Score and verdict on this page, which says what the score needs and offers it (no dead end).
+    const toScore = () => revealById('decide-no-score')
     return (
-      <Section id="decide-disposition" title="Leadership decision" icon={Flag}>
+      <Section id="decide-disposition" title={title} icon={Flag}>
         <EmptyState icon={Lock} title="Opens once there is a score"
-          action={<Button pzId="decide.disposition.locked.go" variant="primary" iconRight={ArrowRight} onClick={toPillars}>Go to Pillars and evidence</Button>}>
+          action={<Button pzId="decide.disposition.locked.go" variant="secondary" iconRight={ArrowRight} onClick={toScore}>See what the score needs</Button>}>
           Your decision rests on the score and the evidence behind each pillar, so you record it once the pillars are scored.
           {d?.value ? ` Your earlier choice, ${DISPOSITION_LABEL[d.value]}, is kept.` : ''}
         </EmptyState>
@@ -233,7 +237,7 @@ function Disposition({ s }) {
     setWhoId('')
   }
   return (
-    <Section id="decide-disposition" title="Leadership decision" icon={Flag} description="What the business will do with this idea, signed by whoever decided. The verdict is PointZero's; this is yours. It does not change the score or the verdict.">
+    <Section id="decide-disposition" title={title} icon={Flag} description="What the business will do with this idea, signed by whoever decided. The verdict is PointZero's; this is yours. It does not change the score or the verdict.">
       {/* Streamlined (user, 2026-12-09): decision and signer side by side, the reason under them, one Save. */}
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
         <RadioGroup pzId="decide.disposition.choice" legend="Decision" inline
@@ -246,7 +250,7 @@ function Disposition({ s }) {
         hint="Saved with their name, the time and a signature ID. Earlier decisions stay below."
         onChange={(e) => setReason(e.target.value)} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button pzId="decide.disposition.save" variant="primary" size="sm" icon={PenLine} disabled={!ready} title={missing} onClick={sign}>Save and sign</Button>
+        <Button pzId="decide.disposition.save" variant={yieldPrimary && !ready ? 'secondary' : 'primary'} size="sm" icon={PenLine} disabled={!ready} title={missing} onClick={sign}>Save and sign</Button>
         {!ready && <span className="text-caption font-normal text-ink-soft">{missing}</span>}
       </div>
       {/* Every decision, newest first, each a signed card; nothing is overwritten. */}
@@ -275,7 +279,7 @@ function NoScorecard({ s }) {
   const ready = discoveryDone(item) || hasOutput(item)
   const build = () => s.run({ only: stages.filter(needsWork).map((x) => x.key) })
   return (
-    <Section title="Decision" icon={Gauge}>
+    <Section id="decide-no-score" title="Score and verdict" icon={Gauge}>
       {!ready ? (
         <EmptyState icon={Gauge} title="No scorecard yet"
           action={<Button pzId="decide.empty.define" variant="primary" iconRight={ArrowRight} onClick={() => go(isClientProject(item) ? 'define' : 'research')}>Go to {isClientProject(item) ? 'Problem definition' : PHASE_LABELS.research}</Button>}>
@@ -322,18 +326,183 @@ function VerdictHeadline({ verdict }) {
   )
 }
 
+// The tag on each compiled row: backed, the model's, or nothing yet.
+const COMPILED_TONE = { ok: 'build', ai: 'copilot', none: 'drop' }
+
+/**
+ * The Decision page, kept simple for leadership (mockup
+ * decide-leadership-summary.html; user, 2026-12-09: "build the new decision
+ * page"): the score and verdict, an honest account of what the project has
+ * compiled, a short read, and the signed decision. The detail stays one link
+ * away. Every line is worked out by code (core/decisionSummary.js).
+ */
+function DecisionSummary({ s, now, next = null, detail = null }) {
+  const { item } = s
+  const [, setParams] = useSearchParams()
+  const toPart = (id) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', id); return n }, { replace: true })
+  // Pillars and evidence folded in, closed until asked for (user, 2026-12-09: "remove "Pillars and evidence" page").
+  const [detailOpen, setDetailOpen] = useState(false)
+  // The next step is the page's one primary: Gather evidence, until a decision is ready to sign.
+  const [signable, setSignable] = useState(false)
+  const gatherFirst = next === 'gather-evidence' && !signable
+  const fold = useRef(null)
+  useEffect(() => {
+    const el = fold.current
+    if (!el) return undefined
+    // Show me, Gather evidence or a link to a pillar opens the section first.
+    const open = () => setDetailOpen(true)
+    el.addEventListener('pz:reveal', open)
+    return () => el.removeEventListener('pz:reveal', open)
+  }, [])
+  const openDetail = () => { setDetailOpen(true); requestAnimationFrame(() => document.getElementById('decide-pillars-fold')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })) }
+  const stored = Number(item.compositeScore)
+  const score = item.stage5?.pillars ? (computeCompositeScore(item.stage5.pillars) ?? (item.compositeScore != null && Number.isFinite(stored) ? stored : null)) : null
+  const verdict = item.stage5?.pillars ? itemVerdict(item, now) : null
+  const prov = provisional(item)
+  const rows = compiled(item, { files: fileNotes(item.id).length, now })
+  const read = honestRead(item, { now })
+  const look = verdict ? (VERDICT_LOOK[verdict.verdict] ?? VERDICT_LOOK.VALIDATE) : null
+  const pillar = (p) => `${p.name}, ${p.score} of 10${p.backed ? ', backed by outside evidence' : ', the model’s estimate'}`
+  return (
+    <div className="flex flex-col gap-5" data-pz-id="decide.summary">
+      {/* Two columns on a wide screen (user, 2026-12-09: "2 column layout"); read in order when narrow. */}
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-5">
+      {score == null || !verdict ? <NoScorecard s={s} /> : (
+        <Section id="decide-summary-verdict" title="Score and verdict" icon={Gauge}>
+          <div className="grid gap-6 md:grid-cols-[280px_minmax(0,1fr)] md:items-stretch xl:grid-cols-1">
+            <div className="flex flex-col items-center gap-2 text-center" data-pz-id="decide.score">
+              <Term concept="concept.composite-score"><span className="text-caption text-ink-soft">Score, computed by PointZero from the five pillars</span></Term>
+              <ScoreGauge score={score} />
+              {isAI(originOf(item, 'stage5')) && (
+                <p className="flex flex-wrap items-center justify-center gap-1.5 text-caption font-normal text-ink-soft">
+                  <OriginChip origin={originOf(item, 'stage5')} prefix="Pillar scores: " />
+                  PointZero computes the score from them; the AI does not set it.
+                </p>
+              )}
+            </div>
+            <div className={`flex flex-col justify-center gap-3 rounded-xs px-6 py-6 ${look.card.replace('!', '')}`} role="status" data-pz-id="decide.verdict">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Term concept="concept.verdict"><span className="text-caption text-ink-soft">Verdict</span></Term>
+                {prov && <Term concept="concept.provisional"><Chip icon={Hourglass} tone="provisional">Provisional</Chip></Term>}
+              </div>
+              <VerdictHeadline verdict={verdict.verdict} />
+              <p className="text-lead text-heading">{look.means}</p>
+              <p className="max-w-[62ch] border-t border-ink/10 pt-3 text-body text-ink">{verdict.rationale}</p>
+              {prov && (
+                <div className="flex flex-wrap items-center gap-2 rounded-md bg-provisional-tint px-3 py-2" role="note">
+                  <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <span className="flex-1 text-body text-ink">
+                    Provisional: {prov.count} {prov.count === 1 ? 'item needs' : 'items need'} your review.
+                    <span className="block text-caption font-normal">{prov.reason}</span>
+                  </span>
+                  <Button pzId="decide.review-now" variant="primary" size="inner" to={`/sprints/${item.id}?view=review`}>Review now</Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </Section>
+      )}
+
+      <Section id="decide-summary-compiled" title="What the project has compiled" icon={ListChecks}>
+        <ul className="flex flex-col" data-pz-id="decide.summary.compiled">
+          {rows.map((r) => (
+            <li key={r.key} data-pz-entity-id={r.key} className="grid gap-x-4 gap-y-1 border-t border-line py-3.5 first:border-t-0 first:pt-0 md:grid-cols-[180px_minmax(0,1fr)_auto] md:items-baseline">
+              <span className="text-body font-semibold text-heading">{r.label}</span>
+              <span className="text-body text-ink">{r.detail}</span>
+              <Chip tone={COMPILED_TONE[r.tag.tone]} className="justify-self-start">{r.tag.text}</Chip>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-5">
+      {(read.strongest || read.openCount > 0 || read.change.length > 0) && (
+        <Section id="decide-summary-read" title="The honest read" icon={Scale}>
+          <div className="flex flex-col gap-6" data-pz-id="decide.summary.read">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <h4 className="text-body font-semibold text-heading">Strongest</h4>
+                <p className="text-body text-ink">{read.strongest ? pillar(read.strongest) : 'No pillar has a score yet.'}</p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <h4 className="text-body font-semibold text-heading">Weakest</h4>
+                <p className="text-body text-ink">{read.weakest ? pillar(read.weakest) : 'No pillar stands out as weaker.'}</p>
+              </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <h4 className="text-body font-semibold text-heading">Not known yet</h4>
+                {read.unknown.length ? (
+                  <>
+                    <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{read.unknown.map((u, i) => <li key={i}>{u}</li>)}</ul>
+                    {read.openCount > read.unknown.length && <p className="text-caption font-normal text-ink-soft">{read.openCount} hypotheses are still assumed{read.highCount ? `, ${read.highCount} of them high priority` : ''}.</p>}
+                  </>
+                ) : <p className="text-body text-ink">Every hypothesis in the register has been checked.</p>}
+              </div>
+            </div>
+            {read.change.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <h4 className="text-body font-semibold text-heading">What would change the decision</h4>
+                <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{read.change.map((c, i) => <li key={i}>{c}</li>)}</ul>
+                {/* Never a dead end: evidence is gathered on Pillars and evidence, in Web research. */}
+                {read.needsEvidence && (
+                  <Button pzId="decide.summary.gather" variant={gatherFirst ? 'primary' : 'secondary'} size="sm" icon={Search} className="mt-2 self-start" onClick={() => { setDetailOpen(true); revealById('decide-research') }}>Gather evidence</Button>
+                )}
+              </div>
+            )}
+          </div>
+        </Section>
+      )}
+
+      <Disposition s={s} onReady={setSignable} yieldPrimary={gatherFirst} />
+      </div>
+      </div>
+
+      <nav aria-label="The detail behind this" className="flex flex-wrap items-center gap-x-6 gap-y-2" data-pz-id="decide.summary.detail">
+        <span className="text-caption font-normal text-ink-soft">The detail behind this:</span>
+        {detail && <Button pzId="decide.summary.detail.link" data-pz-entity-id="pillars" variant="inline" onClick={openDetail}>Pillars and evidence</Button>}
+        {[['feasibility', 'Priority matrix'], ['assumptions', 'Assumptions']].map(([id, label]) => (
+          <Button key={id} pzId="decide.summary.detail.link" data-pz-entity-id={id} variant="inline" onClick={() => toPart(id)}>{label}</Button>
+        ))}
+      </nav>
+
+      {detail && (
+        // Each pillar's score and evidence, sources to confirm, web research and the scorecard detail.
+        <div ref={fold} id="decide-pillars-fold" className="flex flex-col gap-4 scroll-mt-[var(--pz-sprint-top,8rem)]">
+          <Button pzId="decide.pillars.fold" variant="secondary" icon={detailOpen ? ChevronUp : ChevronDown} className="self-start" aria-expanded={detailOpen} aria-controls="decide-pillars-body"
+            onClick={() => setDetailOpen((v) => !v)}>{detailOpen ? 'Hide pillars and evidence' : 'Pillars and evidence'}</Button>
+          <div id="decide-pillars-body" hidden={!detailOpen} className="flex flex-col gap-5">{detail}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function DecidePhase({ s, next }) {
   const { item } = s
   const [now] = useState(() => new Date())
   // Try other scores (replaces What if, user 2026-12-08): null when off. Never saved.
   const [tries, setTries] = useState(null)
   const sim = useMemo(() => (tries ? simulate(item, tries, now) : null), [item, tries, now])
-  // Decide's sub-tabs (user, 2026-12-08): the pillars, feasibility, the assumptions and the decision.
+  // Decide's sub-tabs: the Decision page (with the pillars and evidence folded in), feasibility and the assumptions.
   const partsWith = (pillars) => {
-    const node = { pillars, feasibility: <StageFeasibility s={s} />, assumptions: <Assumptions s={s} />, decision: <Disposition s={s} /> }
+    const node = { decision: <DecisionSummary s={s} now={now} next={next} detail={item.stage5?.pillars ? pillars : null} />, feasibility: <StageFeasibility s={s} />, assumptions: <Assumptions s={s} /> }
     return partsFor('decide', { inUse: outputsInUse(item), client: isClientProject(item) }).map((p) => ({ ...p, node: node[p.id] }))
   }
   const DESC = 'Whether to build: the score and its evidence, how feasible it is, what is still assumed, and what you decide.'
+  // The Decision page carries the score and verdict itself, full width, for leadership (user, 2026-12-09).
+  const [params, setParams] = useSearchParams()
+  const decideParts = partsFor('decide', { inUse: outputsInUse(item), client: isClientProject(item) })
+  const onSummary = (decideParts.some((p) => p.id === params.get('part')) ? params.get('part') : decideParts[0]?.id) === 'decision'
+  // Show me on a control in the hidden side column opens the Priority matrix, where the column shows.
+  const side = useRef(null)
+  useEffect(() => {
+    const el = side.current
+    if (!el) return undefined
+    const reveal = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', 'feasibility'); return n }, { replace: true })
+    el.addEventListener('pz:reveal', reveal)
+    return () => el.removeEventListener('pz:reveal', reveal)
+  })
   if (!item.stage5?.pillars) return <SectionLook.Provider value="panel"><PhaseParts phase="decide" title="Decide" description={DESC} parts={partsWith(<NoScorecard s={s} />)} /></SectionLook.Provider>
 
   // Computed from the pillars by code, as on the Projects list; the stored number only if there is nothing to compute from.
@@ -346,7 +515,7 @@ export default function DecidePhase({ s, next }) {
   const why = whyNotBuild(item, now)
   const rows = pillarRows(item, now)
   const unbacked = rows.filter((r) => r.mapped && !r.qualifying).map((r) => r.name)
-  // Web research is on Pillars and evidence: revealing it opens that sub-tab.
+  // Web research is in Pillars and evidence on the Decision page: revealing it opens that page and the section.
   const gather = () => revealById('decide-research')
   const showWhy = why.length > 0 && verdict?.verdict !== 'BUILD'
   // Gather evidence under "Why not Build?" already goes to Web research.
@@ -360,8 +529,10 @@ export default function DecidePhase({ s, next }) {
     // (user, 2026-12-02); below 1024 px the verdict comes first. Each section
     // is the shared panel (user, 2026-12-06).
     <SectionLook.Provider value="panel">
-    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-6">
-      <aside aria-label="Score and verdict" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
+    <div className={`flex flex-col gap-5 lg:items-start lg:gap-6 ${onSummary ? '' : 'lg:grid lg:grid-cols-[minmax(0,1fr)_400px]'}`}>
+      {/* On the Decision page the score and verdict are on the page itself, so this column steps aside;
+          Show me on one of its controls opens the Priority matrix, where it is shown. */}
+      <aside ref={side} hidden={onSummary} aria-label="Score and verdict" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
       {/* The score, the verdict under it, the coverage and Why not Build, each in
           its own container (user, 2026-12-08: "better visual separation"). */}
       <Section id="decide-verdict" title="Score and verdict" icon={Gauge} cards>

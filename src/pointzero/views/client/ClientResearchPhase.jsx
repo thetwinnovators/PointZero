@@ -44,11 +44,11 @@ export default function ClientResearchPhase({ s, next }) {
       <ResearchPhase s={s} next={next} only={['heuristics']} title="Experience review"
         description="Likely usability problems in the client's interface, from a review against the 10 usability heuristics. Each is a hypothesis until real users show it." />
     ),
-    competitors: <Competitors s={s} />,
+    competitors: <Competitors s={s} asPage />,
   }
   const parts = partsFor('research', { inUse: outputsInUse(item), client: true }).map((p) => ({ ...p, node: node[p.id] }))
   return (
-    <PhaseParts phase="research" title="Research" parts={parts}
+    <PhaseParts phase="research" title="CX research" parts={parts}
       description="The people behind the problem: what they say, who they are, what they are trying to do and where the service gets in their way. All of it is a hypothesis until you check it." />
   )
 }

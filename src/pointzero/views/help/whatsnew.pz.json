@@ -87,7 +87,7 @@
     {
       "id": "copilot.answer.copy",
       "label": "Copy",
-      "description": "Copy, beside the feedback under an Agent .0 answer.",
+      "description": "Copy, beside the feedback under a .0 answer.",
       "does": "Copies the answer's text to the clipboard.",
       "appearsOn": [
         "page.home",
@@ -107,7 +107,7 @@
     {
       "id": "copilot.feedback",
       "label": "Was this right?",
-      "description": "Helpful, Not helpful, or Doesn't match what I see, under an Agent .0 answer.",
+      "description": "Helpful, Not helpful, or Doesn't match what I see, under a .0 answer.",
       "does": "Records your feedback on the answer.",
       "appearsOn": [
         "page.home",
@@ -132,8 +132,8 @@
       "appearsOn": [
         "page.help"
       ],
-      "help": "Try every phase and Agent .0 on it; delete it from Projects when you are done.",
-      "explain": "Its analysis is real model output, read by the same parsers as a live run; it is labelled Practice everywhere and left out of the ideas Agent .0 suggests."
+      "help": "Try every phase and .0 on it; delete it from Projects when you are done.",
+      "explain": "Its analysis is real model output, read by the same parsers as a live run; it is labelled Practice everywhere and left out of the ideas .0 suggests."
     }
   ],
   "concepts": [
@@ -145,7 +145,7 @@
     {
       "id": "concept.practice-sprint",
       "term": "Practice project",
-      "definition": "A finished project with sample data, started from Help, for trying PointZero and Agent .0 without touching your own work. It is labelled Practice wherever it appears and left out of the ideas Agent .0 suggests."
+      "definition": "A finished project with sample data, started from Help, for trying PointZero and .0 without touching your own work. It is labelled Practice wherever it appears and left out of the ideas .0 suggests."
     }
   ]
 }

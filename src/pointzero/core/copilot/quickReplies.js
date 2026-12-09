@@ -1,4 +1,4 @@
-// src/pointzero/core/copilot/quickReplies.js — the chips above Agent .0's box
+// src/pointzero/core/copilot/quickReplies.js — the chips above .0's box
 // (user, 2026-12-06: "contextual and relevant response options"; then "show
 // only complete and contextual queries that a user could potentially enter
 // while on the current page"). Pure: from the page, the last answer, the
@@ -115,8 +115,8 @@ function forPhase(phase, item, { running = false } = {}) {
 function forPage(path = '') {
   if (path.startsWith('/settings')) return ['Which local model should I use?', 'What leaves this computer?', 'How do I set up web research?']
   if (path.startsWith('/ideas')) return ['Which of my projects should I work on next?', 'What do the verdicts mean?', 'How do I start a new project?']
-  if (path.startsWith('/help')) return ['How do I start a project?', 'What does the verdict mean?', 'What can Agent .0 do for me?']
-  return ['How do I start a project?', 'What does the verdict mean?', 'What can Agent .0 do for me?']
+  if (path.startsWith('/help')) return ['How do I start a project?', 'What does the verdict mean?', 'What ca .0 do for me?']
+  return ['How do I start a project?', 'What does the verdict mean?', 'What ca .0 do for me?']
 }
 
 /** On the start: help with what is in the box, or with starting when it is empty. */
@@ -125,7 +125,7 @@ function forComposer(statement = '') {
   return ['/improve', '/improve title', '/do']
 }
 
-/** In a client project: questions about it, never offers to change it (Agent .0 cannot, there). */
+/** In a client project: questions about it, never offers to change it (.0 cannot, there). */
 const CLIENT = ['What is this page for?', 'What is still unknown in this project?', 'What should I ask the client next?']
 
 const FILL = {

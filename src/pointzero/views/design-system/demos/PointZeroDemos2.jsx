@@ -169,9 +169,9 @@ export function GapListDemo() {
 // ── Review queue row ──────────────────────────────────────────────────────────
 
 const QUEUE = [
-  { id: 'r1', title: 'Problem statement', group: 'Drafts', what: 'Agent .0 rewrote it from the brief.' },
-  { id: 'r2', title: 'Clinic count: 12', group: 'Assumptions', what: 'Agent .0 assumed it from the website.' },
-  { id: 'r3', title: 'Interview answer: who books', group: 'Drafts', what: 'Agent .0 drafted it from the call notes.' },
+  { id: 'r1', title: 'Problem statement', group: 'Drafts', what: '.0 rewrote it from the brief.' },
+  { id: 'r2', title: 'Clinic count: 12', group: 'Assumptions', what: '.0 assumed it from the website.' },
+  { id: 'r3', title: 'Interview answer: who books', group: 'Drafts', what: '.0 drafted it from the call notes.' },
 ]
 
 function ReviewRow({ r, on, onSelect, onDecide, className = '' }) {
@@ -234,7 +234,7 @@ function DraftBox({ status, setStatus, text, setText }) {
   const editing = status === 'editing'
   return (
     <div className="flex flex-col gap-2 rounded-md border border-agent bg-page p-3">
-      <p className="text-caption font-semibold text-agent-dark">Agent .0 draft: Rewrite the problem statement<span className="font-normal">, low risk, can be undone</span></p>
+      <p className="text-caption font-semibold text-agent-dark">.0 draft: Rewrite the problem statement<span className="font-normal">, low risk, can be undone</span></p>
       <p className="text-caption font-normal text-ink-soft">Problem statement (replaces the current text)</p>
       {editing
         ? <TextField pzId="ds.demo" data-pz-entity-id="draft-edit-text" label="Edit the draft" value={text} onChange={(e) => setText(e.target.value)} />
@@ -274,9 +274,9 @@ export function DraftCardDemo() {
   )
 }
 
-// ── Agent .0 panel ────────────────────────────────────────────────────────────
+// ── .0 panel ────────────────────────────────────────────────────────────
 
-const PANEL_TABS = [{ id: 'ask', label: 'Ask Agent .0' }, { id: 'help', label: 'Help' }, { id: 'audit', label: 'Project audit' }]
+const PANEL_TABS = [{ id: 'ask', label: 'Ask .0' }, { id: 'help', label: 'Help' }, { id: 'audit', label: 'Project audit' }]
 const QUICK = ['Why is the verdict Validate?', 'What should I do next?', '/improve']
 
 export function AgentPanelDemo() {
@@ -287,14 +287,14 @@ export function AgentPanelDemo() {
   const [text, setText] = useState(DRAFT_TEXT)
   const send = (t) => {
     if (!t.trim()) return
-    setMessages((m) => [...m, { id: m.length, role: 'you', text: t.trim() }, { id: m.length + 1, role: 'agent', text: 'This is an example: nothing was sent. In the app, Agent .0 answers here and drafts anything it would change.' }])
+    setMessages((m) => [...m, { id: m.length, role: 'you', text: t.trim() }, { id: m.length + 1, role: 'agent', text: 'This is an example: nothing was sent. In the app, .0 answers here and drafts anything it would change.' }])
     setInput('')
   }
   return (
     <Stage>
-      <section aria-label="Agent .0 panel, example" className="flex h-[36rem] max-w-[420px] flex-col overflow-hidden rounded-md border border-line bg-page shadow-raised">
+      <section aria-label=".0 panel, example" className="flex h-[36rem] max-w-[420px] flex-col overflow-hidden rounded-md border border-line bg-page shadow-raised">
         <header className="flex items-end gap-1 border-b border-line px-4 pt-3">
-          <div role="tablist" aria-label="Agent .0 window, example" className="-mb-px flex">
+          <div role="tablist" aria-label=".0 window, example" className="-mb-px flex">
             {PANEL_TABS.map((t) => (
               <button key={t.id} id={`agent-demo-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls="agent-demo-panel" data-pz-id="ds.demo" data-pz-entity-id={`agent-tab-${t.id}`} onClick={() => setTab(t.id)}
                 className={`inline-flex h-12 items-center gap-1.5 border-b-4 px-3 text-body font-semibold text-heading ${tab === t.id ? 'border-agent' : 'border-transparent hover:border-line-field'} ${FOCUS}`}>{t.label}</button>
@@ -321,7 +321,7 @@ export function AgentPanelDemo() {
                   ))}
                 </div>
                 <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input) }}>
-                  <label htmlFor="agent-demo-input" className="sr-only">Message Agent .0</label>
+                  <label htmlFor="agent-demo-input" className="sr-only">Message .0</label>
                   <textarea id="agent-demo-input" data-pz-id="ds.demo" data-pz-entity-id="agent-input" rows={2} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask, or type / for commands"
                     className={`min-h-12 flex-1 resize-none rounded-none border border-line-field bg-page px-3 py-2 text-body text-ink ${FOCUS}`} />
                   <Button pzId="ds.demo" data-pz-entity-id="agent-send" type="submit" variant="primary" size="icon" icon={Send} aria-label="Send" disabled={!input.trim()} />
@@ -342,7 +342,7 @@ export function ProtectionGateDemo() {
   const [decided, setDecided] = useState(null)
   return (
     <div className="flex flex-col gap-4">
-      <Stage label="Live: Agent .0 waits for you">
+      <Stage label="Live: .0 waits for you">
         {decided ? (
           <div role="status" className="flex flex-wrap items-center gap-3 rounded-md bg-page p-4">
             <span className="flex-1 text-body text-ink">{decided}</span>
@@ -352,15 +352,15 @@ export function ProtectionGateDemo() {
           <div role="group" aria-labelledby="gate-demo-h" className="flex max-w-xl flex-col gap-3 rounded-md border border-agent-line bg-agent-tint p-4">
             <h4 id="gate-demo-h" className="flex items-center gap-2 text-body font-semibold text-heading"><ShieldCheck size={20} strokeWidth={1.5} aria-hidden="true" className="text-agent" />Your turn: the problem statement</h4>
             <dl className="flex flex-col gap-1 text-caption font-normal text-ink">
-              <div><dt className="inline font-semibold">Proposes: </dt><dd className="inline">use Agent .0's draft of the problem statement.</dd></div>
+              <div><dt className="inline font-semibold">Proposes: </dt><dd className="inline">use .0's draft of the problem statement.</dd></div>
               <div><dt className="inline font-semibold">Why: </dt><dd className="inline">the analysis reads it first.</dd></div>
               <div><dt className="inline font-semibold">Instead: </dt><dd className="inline">edit it, or skip this step.</dd></div>
-              <div><dt className="inline font-semibold">What happens: </dt><dd className="inline">it is marked as Agent .0's draft until you review it.</dd></div>
+              <div><dt className="inline font-semibold">What happens: </dt><dd className="inline">it is marked as .0's draft until you review it.</dd></div>
             </dl>
             <div className="flex flex-wrap gap-2">
-              <Button pzId="ds.demo" data-pz-entity-id="gate-approve" variant="primary" size="sm" onClick={() => setDecided('Approved. Agent .0 continues from this version.')}>Approve</Button>
+              <Button pzId="ds.demo" data-pz-entity-id="gate-approve" variant="primary" size="sm" onClick={() => setDecided('Approved. .0 continues from this version.')}>Approve</Button>
               <Button pzId="ds.demo" data-pz-entity-id="gate-edit" variant="secondary" size="sm" icon={Pencil}>Edit</Button>
-              <Button pzId="ds.demo" data-pz-entity-id="gate-skip" variant="tertiary" size="sm" onClick={() => setDecided('Skipped. Agent .0 moves to the next step.')}>Skip</Button>
+              <Button pzId="ds.demo" data-pz-entity-id="gate-skip" variant="tertiary" size="sm" onClick={() => setDecided('Skipped. .0 moves to the next step.')}>Skip</Button>
               <Button pzId="ds.demo" data-pz-entity-id="gate-stop" variant="tertiary" size="sm" icon={Square} onClick={() => setDecided('Stopped. Nothing else runs.')}>Stop</Button>
             </div>
           </div>
@@ -413,8 +413,8 @@ const EVENTS = [
   { id: 'a3', day: '8 Dec, yesterday', actor: 'you', kind: 'decision', title: 'Recorded the decision: Validate first', time: '16:40', where: 'Decide' },
   { id: 'a4', day: '8 Dec, yesterday', actor: 'system', kind: 'run', title: 'Ran the analysis', time: '15:02', where: 'Analysis' },
 ]
-const ACTOR = { agent: { icon: Bot, word: 'Agent .0' }, you: { icon: User, word: 'You' }, system: { icon: Cpu, word: 'PointZero' } }
-const FILTERS = [{ id: 'all', label: 'All' }, { id: 'agent', label: 'Agent .0' }, { id: 'you', label: 'You' }, { id: 'decision', label: 'Decisions' }]
+const ACTOR = { agent: { icon: Bot, word: '.0' }, you: { icon: User, word: 'You' }, system: { icon: Cpu, word: 'PointZero' } }
+const FILTERS = [{ id: 'all', label: 'All' }, { id: 'agent', label: '.0' }, { id: 'you', label: 'You' }, { id: 'decision', label: 'Decisions' }]
 
 export function ActivityLogDemo() {
   const [filter, setFilter] = useState('all')

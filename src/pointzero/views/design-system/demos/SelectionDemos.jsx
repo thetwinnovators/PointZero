@@ -103,7 +103,7 @@ export function RadioDemo() {
         <Stage label="Inline, for two or three short labels">
           <RadioGroup pzId="ds.demo" entityId="rg-length" legend="Answer length" inline value={length} onChange={setLength} options={[
             { value: 'short', label: 'Short' }, { value: 'medium', label: 'Medium' }, { value: 'long', label: 'Long' },
-          ]} hint="Agent .0 keeps its drafts to this length." />
+          ]} hint=".0 keeps its drafts to this length." />
         </Stage>
         <Stage label="Error: nothing chosen yet">
           <RadioGroup pzId="ds.demo" entityId="rg-source" legend="Where the answer came from" required value={source} onChange={setSource}

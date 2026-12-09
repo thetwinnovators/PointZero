@@ -41,6 +41,14 @@ import { safeExternalUrl } from '../../ui/safeUrl.js'
 import { TextLink } from '../../design/components/TextLink.jsx'
 import { manifest } from '../../manifest/index.js'
 import { quickReplies } from '../../core/copilot/quickReplies.js'
+import { activePageActions, runPageAction } from '../../design/components/pageAgent.js'
+
+/** The open page's title and the line under it (PhaseHeader), so .0 knows which page it is on. */
+function pageHeading() {
+  const h = document.querySelector('h2.text-h1')
+  const about = h?.nextElementSibling?.tagName === 'P' ? h.nextElementSibling.textContent : ''
+  return { pageName: h?.textContent ?? '', pageAbout: String(about ?? '').trim() }
+}
 
 
 const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help', review: '/review' }
@@ -132,9 +140,9 @@ export default function CopilotPanel() {
     navigate: (to) => ROUTES[to] && routerNavigate(ROUTES[to]),
   }, [host, routerNavigate])
 
-  const navigateAnywhere = useCallback((to) => {
+  const navigateAnywhere = useCallback((to, args) => {
     if (ROUTES[to]) { routerNavigate(ROUTES[to]); return }
-    adapter.navigate?.(to)
+    adapter.navigate?.(to, args)
   }, [adapter, routerNavigate])
 
   const audit = useCallback((action, outcome, args, detail) => { auditCopilot({ sprintId, action, outcome, args, detail }) }, [sprintId])
@@ -154,7 +162,7 @@ export default function CopilotPanel() {
     const log = (action, outcome, args, detail) => auditCopilot({ sprintId: liveId, action, outcome, args, detail })
     let list = opts.quiet ? [...base] : [...base, { id: newId(), role: 'user', text: t, at: new Date().toISOString() }]
     await store(list)
-    setBusy(true); setStreaming(''); partialRef.current = ''; setAnnounce('Agent .0 is writing')
+    setBusy(true); setStreaming(''); partialRef.current = ''; setAnnounce('.0 is writing')
     const ctrl = new AbortController()
     abortRef.current = ctrl
     try {
@@ -162,12 +170,19 @@ export default function CopilotPanel() {
         text: t, item: ad.latest?.() ?? null, phase: live?.phase, manifest, page: window.location.pathname,
         env: {
           ...(ad.env ?? {}), images: imagesEnv, composer: live?.kind === 'composer' ? live.composer() : undefined,
+          // What the page's .0 button can do, and the page's title, so a typed request can run it.
+          pageActions: activePageActions(), ...pageHeading(),
           files: liveId ? { retrieve: (q, o) => retrieveAttachments(liveId, q, o) } : undefined,
         },
         chat: (m, o) => streamChat(m, { ...o, signal: ctrl.signal }), numCtx: OLLAMA_CONFIG.numCtx,
         history: list.slice(-6), onToken: (s) => { partialRef.current = s; setStreaming(s) }, signal: ctrl.signal,
         allowOnce: opts.allowOnce, noFiles: opts.noFiles,
       })
+      // Run the page's own action, as a click on its .0 button would (pageIntent.js).
+      if (out.runPageAction && !runPageAction(out.runPageAction.id, routerNavigate)) {
+        out.text = `“${out.runPageAction.label}” is no longer on this page, so nothing ran.`
+      }
+      if (out.runPageAction) log('pageAction', 'applied', { label: out.runPageAction.label })
       const msg = {
         id: newId(), role: 'copilot', text: out.text, source: out.source, refs: out.refs, at: new Date().toISOString(),
         drafts: out.proposals.map((plan) => ({ plan, status: 'proposed' })), refusals: out.refusals,
@@ -182,7 +197,7 @@ export default function CopilotPanel() {
       for (const p of out.proposals) log(p.action, 'proposed', p.args)
       for (const r of out.refusals) log(r.action || 'unknown', 'refused', null, r.reason)
       list = [...list, msg]
-      setAnnounce('Agent .0 replied')
+      setAnnounce('.0 replied')
     } catch (e) {
       const at = new Date().toISOString()
       if (ctrl.signal.aborted) {
@@ -193,7 +208,7 @@ export default function CopilotPanel() {
       } else {
         // A plain reason, never the raw error text.
         list = [...list, { id: newId(), role: 'copilot', text: '', error: plainError(e), source: 'none', question: t, at }]
-        setAnnounce('Agent .0 could not answer')
+        setAnnounce('.0 could not answer')
       }
     } finally {
       setBusy(false); setStreaming(''); abortRef.current = null
@@ -334,7 +349,7 @@ export default function CopilotPanel() {
   return (
     <aside
       ref={asideRef}
-      aria-label="Agent .0"
+      aria-label=".0"
       data-pz-id="copilot.panel"
       data-state={open ? 'open' : 'closed'}
       inert={!open || undefined}
@@ -343,16 +358,16 @@ export default function CopilotPanel() {
     >
       {/* Fixed width beside the page, so the content slides rather than squeezes while the panel grows. */}
       <div className="pz-panel-body flex min-h-0 w-full flex-1 flex-col lg:w-[400px] lg:flex-none">
-      {/* Tabs (user, 2026-12-02): Ask Agent .0 and Help, always there, in grey; the
+      {/* Tabs (user, 2026-12-02): Ask .0 and Help, always there, in grey; the
           project's own, Audit and Comments, tinted and set apart (user, 2026-12-09). */}
       <header className="flex items-end gap-1 border-b border-line px-3 pt-3">
         {/* The row's own rule sits on the header's (-mb-px), so there is one line. */}
-        <TabList pzId="copilot.tab" label="Agent .0 window" look="folder" className="-mb-px border-b-0"
+        <TabList pzId="copilot.tab" label=".0 window" look="folder" className="-mb-px border-b-0"
           value={tab} onChange={setPanelTab}
           idFor={(id) => `panel-tab-${id}`} panelFor={(id) => `panel-${id}`}
           tabs={[
-            // "Agent" and then the .0 mark, as on the header button (user, 2026-12-04).
-            { id: 'copilot', label: 'Ask Agent .0', content: <><span>Agent</span><LogoMark size={16} className="-ml-0.5" /></> },
+            // "Ask" and then the .0 mark (user, 2026-12-09: "Update to Ask .0"); the full name on hover.
+            { id: 'copilot', label: 'Ask .0', title: 'Interactive Research Agent', content: <><span>Ask</span><LogoMark size={16} className="ml-1" /></> },
             { id: 'help', label: 'Help' },
             // Only inside a project (user, 2026-12-06); short names so all four fit the panel.
             ...(inProject ? [
@@ -360,7 +375,7 @@ export default function CopilotPanel() {
               { id: 'comments', label: 'Comments', tone: 'project', note: 'this project', count: openComments || null },
             ] : []),
           ]} />
-        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Agent .0" onClick={() => setPanelOpen(false)} className="mb-1 ml-auto shrink-0" disabled={inControl} title={inControl ? 'End Do it for me first.' : undefined} />
+        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close .0" onClick={() => setPanelOpen(false)} className="mb-1 ml-auto shrink-0" disabled={inControl} title={inControl ? 'End Do it for me first.' : undefined} />
       </header>
       {tab === 'help' ? (
         <div role="tabpanel" id="panel-help" aria-labelledby="panel-tab-help" className="flex-1 overflow-y-auto px-4 py-3">
@@ -389,7 +404,7 @@ export default function CopilotPanel() {
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-subtle/60 px-4 py-3">
         {messages.length === 0 && (
           <div className="flex flex-col gap-2 text-body text-ink">
-            <p>Ask how to do something, why the verdict is what it is, or have Agent .0 draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
+            <p>Ask how to do something, why the verdict is what it is, or have .0 draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
             <p className="text-caption font-normal">Commands: {COMMANDS.map((c) => c.cmd).join(' ')}</p>
           </div>
         )}
@@ -484,7 +499,7 @@ export default function CopilotPanel() {
           ))}
         </div>
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input) }}>
-          <label htmlFor="copilot-input" className="sr-only">Message Agent .0</label>
+          <label htmlFor="copilot-input" className="sr-only">Message .0</label>
           {/* The box holds the message and, bottom right, Dictate (user, 2026-12-05, mockup). */}
           <div className="flex min-w-0 flex-1 flex-col rounded-xs border border-line-field bg-page focus-within:border-primary focus-within:ring-2 focus-within:ring-focus">
           <textarea
@@ -495,7 +510,7 @@ export default function CopilotPanel() {
             className="min-h-9 w-full resize-none bg-transparent px-3 pt-2 text-body text-ink outline-none"
           />
           <div className="flex justify-end px-2 pb-1">
-            <DictateButton pzId="copilot.dictate" name="Dictate a message to Agent .0" disabled={busy}
+            <DictateButton pzId="copilot.dictate" name="Dictate a message to .0" disabled={busy}
               onText={(t) => { setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)); inputRef.current?.focus() }} />
           </div>
           </div>

@@ -80,8 +80,8 @@ export const openItems = (item) => list(item).filter((x) => OPEN.has(x.state))
  */
 export function queue(item) {
   const assumptions = unreviewedAssumptions(item).map((a) => ({
-    id: a.id, source: 'assumption', group: 'provisional', kind: 'assumption', title: a.text.replace(/\s*\((Agent .0|You) [^)]*\)$/, ''),
-    what: a.origin === 'copilot-draft' ? 'Agent .0 drafted this; it is not from interviews.' : a.origin === 'skipped' ? 'You skipped this question, so it is not specified.' : 'Agent .0 assumed this when you chose “Let Agent .0 assume”.',
+    id: a.id, source: 'assumption', group: 'provisional', kind: 'assumption', title: a.text.replace(/\s*\((\.0|You) [^)]*\)$/, ''),
+    what: a.origin === 'copilot-draft' ? '.0 drafted this; it is not from interviews.' : a.origin === 'skipped' ? 'You skipped this question, so it is not specified.' : '.0 assumed this when you chose “Let .0 assume”.',
     why: 'It is an input to the analysis.', alternatives: 'Correct it, or confirm it as it is.', text: a.text,
     target: a.inputId === 'problemDiscovery' ? 'problemDiscovery' : null, anchor: a.inputId === 'problemDiscovery' ? 'sprint.generated.text' : 'decide.assumptions.review',
     entity: a.inputId === 'problemDiscovery' ? 'define.interview.generate' : a.id, state: 'pending', risk: 'medium', history: [],
@@ -131,7 +131,7 @@ export function flagDetail(item, { target, quote, correction = null, anchor = nu
     group: 'error', kind: 'flag', target, quote: String(quote ?? '').slice(0, 600), correction: correction ? String(correction).slice(0, 1000) : null,
     title: `Incorrect in ${targetLabel(target) || 'generated content'}`,
     what: `You marked “${String(quote ?? '').slice(0, 120)}${String(quote ?? '').length > 120 ? '…' : ''}” as incorrect${correction ? `; correction: ${correction}` : ''}.`,
-    why: impactText(target), alternatives: 'Ask Agent .0 to fix it, edit it yourself, or re-run the stages it affects.',
+    why: impactText(target), alternatives: 'Ask .0 to fix it, edit it yourself, or re-run the stages it affects.',
     anchor: anchor ?? (STAGE_KEYS.includes(target) ? 'analyse.run.retry-stage' : 'sprint.generated.text'), entity: entity ?? target, risk: 'high',
   })
   return { item: addReviewItems(item, [it]), reviewItem: it }

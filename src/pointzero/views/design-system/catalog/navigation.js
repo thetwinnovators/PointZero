@@ -8,12 +8,12 @@ import {
 export const navigation = [
   {
     id: 'header', name: 'Navigation bar, Header', relevance: 'R', status: 'Reuse', source: 'PointZeroApp.jsx (Header)', phase: 5,
-    purpose: 'The dark bar across the top of every page: home, the two places, search, Help, Settings, Ask Agent .0 and your account.',
+    purpose: 'The dark bar across the top of every page: home, the two places, search, Help, Settings, Ask .0 and your account.',
     use: ['Once per app, at the top of every page except sign-in and print.', 'For the few places a person moves between all day.'],
     avoid: ['Page-level actions: they belong on the page, by the work they act on.', 'More than about five places: group them in the left rail instead.'],
     do: { text: 'Keep it to places and global tools; mark the open place with the signal underline and bold text.' },
     dont: { text: 'Put a project\'s own actions (Export, Run) in the bar: they move away from the work they act on.' },
-    keyboard: 'Skip to content comes first. Then the logo, the places, search, Help, Settings, Ask Agent .0 (also Ctrl+K or Cmd+K) and the account menu, in that order.',
+    keyboard: 'Skip to content comes first. Then the logo, the places, search, Help, Settings, Ask .0 (also Ctrl+K or Cmd+K) and the account menu, in that order.',
     screenReader: 'A banner landmark holding a nav named "Primary". The open place has aria-current="page"; the icon-only buttons have aria-labels.',
     responsive: 'Below 640 px the logo becomes the .0 mark and the places scroll sideways instead of wrapping; search shows from 768 px. On a project page the bar folds to a 16 px strip that opens on hover or keyboard focus.',
     variants: 'Full; folded on a project page.',
@@ -60,8 +60,8 @@ export const navigation = [
   {
     id: 'context-menu', name: 'Contextual menu', relevance: 'R', status: 'Merge', source: 'Menu.jsx (ContextMenu)', phase: 5,
     why: 'The right-click menu in GuideLayer.jsx had its own keys, groups and placement; it now uses the same list as Menu.',
-    purpose: 'The dark menu that opens at the pointer on a right-click: what Agent .0 can do with the thing under it, then the thing\'s own actions.',
-    use: ['Shortcuts to actions that are also reachable some other way on the screen.', 'Agent .0\'s Explain and Show me, on any control.'],
+    purpose: 'The dark menu that opens at the pointer on a right-click: what .0 can do with the thing under it, then the thing\'s own actions.',
+    use: ['Shortcuts to actions that are also reachable some other way on the screen.', '.0\'s Explain and Show me, on any control.'],
     avoid: ['The only way to reach an action: everything in it must also be on the screen.', 'Touch screens, where there is no right-click.'],
     do: { text: 'Group the items, show each shortcut, and keep the menu inside the window.' },
     dont: { text: 'Use the dark look for any other menu: it is approved for this one only, to stand apart from the page.' },
@@ -108,7 +108,7 @@ export const navigation = [
   },
   {
     id: 'tabs', name: 'Tab bar with sub-tabs', relevance: 'R', status: 'New', source: 'Tabs.jsx', phase: 5,
-    why: 'Five hand-built tab rows (phase tabs, section parts, Agent .0 window, Help, Discovery results), each with its own keys and look.',
+    why: 'Five hand-built tab rows (phase tabs, section parts, .0 window, Help, Discovery results), each with its own keys and look.',
     purpose: 'Switches between views of the same thing in place, with at most one row of sub-tabs under the selected tab.',
     use: ['Two to six peer views of one subject, such as a project\'s sections.', 'A second level when a section has parts, such as Business: Overview, Competitors, Pricing.'],
     avoid: ['Steps in an order: use the phase stepper.', 'Two options: use a segmented button.', 'A third level: rethink the grouping instead.'],
@@ -213,7 +213,7 @@ export const navigation = [
     dont: { text: 'Repeat the header\'s links or add legal small print under 14 px.' },
     keyboard: 'Nothing in it is focusable.',
     screenReader: 'A contentinfo landmark; the logo has hidden text "PointZero".',
-    responsive: 'Sticks to the bottom of the window inside the page column, so it never covers the Agent .0 panel; wraps to two lines on a phone. Hidden on print pages.',
+    responsive: 'Sticks to the bottom of the window inside the page column, so it never covers the .0 panel; wraps to two lines on a phone. Hidden on print pages.',
     tokens: ['--color-subtle', '--color-line', '--color-ink', '--color-ink-muted', '--z-sticky', '--text-caption'],
     builtFrom: ['Logo', 'Divider'],
     usedBy: ['Every page (AppFooter.jsx)'],

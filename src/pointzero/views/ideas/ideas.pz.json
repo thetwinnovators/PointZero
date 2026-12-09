@@ -4,7 +4,7 @@
       "id": "page.ideas",
       "title": "Projects",
       "route": "/ideas",
-      "purpose": "Every project with its status, score, pillar and evidence coverage, and verdict; search, filters, Agent .0's suggestions.",
+      "purpose": "Every project with its status, score, pillar and evidence coverage, and verdict; search, filters, .0's suggestions.",
       "phase": "Home"
     }
   ],
@@ -23,14 +23,14 @@
     {
       "id": "ideas.scout",
       "label": "Suggest ideas",
-      "description": "Button that asks Agent .0 for new ideas.",
-      "does": "Has Agent .0 read your own projects and adds its proposals to the Review page under Suggested by Agent .0, unapproved.",
+      "description": "Button that asks .0 for new ideas.",
+      "does": "Has .0 read your own projects and adds its proposals to the Review page under Suggested by .0, unapproved.",
       "affects": "Adds suggestions; nothing joins your list until you approve it.",
       "appearsOn": [
         "page.ideas"
       ],
       "help": "Select Suggest ideas, then approve, edit, postpone or dismiss each suggestion.",
-      "explain": "Agent .0 drafts new problems from the projects you already have, using the local model. Its drafts wait for your approval."
+      "explain": ".0 drafts new problems from the projects you already have, using the local model. Its drafts wait for your approval."
     },
     {
       "id": "ideas.search",
@@ -102,7 +102,7 @@
       "id": "ideas.filter",
       "label": "Filters",
       "description": "The Status, Verdict, Decision and Source drop-downs in the Filter your projects dialog.",
-      "does": "Narrows the list by run status, verdict, your recorded decision, or whether you or Agent .0 created the project.",
+      "does": "Narrows the list by run status, verdict, your recorded decision, or whether you or .0 created the project.",
       "appearsOn": [
         "page.ideas"
       ],
@@ -228,19 +228,19 @@
     {
       "id": "ideas.suggested.approve",
       "label": "Approve",
-      "description": "Button on an Agent .0 suggestion.",
+      "description": "Button on a .0 suggestion.",
       "does": "Adds the suggestion to your projects as a draft, with any edits you made.",
       "affects": "Creates a draft project.",
       "appearsOn": [
         "page.review"
       ],
       "help": "Approve a suggestion to keep it as a draft project.",
-      "explain": "Agent .0's drafts only join your list when you approve them."
+      "explain": ".0's drafts only join your list when you approve them."
     },
     {
       "id": "ideas.suggested.edit",
       "label": "Edit",
-      "description": "Button on an Agent .0 suggestion.",
+      "description": "Button on a .0 suggestion.",
       "does": "Lets you change the title, problem, target user and proposed solution before approving.",
       "appearsOn": [
         "page.review"
@@ -285,7 +285,7 @@
       "id": "ideas.suggested.edit-wedge",
       "label": "Proposed solution",
       "description": "Solution field while editing a suggestion.",
-      "does": "Changes the solution Agent .0 proposed.",
+      "does": "Changes the solution .0 proposed.",
       "appearsOn": [
         "page.review"
       ],
@@ -295,7 +295,7 @@
     {
       "id": "ideas.suggested.later",
       "label": "Later",
-      "description": "Button on an Agent .0 suggestion.",
+      "description": "Button on a .0 suggestion.",
       "does": "Hides the suggestion until you next open the Projects list.",
       "appearsOn": [
         "page.review"
@@ -306,7 +306,7 @@
     {
       "id": "ideas.suggested.dismiss",
       "label": "Dismiss",
-      "description": "Button on an Agent .0 suggestion.",
+      "description": "Button on a .0 suggestion.",
       "does": "Removes the suggestion entirely.",
       "affects": "Deletes the suggestion; no draft is kept.",
       "appearsOn": [
@@ -318,7 +318,7 @@
     {
       "id": "ideas.suggested.details",
       "label": "See details",
-      "description": "Button on an Agent .0 suggestion.",
+      "description": "Button on a .0 suggestion.",
       "does": "Opens the whole suggestion in a dialog.",
       "affects": "Nothing; it only shows the suggestion.",
       "appearsOn": [
@@ -330,14 +330,14 @@
     {
       "id": "ideas.suggested.details-dialog",
       "label": "Suggestion details",
-      "description": "Dialog showing one Agent .0 suggestion in full.",
+      "description": "Dialog showing one .0 suggestion in full.",
       "does": "Shows the whole suggestion and its actions.",
       "affects": "Nothing until you choose an action.",
       "appearsOn": [
         "page.review"
       ],
       "help": "Approve, edit, put off or dismiss the idea here.",
-      "explain": "The full text of a suggestion Agent .0 drafted from your interests. It is a hypothesis, not evidence."
+      "explain": "The full text of a suggestion .0 drafted from your interests. It is a hypothesis, not evidence."
     },
     {
       "id": "ideas.suggested.details-close",

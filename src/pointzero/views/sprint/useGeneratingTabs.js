@@ -2,7 +2,7 @@
 // something (user, 2026-12-09: "show a progress spinner when the tab or page is
 // generating something"). Every progress block is a <Generating> with
 // data-pz-generating; a block inside a part's panel (data-phase-part) marks that
-// part, and one anywhere in the work area marks the open phase. Agent .0's
+// part, and one anywhere in the work area marks the open phase. .0's
 // panel is outside both, so a chat reply never marks a tab.
 
 import { useEffect, useState } from 'react'

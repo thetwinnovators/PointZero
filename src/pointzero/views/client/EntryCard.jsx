@@ -75,6 +75,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
   const serves = (e.serves ?? []).map((id) => findEntry(item, 'intents', id)).filter(Boolean)
   const note = section === 'journeys' && e.kind === 'cell' && !pending
 
+  const step = section === 'operations' && !note
   return (
     <article
       ref={card}
@@ -84,7 +85,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
       className={note
         // Square paper (user, 2026-12-06); it widens while you edit it, and grows taller rather than cut text.
         ? `flex flex-col gap-3 rounded-xs p-4 aspect-square w-[240px] max-w-full text-ink shadow-card outline outline-1 outline-transparent transition-[box-shadow,translate,outline-color] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-lift hover:outline-ink-muted motion-reduce:transform-none ${laneNote(e.lane)}`
-        : `flex flex-col gap-3 rounded-card border p-4 shadow-card ${pending ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}
+        : `flex flex-col rounded-card border shadow-card ${step ? 'gap-2 px-4 py-3' : 'gap-3 p-4'} ${pending ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         {/* A draft carries one chip; its label and origin are in the tooltip and for screen readers (usability test, 2026-12-03: three chips on every draft). */}
@@ -155,7 +156,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
             </dl>
           )}
           {facts.some((x) => !x.short) && (
-            <dl className="flex flex-col gap-3">
+            <dl className={step ? 'grid gap-x-8 gap-y-2 sm:grid-cols-2 xl:grid-cols-3' : 'flex flex-col gap-3'}>
               {facts.filter((x) => !x.short).map((x) => (
                 <div key={x.label} className="flex min-w-0 flex-col gap-0.5">
                   <dt className="text-caption font-normal text-ink-soft">{x.label}</dt>
@@ -186,7 +187,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
           <span className="ml-auto"><SourceDocs item={item} files={e.basis?.files} pzId="discovery.entry.source" /></span>
         </div>
       ) : (
-        <div className={`flex flex-wrap items-center gap-1 border-t pt-3 ${note ? 'mt-auto border-ink/10' : 'border-line'}`}>
+        <div className={`flex flex-wrap items-center gap-1 border-t ${step ? 'pt-2' : 'pt-3'} ${note ? 'mt-auto border-ink/10' : 'border-line'}`}>
           {onMove && (
             <>
               <Button pzId="discovery.entry.move-up" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={ArrowUp} aria-label="Move this step earlier" title="Earlier" disabled={first} onClick={() => onMove(-1)} />

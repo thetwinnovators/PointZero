@@ -1,7 +1,7 @@
 // src/pointzero/core/questionsSample.js — a made-up project for Questions to
 // ask: the Northgate Gyms practice client (core/practiceClient.js) with some
 // brief facts left open, a pain point at an approval, and 18 questions in
-// every state (open, asked, answered, not needed, Agent .0 drafts) across all
+// every state (open, asked, answered, not needed, .0 drafts) across all
 // six audiences. Everything goes through the real operations. Made-up data
 // only: no real client, person or figure.
 
@@ -13,7 +13,7 @@ import { addQuestion, addQuestionDrafts, recordAnswer, setQuestionStatus, questi
 export function questionsSample(now = new Date('2026-12-08T10:00:00Z')) {
   const at = now.toISOString()
   let item = practiceClient(now)
-  // Gaps for the tests: two facts not known, one guessed by Agent .0.
+  // Gaps for the tests: two facts not known, one guessed by .0.
   item = {
     ...item,
     clientProfile: { ...item.clientProfile, deadlines: '', success: 'Not specified' },
@@ -54,7 +54,7 @@ export function questionsSample(now = new Date('2026-12-08T10:00:00Z')) {
   const ids = []
   for (const q of mine) { const r = addQuestion(item, q, { at }); item = r.item; ids.push(r.question.id) }
 
-  // Two Agent .0 drafts waiting for review.
+  // Two .0 drafts waiting for review.
   item = addQuestionDrafts(item, [
     { text: 'What do members open first on the booking website?', type: 'clarification', audience: 'ux', askWho: 'The digital or marketing lead', why: 'The weekly check-in screen serves the routine intent, but how members use the site is not known.', supportsIds: [I(ui)], answerEffect: 'Shows where a check-in would be seen.', method: 'usability', gapKey: `intent:${ui.id}` },
     { text: 'What happens when a trainer cannot run a booked induction?', type: 'clarification', audience: 'workflow', askWho: 'Trainers', why: 'The induction step names no fallback, and its bottleneck is already a wait.', supportsIds: [E(steps[1])], answerEffect: 'Shows an exception that delays the first weeks.', method: 'meeting', gapKey: `bottleneck:${steps[1].id}` },

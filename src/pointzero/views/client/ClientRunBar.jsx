@@ -1,6 +1,6 @@
 // src/pointzero/views/client/ClientRunBar.jsx — where the one-process run
 // (useClientRun.js) shows itself: under the project header, on every phase,
-// while Agent .0 drafts the outputs and when it is done.
+// while .0 drafts the outputs and when it is done.
 
 import { Square, X, ClipboardList, ArrowRight, RotateCcw } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -29,7 +29,7 @@ export default function ClientRunBar({ run, onReview, goTo }) {
           <PointIcon size={18} className={`shrink-0 text-primary ${st.running ? 'motion-safe:animate-pulse' : ''}`} />
           {st.running ? (
             <p className="text-body text-ink">
-              <span className="font-semibold text-heading">Agent .0 is drafting your outputs: {st.step}</span>
+              <span className="font-semibold text-heading">.0 is drafting your outputs: {st.step}</span>
               {' '}({st.done + 1} of {st.total}). Each draft lands in Review; you can keep working meanwhile.
             </p>
           ) : (

@@ -285,7 +285,8 @@ export function statusOf(item, key, env = {}) {
 export function outputRows(item, env = {}) {
   const plan = planOf(item)
   return plan.steps.map((s) => ({
-    key: s.key, name: s.name, skip: !!s.skip, autoAdded: !!s.autoAdded, reason: s.reason ?? null,
+    // The catalog's current name, so a path saved before a rename reads as its page does.
+    key: s.key, name: outputOf(s.key)?.name ?? s.name, skip: !!s.skip, autoAdded: !!s.autoAdded, reason: s.reason ?? null,
     home: homeOf(item, s.key), part: partOf(item, s.key), kind: outputOf(s.key)?.makes.kind, ref: outputOf(s.key)?.makes.ref,
     ...statusOf(item, s.key, env),
   }))

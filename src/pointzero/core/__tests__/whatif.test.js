@@ -30,7 +30,7 @@ describe('what if (CP-10)', () => {
   })
 })
 
-describe('Agent .0', () => {
+describe('.0', () => {
   it('/whatif answers from code', async () => {
     const out = await respond({ text: '/whatif Viability 9 Desirability 2', item: sprint(), chat: noChat })
     expect(out.source).toBe('code')

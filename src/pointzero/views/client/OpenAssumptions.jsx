@@ -169,7 +169,7 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
                 <ul className="flex flex-col gap-2">
                   {fConflicts.map((c) => (
                     <FlagRow key={c.id} id={c.id} pill={<ConflictPill>{c.kind === 'hypothesis' ? 'Disputed' : 'Conflict'}</ConflictPill>}
-                      meta={c.asked ? `Asked in Questions to ask on ${String(c.asked.at).slice(0, 10)}` : (c.found === 'agent' ? 'Found by Agent .0, quotes checked word for word' : 'Found by PointZero')}
+                      meta={c.asked ? `Asked in Questions to ask on ${String(c.asked.at).slice(0, 10)}` : (c.found === 'agent' ? 'Found by .0, quotes checked word for word' : 'Found by PointZero')}
                       onGo={() => go(...WHERE[c.kind])}>
                       {conflictTitle(item, c)}
                     </FlagRow>
