@@ -32,6 +32,17 @@
       "explain": "Nothing in the draft is clickable: it is a picture of the screens to come."
     },
     {
+      "id": "admin.draft.retry",
+      "label": "Try again",
+      "description": "Shown on the admin portal page when the mockup file did not load.",
+      "does": "Checks for the mockup again and shows it if it is there.",
+      "appearsOn": [
+        "page.admin"
+      ],
+      "help": "The file can be missing for a moment while the app is rebuilt.",
+      "explain": "The draft is a static file served beside the app; nothing in it is built yet."
+    },
+    {
       "id": "admin.draft.back",
       "label": "Back to projects",
       "description": "The button at the top right of the admin portal.",

@@ -4,8 +4,9 @@
 // read only: nothing in it works yet, and nothing is built from it until the
 // mockup is approved. Only someone signed in as admin sees it.
 
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Landmark, Lock, LogOut } from 'lucide-react'
+import { FileWarning, Landmark, Lock, LogOut, RotateCcw } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
@@ -15,9 +16,27 @@ import { useSession, isAdmin, signOut } from '../../core/session.js'
 // bundle and its design checks.
 const DRAFT = '/pointzero-drafts/admin-section.html'
 
+// Whether the draft is there (user, 2026-12-09: "blank"). A missing file is answered
+// with the app's own page, which shows as a white box in a frame with no scripts,
+// for example while the app is being rebuilt. So check first, and say so if it is not.
+function useDraft() {
+  const [state, setState] = useState('checking')
+  const [tries, setTries] = useState(0)
+  useEffect(() => {
+    let live = true
+    fetch(DRAFT, { cache: 'no-store' })
+      .then(async (r) => (r.ok && (await r.text()).includes('Admin section') ? 'ok' : 'missing'))
+      .catch(() => 'missing')
+      .then((next) => { if (live) setState(next) })
+    return () => { live = false }
+  }, [tries])
+  return { state, retry: () => { setState('checking'); setTries((n) => n + 1) } }
+}
+
 export default function AdminDraftView() {
   const session = useSession()
   const navigate = useNavigate()
+  const draft = useDraft()
   if (!isAdmin(session)) {
     return (
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-10 py-12" data-pz-id="admin.locked">
@@ -50,8 +69,17 @@ export default function AdminDraftView() {
         <Button pzId="admin.draft.back" variant="secondary" onClick={() => navigate('/ideas')}>Back to projects</Button>
       </header>
       {/* The mockup in a frame of its own, read only: no scripts, no links out. */}
-      <iframe title="Admin portal draft" src={DRAFT} sandbox="" data-pz-id="admin.draft.frame"
-        className="h-[calc(100dvh-14rem)] min-h-[32rem] w-full rounded-card border border-line bg-page" />
+      {draft.state === 'missing' ? (
+        <EmptyState icon={FileWarning} title="The draft did not load"
+          action={<Button pzId="admin.draft.retry" variant="secondary" icon={RotateCcw} onClick={draft.retry}>Try again</Button>}>
+          The mockup file was not there just now, which happens while the app is being rebuilt. Try again in a moment.
+        </EmptyState>
+      ) : draft.state === 'ok' ? (
+        <iframe title="Admin portal draft" src={DRAFT} sandbox="" data-pz-id="admin.draft.frame"
+          className="h-[calc(100dvh-14rem)] min-h-[32rem] w-full rounded-card border border-line bg-page" />
+      ) : (
+        <p role="status" className="text-body text-ink-soft">Loading the draft…</p>
+      )}
     </div>
   )
 }
