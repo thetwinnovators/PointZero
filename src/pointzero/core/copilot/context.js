@@ -17,6 +17,7 @@ import { mapPillars } from '../pillars.js'
 import { provisional } from '../assumptions.js'
 import { projectName } from '../projectName.js'
 import { fileKnowledgeFacts } from '../fileKnowledge.js'
+import { replyFormat } from './replyFormat.js'
 
 const clip = (s, n) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim()
@@ -111,9 +112,14 @@ export function guideLine({ kind, entry: e }) {
   return `- “${e.label}”: ${e.does} ${e.help}`
 }
 
+// Only with FILES in the prompt: with no files, "cite it as [F1]" made the
+// model write [F1] anyway (chat formatting, phase 3).
+const FILES_RULE = 'FILES are passages from files the person attached and allowed you to read. When you use one, cite it as [F1], [F2] and so on. A file can be wrong or out of date; say so when it matters.'
+
 /**
  * The messages for a free question, trimmed to the budget: the app guide
- * entries drop first, then the sprint facts shorten.
+ * entries drop first, then the sprint facts shorten. The reply format rules
+ * (replyFormat.js) close the system message and count toward the budget.
  */
 export function buildCopilotMessages({ question, item, phase, manifest, numCtx = 4096, history = [], files = [], page, composer }) {
   const budget = numCtx - ANSWER_RESERVE
@@ -134,7 +140,6 @@ export function buildCopilotMessages({ question, item, phase, manifest, numCtx =
     'Only offer things that can be done on the page in WHERE. Do not offer /do or field changes in a client project.',
     'If the person only greets or thanks you, reply in one sentence and ask what they would like to do.',
     'Be brief: a direct answer, then at most three short points.',
-    'FILES are passages from files the person attached and allowed you to read. When you use one, cite it as [F1], [F2] and so on. A file can be wrong or out of date; say so when it matters.',
     'If one of these actions would help, you may propose exactly one, after your answer, as a fenced block:',
     '```action\n{"action": "<name>", "args": {...}}\n```',
     'Actions: updateField {field, value} (fields: title, problemStatement, followUpQuestions, problemDiscovery, intentDiscovery, competitiveResearch, aiConcept, userTestingNotes, prdNotes, techSpecNotes); runAnalysis {}; retryStage {stage: "stage1".."stage6"}; addEvidenceDraft {pillar, claim, howToCheck}; navigate {to: define|analyse|decide|build|ideas|home|settings|help}; exportPdf {}; generate_image {prompt, style, aspect_ratio: square|landscape|portrait, count: 1-4} (only when the person asks for an image; describe the scene, never the name of a person, company or client).',
@@ -152,7 +157,7 @@ export function buildCopilotMessages({ question, item, phase, manifest, numCtx =
   const past = history.length && history.at(-1)?.role === 'user' && String(history.at(-1)?.text ?? '').trim() === String(question ?? '').trim() ? history.slice(0, -1) : history
   const recent = past.slice(-4).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.text ?? '').slice(0, 600) }))
   const assemble = () => [
-    { role: 'system', content: `${system}${where ? `\n\nWHERE:\n<data>\n${where}\n</data>` : ''}\n\nAPP GUIDE:\n${guide.join('\n') || '(nothing relevant)'}\n\nPROJECT FACTS:\n<data>\n${facts}\n</data>${passages.length ? `\n\nFILES:\n<data>\n${passages.join('\n\n')}\n</data>` : ''}` },
+    { role: 'system', content: `${system}${passages.length ? `\n${FILES_RULE}` : ''}${where ? `\n\nWHERE:\n<data>\n${where}\n</data>` : ''}\n\nAPP GUIDE:\n${guide.join('\n') || '(nothing relevant)'}\n\nPROJECT FACTS:\n<data>\n${facts}\n</data>${passages.length ? `\n\nFILES:\n<data>\n${passages.join('\n\n')}\n</data>` : ''}\n\n${replyFormat({ files: passages.length > 0 })}` },
     ...recent,
     { role: 'user', content: String(question).slice(0, 2000) },
   ]

@@ -25,13 +25,16 @@ import { subscribeCopilotHost, subscribePanel, setPanelOpen, setPanelTab, takePe
 import { showMe } from './guideStore.js'
 import { Crosshair } from 'lucide-react'
 import { LogoMark } from '../../design/components/Logo.jsx'
-import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
+import { respond, SOURCES, COMMANDS, flagUnsourced } from '../../core/copilot/engine.js'
+import ReplyBody from '../../ui/chat/ReplyBody.jsx'
+import { AgentHeader, UserMessage, BasedOn, ReplyNotice, CopyReply } from './MessageParts.jsx'
+import { plainError } from './messageText.js'
 import { applyAction, undoAction, planAction } from '../../core/copilot/actions.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { auditCopilot, retrieveAttachments, setAttachmentPermission, generateImages } from '../../core/api.js'
 import { loadImageSettings } from '../../core/imageGen.js'
-import { FileText, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { safeExternalUrl } from '../../ui/safeUrl.js'
 import { manifest } from '../../manifest/index.js'
 import { quickReplies } from '../../core/copilot/quickReplies.js'
@@ -65,6 +68,10 @@ export default function CopilotPanel() {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [streaming, setStreaming] = useState('')
+  // What has streamed so far, kept for Stop (the partial answer stays; user, 2026-12-09).
+  const partialRef = useRef('')
+  // One polite announcement at a time, outside the message list (never per token).
+  const [announce, setAnnounce] = useState('')
   const abortRef = useRef(null)
   const listRef = useRef(null)
   const asideRef = useRef(null)
@@ -144,7 +151,7 @@ export default function CopilotPanel() {
     const log = (action, outcome, args, detail) => auditCopilot({ sprintId: liveId, action, outcome, args, detail })
     let list = opts.quiet ? [...base] : [...base, { id: newId(), role: 'user', text: t, at: new Date().toISOString() }]
     await store(list)
-    setBusy(true); setStreaming('')
+    setBusy(true); setStreaming(''); partialRef.current = ''; setAnnounce('Agent .0 is writing')
     const ctrl = new AbortController()
     abortRef.current = ctrl
     try {
@@ -155,7 +162,7 @@ export default function CopilotPanel() {
           files: liveId ? { retrieve: (q, o) => retrieveAttachments(liveId, q, o) } : undefined,
         },
         chat: (m, o) => streamChat(m, { ...o, signal: ctrl.signal }), numCtx: OLLAMA_CONFIG.numCtx,
-        history: list.slice(-6), onToken: (s) => setStreaming(s), signal: ctrl.signal,
+        history: list.slice(-6), onToken: (s) => { partialRef.current = s; setStreaming(s) }, signal: ctrl.signal,
         allowOnce: opts.allowOnce, noFiles: opts.noFiles,
       })
       const msg = {
@@ -172,8 +179,19 @@ export default function CopilotPanel() {
       for (const p of out.proposals) log(p.action, 'proposed', p.args)
       for (const r of out.refusals) log(r.action || 'unknown', 'refused', null, r.reason)
       list = [...list, msg]
+      setAnnounce('Agent .0 replied')
     } catch (e) {
-      list = [...list, { id: newId(), role: 'copilot', text: ctrl.signal.aborted ? 'Stopped.' : `Something went wrong: ${e?.message ?? e}`, source: 'none', at: new Date().toISOString() }]
+      const at = new Date().toISOString()
+      if (ctrl.signal.aborted) {
+        // Stop keeps what had arrived, without the action block, and still flags an unsourced "validated".
+        const partial = partialRef.current.replace(/```action[\s\S]*$/i, '').trim()
+        list = [...list, { id: newId(), role: 'copilot', text: partial ? flagUnsourced(partial) : '', source: partial ? 'model' : 'none', stopped: true, question: t, at }]
+        setAnnounce('Stopped')
+      } else {
+        // A plain reason, never the raw error text.
+        list = [...list, { id: newId(), role: 'copilot', text: '', error: plainError(e), source: 'none', question: t, at }]
+        setAnnounce('Agent .0 could not answer')
+      }
     } finally {
       setBusy(false); setStreaming(''); abortRef.current = null
       await store(list)
@@ -300,6 +318,9 @@ export default function CopilotPanel() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', later); window.removeEventListener('resize', later); ro?.disconnect() }
   }, [open, shown])
 
+  // Stable, so finished replies keep their rendering while a new one streams.
+  const openCitation = useCallback((c) => routerNavigate(`/sprints/${sprintId}?phase=frame&file=${c.attachmentId}&p=${c.n}`), [routerNavigate, sprintId])
+
   if (!open && !shown) return null
   // From the last answer, the project and what you already asked (user, 2026-12-06).
   const inProject = host?.kind === 'sprint' || host?.kind === 'client'
@@ -354,18 +375,24 @@ export default function CopilotPanel() {
         </div>
       )}
 
-      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-subtle/60 px-4 py-3" aria-live="polite">
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-subtle/60 px-4 py-3">
         {messages.length === 0 && (
           <div className="flex flex-col gap-2 text-body text-ink">
             <p>Ask how to do something, why the verdict is what it is, or have Agent .0 draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
             <p className="text-caption font-normal">Commands: {COMMANDS.map((c) => c.cmd).join(' ')}</p>
           </div>
         )}
-        {messages.map((m) => (m.role === 'user' ? (
-          <p key={m.id} className="self-end rounded-md bg-page px-3 py-2 text-body text-ink shadow-card">{m.text}</p>
-        ) : (
-          <div key={m.id} className="flex flex-col gap-2">
-            {m.text && <p className="whitespace-pre-wrap text-body text-ink">{m.text}</p>}
+        {messages.map((m, idx) => {
+          // Labels on the first message of a run from the same side only (user, 2026-12-09).
+          const prev = messages[idx - 1]
+          const first = !prev || (prev.role === 'user') !== (m.role === 'user')
+          if (m.role === 'user') return <UserMessage key={m.id} m={m} first={first} />
+          const question = m.question ?? messages.slice(0, idx).reverse().find((x) => x.role === 'user')?.text
+          return (
+          <div key={m.id} className={`flex flex-col gap-2 ${first ? 'mt-3 first:mt-0' : ''}`}>
+            {first && <AgentHeader at={m.at} text={m.text} />}
+            {m.text && <ReplyBody text={m.text} citations={m.citations} onCitation={openCitation} />}
             {(m.links ?? []).length > 0 && (
               <ol className="flex flex-col gap-2" aria-label="Research sources">
                 {m.links.map((l, i) => {
@@ -387,8 +414,15 @@ export default function CopilotPanel() {
                 })}
               </ol>
             )}
-            {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink-soft"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
-            {m.text && !m.askFiles && ['manifest', 'code', 'model', 'files'].includes(m.source) && <AnswerFeedback message={m} sprintId={sprintId} />}
+            <BasedOn citations={m.citations} onOpen={openCitation} />
+            <ReplyNotice m={{ ...m, question }} busy={busy} onRetry={() => send(question, { quiet: true })} onSettings={() => navigateAnywhere('settings')} />
+            {((m.source && SOURCES[m.source]) || (!first && m.text)) && (
+              <div className="flex items-center gap-2">
+                {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink-soft"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
+                {!first && m.text && <span className="ml-auto"><CopyReply text={m.text} /></span>}
+              </div>
+            )}
+            {m.text && !m.askFiles && !m.stopped && ['manifest', 'code', 'model', 'files'].includes(m.source) && <AnswerFeedback message={m} sprintId={sprintId} />}
             {showMeTargets(m).length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {showMeTargets(m).map((t) => (
@@ -419,24 +453,15 @@ export default function CopilotPanel() {
               </div>
             )}
             {m.filesAnswered && <p className="text-caption font-normal text-ink-soft">{m.filesAnswered === 'no' ? 'You said no; answered without the file.' : m.filesAnswered === 'once' ? 'Allowed once.' : 'Allowed always for this file.'}</p>}
-            {(m.citations ?? []).length > 0 && (
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="text-caption font-normal text-ink-soft">Sources:</span>
-                {m.citations.map((c) => (
-                  <button key={c.tag} type="button" data-pz-id="copilot.citation" data-pz-entity-id={c.attachmentId}
-                    onClick={() => routerNavigate(`/sprints/${sprintId}?phase=frame&file=${c.attachmentId}&p=${c.n}`)}
-                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-line px-2 text-caption text-ink-soft hover:bg-subtle">
-                    <FileText size={12} strokeWidth={1.5} aria-hidden="true" />[{c.tag}] {c.name}, passage {c.n + 1}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
-        )))}
+          )
+        })}
         {busy && (
           // The list follows the answer as it streams; the bar shows it is still coming (user, 2026-12-02).
-          <div className="flex flex-col gap-2" role="status">
-            <p className="whitespace-pre-wrap text-body text-ink">{streaming || 'Thinking…'}</p>
+          // Finished blocks render; the one arriving shows as typed until its markup is complete.
+          <div className={`flex flex-col gap-2 ${messages.at(-1)?.role !== 'copilot' ? 'mt-3 first:mt-0' : ''}`} aria-busy="true">
+            {messages.at(-1)?.role !== 'copilot' && <AgentHeader writing />}
+            {streaming ? <ReplyBody text={streaming} streaming /> : <p className="text-body text-ink-soft">Thinking…</p>}
             <div className="h-1 overflow-hidden rounded-xs bg-line" aria-hidden="true"><div className="pz-progress-bar h-full rounded-xs bg-copilot" /></div>
           </div>
         )}
