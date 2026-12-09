@@ -37,7 +37,7 @@ import type { FastifyInstance } from 'fastify'
 import { mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { extractText, chunkText, terms, score, extOf, MAX_BYTES, TYPES } from './extract.js'
+import { extractText, chunkText, terms, score, extOf, layoutOf, MAX_BYTES, TYPES } from './extract.js'
 import type { CopilotAudit } from '../copilot/audit.js'
 
 export type Permission = 'read' | 'stored_only'
@@ -297,6 +297,17 @@ export function registerAttachmentRoutes(app: FastifyInstance, store: Attachment
     const t = ID.test(aid) ? store.text(id, aid) : null
     if (!t) return reply.code(404).send({ error: 'not found' })
     return { passages: t }
+  })
+
+  // The file as it was laid out, for the viewer (user, 2026-12-09). The person's own
+  // view, like /text: not .0's, so it is not audited as a read.
+  app.get('/sprints/:id/attachments/:aid/layout', async (req, reply) => {
+    const id = sprint(req, reply); if (!id) return
+    const aid = String((req.params as any).aid)
+    const a = ID.test(aid) ? store.get(id, aid) : null
+    const buf = a ? store.file(id, aid) : null
+    if (!a || !buf) return reply.code(404).send({ error: 'not found' })
+    return await layoutOf(a.name, buf)
   })
 
   app.put('/sprints/:id/attachments/:aid/notes', async (req, reply) => {

@@ -8,6 +8,8 @@ import TrayPanel from '../../design/components/TrayPanel.jsx'
 import { Card, EmptyState } from '../../design/components/Misc.jsx'
 import { openAnalysis } from '../sprint/reveal.js'
 import { spaceTitle } from '../../core/stages/stage3Solutions.js'
+import RequirementLinks from './RequirementLinks.jsx'
+import { requirementLinks } from '../../core/requirementMatch.js'
 
 
 // ── Arrow SVG overlay ─────────────────────────────────────────────────────────
@@ -258,7 +260,7 @@ function AddPainCard({ onAdd }) {
 
 // ── Solution card ─────────────────────────────────────────────────────────────
 
-function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null, painById = null }) {
+function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null, painById = null, item = null, reqLinks = null }) {
   if (!solution) return null
 
   const { id, pitch, mechanism, v1Scope, successSignal, addressesPainIds = [] } = solution
@@ -326,6 +328,8 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null, pai
           </div>
         )
       })()}
+      {/* Where it shows up in the BRD and PRD, by word match (user, 2026-12-09). */}
+      {reqLinks?.length > 0 && <div className="mt-3 border-t border-line pt-2"><RequirementLinks item={item} links={reqLinks} pzId="analyse.requirements.link" entityId={id} /></div>}
     </Card>
   )
 }
@@ -496,7 +500,9 @@ function AddSolutionCard({ onAdd, existingPainIds = [] }) {
 
 // `show`: 'both' (the map with its arrows), or 'pains' or 'solutions' alone, full width: the pain points are
 // read in Problem definition and the concepts in Ideate (user, 2026-12-08). A concept still names the pains it answers.
-export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain, onAddSolution, onEditPain, onEditSolution, badge = null, show = 'both' }) {
+export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain, onAddSolution, onEditPain, onEditSolution, badge = null, show = 'both', item = null, reqDocs = null }) {
+  // Each card's matches in the BRD and PRD (user, 2026-12-09), by its words.
+  const reqFor = (card) => (reqDocs?.length ? requirementLinks(card, reqDocs) : null)
   // Editing in a dialog (user, 2026-12-03): the AI's pain points and solutions can be changed.
   const [editPain, setEditPain]         = useState(null)
   const [editSolution, setEditSolution] = useState(null)
@@ -598,6 +604,8 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
                   isDimmed={hoveredSolutionId !== null && !highlightedPainIds.has(painPoint.id)}
                   onClick={onPainClick || (() => {})}
                   onEdit={onEditPain ? (p) => setEditPain(p) : null}
+                  item={item}
+                  reqLinks={reqFor(painPoint)}
                 />
               ))}
             </>
@@ -623,6 +631,8 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
                 onMouseLeave={() => setHoveredSolutionId(null)}
                 onEdit={onEditSolution ? (x) => setEditSolution(x) : null}
                 painById={painById}
+                item={item}
+                reqLinks={reqFor(solution)}
               />
             ))
           ) : (

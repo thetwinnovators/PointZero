@@ -18,16 +18,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FileTypeIcon from '../../design/components/FileTypeIcon.jsx'
 import { TrayCard } from '../../design/components/TrayPanel.jsx'
-import { Paperclip, ChevronRight, Eye, Lock, Download, Trash2, X, AlertTriangle, RefreshCw, FileText, FolderOpen } from 'lucide-react'
+import { Paperclip, ChevronRight, Eye, Lock, Download, Trash2, X, AlertTriangle, RefreshCw, FileText, FolderOpen, BookOpenCheck, BookOpen, Loader2 } from 'lucide-react'
 import FileDropZone from '../../ui/FileDropZone.jsx'
 import UploadGuide from './UploadGuide.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Checkbox } from '../../design/components/Field.jsx'
 import { RadioGroup } from '../../design/components/RadioGroup.jsx'
-import { PendingReview } from '../../design/components/Badge.jsx'
+import { PendingReview, Chip } from '../../design/components/Badge.jsx'
 import { Section } from './parts.jsx'
 import {
-  attachmentInfo, listAttachments, uploadAttachment, setAttachmentPermission, deleteAttachment, attachmentText, attachmentFile,
+  attachmentInfo, listAttachments, uploadAttachment, setAttachmentPermission, deleteAttachment, attachmentText, attachmentLayout, attachmentFile,
 } from '../../core/api.js'
 import { readFileIntoProject, rememberFiles } from '../../core/fileKnowledge.js'
 import { addReviewItems, newReviewItem } from '../../core/review.js'
@@ -38,6 +38,8 @@ import { isClientProject } from '../../core/clientDiscovery.js'
 import { askCheck, applyCheck } from '../../core/conflictCheck.js'
 import { conflictTitle } from '../../core/conflicts.js'
 import { mb, toBase64 } from '../../ui/fileData.js'
+import DocLayout from '../../ui/DocLayout.jsx'
+import { TabList } from '../../design/components/Tabs.jsx'
 
 const REMEMBER_KEY = 'pz_attach_choice'
 const readRemembered = () => { try { return localStorage.getItem(REMEMBER_KEY) } catch { return null } }
@@ -47,6 +49,25 @@ const CHOICES = [
 ]
 
 /** What .0 knows from a file: reading it, its notes, or why there are none. */
+// Whether .0 has read the file (user, 2026-12-09: "Add an indicate that .0 read this
+// document"): read in full, with its notes in the project's context; reading now; or
+// readable but not read yet. A stored-only file shows nothing here: its switch says it.
+export function ReadMark({ a, state }) {
+  const day = (v) => String(v ?? '').slice(0, 10)
+  let mark = null
+  if (state && !state.error) mark = { icon: Loader2, word: '.0 is reading', title: 'Reading the whole file now.', spin: true }
+  else if (a.permission === 'read' && a.notes) mark = { icon: BookOpenCheck, word: 'Read by .0', title: `Read in full${a.lastReadAt ? ` (last ${day(a.lastReadAt)})` : ''}. Its notes are in the project's context.`, tone: 'copilot' }
+  else if (a.permission === 'read' && a.readable) mark = { icon: BookOpen, word: 'Not read yet', title: 'Readable by .0, but not read in full yet. Read again reads it now.' }
+  if (!mark) return null
+  return (
+    <span data-pz-id="define.files.read-mark" data-pz-entity-id={a.id} title={mark.title} className="inline-flex">
+      <Chip tone={mark.tone ?? 'neutral'} className={mark.spin ? '[&>svg]:animate-spin motion-reduce:[&>svg]:animate-none' : ''}
+        icon={mark.icon}>{mark.word}</Chip>
+      <span className="sr-only">{mark.title}</span>
+    </span>
+  )
+}
+
 function FileKnowledge({ a, state, review }) {
   if (state && !state.error) {
     return (
@@ -100,6 +121,18 @@ function PermissionToggle({ a, onChange }) {
 export function Viewer({ s, a, passage, onClose, onDownload }) {
   const [parts, setParts] = useState(null)
   const [error, setError] = useState(null)
+  // The file as it was written (user, 2026-12-09: "make this wider and main the original
+  // format"): Word, CSV, text and Markdown files have a layout; PDF and PowerPoint show
+  // the passages. A citation opens on its passage, so it starts on the passages.
+  const [layout, setLayout] = useState(null)
+  const [view, setView] = useState(passage != null ? 'passages' : 'written')
+  useEffect(() => {
+    let live = true
+    attachmentLayout(s.item.id, a.id).then((r) => { if (live) setLayout(r ?? { kind: 'passages' }) }).catch(() => { if (live) setLayout({ kind: 'passages' }) })
+    return () => { live = false }
+  }, [s.item.id, a.id])
+  const hasLayout = layout?.kind === 'html' || layout?.kind === 'text'
+  const showWritten = view === 'written' && hasLayout
   // Try again reloads the text (user, 2026-12-08: never a dead end).
   const [tries, setTries] = useState(0)
   const ref = useRef(null)
@@ -110,19 +143,28 @@ export function Viewer({ s, a, passage, onClose, onDownload }) {
   }, [s.item.id, a.id, tries])
   const retry = () => { setError(null); setParts(null); setTries((n) => n + 1) }
   useEffect(() => {
-    if (parts && passage != null) document.getElementById(`file-passage-${passage}`)?.scrollIntoView?.({ block: 'center' })
+    if (parts && passage != null && !showWritten) document.getElementById(`file-passage-${passage}`)?.scrollIntoView?.({ block: 'center' })
     ref.current?.focus()
-  }, [parts, passage])
+  }, [parts, passage, showWritten])
   return (
     <div role="dialog" aria-modal="true" aria-label={a.name} data-pz-id="define.files.viewer" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
-      <div ref={ref} tabIndex={-1} className="flex max-h-[85vh] w-full max-w-[760px] flex-col rounded-md border border-line bg-page shadow-pop">
+      <div ref={ref} tabIndex={-1} className="flex h-[90vh] w-full max-w-[1200px] flex-col rounded-md border border-line bg-page shadow-pop">
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <FileTypeIcon name={a.name} ext={a.ext} size={18} />
           <h2 className="flex-1 truncate text-h3 text-heading">{a.name}</h2>
           <span className="text-caption font-normal text-ink-soft">{a.permission === 'read' ? 'Readable by .0' : 'Stored only: .0 reads it only when you allow it'}</span>
           <Button pzId="define.files.viewer-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
         </header>
-        <div className="flex-1 overflow-y-auto px-4 py-3">
+        {hasLayout && (
+          <div className="border-b border-line px-6">
+            <TabList pzId="define.files.viewer-view" label="How to show the file" look="underline" value={view} onChange={setView}
+              tabs={[{ id: 'written', label: 'As written' }, { id: 'passages', label: 'Passages .0 reads' }]} />
+          </div>
+        )}
+        {showWritten ? (
+          <div className="flex-1 overflow-y-auto px-8 py-6"><DocLayout layout={layout} /></div>
+        ) : (
+        <div className="flex-1 overflow-y-auto px-6 py-4">
           {error && (
             <div className="flex flex-col items-start gap-3">
               <p className="text-body text-ink" role="alert">{error}</p>
@@ -150,6 +192,7 @@ export function Viewer({ s, a, passage, onClose, onDownload }) {
             </section>
           ))}
         </div>
+        )}
       </div>
     </div>
   )
@@ -342,7 +385,10 @@ export default function AttachmentsPanel({ s }) {
                     <FileTypeIcon name={a.name} ext={a.ext} size={30} />
                   </span>
                   <div className="flex min-w-[10rem] flex-1 flex-col gap-0.5">
-                    <span className="break-words text-body font-semibold text-heading">{a.name}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="break-words text-body font-semibold text-heading">{a.name}</span>
+                      <ReadMark a={a} state={reading[a.id]} />
+                    </span>
                     <p className="text-caption font-normal text-ink-soft">
                       {a.ext.toUpperCase() || 'File'} · {mb(a.size)}{a.pages ? ` · ${a.pages} ${a.pages === 1 ? 'page' : 'pages'}` : ''} · uploaded {String(a.uploadedAt).slice(0, 10)}
                       {a.lastReadAt ? ` · last read by .0 ${String(a.lastReadAt).slice(0, 10)}` : ' · not read by .0'}

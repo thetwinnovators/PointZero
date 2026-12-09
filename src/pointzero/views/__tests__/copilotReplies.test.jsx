@@ -29,7 +29,7 @@ vi.mock('../../core/api.js', () => ({
   planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })),
   retrieveAttachments: vi.fn(async () => ({ passages: files.passages, storedOnly: [] })),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
   generateImages: vi.fn(),
 }))
 

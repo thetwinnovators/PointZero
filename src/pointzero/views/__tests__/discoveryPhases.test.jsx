@@ -26,7 +26,7 @@ vi.mock('../../core/api.js', () => ({
   researchHealth: vi.fn(async () => ({ health: { ok: true } })), researchSearch: vi.fn(), planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(),
   attachmentInfo: vi.fn(async () => ({ maxBytes: 1024, types: ['txt'], ollamaRemote: false })),
   listAttachments: vi.fn(async () => ({ attachments: [] })), uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(),
-  retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })), attachmentText: vi.fn(), attachmentFile: vi.fn(),
+  retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(), attachmentFile: vi.fn(),
 }))
 const saved = vi.hoisted(() => ({ files: [] }))
 vi.mock('../sprint/downloads.js', () => ({

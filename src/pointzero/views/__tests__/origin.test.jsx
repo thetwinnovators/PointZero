@@ -16,7 +16,7 @@ vi.mock('../../core/api.js', () => ({
   auditCopilot: vi.fn(async () => ({})), researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })),
   planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 1, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(), attachmentFile: vi.fn(),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(), attachmentFile: vi.fn(),
 }))
 
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'

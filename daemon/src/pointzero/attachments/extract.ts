@@ -81,6 +81,38 @@ async function docxText(buf: Buffer): Promise<Extracted> {
   return done(String(r?.value ?? ''), null)
 }
 
+/**
+ * A file laid out as it was written, for the person to read (user, 2026-12-09:
+ * "make this wider and main the original format"). Word files come back as
+ * HTML from mammoth (headings, lists, tables), which the app cleans again
+ * before it shows it; TXT, Markdown and CSV as their own text. Other files
+ * have no layout to give: the viewer shows the passages. Never throws.
+ */
+export type Layout = { kind: 'html'; html: string } | { kind: 'text'; ext: string; text: string } | { kind: 'passages' }
+export const MAX_LAYOUT = 8 * 1024 * 1024
+export async function layoutOf(name: string, buf: Buffer): Promise<Layout> {
+  const ext = extOf(name)
+  try {
+    if (ext === 'docx') {
+      if (buf.subarray(0, 4).toString('latin1') !== 'PK\u0003\u0004') return { kind: 'passages' }
+      const mammoth: any = (await import('mammoth')).default ?? (await import('mammoth'))
+      const r = await mammoth.convertToHtml({ buffer: buf })
+      let html = String(r?.value ?? '')
+      // Pictures make it too big: the same document without them.
+      if (html.length > MAX_LAYOUT) {
+        const plain = await mammoth.convertToHtml({ buffer: buf }, { convertImage: mammoth.images.imgElement(() => ({ src: '' })) })
+        html = String(plain?.value ?? '')
+      }
+      return html.trim() && html.length <= MAX_LAYOUT ? { kind: 'html', html } : { kind: 'passages' }
+    }
+    if (ext === 'txt' || ext === 'md' || ext === 'csv') {
+      const text = buf.toString('utf8')
+      return text.length <= MAX_LAYOUT ? { kind: 'text', ext, text } : { kind: 'passages' }
+    }
+  } catch { /* fall back to the passages */ }
+  return { kind: 'passages' }
+}
+
 const XML_ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 const unxml = (s: string): string => s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e: string) =>
   e[0] === '#' ? String.fromCodePoint(e[1]?.toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : XML_ENTITY[e.toLowerCase()] ?? m)

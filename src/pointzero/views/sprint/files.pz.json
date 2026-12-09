@@ -168,6 +168,17 @@
       "explain": "PointZero's server enforces this: .0 never gets text from a stored-only file unless you allow it."
     },
     {
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "id": "define.files.read-mark",
+      "label": "Read by .0",
+      "description": "Beside a file's name: whether .0 has read it in full (Read by .0), is reading it now, or has not read it yet.",
+      "does": "Shows status only. Hover it for when the file was last read.",
+      "help": "A file set to Stored only shows no mark: .0 does not read it.",
+      "explain": "Read by .0 means .0 read the whole file and its notes are in the project's context."
+    },
+    {
       "id": "define.files.open",
       "label": "Open",
       "description": "Open a file's text.",
@@ -199,6 +210,17 @@
       ],
       "help": "Esc does the same.",
       "explain": "Nothing changes."
+    },
+    {
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "id": "define.files.viewer-view",
+      "label": "As written or Passages .0 reads",
+      "description": "Two tabs in the file viewer: the file laid out as it was written, or the passages .0 reads.",
+      "does": "Switches how the file is shown. Nothing is changed in the file.",
+      "help": "Word, CSV, text and Markdown files can be shown as written; PDF and PowerPoint files show their passages.",
+      "explain": "A citation opens the viewer on the passage it came from."
     },
     {
       "id": "define.files.viewer-retry",

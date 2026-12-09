@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
 vi.mock('../../../core/api.js', () => ({
-  attachmentText: vi.fn(async () => ({ passages: ['First passage.', 'Second passage about missed visits.'] })),
+  attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: ['First passage.', 'Second passage about missed visits.'] })),
   attachmentFile: vi.fn(),
 }))
 

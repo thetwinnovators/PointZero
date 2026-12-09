@@ -228,6 +228,8 @@ export const uploadAttachment = (id, { name, data, permission }) => call(`/sprin
 export const setAttachmentPermission = (id, aid, permission) => call(`/sprints/${id}/attachments/${aid}`, { method: 'PATCH', body: { permission } })
 export const deleteAttachment = (id, aid) => call(`/sprints/${id}/attachments/${aid}`, { method: 'DELETE' })
 export const attachmentText = (id, aid) => call(`/sprints/${id}/attachments/${aid}/text`)
+/** The file laid out as written: { kind: 'html', html } | { kind: 'text', ext, text } | { kind: 'passages' }. */
+export const attachmentLayout = (id, aid) => call(`/sprints/${id}/attachments/${aid}/layout`)
 export const retrieveAttachments = (id, query, { k, allowOnce, only, start } = {}) => call(`/sprints/${id}/attachments/retrieve`, { method: 'POST', body: { query, k, allowOnce, only, start } })
 // .0's notes on a file it may read (fileKnowledge.js); the server refuses them for a stored-only file.
 export const saveAttachmentNotes = (id, aid, notes) => call(`/sprints/${id}/attachments/${aid}/notes`, { method: 'PUT', body: { notes } })

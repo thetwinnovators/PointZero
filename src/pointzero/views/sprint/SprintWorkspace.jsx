@@ -50,6 +50,7 @@ import { setCopilotHost } from '../../core/copilot/host.js'
 import { startResearch as apiStartResearch } from '../../core/api.js'
 import { downloadSprintPdf } from './downloads.js'
 import ReportButton from './ReportButton.jsx'
+import OpenAssumptions from '../client/OpenAssumptions.jsx'
 import OutputsPanel from '../path/OutputsPanel.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
@@ -307,6 +308,8 @@ export default function SprintWorkspace() {
           <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={() => openReviewHub(id)}>Review ({waiting})</Button>
         )}
         {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
+        {/* The Info registry, as in a client project (user, 2026-12-09: "where is the Info Registry?"). */}
+        <OpenAssumptions item={item} goTo={goTo} save={(fn) => s.save(fn(s.latest.current))} />
         {/* The analysis is run from here, and each stage opens where its result is (user, 2026-12-08). */}
         {!overview && <AnalysisMenu s={s} phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} goTo={goTo} />}
         {!overview && <OutputsPanel s={s} onShow={goTo} />}

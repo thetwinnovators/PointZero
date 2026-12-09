@@ -471,16 +471,14 @@ function Needle({ value, className, dashed }) {
  * (Try other scores, not saved) adds a dashed .0 needle. `compact` (a stage card)
  * leaves out the tick labels, which crowd a small arc; the number and band stay.
  */
-export function ScoreGauge({ score, tried = null, compact = false }) {
+export function ScoreGauge({ score, tried = null, compact = false, note = null }) {
   const gid = `pz-gauge-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const s = Math.max(0, Math.min(100, Number(score) || 0))
   const t = tried == null ? null : Math.max(0, Math.min(100, Number(tried)))
   const band = bandOf(s)
   const toBuild = 70 - Math.round(s)
   const [x0, y0] = gxy(0), [x1, y1] = gxy(100)
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <div className="relative w-full max-w-80">
+  const arc = (
       <svg viewBox="0 0 320 172" className="w-full" role="img" aria-label={`Score ${Math.round(s)} of 100${t != null && t !== s ? `; your try ${Math.round(t)}` : ''}. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.`}>
         <defs>
           <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1={x0} y1="0" x2={x1} y2="0">
@@ -494,7 +492,31 @@ export function ScoreGauge({ score, tried = null, compact = false }) {
         <Needle value={s} className="stroke-heading" />
         <circle cx={G.cx} cy={G.cy} r="6" className="fill-heading" />
       </svg>
-      {!compact && [0, ...BANDS.slice(1).map((b) => b.from), 100].map((v) => {
+  )
+  // Compact: one row, a small arc beside the number (user, 2026-12-09: "compact
+  // this score graph", the Decision card on the overview).
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="w-24 shrink-0">{arc}</div>
+        <div className="flex min-w-[9rem] flex-1 flex-col">
+          <p className="flex items-baseline gap-1.5 whitespace-nowrap" data-numeric>
+            <span className="font-heading text-h1 text-heading" data-pz-role="score">{Math.round(s)}</span>
+            <span className="text-caption font-normal text-ink-soft">out of 100</span>
+          </p>
+          <p className="text-caption font-normal text-ink">
+            <span className="font-semibold">{band.label}</span> band{toBuild > 0 ? `, ${toBuild} below Build` : ''}
+          </p>
+          {note && <p className="text-caption font-normal text-ink-soft">{note}</p>}
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div className="relative w-full max-w-80">
+      {arc}
+      {[0, ...BANDS.slice(1).map((b) => b.from), 100].map((v) => {
         const [x, y] = gxy(v, G.r + 20)
         return <span key={v} aria-hidden="true" className="absolute -translate-x-1/2 -translate-y-1/2 font-data text-caption text-ink-soft" style={{ left: `${(x / 320) * 100}%`, top: `${(y / 172) * 100}%` }}>{v}</span>
       })}

@@ -15,6 +15,7 @@ vi.mock('../../core/runner.js', () => ({ runSprint }))
 vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn(async function* () { yield 'A summary of the interview notes.' }) }))
 const api = vi.hoisted(() => ({
   upload: vi.fn(), permission: vi.fn(), del: vi.fn(), retrieve: vi.fn(), notes: vi.fn(), audit: vi.fn(async () => ({})),
+  layout: vi.fn(async () => ({ kind: 'passages' })),
 }))
 vi.mock('../../core/api.js', () => ({
   auditCopilot: api.audit, researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })),
@@ -22,7 +23,7 @@ vi.mock('../../core/api.js', () => ({
   listAttachments: vi.fn(async () => ({ attachments: store.files.map((f) => ({ ...f })) })),
   attachmentInfo: vi.fn(async () => ({ maxBytes: 20 * 1024 * 1024, types: ['pdf', 'docx', 'txt', 'md', 'csv'], ollamaRemote: true })),
   uploadAttachment: api.upload, setAttachmentPermission: api.permission, deleteAttachment: api.del, retrieveAttachments: api.retrieve, saveAttachmentNotes: api.notes,
-  attachmentText: vi.fn(async () => ({ passages: ['First passage.', 'Second passage.'] })), attachmentFile: vi.fn(),
+  attachmentLayout: api.layout, attachmentText: vi.fn(async () => ({ passages: ['First passage.', 'Second passage.'] })), attachmentFile: vi.fn(),
 }))
 
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
@@ -98,6 +99,19 @@ describe('Files in Define (AT-1, AT-2, AT-5, AT-11, AT-13)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'notes.txt' })
     expect(await within(dialog).findByText('Second passage.')).toBeTruthy()
     expect(within(dialog).getByRole('region', { name: 'Passage 2' }).className).toMatch(/bg-copilot-tint/)
+  })
+
+  // Wider, and as written (user, 2026-12-09: "make this wider and main the original format").
+  it('Open shows a Word file as written, with Passages .0 reads beside it', async () => {
+    api.layout.mockImplementationOnce(async () => ({ kind: 'html', html: '<h1>Workflow</h1><table><tr><td>Step</td><td>Owner</td></tr></table>' }))
+    store.files = [file()]
+    open('/sprints/s1?phase=frame&file=at_0000000001')
+    const dialog = await screen.findByRole('dialog', { name: 'notes.txt' })
+    expect(await within(dialog).findByRole('heading', { name: 'Workflow' })).toBeTruthy()
+    expect(within(dialog).getByRole('table')).toBeTruthy()
+    expect(within(dialog).getByRole('tab', { name: 'As written' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Passages .0 reads' }))
+    expect(await within(dialog).findByText('Second passage.')).toBeTruthy()
   })
 })
 

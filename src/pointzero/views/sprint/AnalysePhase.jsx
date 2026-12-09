@@ -31,6 +31,7 @@ import { isClientProject } from '../../core/clientDiscovery.js'
 import { STAGE_HOME, PARTS } from '../../core/navigation.js'
 import { openEditPath } from '../path/editPath.js'
 import { OPEN_ANALYSIS_EVENT, openAnalysis } from './reveal.js'
+import { useRequirementDocs } from '../components/useRequirementDocs.js'
 
 // Where the discovery answers are: Problem definition for a client (its problem is enough), Research for an idea.
 const answersName = (item) => (isClientProject(item) ? 'Define' : 'Research')
@@ -286,13 +287,14 @@ function useStageEdits(s) {
 export function StagePains({ s }) {
   const { item } = s
   const { addTo, replaceIn } = useStageEdits(s)
+  const reqDocs = useRequirementDocs(item.id)
   return (
     <div data-pz-review-target="stage2">
       <StageSlot s={s} keys={['stage2']}>
         {(chip) => (
           <>
             <h3 className="sr-only">Pain point map</h3>
-            <PainSolutionMap show="pains" stage2={item.stage2} stage3={item.stage3} onAddPain={(p) => addTo('stage2', p)} onEditPain={(p) => replaceIn('stage2', p)} badge={chip} />
+            <PainSolutionMap show="pains" stage2={item.stage2} stage3={item.stage3} onAddPain={(p) => addTo('stage2', p)} onEditPain={(p) => replaceIn('stage2', p)} badge={chip} item={item} reqDocs={reqDocs} />
           </>
         )}
       </StageSlot>
@@ -304,6 +306,7 @@ export function StagePains({ s }) {
 export function StageSolutions({ s }) {
   const { item } = s
   const { addTo, replaceIn } = useStageEdits(s)
+  const reqDocs = useRequirementDocs(item.id)
   return (
     <div data-pz-review-target="stage3">
       <StageSlot s={s} keys={['stage3']}>
@@ -311,7 +314,7 @@ export function StageSolutions({ s }) {
           <>
             <h3 className="sr-only">Solution concepts</h3>
             {/* The pain points each concept answers, beside it with their arrows, as before (user, 2026-12-09); pains are edited in Problem definition. */}
-            <PainSolutionMap show="both" stage2={item.stage2} stage3={item.stage3} onAddSolution={(x) => addTo('stage3', x)} onEditSolution={(x) => replaceIn('stage3', x)} badge={chip} />
+            <PainSolutionMap show="both" stage2={item.stage2} stage3={item.stage3} onAddSolution={(x) => addTo('stage3', x)} onEditSolution={(x) => replaceIn('stage3', x)} badge={chip} item={item} reqDocs={reqDocs} />
           </>
         )}
       </StageSlot>

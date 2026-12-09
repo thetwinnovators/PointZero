@@ -46,6 +46,17 @@
       "explain": "PointZero computes it from the five pillar scores; the AI does not set it."
     },
     {
+      "appearsOn": [
+        "page.project.overview"
+      ],
+      "id": "stage.card.counts",
+      "label": "Pages done and files",
+      "description": "How many of the stage's pages are done and, on Brief & files, how many files the brief has.",
+      "does": "Shows progress only; it does not open anything.",
+      "help": "The count matches the ticks in the list above it.",
+      "explain": "Computed from the pages' statuses and the project's uploaded files."
+    },
+    {
       "id": "stage.card.continue",
       "label": "Continue (stage)",
       "description": "The primary button on the current stage's card, named Start or Continue and the stage.",

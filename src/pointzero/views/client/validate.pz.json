@@ -1635,6 +1635,18 @@
       "explain": "Each one is left out of the analysis, the scorecard and the proposal until resolved."
     },
     {
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate"
+      ],
+      "id": "client.assumptions.assumed",
+      "label": "Assumed by .0",
+      "description": "In the Info registry: what .0 assumed to fill a gap and nobody has reviewed yet.",
+      "does": "Lists each assumption; Go to it opens Assumptions, where you review it.",
+      "help": "While any is unreviewed, the verdict shows as Provisional.",
+      "explain": "The registry lists them; reviewing happens in Assumptions, never here."
+    },
+    {
       "id": "client.assumptions.review",
       "label": "Needs review",
       "description": "A group in the Info registry: sources from other projects that match this one.",

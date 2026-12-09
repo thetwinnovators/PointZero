@@ -31,6 +31,7 @@ import { loadItems } from '../../core/storage.js'
 import { ConflictPill } from './ConflictCard.jsx'
 // Search (user, 2026-12-09): a row matches when every typed word is in its text, kind, status or phase.
 import { matcher } from '../../core/searchMatch.js'
+import { unreviewedAssumptions } from '../../core/assumptions.js'
 
 /** Where a conflict is resolved: the fact in Define, the hypothesis or the source in Hypotheses & validation plan. */
 const WHERE = { fact: ['frame', null], hypothesis: ['validate', 'register'], source: ['validate', 'sources'] }
@@ -94,28 +95,33 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
     return () => { live = false }
   }, [shown])
   const review = others ? offeredSources(item, others) : []
-  const total = open + conflicts.length + review.length
+  // What .0 assumed and nobody has reviewed: an idea project's Assumptions (user,
+  // 2026-12-09: the Info registry in idea projects too).
+  const assumed = unreviewedAssumptions(item)
+  const total = open + conflicts.length + review.length + assumed.length
   const [query, setQuery] = useState('')
   const hit = matcher(query)
   const fConflicts = conflicts.filter((c) => hit(conflictTitle(item, c), c.kind === 'hypothesis' ? 'Disputed' : 'Conflict'))
   const fReview = review.filter((r) => hit(r.title ?? r.statement, r.projectTitle, 'Needs review'))
+  const fAssumed = assumed.filter((x) => hit(x.text, 'Assumed by .0'))
   const fHyp = hypotheses.filter((h) => hit(h.statement, typeLabel(h.type), 'Hypothesis', STATUS[h.status]?.label))
   const fGroups = groups
     .map((g) => ({ ...g, sections: g.sections.map(({ sec, list }) => ({ sec, list: list.filter((e) => hit(entryTitle(item, e), sec.title, g.phase.label, STATUS[labelOf(item, e).status]?.label)) })).filter((s) => s.list.length) }))
     .filter((g) => g.sections.length)
-  const matched = fConflicts.length + fReview.length + fHyp.length + fGroups.reduce((n, g) => n + g.sections.reduce((m, s) => m + s.list.length, 0), 0)
+  const matched = fConflicts.length + fReview.length + fAssumed.length + fHyp.length + fGroups.reduce((n, g) => n + g.sections.reduce((m, s) => m + s.list.length, 0), 0)
   const searching = query.trim() !== ''
   const close = () => { setShown(false); setQuery('') }
   const go = (phase, part = null) => { close(); goTo(phase, part) }
   // A new project has nothing to check yet: say so, not "every one has been checked" (user, 2026-12-08: no dead ends).
   const nothingYet = total === 0 && !register(item).some((h) => !isPending(h)) && !Object.keys(SECTIONS).some((k) => accepted(item, k).length)
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
-  const emptyFirst = nothingYet && !conflicts.length && !review.length
+  const emptyFirst = nothingYet && !conflicts.length && !review.length && !assumed.length
   const allChecked = !emptyFirst && total === 0 && others
   // A fixed list of the sections beside the list, to jump between them (user, 2026-12-09).
   const navItems = emptyFirst || allChecked ? [] : [
     fConflicts.length > 0 && { id: 'open-conflicts', label: 'Conflicts', count: fConflicts.length },
     fReview.length > 0 && { id: 'open-review', label: 'Needs review', count: fReview.length },
+    fAssumed.length > 0 && { id: 'open-assumed', label: 'Assumed by .0', count: fAssumed.length },
     fHyp.length > 0 && { id: 'open-hyp', label: 'Hypotheses', count: fHyp.length },
     ...fGroups.map((g) => ({ id: `open-${g.phase.key}-s`, headingId: `open-${g.phase.key}`, label: g.phase.label, count: g.sections.reduce((n, s) => n + s.list.length, 0),
       // Its parts, shown under it while it is the one you are in (user, 2026-12-09).
@@ -133,7 +139,7 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
     <>
       <Button pzId="client.assumptions.open" variant="secondary" size="sm" icon={CircleHelp} aria-haspopup="dialog" onClick={() => setShown(true)}
         title="Everything in this project that is still a hypothesis or assumption, and every conflict">
-        Info registry ({open + conflicts.length}){conflicts.length > 0 && `, ${conflicts.length} ${conflicts.length === 1 ? 'conflict' : 'conflicts'}`}
+        Info registry ({open + conflicts.length + assumed.length}){conflicts.length > 0 && `, ${conflicts.length} ${conflicts.length === 1 ? 'conflict' : 'conflicts'}`}
       </Button>
       <Dialog open={shown} onClose={close} pzId="client.assumptions.dialog" width="max-w-[960px]" surface="bg-canvas" height="h-[80vh]"
         title={`Info registry (${total})`}
@@ -186,6 +192,20 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
                     <FlagRow key={r.key} id={r.key} pill={<Chip>Needs review</Chip>}
                       meta={`From ${r.projectTitle}`} onGo={() => go('validate', 'sources')}>
                       {r.title ?? r.statement}
+                    </FlagRow>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {fAssumed.length > 0 && (
+              <section id="open-assumed" aria-labelledby="open-assumed-h" data-pz-id="client.assumptions.assumed" className="flex flex-col gap-2">
+                <h3 id="open-assumed-h" className="text-h3 text-heading">Assumed by .0 ({fAssumed.length})</h3>
+                <p className="text-caption font-normal text-ink-soft">What .0 assumed to fill a gap. While any is unreviewed, the verdict shows as Provisional. Review each in Assumptions.</p>
+                <ul className="flex flex-col gap-2">
+                  {fAssumed.map((x) => (
+                    <FlagRow key={x.id} id={x.id} pill={<Chip>Assumed by .0</Chip>}
+                      onGo={() => go('decide', 'assumptions')}>
+                      {x.text}
                     </FlagRow>
                   ))}
                 </ul>

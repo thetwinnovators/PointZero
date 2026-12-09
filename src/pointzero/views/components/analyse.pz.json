@@ -375,6 +375,23 @@
       }
     },
     {
+      "affects": "That solution, marked as edited by you.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      },
+      "id": "analyse.requirements.link",
+      "label": "BRD or PRD link",
+      "description": "On a solution card and in a pain point's detail: the passage of the BRD or PRD that shares the most words with it, with its requirement number when it has one.",
+      "does": "Opens the document at that passage.",
+      "help": "A word match by PointZero, not a check: read the passage to see whether it covers the card. Files named BRD, PRD, business requirements or product requirements are used.",
+      "explain": "Shown only when at least three words are shared. Nothing in the project changes."
+    },
+    {
       "id": "analyse.ideation.note-edit",
       "label": "Edit pain point",
       "description": "Button in a pain point's detail dialog.",

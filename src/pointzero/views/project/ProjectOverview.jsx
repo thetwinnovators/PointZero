@@ -8,7 +8,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { listAttachments } from '../../core/api.js'
-import { CheckCircle2, Circle, CircleDashed, CircleDot, Lock, AlertTriangle, Plus, PenLine, X, Maximize2, Target, ClipboardList } from 'lucide-react'
+import { CheckCircle2, Circle, CircleDashed, CircleDot, Lock, AlertTriangle, Plus, PenLine, X, Maximize2, Target, ClipboardList, ListChecks, Paperclip } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Card } from '../../design/components/Misc.jsx'
 import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
@@ -66,23 +66,23 @@ function StageCard({ st, s, current, rows, pages, members, files = null, score =
   return (
     <li className="flex">
       <Card as="article" radius="card" aria-labelledby={`stage-card-${st.key}`} data-pz-id="stage.card" data-pz-entity-id={st.key}
-        className={`flex w-full flex-col gap-3 p-4 ${fresh ? 'bg-primary-tint!' : ''} ${current ? 'ring-2 ring-primary' : ''}`}>
+        className={`flex w-full flex-col gap-2.5 p-4 ${fresh ? 'bg-primary-tint!' : ''} ${current ? 'ring-2 ring-primary' : ''}`}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <Icon size={24} strokeWidth={1.5} className="shrink-0 text-title" aria-hidden="true" />
           <h3 id={`stage-card-${st.key}`} className="min-w-[9rem] flex-1 text-h4 text-title"><span className="sr-only">Stage {st.n}: </span>{st.label}</h3>
           {chip && <Chip tone={chip.tone} icon={chip.icon} className="shrink-0">{chip.word}</Chip>}
         </div>
+        {/* Shorter cards (user, 2026-12-09: "reduce the height of all of the cards"): tighter gaps and rows. */}
         <p className="text-caption font-normal text-ink-soft">{st.question}</p>
 
         {/* The score, on the Decision card, as on its page (user, 2026-12-09: "place this in the
             Decision card on the overview page"). Only once the pillars are scored. */}
         {score != null && (
-          <div data-pz-id="stage.card.score" data-pz-entity-id={st.key} className="flex flex-col items-center gap-1 border-t border-line pt-3 text-center">
-            <span className="text-caption font-normal text-ink-soft">Score, computed by PointZero</span>
-            <div className="w-full max-w-56"><ScoreGauge score={score} compact /></div>
+          <div data-pz-id="stage.card.score" data-pz-entity-id={st.key} className="border-t border-line pt-2.5">
+            <ScoreGauge score={score} compact note="Computed by PointZero" />
           </div>
         )}
-        <div className="flex flex-1 flex-col gap-2 border-t border-line pt-3">
+        <div className="flex flex-1 flex-col gap-1.5 border-t border-line pt-2">
           {/* The stage's pages, by the names and in the order of the rail (user, 2026-12-09: "This doesnt
               match what I see in this section"), each with the status of what it makes. */}
           <ul className="-mx-2 flex flex-col gap-0.5" aria-label={`${st.label} pages`}>
@@ -90,7 +90,7 @@ function StageCard({ st, s, current, rows, pages, members, files = null, score =
               const m = pg.status ? (pg.status === 'in-progress-partial' ? PARTLY : MARK[pg.status] ?? MARK['not-started']) : null
               const Mark = m?.icon
               return (
-                <li key={`${pg.phase}:${pg.part ?? ''}`} className="group relative flex items-start gap-2 rounded-xs px-2 py-1 text-caption text-ink transition-colors duration-150 ease-out-soft hover:bg-primary-soft/60">
+                <li key={`${pg.phase}:${pg.part ?? ''}`} className="group relative flex items-start gap-2 rounded-xs px-2 py-0.5 text-caption text-ink transition-colors duration-150 ease-out-soft hover:bg-primary-soft/60">
                   {Mark ? <Mark size={m.size ?? 16} strokeWidth={m.stroke ?? 2} className={`shrink-0 ${m.size ? '' : 'mx-0.5 mt-0.5'} ${m.tone}`} aria-hidden="true" />
                     : <span className="w-5 shrink-0" aria-hidden="true" />}
                   <Button pzId="stage.card.output" data-pz-entity-id={`${pg.phase}:${pg.part ?? ''}`} variant="inline" className="text-left text-caption font-normal! text-ink! no-underline! group-hover:text-primary! after:absolute after:inset-0 after:content-['']"
@@ -102,11 +102,24 @@ function StageCard({ st, s, current, rows, pages, members, files = null, score =
               )
             })}
           </ul>
+          {/* One row, the count and the files apart (user, 2026-12-09: "single row layout and
+              improve the readability and separation"). */}
           {counts.total > 0 && (
-            <p className="mt-auto text-caption font-normal text-ink-soft">
-              {counts.done} of {counts.total} done{counts.stale ? `, ${counts.stale} out of date` : ''}
+            <p data-pz-id="stage.card.counts" data-pz-entity-id={st.key} className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xs bg-tray px-2.5 py-1.5 text-caption font-normal text-ink">
+              <span className="inline-flex items-center gap-1.5">
+                <ListChecks size={14} strokeWidth={1.75} className="shrink-0 text-ink-soft" aria-hidden="true" />
+                <span><span className="font-semibold text-heading">{counts.done} of {counts.total}</span> done{counts.stale ? `, ${counts.stale} out of date` : ''}</span>
+              </span>
               {/* The files on the brief (user, 2026-12-09: "number of files"). */}
-              {files != null && <><br />{files === 0 ? 'No files yet' : `${files} ${files === 1 ? 'file' : 'files'}`}</>}
+              {files != null && (
+                <>
+                  <span className="h-4 w-px bg-line-field" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <Paperclip size={14} strokeWidth={1.75} className="shrink-0 text-ink-soft" aria-hidden="true" />
+                    {files === 0 ? 'No files yet' : <span><span className="font-semibold text-heading">{files}</span> {files === 1 ? 'file' : 'files'}</span>}
+                  </span>
+                </>
+              )}
             </p>
           )}
           {(s.state === 'locked' || s.state === 'attention') && s.note && <p className="text-caption font-normal text-ink-soft">{s.note}.</p>}
@@ -114,7 +127,7 @@ function StageCard({ st, s, current, rows, pages, members, files = null, score =
 
         {/* The draft's footer (user, 2026-12-09: "this drafter footer was better"):
             the people and invite on one row, the stage's button full width under them. */}
-        <div className="flex flex-col gap-3 border-t border-line pt-3">
+        <div className="flex flex-col gap-2 border-t border-line pt-2.5">
           <div className="flex items-center gap-2">
             <span role="img" aria-label={`On ${st.label}: ${shown.map((p) => p.name).join(', ')}${here.length ? `. Here now: ${here.map((p) => p.name).join(', ')}` : ''}`} className="flex items-center -space-x-1.5">
               {shown.slice(0, 3).map((p) => (

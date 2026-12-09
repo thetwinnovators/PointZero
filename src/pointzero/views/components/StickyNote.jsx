@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { DollarSign, Heart, Clock, ShieldAlert, Users, Zap, X, OctagonAlert, TriangleAlert, Info, Pencil } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import RequirementLinks, { RequirementMark } from './RequirementLinks.jsx'
 
 // ── Category icon map ──────────────────────────────────────────────────────────
 
@@ -39,7 +40,7 @@ const SEVERITY_LABEL = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function StickyNote({ painPoint, isHighlighted = false, isDimmed = false, onClick = () => {}, onEdit = null }) {
+export default function StickyNote({ painPoint, isHighlighted = false, isDimmed = false, onClick = () => {}, onEdit = null, item = null, reqLinks = null }) {
   const [expanded, setExpanded] = useState(false)
 
   // Close on Escape key — hook must run before any early return (rules-of-hooks)
@@ -111,8 +112,12 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
             <span className="line-clamp-2 min-h-0 text-caption font-normal text-ink/80">{description}</span>
           )}
 
-          {affectedPersona && (
-            <span className="mt-auto block shrink-0 truncate text-caption font-normal text-ink">{affectedPersona}</span>
+          {/* The persona and, when it matches, the BRD or PRD (user, 2026-12-09). */}
+          {(affectedPersona || reqLinks?.length > 0) && (
+            <span className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+              {affectedPersona && <span className="min-w-0 truncate text-caption font-normal text-ink">{affectedPersona}</span>}
+              <RequirementMark links={reqLinks} />
+            </span>
           )}
         </span>
       </button>
@@ -156,6 +161,8 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
                 Affected persona: <span className="font-semibold">{affectedPersona}</span>
               </div>
             )}
+
+            {reqLinks?.length > 0 && <div className="mt-4 border-t border-line pt-3"><RequirementLinks item={item} links={reqLinks} pzId="analyse.requirements.link" entityId={id} /></div>}
 
             <div className="mt-3 text-caption font-normal text-ink"><span className="pz-code">{id}</span></div>
 
