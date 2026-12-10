@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: checked evidence moves the score</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Mockup only. Colours copied from src/pointzero/design/tokens.css. Made-up demo data (Harlan & Cole). */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --line:#EBEBEB; --line-field:#D3D8DC;
+    --canvas:#F3F7F7; --tray:#F9FBFB; --bar:#171D2E; --primary:#006E74; --primary-soft:#B3DCDE; --title:#0193A9; --primary-tint:#E8F6F7;
+    --copilot:#881E87; --copilot-tint:#FBF7FB; --button:#008AAF;
+    --build:#007C3C; --build-tint:#E8F8F3; --build-accent:#01B27C;
+    --validate:#005974; --validate-tint:#E8F6F7; --validate-accent:#0097AC;
+    --park-accent:#BCAF8C; --drop-tint:#FFF2F0; --drop-accent:#F92C1F;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 "Hanken Grotesk","Segoe UI",sans-serif; }
+  h1,h2,h3 { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  .note { position:sticky; top:0; z-index:30; background:var(--heading); color:#fff; padding:10px 32px; font-size:14px; }
+  .steps { display:flex; gap:4px; padding:12px 32px; background:var(--page); border-bottom:1px solid var(--line); font-size:14px; }
+  .steps span { flex:1; text-align:center; padding:8px 14px; color:var(--ink-soft); }
+  .steps .on { background:var(--bar); color:#fff; font-weight:600; }
+  .title { padding:28px 32px 0; max-width:1600px; }
+  .title h1 { font-size:28px; }
+  .title p { margin:4px 0 0; color:var(--ink-soft); }
+  main { padding:24px 32px 48px; display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:24px; align-items:start; max-width:1600px; }
+  .col { display:flex; flex-direction:column; gap:24px; min-width:0; }
+  .panel { background:var(--page); border-radius:10px; padding:20px; box-shadow:0 1px 3px rgba(23,29,46,.08); display:flex; flex-direction:column; gap:16px; }
+  .panel > header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .panel > header h2 { font-size:16px; color:var(--title); }
+  .tray { background:var(--tray); padding:12px; display:flex; flex-direction:column; gap:12px; border-radius:10px; }
+  .card { background:var(--page); border:1px solid var(--line); border-radius:10px; padding:24px 28px; display:flex; flex-direction:column; gap:16px; }
+  aside .card { padding:20px 16px; }
+  .soft { color:var(--ink-soft); font-size:14px; }
+  .lead { font-size:18px; margin:0; max-width:80ch; }
+  .btn { font-family:inherit; font-size:14px; font-weight:600; line-height:1; height:40px; padding:0 16px; border:1px solid var(--button); background:var(--button); color:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:6px; border-radius:0; }
+  .btn.secondary { background:var(--page); color:var(--heading); border-color:var(--line-field); }
+  .btn.tertiary { border-color:transparent; background:transparent; color:var(--primary); padding:0 4px; height:32px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; height:24px; padding:0 10px; border-radius:20px; font-size:14px; white-space:nowrap; }
+  .chip.yes { background:var(--build-tint); color:var(--build); font-weight:600; }
+  .chip.no { background:var(--drop-tint); color:var(--ink); }
+  .chip.kind { background:var(--primary-tint); color:var(--validate); }
+  .chip.person { background:var(--canvas); color:var(--ink); }
+
+  /* Summary above the wide content */
+  .summary { display:flex; flex-wrap:wrap; gap:12px 40px; align-items:baseline; }
+  .summary .big { font:600 40px/1 "Public Sans","Segoe UI",sans-serif; color:var(--heading); font-variant-numeric:tabular-nums; }
+  .summary .was { font:600 24px/1 "Public Sans","Segoe UI",sans-serif; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+
+  /* Pillar blocks */
+  .pillar { border-top:1px solid var(--line); padding:20px 0 4px; display:flex; flex-direction:column; gap:12px; }
+  .pillar:first-child { border-top:0; padding-top:0; }
+  .phead { display:grid; grid-template-columns:minmax(160px,1fr) 120px 150px; gap:16px; align-items:center; }
+  .pname { font-weight:600; color:var(--heading); font-size:18px; }
+  .num { font:600 24px/1 "Public Sans","Segoe UI",sans-serif; color:var(--heading); font-variant-numeric:tabular-nums; }
+  .num small { font-size:14px; font-weight:400; color:var(--ink-soft); }
+  .num.model { color:var(--ink-soft); }
+  .lift { font-size:14px; color:var(--build); font-weight:600; }
+  .same { font-size:14px; color:var(--ink-soft); }
+  .colhead { font-size:14px; color:var(--ink-soft); }
+  .ev { display:grid; grid-template-columns:28px minmax(0,1fr); gap:4px 12px; padding:14px 16px; background:var(--tray); border-left:3px solid var(--primary-soft); }
+  .ev.off { border-left-color:var(--line-field); }
+  .ev.off .claim { color:var(--ink-soft); text-decoration:line-through; }
+  .ev input { width:20px; height:20px; margin:2px 0 0; accent-color:var(--primary); }
+  .ev .claim { font-weight:600; color:var(--heading); }
+  .ev .meta { grid-column:2; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:14px; }
+  .ev .why { grid-column:2; font-size:14px; color:var(--ink); }
+  .empty { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:14px 16px; background:var(--tray); font-size:14px; }
+
+  /* Add evidence form */
+  .form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; }
+  .form .wide { grid-column:1 / -1; }
+  label { display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600; color:var(--heading); }
+  input[type=text], select, textarea { font:16px "Hanken Grotesk","Segoe UI",sans-serif; color:var(--ink); border:1px solid var(--line-field); border-radius:4px; padding:9px 12px; background:var(--page); }
+  textarea { min-height:72px; resize:vertical; }
+  .radios { display:flex; flex-wrap:wrap; gap:8px 20px; font-weight:400; color:var(--ink); }
+  .radios label { flex-direction:row; align-items:center; font-weight:400; color:var(--ink); gap:8px; }
+  .hint { font-weight:400; color:var(--ink-soft); }
+
+  /* Rules */
+  .rules { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:10px; max-width:90ch; }
+  table.strength { border-collapse:collapse; width:100%; max-width:860px; }
+  table.strength th { text-align:left; font-size:14px; font-weight:400; color:var(--ink-soft); padding:0 12px 8px 0; border-bottom:1px solid var(--line); }
+  table.strength td { padding:12px 12px 12px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  table.strength tr:last-child td { border-bottom:0; }
+
+  /* Score aside */
+  .gauge-num { display:flex; align-items:baseline; justify-content:center; gap:4px; margin-top:-36px; }
+  .gauge-num b { font:600 48px/1 "Public Sans","Segoe UI",sans-serif; color:var(--heading); }
+  .band { text-align:center; font-size:14px; margin:0; }
+  .legend { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 16px; font-size:14px; color:var(--ink-soft); }
+  .key { display:inline-flex; align-items:center; gap:6px; }
+  .key i { display:inline-block; width:18px; height:0; border-top:3px solid var(--heading); }
+  .key i.model { border-top:3px dashed var(--ink-soft); }
+  .verdict { border:0; }
+  .verdict.build { background:var(--build-tint); }
+  .verdict.validate { background:var(--validate-tint); }
+  .verdict .word { font:600 28px "Public Sans","Segoe UI",sans-serif; }
+  .verdict.build .word { color:var(--build); }
+  .verdict.validate .word { color:var(--validate); }
+  .open { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px; }
+  @media (max-width:1100px) { main { grid-template-columns:1fr; } aside.panel { position:static !important; } }
+  @media (max-width:700px) {
+    main, .title { padding-left:12px; padding-right:12px; } .panel { padding:12px; } .card { padding:16px; }
+    .phead { grid-template-columns:1fr 1fr; } .phead .pn { grid-column:1 / -1; } .form { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="note"><b>Mockup:</b> checked evidence moves a pillar's score. Made-up demo data from the Harlan &amp; Cole files. Untick an evidence item to see the score and verdict change.</div>
+<nav class="steps"><span>Brief &amp; files</span><span>Discovery</span><span>Ideation</span><span>Validation</span><span class="on">Decision</span><span>Build &amp; hand over</span></nav>
+<div class="title">
+  <h1>Decision</h1>
+  <p>Whether to build: the score and its evidence, how feasible it is, what is still assumed, and what you decide.</p>
+</div>
+
+<main>
+  <div class="col">
+    <section class="panel">
+      <header><h2>Pillars and evidence</h2></header>
+      <div class="tray">
+        <div class="card">
+          <div class="summary">
+            <div><div class="soft">Score with your evidence</div><span class="big" id="sumNew">77</span></div>
+            <div><div class="soft">Model only</div><span class="was">69</span></div>
+            <div><div class="soft">Pillars backed by checked evidence</div><span class="was" id="sumBacked">4 of 5</span></div>
+          </div>
+          <p class="lead">.0's scores stay as the model wrote them. Evidence a person has checked can lift a pillar to the level the scale gives that kind of evidence, and the score is worked out again from the lifted pillars.</p>
+        </div>
+
+        <div class="card" id="pillars"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header><h2>Add evidence</h2><span class="soft">Shown open for Feasibility</span></header>
+      <div class="tray"><div class="card">
+        <div class="form">
+          <label>Pillar<select><option>Feasibility</option></select></label>
+          <label>Kind of evidence
+            <select><option>Trial or pilot result</option><option>Signed commitment or approved budget</option><option>Pre-sale</option><option>Interview</option><option>Survey</option><option>Waitlist sign-ups</option><option>Note</option></select>
+          </label>
+          <label class="wide">What it shows, with the figure <span class="hint">Write the result, not the activity.</span>
+            <input type="text" value="Line 3 trial: on-time-in-full rose from 80% to 87% in six weeks">
+          </label>
+          <label>Source<select><option>10_Columbus_Line_3_Trial_Results.docx</option><option>A link</option></select></label>
+          <label>Date of the evidence<input type="text" value="24 Oct 2026"></label>
+          <label class="wide">Direction
+            <span class="radios"><label><input type="radio" name="dir" checked> Supports this pillar</label><label><input type="radio" name="dir"> Weakens this pillar</label></span>
+          </label>
+          <label>Checked by<select><option>Chech A., Consultant</option><option>Amara Okafor, Managing Director</option></select></label>
+          <label class="wide">Notes <span class="hint">Optional</span><textarea>Six weeks on eight presses, three shifts. 7 of 8 supervisors kept the tablets.</textarea></label>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          <button class="btn">Save evidence</button><button class="btn secondary">Cancel</button>
+          <span class="soft">Saved with the checker's name and the time. It lifts Feasibility from 6 to at least 8.</span>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="panel">
+      <header><h2>How evidence moves a score</h2></header>
+      <div class="tray"><div class="card">
+        <ol class="rules">
+          <li>Only evidence a person has checked counts: their name, a source (a project file or a link) and a date inside the freshness window. .0 can suggest evidence from the files, but a person ticks it.</li>
+          <li>Evidence sets a floor for its pillar, from the same scale .0 scores against. It never adds on top: a pillar already above the floor stays where it is.</li>
+          <li>Evidence that weakens a pillar sets a ceiling instead. When a pillar has evidence both ways, it keeps .0's score and asks you to review.</li>
+          <li>The model's own scores are never changed or hidden. Untick or remove the evidence and the pillar goes back.</li>
+          <li>Build still needs a score of 70 or more and checked evidence on at least 3 of the 5 pillars. Each change to the verdict is kept in its history with the evidence that caused it.</li>
+        </ol>
+        <table class="strength">
+          <thead><tr><th>Kind of evidence</th><th>Supports: pillar at least</th><th>Weakens: pillar at most</th></tr></thead>
+          <tbody>
+            <tr><td>Note</td><td>No change (context only)</td><td>No change</td></tr>
+            <tr><td>Interview, survey, waitlist sign-ups</td><td>7, concrete evidence</td><td>5</td></tr>
+            <tr><td>Trial or pilot result, signed commitment or approved budget, pre-sale</td><td>8, direct evidence</td><td>4</td></tr>
+            <tr><td>Two direct items from different sources</td><td>9</td><td>3</td></tr>
+          </tbody>
+        </table>
+        <p class="soft" style="margin:0">10 is never reached through evidence alone.</p>
+      </div></div>
+    </section>
+
+    <section class="panel">
+      <header><h2>For you to decide</h2></header>
+      <div class="tray"><div class="card">
+        <ol class="open">
+          <li>Are the floors right: 7 for interviews and surveys, 8 for trials, commitments and budgets, 9 for two direct items?</li>
+          <li>Should weakening evidence lower a pillar (as shown), or only be flagged?</li>
+          <li>Who may check evidence: anyone on the project, or only the people named as decision makers?</li>
+          <li>Should "Model only" stay visible beside the score everywhere it appears (Decision, the PDF, the proposal)?</li>
+        </ol>
+      </div></div>
+    </section>
+  </div>
+
+  <aside class="panel" style="position:sticky;top:56px">
+    <header><h2>Score and verdict</h2></header>
+    <div class="tray">
+      <div class="card" style="gap:8px">
+        <span class="soft">Score, computed by PointZero from the five pillars and your checked evidence</span>
+        <svg id="gauge" viewBox="0 0 300 175" width="100%" role="img"></svg>
+        <div class="gauge-num"><b id="num">77</b><span class="soft">out of 100</span></div>
+        <p class="band" id="bandText"></p>
+        <div class="legend"><span class="key"><i></i>With your evidence</span><span class="key"><i class="model"></i>Model only, 69</span></div>
+      </div>
+      <div class="card verdict build" id="verdict" style="gap:10px">
+        <span class="soft">Verdict</span>
+        <span class="word" id="vWord">Build</span>
+        <b style="color:var(--heading)" id="vLine">Evidence-backed: 4 of 5 pillars checked, score 77.</b>
+      </div>
+      <div class="card" style="gap:8px">
+        <span id="covLine">4 of 5 pillars backed by checked evidence (Build needs 3)</span>
+        <span class="soft">Weakest: Defensibility at 6, no evidence yet</span>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+  const P = [
+    { name: 'Desirability', w: 25, model: 8, ev: [{ on: true, floor: 7, kind: 'Interview', claim: 'Customer B moved 12% of a bracket family, worth $2.8 million a year, to another supplier over late shipments', file: '06_Stakeholder_Interviews_and_Root_Cause_Workshop.docx', date: '18 Nov 2026', by: 'Chech A.' }] },
+    { name: 'Feasibility', w: 25, model: 6, ev: [{ on: true, floor: 8, kind: 'Trial result', claim: 'Line 3 trial: on-time-in-full rose from 80% to 87% in six weeks', file: '10_Columbus_Line_3_Trial_Results.docx', date: '24 Oct 2026', by: 'Chech A.' }] },
+    { name: 'Viability', w: 20, model: 7, ev: [{ on: true, floor: 8, kind: 'Approved budget', claim: 'Up to $750,000 approved for fiscal 2027; the Buy option pays back in 7 months', file: '08_Business_Case_and_Cost_Baseline.pdf', date: '2 Dec 2026', by: 'Amara Okafor' }] },
+    { name: 'Defensibility', w: 15, model: 6, ev: [] },
+    { name: 'Responsibility', w: 15, model: 7, ev: [{ on: true, floor: 8, kind: 'Signed agreement', claim: 'Union agreed to tablet reporting per press, not per operator, and not used for discipline', file: '11_Compliance_Union_and_Data_Review.pdf', date: '27 Nov 2026', by: 'Amara Okafor' }] },
+  ]
+  const lifted = (p) => Math.max(p.model, ...p.ev.filter((e) => e.on).map((e) => e.floor), 0)
+  const backed = (p) => p.ev.some((e) => e.on)
+  const composite = (f) => Math.round(P.reduce((t, p) => t + f(p) * p.w, 0) / 10)
+  const bandOf = (n) => n >= 70 ? 'Build' : n >= 55 ? 'Validate' : n >= 45 ? 'Park' : 'Drop'
+
+  function pillars() {
+    document.getElementById('pillars').innerHTML = `<div class="phead"><span class="colhead pn">Pillar</span><span class="colhead">.0's score</span><span class="colhead">With evidence</span></div>` + P.map((p, i) => {
+      const n = lifted(p), d = n - p.model
+      const ev = p.ev.length ? p.ev.map((e, j) => {
+        const lifts = e.floor > p.model
+        return `<div class="ev ${e.on ? '' : 'off'}">
+          <input type="checkbox" ${e.on ? 'checked' : ''} data-p="${i}" data-e="${j}" aria-label="Count this evidence">
+          <span class="claim">${e.claim}</span>
+          <span class="meta"><span class="chip kind">${e.kind}</span><span>${e.file}</span><span class="soft">${e.date}</span><span class="chip person">Checked by ${e.by}</span></span>
+          <span class="why">${e.on ? (lifts ? `Sets ${p.name} to at least ${e.floor}.` : `Floor ${e.floor}; .0's ${p.model} is already higher, so the score stays.`) : 'Not counted.'}</span>
+        </div>`
+      }).join('') : `<div class="empty"><span class="chip no">Not backed</span><span>No checked evidence yet. Vendor reference calls in 09_Vendor_Scan_and_Reference_Calls.pdf may speak to it.</span><button class="btn tertiary">Add evidence</button></div>`
+      return `<div class="pillar">
+        <div class="phead">
+          <div class="pn"><div class="pname">${p.name}</div><span class="soft">Weight ${p.w}</span></div>
+          <span class="num model">${p.model}<small>/10</small></span>
+          <span><span class="num">${n}<small>/10</small></span> ${d > 0 ? `<span class="lift">+${d}</span>` : `<span class="same">${backed(p) ? 'held' : ''}</span>`}</span>
+        </div>
+        ${ev}
+      </div>`
+    }).join('')
+  }
+
+  function gauge() {
+    const real = composite(lifted), model = composite((p) => p.model)
+    const cx = 150, cy = 150, R = 115, at = (v) => Math.PI - Math.PI * v / 100
+    const xy = (v, r = R) => [cx + Math.cos(at(v)) * r, cy - Math.sin(at(v)) * r]
+    const arc = (a, b, col) => { const [x1, y1] = xy(a), [x2, y2] = xy(b); return `<path d="M${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2}" stroke="${col}" stroke-width="20" fill="none"/>` }
+    let g = `<defs><linearGradient id="brand" gradientUnits="userSpaceOnUse" x1="25" y1="0" x2="275" y2="0"><stop offset="0" stop-color="#881E87"/><stop offset="1" stop-color="#006E74"/></linearGradient></defs>`
+    g += arc(0, 100, 'url(#brand)')
+    for (const v of [45, 55, 70]) { const [x1, y1] = xy(v, R - 12), [x2, y2] = xy(v, R + 12); g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#FFFFFF" stroke-width="3"/>` }
+    for (const [v, t] of [[0, '0'], [45, '45'], [55, '55'], [70, '70'], [100, '100']]) { const [x, y] = xy(v, R + 22); g += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="14" fill="#5C6670">${t}</text>` }
+    if (model !== real) { const [mx, my] = xy(model, R - 6); g += `<line x1="${cx}" y1="${cy}" x2="${mx}" y2="${my}" stroke="#5C6670" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>` }
+    const [nx, ny] = xy(real, R - 6)
+    g += `<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#231F20" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="#231F20"/>`
+    const el = document.getElementById('gauge'); el.innerHTML = g
+    el.setAttribute('aria-label', `Score ${real} of 100 with checked evidence; ${model} from the model alone.`)
+    document.getElementById('num').textContent = real
+    document.getElementById('sumNew').textContent = real
+    const nb = P.filter(backed).length
+    document.getElementById('sumBacked').textContent = `${nb} of 5`
+    document.getElementById('covLine').textContent = `${nb} of 5 pillars backed by checked evidence (Build needs 3)`
+    const band = bandOf(real), build = real >= 70 && nb >= 3
+    document.getElementById('bandText').innerHTML = `In the <b>${band}</b> band${real >= 70 ? '' : `, ${70 - real} below Build`}. Model only: ${model}.`
+    const v = document.getElementById('verdict')
+    v.className = `card verdict ${build ? 'build' : 'validate'}`
+    document.getElementById('vWord').textContent = build ? 'Build' : 'Validate'
+    document.getElementById('vLine').textContent = build
+      ? `Evidence-backed: ${nb} of 5 pillars checked, score ${real}.`
+      : real >= 70 ? `Score ${real}, but Build needs checked evidence on 3 pillars; ${nb} so far.` : 'Promising, not proven: test the riskiest assumptions before you build.'
+  }
+  function render() { pillars(); gauge() }
+  document.addEventListener('change', (e) => { const c = e.target; if (c.dataset.p == null) return; P[+c.dataset.p].ev[+c.dataset.e].on = c.checked; render() })
+  render()
+</script>
+</body>
+</html>

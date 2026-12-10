@@ -30,6 +30,15 @@ describe('Outputs: every Show me has a real destination', () => {
     expect(partLabel('define', 'journeys')).toBe('Journey maps')
   })
 
+  // An idea project could put Journey map on its path and then had nowhere to
+  // make it (no dead ends). Its personas are the journey's only input.
+  it('an idea project with Journey map on its path gets the Journey maps sub-tab', () => {
+    expect([homeOf(TYPES.idea, 'journey'), partOf(TYPES.idea, 'journey')]).toEqual(['define', 'journeys'])
+    const ids = (keys) => partsFor('define', { inUse: new Set(keys), client: false }).map((p) => p.id)
+    expect(ids(['framing', 'painMap', 'journey'])).toContain('journeys')
+    expect(ids(['framing', 'painMap'])).not.toContain('journeys')
+  })
+
   it('the evidence panel opens the Decision page, where Pillars and evidence is; an idea register opens Hypotheses', () => {
     expect([homeOf(TYPES.idea, 'evidence'), partOf(TYPES.idea, 'evidence')]).toEqual(['decide', 'decision'])
     expect([homeOf(TYPES.idea, 'register'), partOf(TYPES.idea, 'register')]).toEqual(['validate', 'register'])

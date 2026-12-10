@@ -37,6 +37,13 @@ describe('downloading one output', () => {
     expect(exportableOutputs(add(base(), 'canvas', { block: 'value', text: 'Speed.' }))).toContain('businessModel')
   })
 
+  // An idea project can have journey maps too (its personas are the input), so it can download them.
+  it('downloads an idea project\'s journey map', () => {
+    const idea = withJourney({ id: 'i1', title: 'Made-up idea', problemStatement: 'Made-up test problem.', hypotheses: [] })
+    expect(canExport(idea, 'journey')).toBe(true)
+    expect(artifactHtml(idea, 'journey')).toContain('Waits')
+  })
+
   it('writes the journey map as a table, each cell with its label', () => {
     const md = artifactMarkdown(withJourney(base()), 'journey')
     expect(md).toContain('## Pat, a patient')

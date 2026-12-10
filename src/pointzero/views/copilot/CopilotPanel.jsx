@@ -337,7 +337,7 @@ export default function CopilotPanel() {
   }, [open, shown])
 
   // Stable, so finished replies keep their rendering while a new one streams.
-  const openCitation = useCallback((c) => routerNavigate(`/sprints/${sprintId}?phase=frame&file=${c.attachmentId}&p=${c.n}`), [routerNavigate, sprintId])
+  const openCitation = useCallback((c) => routerNavigate(`/sprints/${sprintId}?phase=frame&part=files&file=${c.attachmentId}&p=${c.n}`), [routerNavigate, sprintId])
 
   if (!open && !shown) return null
   // From the last answer, the project and what you already asked (user, 2026-12-06).

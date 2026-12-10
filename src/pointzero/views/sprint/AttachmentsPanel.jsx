@@ -198,7 +198,7 @@ export function Viewer({ s, a, passage, onClose, onDownload }) {
   )
 }
 
-export default function AttachmentsPanel({ s }) {
+export default function AttachmentsPanel({ s, title = 'Upload documents' }) {
   const id = s.item.id
   const [params, setParams] = useSearchParams()
   const [files, setFiles] = useState(null)
@@ -313,7 +313,7 @@ export default function AttachmentsPanel({ s }) {
 
   return (
     // Two containers (user, 2026-12-08): adding files, then the files you have.
-    <Section id="define-files" title="Upload documents" icon={Paperclip} cards
+    <Section id="define-files" title={title} icon={Paperclip} cards
       actions={<UploadGuide maxSize={info ? mb(info.maxBytes) : '20 MB'} />}>
       <TrayCard data-pz-id="define.files.uploader">
       <p className="max-w-[80ch] text-body text-ink">Interview notes, survey results, support tickets, figures or competitor research: anything that shows the problem through the people who have it. For each file you choose whether .0 may read it.</p>

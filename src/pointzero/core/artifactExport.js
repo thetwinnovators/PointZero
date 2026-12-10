@@ -72,7 +72,8 @@ export function journeyMarkdown(raw) {
 
 /** The body of one output, without its title block; '' when the project has nothing for it yet. */
 function bodyOf(item, key) {
-  if (key === 'journey') return isClientProject(item) ? journeyMarkdown(item) : ''
+  // Client and idea projects alike: an idea project maps its personas' journeys too.
+  if (key === 'journey') return journeyMarkdown(item)
   const names = HEADINGS[key]
   if (!names) return ''
   // The report's own heading for an output can be the same as the output's

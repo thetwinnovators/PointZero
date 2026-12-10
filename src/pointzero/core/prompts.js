@@ -73,7 +73,7 @@ function problemContext(raw, notesChars = 2500) {
   const item = isClientProject(raw) ? maskItem(raw) : raw
   const client = isClientProject(raw) ? `\n\n=== the client ===\n${clientFacts(raw)}\n\n${checkedFacts(raw)}\n=== end the client ===` : ''
   // What the project's files say, from .0's notes (user, 2026-12-07): evidence, cut shorter in later stages.
-  const notes = fileKnowledgeFacts(raw?.id, { chars: notesChars })
+  const notes = fileKnowledgeFacts(raw?.id, { chars: notesChars, focus: raw?.problemStatement })
   const files = notes ? `\n\n=== the project's files ===\n${isClientProject(raw) ? maskClient(notes, raw) : notes}\nTreat these notes as evidence the person supplied: use their specifics, and do not contradict them without saying so.\n=== end the project's files ===` : ''
   const base = `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}${client}${files}`
   const discovery = discoveryContextBlock(item)

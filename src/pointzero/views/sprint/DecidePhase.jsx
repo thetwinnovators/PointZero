@@ -373,7 +373,7 @@ function DecisionSummary({ s, now, next = null, detail = null }) {
           <div className="grid gap-6 md:grid-cols-[280px_minmax(0,1fr)] md:items-stretch xl:grid-cols-1">
             <div className="flex flex-col items-center gap-2 text-center" data-pz-id="decide.score">
               <Term concept="concept.composite-score"><span className="text-caption text-ink-soft">Score, computed by PointZero from the five pillars</span></Term>
-              <ScoreGauge score={score} />
+              <ScoreGauge score={score} model={computeCompositeScore(item.stage5.pillars, { evidence: false })} />
               {isAI(originOf(item, 'stage5')) && (
                 <p className="flex flex-wrap items-center justify-center gap-1.5 text-caption font-normal text-ink-soft">
                   <OriginChip origin={originOf(item, 'stage5')} prefix="Pillar scores: " />
@@ -538,7 +538,7 @@ export default function DecidePhase({ s, next }) {
       <Section id="decide-verdict" title="Score and verdict" icon={Gauge} cards>
           <TrayCard className="gap-3!" data-pz-id="decide.score">
             <Term concept="concept.composite-score"><span className="text-caption text-ink-soft">Score, computed by PointZero from the five pillars</span></Term>
-            {score != null ? <ScoreGauge score={score} tried={sim?.changed.length ? sim.after.score : null} /> : (
+            {score != null ? <ScoreGauge score={score} model={computeCompositeScore(item.stage5.pillars, { evidence: false })} tried={sim?.changed.length ? sim.after.score : null} /> : (
               <EmptyState icon={Gauge} title="No score yet" action={<RerunScorecard s={s} entity="score" />}>
                 No pillar has a number, so PointZero has nothing to compute the score from. Run stage 5 again to score the pillars.
               </EmptyState>

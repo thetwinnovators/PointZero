@@ -202,8 +202,8 @@ export function homeOf(item, key) {
   const o = outputOf(key)
   if (!o) return null
   const { kind, ref } = o.makes
-  // An idea project has the client's sections only for its personas; its register is always on the Hypotheses tab.
-  if (!isClientProject(item) && kind === 'section' && ref !== 'personas' && key !== 'register') return null
+  // An idea project has the client's sections only for its personas and their journeys; its register is always on the Hypotheses tab.
+  if (!isClientProject(item) && kind === 'section' && ref !== 'personas' && ref !== 'journeys' && key !== 'register') return null
   if (kind === 'research') return 'decide'
   return OUTPUT_HOME[key]?.[0] ?? null
 }

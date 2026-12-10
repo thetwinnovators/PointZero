@@ -503,6 +503,20 @@ export function cleanProposal(p) {
   return { ...cleanDeep(rest, ''), versions }
 }
 
+/**
+ * Which slides you have edited (user, 2026-12-10: the Client proposal card
+ * lists them). A slide's own text you change is `origin: 'you'`; a change in
+ * its details (phases, options, team and the rest) is recorded here by slide,
+ * because those fields are shared and carry no slide of their own.
+ */
+export function markEdited(p, id) {
+  if (!p || p.status === 'approved' || !id || p.edited?.[id]) return p
+  return { ...p, edited: { ...p.edited, [id]: true } }
+}
+export const slideEdited = (p, id) => p?.slides?.[id]?.origin === 'you' || !!p?.edited?.[id]
+/** The slides in the deck, in order, each with whether you have edited it. */
+export const slidesEdited = (p) => visibleSlides(p).map((id) => ({ id, label: slideLabel(id), edited: slideEdited(p, id) }))
+
 /** Show or hide a slide; the order list moves a slide up or down. */
 export function setHidden(p, id, hidden, now = new Date()) {
   if (!p || p.status === 'approved' || !p.slides?.[id]) return p

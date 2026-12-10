@@ -12,9 +12,11 @@ import BusinessPhase from './BusinessPhase.jsx'
 import UsersPhase from './UsersPhase.jsx'
 import { outputsInUse } from '../../core/outputState.js'
 import { partsFor } from '../../core/navigation.js'
+import { isClientProject } from '../../core/clientDiscovery.js'
 
 /**
- * Problem definition, on a client project: the problem and its framing, and
+ * Problem definition, on a client project (and an idea project with Journey
+ * map on its path, which has personas to map): the problem and its framing, and
  * the pain points: the journey maps per persona, where it hurts, beside the
  * analysis's pain point map when the path has it.
  */
@@ -25,7 +27,7 @@ export function ClientDefinePhase({ s, next }) {
   // The journey's own pain points sit under its map; Pain points is the analysis's pain point map only (user, 2026-12-09: "two pain points pages?").
   const journeys = hasJourney ? (
     <ResearchPhase s={s} next={next} only={['journeys', 'pains']} stack title="Journey maps"
-      description="How each persona likely moves through the client's service, stage by stage, and where it hurts. Rate each pain point under the map. A hypothesis until you check it with real users." />
+      description={`How each persona likely moves through ${isClientProject(item) ? "the client's service" : 'the service'}, stage by stage, and where it hurts. Rate each pain point under the map. A hypothesis until you check it with real users.`} />
   ) : null
   return <DefinePhase s={s} journeys={journeys} />
 }

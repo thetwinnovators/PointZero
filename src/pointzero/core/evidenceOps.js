@@ -13,6 +13,7 @@
 
 import { computeVerdict, computeCompositeScore } from './shared.js'
 import { coverageSummary, pillarCoverage } from './coverage.js'
+import { EVIDENCE_KINDS } from './evidenceLift.js'
 
 const iso = (now) => (now instanceof Date ? now : new Date(now ?? Date.now())).toISOString()
 
@@ -57,8 +58,11 @@ export function recompute(before, after, now = new Date(), cause = 'evidence') {
   }
   if (!prevVerdict || !next || prevVerdict === next.verdict) return { item, change: null }
   const cov = coverageSummary(item, { now })?.evidence
+  // Checked evidence can move the score as well as the coverage (user, 2026-12-10).
+  const prevScore = Number.isFinite(Number(before?.compositeScore)) && before?.compositeScore != null ? Number(before.compositeScore) : null
+  const moved = prevScore != null && composite != null && prevScore !== composite ? ` The score moved from ${prevScore} to ${composite}.` : ''
   const why = cause === 'evidence'
-    ? (cov ? `${cov.backed} of ${cov.total} pillars now have qualifying evidence.` : next.rationale)
+    ? (cov ? `${cov.backed} of ${cov.total} pillars now have qualifying evidence.${moved}` : next.rationale)
     : cause === 'analysis'
       ? `the scorecard was produced again; the score is now ${composite}.`
       : `recalculated with the current scoring rules (score ${before?.compositeScore ?? '—'} → ${composite ?? '—'}).`
@@ -118,19 +122,56 @@ export function setAgeReason(item, pillar, id, kind, reason, now = new Date()) {
   return apply(item, pillar, patchOne(id, { [kind]: r ? { reason: r, at: iso(now) } : null }), now)
 }
 
-export const DISCOVERY_KINDS = ['interview', 'survey', 'waitlist', 'pre-sale', 'note']
+export const DISCOVERY_KINDS = EVIDENCE_KINDS
 
-/** The person's own discovery evidence (FR-6), tagged user_discovery. */
-export function addDiscoveryEvidence(item, pillar, { claim, kind = 'note', date = null, detail = '' }, now = new Date()) {
+const person = (by, now) => (by && String(by.name ?? '').trim()
+  ? { id: by.id ?? null, name: String(by.name).trim().slice(0, 80), role: by.role ? String(by.role).slice(0, 80) : null, at: iso(now) }
+  : null)
+
+/**
+ * The person's own evidence (FR-6), tagged user_discovery. With `by`, it is
+ * saved as checked by that person, so with a source (a project file or a
+ * link) and a recent date it can move the pillar's score (evidenceLift.js).
+ * `direction`: 'supports' (default) or 'weakens'.
+ */
+export function addDiscoveryEvidence(item, pillar, { claim, kind = 'note', date = null, detail = '', sourceFile = null, url = null, direction = 'supports' }, now = new Date(), by = null) {
   const c = String(claim ?? '').trim()
   if (!c) throw new Error('Describe what you found.')
   if (!DISCOVERY_KINDS.includes(kind)) throw new Error(`Unknown kind ${kind}`)
+  if (direction !== 'supports' && direction !== 'weakens') throw new Error(`Unknown direction ${direction}`)
+  // Only web links: a javascript: or data: address would run when clicked.
+  const u = String(url ?? '').trim()
+  let link = null
+  if (u) {
+    try { const p = new URL(u); if (p.protocol === 'http:' || p.protocol === 'https:') link = p.href } catch { /* not a link */ }
+    if (!link) throw new Error('The link must start with http:// or https://')
+  }
   const entry = {
     id: `ev_u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     source: 'user_discovery', kind, claim: c, detail: String(detail ?? '').trim() || null,
     date: date || null, addedAt: iso(now),
+    sourceFile: String(sourceFile ?? '').trim() || null,
+    url: link,
+    direction,
+    checkedBy: person(by, now),
   }
   return apply(item, pillar, (list) => [...list, entry], now)
+}
+
+/**
+ * Tick an item: it counts again, and it is recorded as checked by `by` when
+ * nobody's name is on it yet. Nothing about the evidence itself changes.
+ */
+export function checkEvidence(item, pillar, id, now = new Date(), by = null) {
+  const e = item?.stage5?.pillars?.[pillar]?.evidence?.find((x) => x?.id === id)
+  const patch = { excludedAt: null }
+  if (!e?.checkedBy && person(by, now)) patch.checkedBy = person(by, now)
+  return apply(item, pillar, patchOne(id, patch), now)
+}
+
+/** Untick an item: kept as a record with who unticked it, but it no longer counts or moves the score. */
+export function uncheckEvidence(item, pillar, id, now = new Date(), by = null) {
+  return apply(item, pillar, patchOne(id, { excludedAt: { at: iso(now), by: person(by, now) } }), now)
 }
 
 export const DISPOSITIONS = ['validated', 'parked', 'dropped']

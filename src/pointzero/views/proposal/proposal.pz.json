@@ -13,8 +13,8 @@
     },
     {
       "id": "build.proposal.open",
-      "label": "Build client proposal PDF",
-      "description": "Button in the Client proposal container on Build.",
+      "label": "Open proposal editor",
+      "description": "Button at the top of the Client proposal container on Build's Export tab.",
       "does": "Opens the proposal window. The first time, it drafts a deck from this project.",
       "appearsOn": [
         "page.sprint.build"
@@ -25,13 +25,24 @@
     {
       "id": "build.proposal.download",
       "label": "Download proposal PDF",
-      "description": "Button beside Open client proposal, once approved.",
+      "description": "Button at the top of the Client proposal container; it works once the proposal is approved.",
       "does": "Makes the PDF of the approved version and saves it.",
       "appearsOn": [
         "page.sprint.build"
       ],
       "help": "Use it to save the approved proposal again.",
       "explain": "The PDF is printed from the locked, approved version, so it matches what you approved."
+    },
+    {
+      "id": "build.proposal.pptx",
+      "label": "Download proposal PowerPoint",
+      "description": "Button at the top of the Client proposal container; it works once the proposal is approved.",
+      "does": "Makes a PowerPoint of the approved version and saves it.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Approve the proposal in the editor first; the PowerPoint is made on this computer.",
+      "explain": "Like the PDF, only an approved proposal exports, so the client never receives a draft."
     },
     {
       "id": "proposal.dialog",

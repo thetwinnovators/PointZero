@@ -59,16 +59,17 @@ function Exports({ s }) {
   const downloadMd = () => saveBlob(new Blob([md()], { type: 'text/markdown' }), `${fileName(item)}-sprint.md`)
 
   return (
-    <Section id="build-exports" title="Export" icon={Download} description="The project report: problem, analysis, scorecard, verdict with its reason, evidence, and the documents below.">
-      {/* The PDF's cover as a thumbnail beside the buttons (user, 2026-12-09). */}
-      <div className="flex flex-wrap items-start gap-6">
-      <CoverThumb item={item} />
+    <Section id="build-exports" title="Export" icon={Download}>
+      {/* The buttons sit at the top of the container (user, 2026-12-10); the description and the PDF's cover follow. */}
+      <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
         <Button pzId="build.export.pdf" variant="secondary" size="sm" icon={Download} loading={busy === 'pdf'} disabled={!!busy} onClick={pdf}>PDF</Button>
         <Button pzId="build.export.pptx" variant="secondary" size="sm" icon={Presentation} loading={busy === 'pptx'} disabled={!!busy} onClick={pptx}>PowerPoint</Button>
         <Button pzId="build.export.markdown" variant="tertiary" size="sm" icon={FileDown} onClick={downloadMd}>Download Markdown</Button>
         <Button pzId="build.export.copy" variant="tertiary" size="sm" icon={copied ? Check : Clipboard} onClick={copy}>{copied ? 'Copied' : 'Copy Markdown'}</Button>
       </div>
+      <p className="max-w-[80ch] text-body text-ink">The project report: problem, analysis, scorecard, verdict with its reason, evidence, and the documents below.</p>
+      <CoverThumb item={item} />
       </div>
       {pdfError && (
         <div role="alert" className="flex flex-col gap-2 rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">
@@ -150,11 +151,7 @@ export default function BuildPhase({ s }) {
   const node = {
     tasks: (
       <>
-        {/* Client proposal sits to the right of Readiness (user, 2026-12-07); under it on narrow screens. Wider (user, 2026-12-08). */}
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_600px] [&>*]:min-w-0">
-          <Readiness item={item} />
-          <ProposalCard s={s} />
-        </div>
+        <Readiness item={item} />
         <Handoff s={s} only="prompts" />
       </>
     ),
@@ -191,7 +188,13 @@ export default function BuildPhase({ s }) {
       </>
     ),
     report: <StageReport s={s} />,
-    export: <Exports s={s} />,
+    // Client proposal moved here from Launch readiness tasks (user, 2026-12-10); it sits to the right of Export, under it on narrow screens.
+    export: (
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_600px] [&>*]:min-w-0">
+        <Exports s={s} />
+        <ProposalCard s={s} />
+      </div>
+    ),
   }
   const parts = partsFor('build', { inUse: outputsInUse(item), client: isClientProject(item) }).map((p) => ({ ...p, node: node[p.id] }))
   return (

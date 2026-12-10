@@ -19,7 +19,7 @@ export default function SourceDocs({ item, files, pzId }) {
   if (!list.length) return null
   async function download(a) {
     try { saveBlob(await attachmentFile(item.id, a.id), a.name) } catch (e) {
-      showToast({ severity: 'error', title: 'Could not download the file', body: `${String(e?.message ?? e)} It may have been removed from Upload documents in Define.`, durationMs: 8000 })
+      showToast({ severity: 'error', title: 'Could not download the file', body: `${String(e?.message ?? e)} It may have been removed from Upload documents in Brief & files.`, durationMs: 8000 })
     }
   }
   return (

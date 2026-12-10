@@ -1139,28 +1139,28 @@
     },
     {
       "id": "decide.evidence.add",
-      "label": "Add your own evidence",
+      "label": "Add evidence",
       "description": "Button inside an open pillar.",
-      "does": "Opens a form to record evidence you gathered: an interview, survey, waitlist, pre-sale or note.",
-      "affects": "Can change the verdict.",
+      "does": "Opens a form to record evidence: a note, interview, survey, waitlist, trial, signed commitment, approved budget or pre-sale.",
+      "affects": "Can change the score and the verdict.",
       "appearsOn": [
         "page.sprint.decide"
       ],
-      "help": "Your own discovery evidence counts toward BUILD.",
-      "explain": "Recorded as your discovery, separate from web sources.",
+      "help": "Checked evidence with a source and a recent date counts toward Build and can move the pillar score.",
+      "explain": "Recorded as your own evidence, separate from web sources. The model scores stay as they were.",
       "reveal": {
         "click": "decide.pillar.toggle"
       }
     },
     {
       "id": "decide.evidence.add-kind",
-      "label": "Kind",
+      "label": "Kind of evidence",
       "description": "Kind of evidence in the form.",
-      "does": "Records how you found it.",
+      "does": "Sets how far the evidence can move the pillar: interviews to at least 7, trials, commitments, budgets and pre-sales to at least 8.",
       "appearsOn": [
         "page.sprint.decide"
       ],
-      "help": "Pick the closest kind.",
+      "help": "Pick the closest kind. A note never moves the score.",
       "explain": "Shown with the evidence.",
       "reveal": {
         "click": "decide.pillar.toggle"
@@ -1168,13 +1168,13 @@
     },
     {
       "id": "decide.evidence.add-claim",
-      "label": "What you found",
+      "label": "What it shows, with the figure",
       "description": "The main field of the form.",
-      "does": "Holds what you found. Required.",
+      "does": "Holds the result you found. Required.",
       "appearsOn": [
         "page.sprint.decide"
       ],
-      "help": "Be specific: numbers, who, when.",
+      "help": "Write the result, not the activity: numbers, who, when.",
       "explain": "This is the claim that backs the pillar.",
       "reveal": {
         "click": "decide.pillar.toggle"
@@ -1182,13 +1182,13 @@
     },
     {
       "id": "decide.evidence.add-date",
-      "label": "When",
+      "label": "Date of the evidence",
       "description": "Date of the evidence.",
-      "does": "Records when you found it.",
+      "does": "Records when the evidence is from.",
       "appearsOn": [
         "page.sprint.decide"
       ],
-      "help": "Optional but useful.",
+      "help": "Needed for the evidence to move the score: it must be inside the freshness window.",
       "explain": "Shown with the evidence.",
       "reveal": {
         "click": "decide.pillar.toggle"
@@ -1196,8 +1196,8 @@
     },
     {
       "id": "decide.evidence.add-detail",
-      "label": "Details",
-      "description": "Optional detail in the form.",
+      "label": "Notes",
+      "description": "Optional notes in the form.",
       "does": "Adds context.",
       "appearsOn": [
         "page.sprint.decide"
@@ -1209,11 +1209,153 @@
       }
     },
     {
+      "id": "decide.evidence.add-source",
+      "label": "Source",
+      "description": "Source in the evidence form.",
+      "does": "Names the project file or link the evidence comes from.",
+      "help": "Needed for the evidence to move the score.",
+      "explain": "Shown with the evidence.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.add-link",
+      "label": "Link",
+      "description": "Web address, when the source is a link.",
+      "does": "Records the link the evidence comes from.",
+      "help": "Paste the full address.",
+      "explain": "Shown with the evidence and opens in a new tab.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.add-by",
+      "label": "Checked by",
+      "description": "Who checked the evidence.",
+      "does": "Records the person who checked it, with the time.",
+      "help": "Only evidence a named person has checked can move the score.",
+      "explain": "Shown with the evidence.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.add-direction",
+      "label": "Direction",
+      "description": "Whether the evidence supports or weakens the pillar.",
+      "does": "Supporting evidence sets a floor; weakening evidence sets a ceiling.",
+      "help": "Evidence both ways on one pillar keeps the model score and asks you to review.",
+      "explain": "Shown with the evidence.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.add-effect",
+      "label": "What it does to the score",
+      "description": "Line under the evidence form.",
+      "does": "Says what saving this evidence will do to the pillar score.",
+      "help": "It updates as you fill in the form.",
+      "explain": "Worked out by the same rule PointZero uses after you save.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.count",
+      "label": "Counted",
+      "description": "Tick on each piece of evidence that can count.",
+      "does": "Unticking keeps the evidence but stops it counting toward Build or moving the score; ticking counts it again.",
+      "affects": "Can change the score and the verdict.",
+      "help": "Records who ticked or unticked it, and when.",
+      "explain": "Nothing is deleted.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.check-me",
+      "label": "I have checked it",
+      "description": "Button on evidence nobody has checked by name.",
+      "does": "Records you as the person who checked it, so it can move the score.",
+      "affects": "Can change the score and the verdict.",
+      "help": "Only press it once you have read the source.",
+      "explain": "Your name and the time are stored with the evidence.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.readd",
+      "label": "Record it again with a source and date",
+      "description": "Button on your own evidence that has no source or date.",
+      "does": "Opens the evidence form filled in from this item, to add a source and a date.",
+      "help": "The earlier item stays as it is.",
+      "explain": "Evidence moves a score only with a source and a recent date.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.source-link",
+      "label": "Source link",
+      "description": "The link a piece of your evidence comes from.",
+      "does": "Opens the source in a new tab.",
+      "help": "Read it before you tick Counted.",
+      "explain": "Recorded when the evidence was added.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.rules",
+      "label": "How evidence moves a score",
+      "description": "Rules and table under the pillars.",
+      "does": "Opens the rules PointZero uses to move a pillar score from checked evidence.",
+      "help": "The model scores are never changed; the score with evidence is worked out from them.",
+      "explain": "The same table the code reads.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
       "id": "decide.evidence.add-save",
-      "label": "Add evidence",
+      "label": "Save evidence",
       "description": "Submit button of the form.",
       "does": "Adds the evidence to the pillar.",
-      "affects": "Can change the verdict.",
+      "affects": "Can change the score and the verdict.",
       "appearsOn": [
         "page.sprint.decide"
       ],
@@ -2710,7 +2852,7 @@
         "page.sprint.decide",
         "page.sprint.build"
       ],
-      "help": "Retrying usually fixes a stage that stopped part-way.",
+      "help": "Retrying usually fixes a stage whose answer was incomplete or did not match what it asks for.",
       "explain": "A retry that fails leaves the project as it was."
     },
     {

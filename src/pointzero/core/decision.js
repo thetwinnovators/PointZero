@@ -7,6 +7,7 @@ import { computeCompositeScore } from './shared.js'
 import { PILLAR_WEIGHTS, mapPillars } from './pillars.js'
 import { PILLAR_NAMES, scoredPillars, evidenceCoverage, toScore, outsideEvidence } from './coverage.js'
 import { DEFAULT_FRESHNESS, evidenceQualifies, blockedReason, summariseEvidence } from './freshness.js'
+import { pillarLift } from './evidenceLift.js'
 
 /**
  * One row per pillar: the five first (FR-11 mapping), then any name the
@@ -21,11 +22,15 @@ export function pillarRows(item, now = new Date()) {
   const row = (name, key, mapped) => {
     const p = pillars[key]
     const ev = (Array.isArray(p?.evidence) ? p.evidence : []).filter((e) => e && !e.rejectedAt)
-    const score = toScore(p?.score)
+    const model = toScore(p?.score)
+    // The score with checked evidence (evidenceLift.js); the model's own stays beside it.
+    const lift = mapped ? pillarLift(p, now, th) : null
     return {
       name, key, mapped,
       reason: mapped ? null : (unmapped.find((u) => u.name === key)?.reason ?? 'unknown'),
-      score: Number.isFinite(score) ? score : null,
+      score: lift ? lift.score : Number.isFinite(model) ? model : null,
+      modelScore: Number.isFinite(model) ? model : null,
+      lift: lift && { floor: lift.floor, ceiling: lift.ceiling, mixed: lift.mixed, count: lift.items.length },
       weight: mapped ? PILLAR_WEIGHTS[name] : null,
       counts: {
         discovery: ev.filter((e) => e.source === 'user_discovery').length,
@@ -55,10 +60,10 @@ export function overallFreshness(item, now = new Date()) {
  * 'pillar' | 'evidence' | 'age' | 'coverage'.
  */
 export function whyNotBuild(item, now = new Date()) {
-  const entries = scoredPillars(item?.stage5?.pillars)
-  if (!entries.length) return []
   const th = item?.researchSettings ?? DEFAULT_FRESHNESS
-  const composite = computeCompositeScore(item.stage5.pillars) ?? Number(item?.compositeScore)
+  const entries = scoredPillars(item?.stage5?.pillars, { now, thresholds: th })
+  if (!entries.length) return []
+  const composite = computeCompositeScore(item.stage5.pillars, { now, thresholds: th }) ?? Number(item?.compositeScore)
   const out = []
   if (composite < 70) out.push({ kind: 'score', text: `The score is ${composite} out of 100; Build needs a score of 70 or more.` })
   for (const p of entries.filter((x) => x.score < 4)) out.push({ kind: 'pillar', text: `${p.name} scores ${p.score}/10; BUILD needs every pillar at 4 or more.` })

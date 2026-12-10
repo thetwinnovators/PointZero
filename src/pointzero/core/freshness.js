@@ -77,7 +77,8 @@ const hasReason = (r) => Boolean(r && typeof r === 'object' && String(r.reason ?
 
 /** Whether one evidence item counts toward the BUILD evidence threshold. */
 export function evidenceQualifies(e, now = new Date(), thresholds = DEFAULT_FRESHNESS) {
-  if (!e || typeof e !== 'object' || e.rejectedAt) return false
+  // Unticked by a person (excludedAt, user 2026-12-10): kept as a record, never counted.
+  if (!e || typeof e !== 'object' || e.rejectedAt || e.excludedAt) return false
   if (e.source === 'user_discovery') return true
   if (e.source !== 'web' || !e.confirmedAt) return false
   if (hasReason(e.evergreen) || hasReason(e.override)) return true

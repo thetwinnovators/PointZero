@@ -163,6 +163,46 @@
       "explain": "The overview is where a project opens."
     },
     {
+      "id": "stage.rail.comments",
+      "label": "Comments",
+      "description": "Link at the foot of the stage rail.",
+      "does": "Opens the side panel on the Comments tab for this project.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it to read and answer the comments people left on this project.",
+      "explain": "Comments stay with the project; the link only opens the panel."
+    },
+    {
+      "id": "stage.rail.audit",
+      "label": "Project audit",
+      "description": "Link at the foot of the stage rail, under Comments.",
+      "does": "Opens the side panel on the Project audit tab for this project.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it to see what the audit found in this project and what to fix.",
+      "explain": "The audit checks the project as it stands; the link only opens the panel."
+    },
+    {
       "id": "stage.rail.stage",
       "label": "A stage in the rail",
       "description": "Each stage's name in the rail, with its number or state.",

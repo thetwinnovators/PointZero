@@ -8,7 +8,8 @@ import { originOf, isAI } from '../../core/provenance.js'
 import { needsRewrite } from '../../core/questionRewrite.js'
 import { markEdited } from '../../core/provenance.js'
 import ReviewBadge from '../review/ReviewBadge.jsx'
-import AttachmentsPanel from './AttachmentsPanel.jsx'
+import FilesPage from './FilesPage.jsx'
+import { showsFiles } from './filesTab.js'
 import InterviewAnswers from './InterviewAnswers.jsx'
 import SprintPersonas from './SprintPersonas.jsx'
 import ProblemFraming from './ProblemFraming.jsx'
@@ -688,13 +689,14 @@ function Formatted({ text }) {
  * (FramePhase): each project type gets its own.
  */
 export function DefineStart({ s }) {
+  const [params] = useSearchParams()
+  if (showsFiles(params)) return <FilesPage s={s} />
   return (
     <SectionLook.Provider value="panel">
       <div className="flex flex-col gap-4">
         <h2 className="text-h2 text-heading">Define</h2>
-        <p className="max-w-[80ch] text-body text-ink">Say what you want to do, and add any files that help, such as briefs, notes or research. Problem definition, the analysis and .0 read both.</p>
+        <p className="max-w-[80ch] text-body text-ink">Say what you want to do. Files that help, such as briefs, notes or research, go in Upload documents. Problem definition, the analysis and .0 read both.</p>
         <ProblemCard s={s} heading="What you want to do" />
-        <AttachmentsPanel s={s} />
       </div>
     </SectionLook.Provider>
   )

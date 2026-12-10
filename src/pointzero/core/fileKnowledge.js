@@ -42,19 +42,88 @@ export async function loadFileKnowledge(sprintId) {
 export function fileNotes(sprintId) { return cache.get(sprintId) ?? [] }
 export function subscribeFileKnowledge(f) { listeners.add(f); return () => listeners.delete(f) }
 
+/** The longest single note line kept, so one long line cannot take a file's whole turn. */
+const LINE_CHARS = 240
+const MONTH = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d/i
+const CHANGE = /\bfrom\b[^.]*\d[^.]*\bto\b[^.]*\d|\b(rose|fell|cut|raised|reduced|increased|decreased|improved|payback|pays back)\b/i
+/** Facts a decision turns on: what it pays back, what was tried, what was approved or agreed. */
+const DECISION = /\b(payback|pays back|pilot|trial|approved|agreed|funding|funded)\b/i
+const COMMON = new Set(['against', 'started', 'because', 'through', 'should', 'without', 'within', 'having', 'people', 'problem'])
 /**
- * The notes as a block for a prompt, or '' when there are none. Each file's
- * notes are cut to share the room fairly.
+ * The terms of the measure a problem names, from its statement: hyphenated
+ * terms ("on-time-in-full") and longer lower-case words. Names (capitalised)
+ * are left out, so a line that only repeats the company's name gains nothing.
  */
-export function fileKnowledgeFacts(sprintId, { chars = FACTS_CHARS } = {}) {
+function focusTerms(text) {
+  const terms = new Set()
+  for (const w of String(text ?? '').match(/[A-Za-z][A-Za-z-]*[A-Za-z]/g) ?? []) {
+    if (w.includes('-')) terms.add(w.toLowerCase())
+    else if (w.length >= 6 && w === w.toLowerCase() && !COMMON.has(w)) terms.add(w)
+  }
+  return [...terms]
+}
+/**
+ * How much a note line says about the decision: results and money first,
+ * dates last. With the problem's terms, a result on the measure the problem
+ * names comes before other results, and decision facts before plain figures.
+ */
+function weight(line, terms = []) {
+  let w = 0
+  if (/\d\s?%|\bper ?cent\b/i.test(line)) w += 3
+  if (/[$£€]\s?\d|\b\d[\d,.]*\s?(million|thousand|k|m)\b/i.test(line)) w += 3
+  if (CHANGE.test(line)) w += 2
+  if (/\d/.test(line)) w += 1
+  if (MONTH.test(line) && w <= 1) w -= 1
+  if (terms.length) {
+    const low = line.toLowerCase()
+    if (terms.some((t) => low.includes(t))) w += CHANGE.test(line) ? 3 : 1
+    if (DECISION.test(line)) w += 2
+  }
+  return w
+}
+
+/**
+ * The notes as a block for a prompt, or '' when there are none, never longer
+ * than `chars`. A floor per file once let eleven files fill an analysis prompt
+ * to the model's whole window (Ollama then drops the instructions at its
+ * start), and an even cut then left each file only its first line, often a
+ * heading or a date. So whole note lines are taken in turns across the files,
+ * each file's results, percentages and money first, until the room is used.
+ */
+export function fileKnowledgeFacts(sprintId, { chars = FACTS_CHARS, focus = '' } = {}) {
   const notes = fileNotes(sprintId)
   if (!notes.length) return ''
-  const each = Math.max(400, Math.floor(chars / notes.length))
-  const cut = (s) => (s.length > each ? `${s.slice(0, each - 1).trimEnd()}…` : s)
-  return [
-    "WHAT THE PROJECT'S FILES SAY (.0's notes on files the person allowed it to read; cite the file by name):",
-    ...notes.map((n) => `File "${n.name}":\n${cut(n.notes)}`),
-  ].join('\n')
+  const terms = focusTerms(focus)
+  const head = "WHAT THE PROJECT'S FILES SAY (.0's notes on files the person allowed it to read; cite the file by name):"
+  const label = (n) => `File "${n.name}":`
+  const files = notes.map((n) => {
+    const lines = n.notes.split('\n').map((l) => l.trim()).filter((l) => l && !/^file:/i.test(l))
+      .map((l) => (l.length > LINE_CHARS ? `${l.slice(0, LINE_CHARS - 1).trimEnd()}…` : l))
+    const queue = lines.map((l, i) => ({ l, i, w: weight(l, terms) })).sort((a, b) => b.w - a.w || a.i - b.i).map((x) => x.l)
+    return { n, queue, kept: [] }
+  })
+  let used = head.length
+  for (const f of files) used += 1 + label(f.n).length
+  // First turn: every file's best line, cut to an equal share of the room.
+  const share = Math.floor((chars - used) / files.length) - 1
+  for (const f of files) {
+    const line = f.queue.shift()
+    if (line == null || share < 20) continue
+    const kept = line.length > share ? `${line.slice(0, share - 1).trimEnd()}…` : line
+    f.kept.push(kept)
+    used += 1 + kept.length
+  }
+  // Then whole lines, in turns, while they fit.
+  for (let more = true; more;) {
+    more = false
+    for (const f of files) {
+      const line = f.queue[0]
+      if (line == null) continue
+      if (used + 1 + line.length <= chars) { f.kept.push(f.queue.shift()); used += 1 + line.length; more = true }
+      else f.queue = []
+    }
+  }
+  return [head, ...files.map((f) => [label(f.n), ...f.kept].join('\n'))].join('\n')
 }
 
 /** Notes for the proposal's facts: [{ file, notes }]. */

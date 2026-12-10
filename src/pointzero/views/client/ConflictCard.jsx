@@ -64,7 +64,7 @@ export default function ConflictCard({ item, conflict: c, save }) {
       actions: [{ label: 'Open Questions to ask', onClick: (tid) => { dismissToast(tid); onShowQuestion() } }] })
   }
 
-  const openFile = (fileId) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'frame'); n.delete('part'); n.set('file', fileId); return n })
+  const openFile = (fileId) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'frame'); n.set('part', 'files'); n.set('file', fileId); return n })
   const pct = c.kind === 'fact' ? apart(c.sides[0].value, c.sides[1].value) : null
   const what = c.kind === 'fact' ? (intakeField(c.key)?.label ?? c.about) : c.about
   const effect = c.kind === 'hypothesis'

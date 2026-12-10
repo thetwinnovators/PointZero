@@ -98,6 +98,9 @@ export const OUTPUT_WORD = {
   'not-started': 'Not started',
 }
 
+/** Define's two sub-tabs: the brief, and the files on their own (user, 2026-12-09: "Place upload documents in it's own tab"). */
+export const FRAME_PARTS = [{ id: 'brief', label: 'Define' }, { id: 'files', label: 'Upload documents' }]
+
 /** Business context's sub-tabs, curated as views/client/BusinessPhase.jsx does. */
 const BUSINESS_TABS = [
   { value: 'canvas', label: 'Business canvas' },
@@ -111,7 +114,7 @@ const BUSINESS_TABS = [
  * rail and the page always agree.
  */
 export function railParts(item, phase) {
-  if (phase === 'frame') return []
+  if (phase === 'frame') return FRAME_PARTS
   if (phase === 'business') {
     return curatedTabs(item, BUSINESS_TABS, { canvas: ['businessModel'], operations: ['operations'], stakeholders: ['stakeholders'] })
       .map((t) => ({ id: t.value, label: t.label }))

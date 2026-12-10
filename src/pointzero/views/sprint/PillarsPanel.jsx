@@ -14,6 +14,7 @@ import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import EvidencePanel from './EvidencePanel.jsx'
 import { pillarBenchmark, AVERAGE_MIN } from '../../core/decision.js'
 import { loadItems } from '../../core/storage.js'
+import { LIFT_RULES } from '../../core/evidenceLift.js'
 
 const BENCH = {
   build: { label: 'The Build line', line: 'the Build line' },
@@ -157,6 +158,7 @@ function PillarRow({ s, row, now, bench, trying, value, setTry, RerunScorecard }
         <span className="flex flex-col items-end @max-[399px]:flex-row @max-[399px]:items-baseline @max-[399px]:gap-2.5 @min-[560px]:items-start">
           <span className="font-heading text-h3 tabular-nums text-heading">{row.score == null ? '—' : row.score}<span className="text-caption font-normal text-ink-soft">/10</span></span>
           {row.mapped && bench && <Delta score={row.score} base={bench.scores[row.name]} line={line} />}
+          {row.mapped && <LiftNote row={row} />}
         </span>
         <span className="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption font-normal text-ink-soft @min-[560px]:col-span-1">
           {row.qualifying
@@ -180,6 +182,62 @@ function PillarRow({ s, row, now, bench, trying, value, setTry, RerunScorecard }
         </div>
       )}
     </li>
+  )
+}
+
+/**
+ * What checked evidence did to the pillar (user, 2026-12-10): .0's own score
+ * stays visible whenever the evidence moved it, held it or was mixed.
+ */
+function LiftNote({ row }) {
+  const l = row.lift
+  if (!l || row.modelScore == null) return null
+  if (l.mixed) return <span className="text-caption font-normal text-ink" data-pz-role="lift">Evidence both ways: .0's {row.modelScore} kept, review it</span>
+  if (row.score !== row.modelScore) {
+    const d = row.score - row.modelScore
+    return (
+      <span className="flex flex-col text-caption font-normal text-ink" data-pz-role="lift">
+        <span>.0 gave {row.modelScore}</span>
+        <span>Evidence {d > 0 ? `+${d}` : d}</span>
+      </span>
+    )
+  }
+  if (l.floor != null || l.ceiling != null) return <span className="text-caption font-normal text-ink-soft" data-pz-role="lift">.0's {row.modelScore} held by the evidence</span>
+  return null
+}
+
+/** How evidence moves a score: the rules and the table the code reads (evidenceLift.js). */
+function LiftRules() {
+  return (
+    <details className="flex flex-col gap-3 border-t border-line pt-3">
+      <summary data-pz-id="decide.evidence.rules" className="cursor-pointer text-body font-semibold text-primary">How evidence moves a score</summary>
+      <ol className="mt-3 flex list-decimal flex-col gap-1.5 pl-5 text-body text-ink">
+        <li>Only evidence a person has checked counts: their name, a source (a project file or a link) and a date inside the freshness window. .0 can suggest evidence from the files, but a person ticks it.</li>
+        <li>Evidence sets a floor for its pillar, from the same scale .0 scores against. It never adds on top: a pillar already above the floor stays where it is.</li>
+        <li>Evidence that weakens a pillar sets a ceiling instead. When a pillar has evidence both ways, it keeps .0's score and asks you to review.</li>
+        <li>The model's own scores are never changed or hidden. Untick or remove the evidence and the pillar goes back.</li>
+        <li>Build still needs a score of 70 or more and checked evidence on at least 3 of the 5 pillars. Each change to the verdict is kept in its history with the evidence that caused it.</li>
+      </ol>
+      <table className="mt-3 w-full border-collapse text-left text-body text-ink">
+        <thead>
+          <tr className="border-b border-line text-caption text-ink-soft">
+            <th scope="col" className="py-2 pr-4 font-semibold">Kind of evidence</th>
+            <th scope="col" className="py-2 pr-4 font-semibold">Supports: pillar at least</th>
+            <th scope="col" className="py-2 font-semibold">Weakens: pillar at most</th>
+          </tr>
+        </thead>
+        <tbody>
+          {LIFT_RULES.map((r) => (
+            <tr key={r.id} className="border-b border-line last:border-0">
+              <td className="py-2 pr-4">{r.kinds}</td>
+              <td className="py-2 pr-4 tabular-nums">{r.floor ?? 'No change (context only)'}</td>
+              <td className="py-2 tabular-nums">{r.ceiling ?? 'No change'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-caption font-normal text-ink-soft">10 is never reached through evidence alone.</p>
+    </details>
   )
 }
 
@@ -253,6 +311,8 @@ export default function PillarsPanel({ s, rows, now, tries, setTries, RerunScore
           </EmptyState>
         )}
       </div>
+
+      <LiftRules />
 
       {trying && (
         <div className="flex flex-wrap items-center gap-2 border border-dashed border-copilot bg-copilot-tint px-3 py-2" role="note">

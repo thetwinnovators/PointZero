@@ -259,8 +259,9 @@ export default function BusinessPhase({ s, only = null, title = null }) {
         {section === 'personas' && (
           <>
             {adding === 'personas' && form(null)}
+            {/* Columns follow the room the grid has, not the window (user, 2026-12-10): one column up to about 1,150 px, two up to about 1,760 px. */}
             {list.length
-              ? <section aria-label={`Personas (${list.length})`} className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">{list.map((e) => card(e))}</section>
+              ? <section aria-label={`Personas (${list.length})`} className="grid items-start gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,36rem),1fr))]">{list.map((e) => card(e))}</section>
               : adding !== 'personas' && !drafts.length && (
                 <EmptyState icon={UserRound} title="No personas yet"
                   action={<Button pzId="business.empty.add" data-pz-entity-id="personas" variant="secondary" size="sm" icon={Plus} onClick={() => setAdding('personas')}>Add the first persona</Button>}>Draft them from the user intents and the value proposition, or add one yourself.</EmptyState>

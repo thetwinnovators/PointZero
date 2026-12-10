@@ -29,7 +29,9 @@ import { Hourglass } from 'lucide-react'
 import { Skeleton } from '../../design/components/Misc.jsx'
 import { WorkspaceBody } from './parts.jsx'
 import { useSprint } from './useSprint.js'
-import DefinePhase, { DefineStart, ResearchStart } from './DefinePhase.jsx'
+import { DefineStart, ResearchStart } from './DefinePhase.jsx'
+// Problem definition, with the journey maps when the path has them (idea projects too).
+import { ClientDefinePhase } from '../client/ClientResearchPhase.jsx'
 import { openProblemEditor } from './problemEditor.js'
 import AnalysisMenu from './AnalysePhase.jsx'
 import IdeatePhase from './IdeatePhase.jsx'
@@ -69,7 +71,7 @@ import { InRail } from './railContext.js'
 import { projectStages, stageOfPhase } from '../../core/stages.js'
 
 // The discovery and ideation process (user, 2026-12-08): the analysis is not a tab; its results are in Problem definition, Ideate, Decide and Build.
-const PHASE_VIEW = { frame: DefineStart, research: ResearchStart, define: DefinePhase, ideate: IdeatePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
+const PHASE_VIEW = { frame: DefineStart, research: ResearchStart, define: ClientDefinePhase, ideate: IdeatePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
 
 /**
  * One primary per screen, and no button twice (PZ-UX-001, 002, 011). Where

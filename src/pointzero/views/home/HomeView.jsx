@@ -201,8 +201,7 @@ export default function HomeView() {
     if (failed.length) showToast({ severity: 'error', title: failed.length === list.length ? 'The files were not attached' : 'Some files were not attached', body: `${failed.join('; ')}. Add them under Upload documents in the project.`,
       actions: [{ label: 'Open Upload documents', onClick: (tid) => {
         dismissToast(tid)
-        navigate(asClient ? `/sprints/${id}?phase=frame` : `/sprints/${id}?phase=frame`)
-        setTimeout(() => document.getElementById('define-files')?.scrollIntoView({ block: 'start' }), 300)
+        navigate(`/sprints/${id}?phase=frame&part=files`)
       } }] })
     else showToast({ severity: 'success', title: list.length === 1 ? 'File attached' : `${list.length} files attached`, body: '.0 can read them. They are in Files in the project.', durationMs: 4000 })
     return list.length - failed.length

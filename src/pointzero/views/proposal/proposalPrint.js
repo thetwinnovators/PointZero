@@ -12,6 +12,7 @@ import { visibleSlides } from '../../core/proposal.js'
 import { exportHtmlPdf } from '../../core/api.js'
 import { saveBlob } from '../sprint/downloads.js'
 import { pdfName } from '../../core/proposal.js'
+import { buildProposalPptx, pptxName } from '../../core/proposalPptx.js'
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -23,6 +24,14 @@ export function proposalHtml(p, tokens = readTokens()) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>`
     + `<meta name="author" content="${esc(p.company?.name)}"><style>${proposalCss({ tokens, accent: p.company?.accent, print: true })}</style></head>`
     + `<body>${slides}</body></html>`
+}
+
+/** Save the approved proposal as <Client>-Proposal-<ID>-v<n>.pptx (user, 2026-12-10). Made on this computer; nothing is sent. */
+export async function downloadProposalPptx(p) {
+  const name = pptxName(p)
+  const blob = await buildProposalPptx(p)
+  saveBlob(blob, name)
+  return { name, bytes: blob.size }
 }
 
 /** Print the approved proposal and save it as <Client>-Proposal-<ID>-v<n>.pdf. Nothing is sent anywhere else. */

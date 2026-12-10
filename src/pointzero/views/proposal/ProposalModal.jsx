@@ -25,7 +25,7 @@ import { proposalCss } from './proposalStyle.js'
 import { downloadProposalPdf } from './proposalPrint.js'
 import {
   SLIDES, WRITTEN, slideLabel, draftProposal, update, updateDeliverables, setHidden, move, confirmItem, snapshot, restore,
-  approve, editAgain, reviewItems, approvalGate, projectFacts, knownNumbers, slidePrompt, readSlideAnswer, applySlideAnswer, visibleSlides,
+  approve, editAgain, reviewItems, approvalGate, projectFacts, knownNumbers, slidePrompt, readSlideAnswer, applySlideAnswer, visibleSlides, markEdited,
 } from '../../core/proposal.js'
 import { maskItem } from '../../core/clientDiscovery.js'
 import { getProposalSettings, saveProposalSettings } from '../../core/api.js'
@@ -218,7 +218,8 @@ export default function ProposalModal({ open, onClose, item, proposal, onSave })
     return () => { live = false; abort.current?.abort() }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const set = (field, value) => change(field === 'deliverables' ? updateDeliverables(latest.current, value) : update(latest.current, field, value))
+  // A change in a slide's details is recorded against that slide, so the Client proposal card can say it was edited.
+  const set = (field, value) => change(markEdited(field === 'deliverables' ? updateDeliverables(latest.current, value) : update(latest.current, field, value), current))
   const onEdit = (path, value) => {
     const [top, id, key] = path.split('.')
     if (top === 'slides') change(update(latest.current, `slides.${id}`, { [key]: value }))
@@ -227,12 +228,12 @@ export default function ProposalModal({ open, onClose, item, proposal, onSave })
       const num = String(value).replace(/[^0-9.]/g, '')
       const v = num === '' ? null : Number(num)
       if (v != null && !Number.isFinite(v)) return
-      change(update(latest.current, 'options', latest.current.options.map((o) => (o.id === id ? { ...o, [key]: v } : o))))
+      change(markEdited(update(latest.current, 'options', latest.current.options.map((o) => (o.id === id ? { ...o, [key]: v } : o))), 'investment'))
     }
-    else change(update(latest.current, path, value))
+    else change(markEdited(update(latest.current, path, value), current))
   }
   async function setRates(r) {
-    change(update(update(latest.current, 'currency', r.currency), 'dayRate', r.dayRate))
+    change(markEdited(update(update(latest.current, 'currency', r.currency), 'dayRate', r.dayRate), 'investment'))
     try { await saveProposalSettings({ rates: r }) } catch { /* the proposal keeps them; Settings did not */ }
   }
 

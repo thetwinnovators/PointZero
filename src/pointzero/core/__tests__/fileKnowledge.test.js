@@ -60,6 +60,44 @@ describe(".0's notes on a file", () => {
     expect(fileKnowledgeFacts('other')).toBe('')
   })
 
+  // Eleven files once made a 1,500-character block nearly 5,000 long (a floor of
+  // 400 a file), so stage 5 filled the 4,096-token window and lost its instructions.
+  it('keeps the notes within the room asked for, however many files there are', () => {
+    rememberFiles('p1', Array.from({ length: 11 }, (_, i) => ({ ...FILE, id: `at_0000${i}`, name: `Made-up file ${i}.docx`, notes: `- Fact ${i}. ${'Detail. '.repeat(80)}` })))
+    const block = fileKnowledgeFacts('p1', { chars: 1500 })
+    expect(block.length).toBeLessThanOrEqual(1500 + 400)   // the heading and the file names on top
+    for (let i = 0; i < 11; i++) expect(block).toContain(`Fact ${i}.`)
+    rememberFiles('p1', [])
+  })
+
+  // With many files a file's first line is often a heading or a date; the
+  // figures that move a decision must still get through the shared room.
+  it('lets each file\'s figures through before its other lines when room is short', () => {
+    rememberFiles('p1', Array.from({ length: 11 }, (_, i) => ({ ...FILE, id: `at_0001${i}`, name: `Made-up ${i}.pdf`,
+      notes: `- Trial period: September 15 to October 24, 2026.\n- Attendees listed by role.\n- Made-up result ${i}: on-time rose from 80% to 8${i % 10}%.\n- Other remarks.` })))
+    const block = fileKnowledgeFacts('p1', { chars: 1500 })
+    expect(block.length).toBeLessThanOrEqual(1500)
+    for (let i = 0; i < 11; i++) expect(block).toContain(`Made-up result ${i}: on-time rose from 80% to 8${i % 10}%.`)
+    rememberFiles('p1', [])
+  })
+
+  // Two results with the same shape: the one about the measure the problem
+  // names goes first, and a decision fact (payback, a trial, an approval)
+  // beats a plain figure, so the strongest evidence reaches a short prompt.
+  it('puts results on the problem\'s own measure and decision facts first', () => {
+    rememberFiles('p1', [{ ...FILE, id: 'at_00020', name: 'Made-up trial.docx',
+      notes: '- Reasons recorded rose from 50% to 90%.\n- Calls fell from 30 to 20 a week.\n- On-time-in-full for orders rose from 80% to 86%.' },
+    { ...FILE, id: 'at_00021', name: 'Made-up case.pdf',
+      notes: '- Freight cost $2 million.\n- Scrap cost $1 million.\n- Payback: option A in 8 months.' }])
+    const focus = 'Made-up Co ships late. On-time-in-full delivery was 80% against a 95% target.'
+    const block = fileKnowledgeFacts('p1', { chars: 400, focus })
+    expect(block).toContain('On-time-in-full for orders rose from 80% to 86%.')
+    expect(block).toContain('Payback: option A in 8 months.')
+    expect(block.indexOf('On-time-in-full')).toBeLessThan(block.indexOf('Reasons recorded') === -1 ? Infinity : block.indexOf('Reasons recorded'))
+    expect(fileKnowledgeFacts('p1', { chars: 400 })).toContain('Reasons recorded')   // without a focus, order as before
+    rememberFiles('p1', [])
+  })
+
   it('every analysis stage reads the notes, shorter in the later stages', () => {
     rememberFiles('p1', [{ ...FILE, notes: `- Churn peaks in week 6.\n${'- More detail. '.repeat(200)}` }])
     const item = { id: 'p1', title: 'Gym churn', problemStatement: 'Members leave early.' }

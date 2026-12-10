@@ -3,7 +3,8 @@
 // stages and, under the open one, only its tabs' sub-tabs. No sub-sub tabs:
 // the tabs themselves hide their own bar of sub-tabs (railContext.js).
 
-import { CheckCircle2, Lock, Loader2, ArrowLeft, AlertTriangle, FolderOpen, CircleDashed } from 'lucide-react'
+import { CheckCircle2, Lock, Loader2, ArrowLeft, AlertTriangle, FolderOpen, CircleDashed, MessageSquare, ClipboardCheck } from 'lucide-react'
+import { setPanelOpen } from '../../core/copilot/host.js'
 import { STAGE_ICON, MARK, combinedStatus } from './stageIcons.js'
 import { outputRows } from '../../core/outputState.js'
 import { OUTPUT_WORD } from '../../core/stages.js'
@@ -66,7 +67,7 @@ export default function StageRail({ item, stages, labels, phaseStates, phase, pa
   const rows = outputRows(item)
   // The state of what a tab or sub-tab makes, as on the stage cards (user, 2026-12-09).
   const statusOf = (p, pt) => {
-    if (p === 'frame') return phaseStates.frame?.state === 'done' ? 'done' : 'not-started'
+    if (p === 'frame') return pt === 'files' ? null : phaseStates.frame?.state === 'done' ? 'done' : 'not-started'
     return combinedStatus(rows.filter((r) => !r.skip && r.home === p && (pt === undefined || r.part === pt)).map((r) => r.status))
   }
   const select = (p, pt = null) => {
@@ -142,6 +143,11 @@ export default function StageRail({ item, stages, labels, phaseStates, phase, pa
           )
         })}
       </ol>
+      {/* The project's comments and audit, one click from any stage (user, 2026-12-10). They open those tabs of the side panel. */}
+      <div className="flex flex-col items-start gap-1 border-t border-bar-control pt-3">
+        <Button pzId="stage.rail.comments" variant="tertiary" size="sm" icon={MessageSquare} className="text-page! hover:bg-bar-control!" onClick={() => setPanelOpen(true, 'comments')}>Comments</Button>
+        <Button pzId="stage.rail.audit" variant="tertiary" size="sm" icon={ClipboardCheck} className="text-page! hover:bg-bar-control!" onClick={() => setPanelOpen(true, 'audit')}>Project audit</Button>
+      </div>
     </nav>
   )
 }

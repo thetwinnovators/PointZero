@@ -68,7 +68,8 @@ describe('stages', () => {
 
   it('lists the same sub-tabs in the rail as the tab shows', () => {
     const client = { projectMode: 'client_discovery' }
-    expect(railParts(client, 'frame')).toEqual([])
+    // Upload documents has its own sub-tab (user, 2026-12-09).
+    expect(railParts(client, 'frame').map((p) => p.label)).toEqual(['Define', 'Upload documents'])
     expect(railParts(client, 'validate').map((p) => p.id)).toContain('register')
     expect(railParts({}, 'ideate').map((p) => p.label)).toEqual(['Solution concepts'])
     expect(railParts(client, 'business').map((p) => p.label)).toEqual(['Business canvas', 'Operations', 'Stakeholders'])

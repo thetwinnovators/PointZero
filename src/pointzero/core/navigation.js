@@ -66,7 +66,8 @@ export const PARTS = {
   define: [
     { id: 'problem', label: 'Problem framing', outputs: [], clientOutputs: ['framing'] },
     // Journey maps and their pain points are two sub-tabs (user, 2026-12-09: "please no sub-sub tabs").
-    { id: 'journeys', label: 'Journey maps', outputs: [], clientOutputs: ['journey'], client: true },
+    // An idea project shows it too once Journey map is on its path (ideaOutputs): its personas are the input.
+    { id: 'journeys', label: 'Journey maps', outputs: [], clientOutputs: ['journey'], ideaOutputs: ['journey'], client: true },
     { id: 'pains', label: 'Pain points', outputs: ['painMap'] },
     { id: 'intent', label: 'Intent discovery', outputs: [], idea: true },
   ],
@@ -89,8 +90,10 @@ export const PARTS = {
   build: [
     { id: 'tasks', label: 'Launch readiness tasks', outputs: [] },
     { id: 'prd', label: 'Complete PRD', outputs: [] },
-    { id: 'report', label: 'Report', outputs: ['summary'] },
-    { id: 'export', label: 'Export', outputs: [] },
+    // Named for what it holds (user, 2026-12-10: was Report).
+    { id: 'report', label: 'Executive summary', outputs: ['summary'] },
+    // The report's exports and the client proposal (user, 2026-12-10: was Export).
+    { id: 'export', label: 'Report & proposal', outputs: [] },
   ],
 }
 
@@ -100,9 +103,9 @@ export const PARTS = {
  * Never empty: with none in use, every sub-tab of that type is kept.
  */
 export function partsFor(phase, { inUse, client }) {
-  const ofType = (PARTS[phase] ?? []).filter((p) => (client ? !p.idea : !p.client))
+  const ofType = (PARTS[phase] ?? []).filter((p) => (client ? !p.idea : !p.client || !!p.ideaOutputs?.some((k) => inUse.has(k))))
   const kept = ofType.filter((p) => {
-    const keys = client && p.clientOutputs ? p.clientOutputs : p.outputs
+    const keys = client && p.clientOutputs ? p.clientOutputs : client ? p.outputs : p.ideaOutputs ?? p.outputs
     return !keys.length || keys.some((k) => inUse.has(k))
   })
   return kept.length ? kept : ofType
@@ -115,6 +118,7 @@ const BUSINESS_PARTS = { canvas: 'Business canvas', operations: 'Operations', st
 export function partLabel(phase, part) {
   if (!part) return null
   if (phase === 'business') return BUSINESS_PARTS[part] ?? null
+  if (phase === 'frame') return { brief: 'Define', files: 'Upload documents' }[part] ?? null
   return (PARTS[phase] ?? []).find((p) => p.id === part)?.label ?? null
 }
 

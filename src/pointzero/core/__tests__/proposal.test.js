@@ -6,7 +6,7 @@ import {
   draftProposal, reviewItems, approvalGate, approve, editAgain, update, confirmItem, optionPrice,
   investmentLine, schedule, clean, fit, words, readSlideAnswer, applySlideAnswer, knownNumbers, projectFacts,
   pdfName, setHidden, snapshot, restore, visibleSlides, SLIDES, WORD_LIMIT, cleanProposal, updateDeliverables,
-  nameVariants, slidePrompt, money,
+  nameVariants, slidePrompt, money, markEdited, slideEdited, slidesEdited,
 } from '../proposal.js'
 
 export const NOW = new Date('2026-12-07T10:00:00Z')
@@ -246,5 +246,30 @@ describe('checks for what .0 can get wrong (user, 2026-12-07)', () => {
     const pr = slidePrompt('cover', draft(), projectFacts(ITEM))
     expect(pr.system).toContain('exactly "Northwind Pharmacies"')
     expect(pr.system).toContain('Money is in US dollars')
+  })
+})
+
+describe('which slides you have edited (user, 2026-12-10)', () => {
+  it('starts with none; text you change and details you change both count', () => {
+    let p = draft()
+    expect(slidesEdited(p).every((r) => !r.edited)).toBe(true)
+    expect(slidesEdited(p).map((r) => r.id)).toEqual(visibleSlides(p))
+    p = update(p, 'slides.summary', { title: 'A shorter title' }, NOW)
+    p = markEdited(update(p, 'terms', 'Net 30.', NOW), 'next')
+    expect(slideEdited(p, 'summary')).toBe(true)
+    expect(slideEdited(p, 'next')).toBe(true)
+    expect(slideEdited(p, 'cover')).toBe(false)
+    expect(slidesEdited(p).filter((r) => r.edited).map((r) => r.label)).toEqual(['Executive summary', 'Next steps and approval'])
+  })
+  it('a slide .0 rewrites stays edited when you changed its details; hidden slides are not listed', () => {
+    let p = markEdited(draft(), 'next')
+    p = applySlideAnswer(p, 'next', { title: 'Next steps', body: 'Agree the proposal and start.', numbers: [] })
+    expect(slideEdited(p, 'next')).toBe(true)
+    p = setHidden(p, 'appendix', true, NOW)
+    expect(slidesEdited(p).some((r) => r.id === 'appendix')).toBe(false)
+  })
+  it('an approved proposal does not change', () => {
+    const p = { ...draft(), status: 'approved' }
+    expect(markEdited(p, 'cover')).toBe(p)
   })
 })

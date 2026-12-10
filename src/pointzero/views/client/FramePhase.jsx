@@ -12,7 +12,7 @@ import { FileText, Square, Building2, Target, Flag, Users } from 'lucide-react'
 
 // An icon on each Define group's header (user, 2026-12-09: "Add iconography").
 const GROUP_ICON = { client: Building2, problem: Target, goals: Flag, context: Users }
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../../design/components/Button.jsx'
 import { Card } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
@@ -23,7 +23,8 @@ import { fillFromBrief } from './fillFromBrief.js'
 import { takeBriefProblem } from '../../core/briefFill.js'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
-import AttachmentsPanel from '../sprint/AttachmentsPanel.jsx'
+import FilesPage from '../sprint/FilesPage.jsx'
+import { showsFiles } from '../sprint/filesTab.js'
 import { attachmentInfo } from '../../core/api.js'
 import { markYou } from '../../core/provenance.js'
 import {
@@ -45,6 +46,7 @@ const now = () => new Date().toISOString()
 const ownName = (item) => item?.titleSource === 'user' || item?.titleSource === 'suggested'
 
 export default function FramePhase({ s }) {
+  const [params, setParams] = useSearchParams()
   const { item } = s
   const profile = item.clientProfile ?? {}
   const ku = item.knownUnknown ?? {}
@@ -110,7 +112,7 @@ export default function FramePhase({ s }) {
       else if (r.problem) showToast({ severity: 'error', title: 'Nothing filled from the brief', body: r.problem, durationMs: 9000,
         // No readable file: the way forward is the uploader on this page; otherwise the read can be tried again.
         actions: [r.noFile
-          ? { label: 'Go to Upload documents', onClick: (id) => { dismissToast(id); document.getElementById('define-files')?.scrollIntoView({ block: 'start' }) } }
+          ? { label: 'Go to Upload documents', onClick: (id) => { dismissToast(id); setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'frame'); n.set('part', 'files'); return n }) } }
           : { label: 'Try again', onClick: (id) => { dismissToast(id); fillBrief() } }] })
       else {
         if (r.offer) setOffer({ text: r.offer, names: r.names })
@@ -171,6 +173,9 @@ export default function FramePhase({ s }) {
       : clientProjectTitle({ clientName: base.clientProfile?.clientName ?? '', problem: base.problemStatement, industry: base.clientProfile?.industry ?? '' }, a)
     s.save({ ...base, anonymize: a, title, updatedAt: now() })
   }
+
+  // Upload documents is its own sub-tab (user, 2026-12-09).
+  if (showsFiles(params)) return <FilesPage s={s} />
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
@@ -315,8 +320,6 @@ export default function FramePhase({ s }) {
         ))}
 
         <ClientResearch s={s} />
-
-        <AttachmentsPanel s={s} />
         </SectionLook.Provider>
       </div>
 

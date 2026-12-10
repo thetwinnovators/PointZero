@@ -82,7 +82,13 @@ describe('workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Start Brief & files/ }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=frame')
     expect(await screen.findByRole('heading', { name: 'What you want to do' })).toBeTruthy()
-    expect(document.querySelector('[data-pz-id="define.files.attach"], [data-pz-id="define.files.input"]')).toBeTruthy()
+    // The files have their own sub-tab, Upload documents (user, 2026-12-09).
+    expect(document.querySelector('[data-pz-id="define.files.input"]')).toBeNull()
+    const upload = [...document.querySelectorAll('[data-pz-id="stage.rail.part"]')].find((b) => b.textContent.includes('Upload documents'))
+    fireEvent.click(upload)
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=frame&part=files')
+    expect(await screen.findByRole('heading', { name: 'Upload documents' })).toBeTruthy()
+    expect(document.querySelector('[data-pz-id="define.files.input"]')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Continue to Problem definition/ }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=define&part=problem')
     // Problem definition right after Define (user, 2026-12-09), then Research: both in Discovery, in that order.
