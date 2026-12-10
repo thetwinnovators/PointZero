@@ -7,6 +7,7 @@
 import { useId } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { AiPill } from './Origin.jsx'
+import { useImprove } from '../../ui/ImproveWithZero.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
 
 // Square corners on text fields (user, 2026-12-05: "should have a 0px curve radius").
@@ -107,9 +108,17 @@ function appendDictated(rest, text) {
 export function TextArea({ pzId, label, hint, error, counter, required, action, aside, dictate, lead = false, aiFilled = false, className = '', ...rest }) {
   const id = useId()
   const wantsDictate = !action && dictate !== false && (dictate || Number(rest.rows ?? 0) >= 3) && typeof rest.onChange === 'function' && !rest.readOnly
+  // Improve with .0 sits beside Dictate (user, 2026-12-10): a draft under the box, applied only when you choose.
+  const improve = useImprove({ value: rest.value, label: typeof label === 'string' ? label : rest['aria-label'], entityId: pzId, disabled: rest.disabled,
+    onApply: (t) => rest.onChange?.({ target: { value: t }, currentTarget: { value: t } }) })
   if (wantsDictate) {
     // Named plainly "Dictate": the box's own label stays the only thing called by it.
-    action = <DictateButton pzId="field.dictate" entityId={pzId} disabled={rest.disabled} onText={(t) => appendDictated(rest, t)} />
+    action = (
+      <span className="flex items-center gap-1">
+        {improve.button}
+        <DictateButton pzId="field.dictate" entityId={pzId} disabled={rest.disabled} onText={(t) => appendDictated(rest, t)} />
+      </span>
+    )
   }
   return (
     <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} aside={aside} lead={lead}>
@@ -126,6 +135,7 @@ export function TextArea({ pzId, label, hint, error, counter, required, action, 
         {showAi(aiFilled, rest.value) && <FieldAiPill className="right-3 top-2" />}
         {action && <span className="absolute bottom-2 right-5 rounded-none bg-page">{action}</span>}
       </div>
+      {wantsDictate && improve.panel}
     </Frame>
   )
 }

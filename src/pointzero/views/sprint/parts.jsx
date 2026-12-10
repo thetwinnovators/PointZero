@@ -24,6 +24,7 @@ import { Chip } from '../../design/components/Badge.jsx'
 import { TextLink } from '../../design/components/TextLink.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
 import { splitTopic } from '../../core/interviewAnswers.js'
+import { useImprove } from '../../ui/ImproveWithZero.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
 import { questionBlocks } from '../../core/answerBlocks.js'
 import { classifyFreshness } from '../../core/freshness.js'
@@ -180,6 +181,8 @@ export function GeneratedField({
   const blocks = reading ? questionBlocks(value) : []
   // `formatted` (user, 2026-12-06): the text box only while the model writes or you edit; otherwise the formatted text.
   const showFormatted = formatted && has && !editing && !generating
+  // Improve with .0 beside Dictate (user, 2026-12-10): a draft under the box, applied only when you choose.
+  const improve = useImprove({ value, label: typeof title === 'string' ? title : '', entityId: pzId, disabled: generating || disabled, onApply: (t) => onChange(t) })
   const Wrap = bare ? SubBlock : Section
   // A sub-tab that is only this field (user, 2026-12-09: "consolidate the title header"):
   // its title and description are the page's title, the panel keeps only its buttons.
@@ -271,23 +274,28 @@ export function GeneratedField({
         </div>
       ) : (
       // Dictate inside the box, as on every long box (user, 2026-12-04).
+      <>
       <div className="relative">
       <textarea
         id={id}
         data-pz-id="sprint.generated.text"
         data-pz-entity-id={pzId}
         value={value ?? ''}
-        onChange={(e) => onChange(e.target.value)}
+        // Typing into an empty formatted box is editing: without this, the first letter switched to the read view and the box closed under you (2026-12-10).
+        onChange={(e) => { if (formatted && !editing) setEditing(true); onChange(e.target.value) }}
         disabled={generating || disabled}
         rows={has ? Math.max(rows, Math.min(30, value.split('\n').length + 1)) : 4}
         placeholder={placeholder}
         className="w-full resize-y rounded-md border border-ink-muted bg-page px-4 py-3 pb-12 text-body text-ink disabled:bg-subtle"
       />
-        <span className="absolute bottom-2 right-5 rounded-md bg-page">
+        <span className="absolute bottom-2 right-5 flex items-center gap-1 rounded-md bg-page">
+          {improve.button}
           <DictateButton pzId="field.dictate" entityId={pzId} name="Dictate into this text" disabled={generating || disabled}
             onText={(t) => onChange((value ?? '').trim() ? `${value.trimEnd()} ${t}` : t)} />
         </span>
       </div>
+      {improve.panel}
+      </>
       )}
       {badge}
       {/* While the model writes: progress where the text arrives, kept in view (user, 2026-12-02). */}
