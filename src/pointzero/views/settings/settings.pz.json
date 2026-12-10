@@ -296,7 +296,7 @@
         "page.settings"
       ],
       "help": "An account with View gets the reading tools; Comment adds add_comment; Edit adds update_card.",
-      "explain": "Every tool Claude calls is listed in the Project audit with its name."
+      "explain": "Every tool Claude calls is listed in the Project activities with its name."
     },
     {
       "id": "settings.mcp.tool.allow",

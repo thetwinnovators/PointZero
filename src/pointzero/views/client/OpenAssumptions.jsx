@@ -11,14 +11,15 @@
 // Conflicts come first, then sources from other projects that need review
 // (user, 2026-12-08; mockup approved: conflicts-and-reused-sources.html).
 import { useEffect, useState } from 'react'
-import { ArrowRight, CheckCheck, CircleHelp, Lightbulb, Search, SearchX, X } from 'lucide-react'
+import { ArrowRight, CheckCheck, CircleHelp, Lightbulb, Plus, Search, SearchX, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { SectionNav } from '../../design/components/SectionNav.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import HypothesisBadge from './HypothesisBadge.jsx'
-import { priorityOf, typeLabel, setStatus, STATUS, STATUS_ORDER, register, isPending, disputedIds } from '../../core/hypotheses.js'
+import StatusChip from './StatusChip.jsx'
+import { priorityOf, typeLabel, setStatus, STATUS, register, isPending, disputedIds, readiness } from '../../core/hypotheses.js'
 import { labelOf, entryTitle, updateEntry, accepted, SECTIONS } from '../../core/discovery.js'
 import { Card, EmptyState } from '../../design/components/Misc.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
@@ -57,14 +58,7 @@ function FlagRow({ id, pill, children, meta, onGo }) {
 function StatusPicker({ status, id, onStatus }) {
   if (!onStatus) return <HypothesisBadge status={status} />
   return (
-    <span className="relative inline-flex rounded-pill focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary" title="Change its status. Validated and Invalidated take it off this list.">
-      <HypothesisBadge status={status} chevron />
-      <select data-pz-id="client.assumptions.status" data-pz-entity-id={id} aria-label={`Status: ${STATUS[status]?.label ?? 'Hypothesis'}`}
-        value={status} onChange={(ev) => onStatus(ev.target.value)}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-        {STATUS_ORDER.map((k) => <option key={k} value={k}>{STATUS[k].label}</option>)}
-      </select>
-    </span>
+    <StatusChip pzId="client.assumptions.status" menuPzId="client.assumptions.status-menu" itemPzId="client.assumptions.status-option" entityId={id} status={status} onStatus={onStatus} title="Change its status. Validated and Invalidated take it off this list." />
   )
 }
 
@@ -98,20 +92,23 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
   // What .0 assumed and nobody has reviewed: an idea project's Assumptions (user,
   // 2026-12-09: the Info registry in idea projects too).
   const assumed = unreviewedAssumptions(item)
-  const total = open + conflicts.length + review.length + assumed.length
+  // Areas with no hypothesis yet (user, 2026-12-10: the Readiness button folded in here).
+  const gaps = readiness(item).gaps
+  const total = open + conflicts.length + review.length + assumed.length + gaps.length
   const [query, setQuery] = useState('')
   const hit = matcher(query)
   const fConflicts = conflicts.filter((c) => hit(conflictTitle(item, c), c.kind === 'hypothesis' ? 'Disputed' : 'Conflict'))
   const fReview = review.filter((r) => hit(r.title ?? r.statement, r.projectTitle, 'Needs review'))
   const fAssumed = assumed.filter((x) => hit(x.text, 'Assumed by .0'))
+  const fGaps = gaps.filter((g) => hit(g.label, 'Not covered yet'))
   const fHyp = hypotheses.filter((h) => hit(h.statement, typeLabel(h.type), 'Hypothesis', STATUS[h.status]?.label))
   const fGroups = groups
     .map((g) => ({ ...g, sections: g.sections.map(({ sec, list }) => ({ sec, list: list.filter((e) => hit(entryTitle(item, e), sec.title, g.phase.label, STATUS[labelOf(item, e).status]?.label)) })).filter((s) => s.list.length) }))
     .filter((g) => g.sections.length)
-  const matched = fConflicts.length + fReview.length + fAssumed.length + fHyp.length + fGroups.reduce((n, g) => n + g.sections.reduce((m, s) => m + s.list.length, 0), 0)
+  const matched = fConflicts.length + fReview.length + fAssumed.length + fGaps.length + fHyp.length + fGroups.reduce((n, g) => n + g.sections.reduce((m, s) => m + s.list.length, 0), 0)
   const searching = query.trim() !== ''
   const close = () => { setShown(false); setQuery('') }
-  const go = (phase, part = null) => { close(); goTo(phase, part) }
+  const go = (phase, part = null, extra = null) => { close(); goTo(phase, part, extra) }
   // A new project has nothing to check yet: say so, not "every one has been checked" (user, 2026-12-08: no dead ends).
   const nothingYet = total === 0 && !register(item).some((h) => !isPending(h)) && !Object.keys(SECTIONS).some((k) => accepted(item, k).length)
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
@@ -122,6 +119,7 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
     fConflicts.length > 0 && { id: 'open-conflicts', label: 'Conflicts', count: fConflicts.length },
     fReview.length > 0 && { id: 'open-review', label: 'Needs review', count: fReview.length },
     fAssumed.length > 0 && { id: 'open-assumed', label: 'Assumed by .0', count: fAssumed.length },
+    fGaps.length > 0 && { id: 'open-gaps', label: 'Not covered yet', count: fGaps.length },
     fHyp.length > 0 && { id: 'open-hyp', label: 'Hypotheses', count: fHyp.length },
     ...fGroups.map((g) => ({ id: `open-${g.phase.key}-s`, headingId: `open-${g.phase.key}`, label: g.phase.label, count: g.sections.reduce((n, s) => n + s.list.length, 0),
       // Its parts, shown under it while it is the one you are in (user, 2026-12-09).
@@ -200,13 +198,31 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
             {fAssumed.length > 0 && (
               <section id="open-assumed" aria-labelledby="open-assumed-h" data-pz-id="client.assumptions.assumed" className="flex flex-col gap-2">
                 <h3 id="open-assumed-h" className="text-h3 text-heading">Assumed by .0 ({fAssumed.length})</h3>
-                <p className="text-caption font-normal text-ink-soft">What .0 assumed to fill a gap. While any is unreviewed, the verdict shows as Provisional. Review each in Assumptions.</p>
+                <p className="text-caption font-normal text-ink-soft">What .0 assumed to fill a gap. While any is unreviewed, the verdict shows as Provisional. Confirm or correct each in Review.</p>
                 <ul className="flex flex-col gap-2">
                   {fAssumed.map((x) => (
                     <FlagRow key={x.id} id={x.id} pill={<Chip>Assumed by .0</Chip>}
-                      onGo={() => go('decide', 'assumptions')}>
+                      onGo={() => go('decide', null, { view: 'review' })}>
                       {x.text}
                     </FlagRow>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {fGaps.length > 0 && (
+              // What the Readiness button used to hide in a dialog (user, 2026-12-10: "it's not
+              // clear what it means ... combine it with the info registry").
+              <section id="open-gaps" aria-labelledby="open-gaps-h" data-pz-id="client.assumptions.gaps" className="flex flex-col gap-2">
+                <h3 id="open-gaps-h" className="text-h3 text-heading">Not covered yet ({fGaps.length})</h3>
+                <p className="text-caption font-normal text-ink-soft">No hypothesis is about these areas yet, so nothing in them will be checked. Add one where it matters.</p>
+                <ul className="flex flex-col gap-2">
+                  {fGaps.map((g) => (
+                    <Card as="li" key={g.value} radius="xs" className="flex items-center gap-3 p-3">
+                      <span className="shrink-0"><Chip>Not covered</Chip></span>
+                      <p className="min-w-0 flex-1 text-body text-ink">{g.label}</p>
+                      <Button pzId="client.assumptions.gap-add" data-pz-entity-id={g.value} variant="tertiary" size="sm" icon={Plus}
+                        aria-label={`Add a hypothesis about ${g.label}`} onClick={() => go('validate', 'register', { add: g.value })}>Add a hypothesis</Button>
+                    </Card>
                   ))}
                 </ul>
               </section>

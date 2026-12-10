@@ -9,12 +9,12 @@ import { OriginChip } from '../../design/components/Origin.jsx'
 import { originOf, isAI } from '../../core/provenance.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Gauge, Lock, ArrowRight, Play, Scale, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck, Route, RotateCcw, BookCheck, ChevronDown, ChevronUp, MessageCircleQuestion, BadgeCheck, PenLine } from 'lucide-react'
+import { Gauge, Lock, ArrowRight, Play, Scale, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, Route, RotateCcw, BookCheck, ChevronDown, ChevronUp, MessageCircleQuestion, BadgeCheck, PenLine } from 'lucide-react'
 import HypothesisBadge from '../client/HypothesisBadge.jsx'
 import { whatYouNowKnow, KNOWN_ORDER } from '../../core/knownNow.js'
 import { openEditPath } from '../path/editPath.js'
 import Button from '../../design/components/Button.jsx'
-import { TextField, TextArea, SelectField } from '../../design/components/Field.jsx'
+import { TextArea, SelectField } from '../../design/components/Field.jsx'
 import { LEADERS } from '../../core/team.js'
 import { RadioGroup } from '../../design/components/RadioGroup.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
@@ -39,7 +39,7 @@ import { pillarRows, overallFreshness, whyNotBuild } from '../../core/decision.j
 import { itemVerdict, stageStates, needsWork, discoveryDone, hasOutput, PHASE_LABELS } from '../../core/sprintFlow.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import { setDisposition, DISPOSITIONS } from '../../core/evidenceOps.js'
-import { provisional, reviewAssumption, reopenAssumption } from '../../core/assumptions.js'
+import { provisional } from '../../core/assumptions.js'
 import { compiled, honestRead } from '../../core/decisionSummary.js'
 import { fileNotes } from '../../core/fileKnowledge.js'
 
@@ -63,7 +63,6 @@ function RerunScorecard({ s, entity }) {
   )
 }
 
-const ORIGIN = { assumed: '.0 assumed', skipped: 'You skipped the question', 'copilot-draft': '.0 drafted' }
 
 /** How each kind of knowing reads in What you now know. */
 const KNOWN_LABEL = { validated: 'Confirmed', invalidated: 'Ruled out', 'client-reported': 'From the client', sourced: 'From a source' }
@@ -125,50 +124,6 @@ function KnownNow({ item }) {
         <Button pzId="decide.known.ask" variant="secondary" size="sm" icon={MessageCircleQuestion} className="self-start" onClick={() => go('validate', 'questions')}>Questions to ask</Button>
       )}
     </TrayCard>
-  )
-}
-
-/** The assumptions ledger (CF-4): review each to make the verdict final (UA-4). */
-function Assumptions({ s }) {
-  const list = Array.isArray(s.item.copilotAssumptions) ? s.item.copilotAssumptions : []
-  const [drafts, setDrafts] = useState({})
-  const [, setParams] = useSearchParams()
-  // Never a blank tab (user, 2026-12-09: "no dead ends"): say why it is empty and where to go next.
-  if (!list.length) {
-    const toPart = (id) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', id); return n }, { replace: true })
-    return (
-      <Section id="decide-assumptions" title="Assumptions" icon={ClipboardCheck}>
-        <EmptyState icon={ClipboardCheck} title="Nothing is assumed for you"
-          action={<Button pzId="decide.assumptions.next" variant="primary" iconRight={ArrowRight} onClick={() => toPart('decision')}>Go to Decision</Button>}>
-          .0 has not drafted any answers on this project, so there is nothing to review here. When it does, each draft is listed here to correct and mark reviewed before the verdict is final.
-        </EmptyState>
-      </Section>
-    )
-  }
-  const open = list.filter((a) => !a.reviewedAt).length
-  return (
-    <Section id="decide-assumptions" title="Assumptions" icon={ClipboardCheck} description={open ? `${open} not reviewed yet. Until they are, the verdict is shown as Provisional. Correct any that are wrong, then mark them reviewed; if a correction matters, re-run the stages it affects.` : 'All reviewed. The verdict is final.'}>
-      <ul className="flex flex-col">
-        {list.map((a) => (
-          <li key={a.id} className="flex flex-col gap-1.5 border-b border-line py-2 last:border-0" data-pz-entity="assumption" data-pz-entity-id={a.id}>
-            <span className="text-caption font-normal text-ink-soft">{ORIGIN[a.origin] ?? 'Assumption'}{a.reviewedAt ? `; reviewed ${String(a.reviewedAt).slice(0, 10)}` : ''}</span>
-            {a.reviewedAt ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="flex-1 text-body text-ink">{a.text}</span>
-                <Button pzId="decide.assumptions.reopen" data-pz-entity-id={a.id} variant="tertiary" size="sm" onClick={() => s.save(reopenAssumption(s.latest.current, a.id))}>Reopen</Button>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="min-w-[14rem] flex-1">
-                  <TextField pzId="decide.assumptions.text" data-pz-entity-id={a.id} label="Assumption" value={drafts[a.id] ?? a.text} onChange={(e) => setDrafts((d) => ({ ...d, [a.id]: e.target.value }))} />
-                </div>
-                <Button pzId="decide.assumptions.review" data-pz-entity-id={a.id} variant="secondary" size="sm" onClick={() => s.save(reviewAssumption(s.latest.current, a.id, { text: drafts[a.id] }))}>Mark reviewed</Button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </Section>
   )
 }
 
@@ -340,21 +295,11 @@ function DecisionSummary({ s, now, next = null, detail = null }) {
   const { item } = s
   const [, setParams] = useSearchParams()
   const toPart = (id) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('part', id); return n }, { replace: true })
-  // Pillars and evidence folded in, closed until asked for (user, 2026-12-09: "remove "Pillars and evidence" page").
-  const [detailOpen, setDetailOpen] = useState(false)
   // The next step is the page's one primary: Gather evidence, until a decision is ready to sign.
   const [signable, setSignable] = useState(false)
   const gatherFirst = next === 'gather-evidence' && !signable
-  const fold = useRef(null)
-  useEffect(() => {
-    const el = fold.current
-    if (!el) return undefined
-    // Show me, Gather evidence or a link to a pillar opens the section first.
-    const open = () => setDetailOpen(true)
-    el.addEventListener('pz:reveal', open)
-    return () => el.removeEventListener('pz:reveal', open)
-  }, [])
-  const openDetail = () => { setDetailOpen(true); requestAnimationFrame(() => document.getElementById('decide-pillars-fold')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })) }
+  // Pillars and evidence sits open on this page (user, 2026-12-10); the link scrolls to it.
+  const openDetail = () => document.getElementById('decide-pillars-fold')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   const stored = Number(item.compositeScore)
   const score = item.stage5?.pillars ? (computeCompositeScore(item.stage5.pillars) ?? (item.compositeScore != null && Number.isFinite(stored) ? stored : null)) : null
   const verdict = item.stage5?.pillars ? itemVerdict(item, now) : null
@@ -390,13 +335,14 @@ function DecisionSummary({ s, now, next = null, detail = null }) {
               <p className="text-lead text-heading">{look.means}</p>
               <p className="max-w-[62ch] border-t border-ink/10 pt-3 text-body text-ink">{verdict.rationale}</p>
               {prov && (
-                <div className="flex flex-wrap items-center gap-2 rounded-md bg-provisional-tint px-3 py-2" role="note">
-                  <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" />
-                  <span className="flex-1 text-body text-ink">
+                // One column, as in the side panel (user, 2026-12-10: "single column layout").
+                <div className="flex flex-col gap-2 rounded-md bg-provisional-tint px-4 py-3" role="note">
+                  <p className="flex items-start gap-2 text-body font-semibold text-ink">
+                    <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0" />
                     Provisional: {prov.count} {prov.count === 1 ? 'item needs' : 'items need'} your review.
-                    <span className="block text-caption font-normal">{prov.reason}</span>
-                  </span>
-                  <Button pzId="decide.review-now" variant="primary" size="inner" to={`/sprints/${item.id}?view=review`}>Review now</Button>
+                  </p>
+                  <p className="text-caption font-normal text-ink">{prov.reason}</p>
+                  <Button pzId="decide.review-now" variant="primary" size="inner" className="self-start" to={`/sprints/${item.id}?view=review`}>Review now</Button>
                 </div>
               )}
             </div>
@@ -446,7 +392,7 @@ function DecisionSummary({ s, now, next = null, detail = null }) {
                 <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{read.change.map((c, i) => <li key={i}>{c}</li>)}</ul>
                 {/* Never a dead end: evidence is gathered on Pillars and evidence, in Web research. */}
                 {read.needsEvidence && (
-                  <Button pzId="decide.summary.gather" variant={gatherFirst ? 'primary' : 'secondary'} size="sm" icon={Search} className="mt-2 self-start" onClick={() => { setDetailOpen(true); revealById('decide-research') }}>Gather evidence</Button>
+                  <Button pzId="decide.summary.gather" variant={gatherFirst ? 'primary' : 'secondary'} size="sm" icon={Search} className="mt-2 self-start" onClick={() => revealById('decide-research')}>Gather evidence</Button>
                 )}
               </div>
             )}
@@ -461,18 +407,16 @@ function DecisionSummary({ s, now, next = null, detail = null }) {
       <nav aria-label="The detail behind this" className="flex flex-wrap items-center gap-x-6 gap-y-2" data-pz-id="decide.summary.detail">
         <span className="text-caption font-normal text-ink-soft">The detail behind this:</span>
         {detail && <Button pzId="decide.summary.detail.link" data-pz-entity-id="pillars" variant="inline" onClick={openDetail}>Pillars and evidence</Button>}
-        {[['feasibility', 'Priority matrix'], ['assumptions', 'Assumptions']].map(([id, label]) => (
+        {/* Assumptions page removed (user, 2026-12-10): .0's drafts are reviewed in Review. */}
+        {[['feasibility', 'Priority matrix']].map(([id, label]) => (
           <Button key={id} pzId="decide.summary.detail.link" data-pz-entity-id={id} variant="inline" onClick={() => toPart(id)}>{label}</Button>
         ))}
       </nav>
 
       {detail && (
         // Each pillar's score and evidence, sources to confirm, web research and the scorecard detail.
-        <div ref={fold} id="decide-pillars-fold" className="flex flex-col gap-4 scroll-mt-[var(--pz-sprint-top,8rem)]">
-          <Button pzId="decide.pillars.fold" variant="secondary" icon={detailOpen ? ChevronUp : ChevronDown} className="self-start" aria-expanded={detailOpen} aria-controls="decide-pillars-body"
-            onClick={() => setDetailOpen((v) => !v)}>{detailOpen ? 'Hide pillars and evidence' : 'Pillars and evidence'}</Button>
-          <div id="decide-pillars-body" hidden={!detailOpen} className="flex flex-col gap-5">{detail}</div>
-        </div>
+        // Always open (user, 2026-12-10): the links above are the way in, so no fold button.
+        <div id="decide-pillars-fold" className="flex flex-col gap-5 scroll-mt-[var(--pz-sprint-top,8rem)]">{detail}</div>
       )}
     </div>
   )
@@ -484,9 +428,9 @@ export default function DecidePhase({ s, next }) {
   // Try other scores (replaces What if, user 2026-12-08): null when off. Never saved.
   const [tries, setTries] = useState(null)
   const sim = useMemo(() => (tries ? simulate(item, tries, now) : null), [item, tries, now])
-  // Decide's sub-tabs: the Decision page (with the pillars and evidence folded in), feasibility and the assumptions.
+  // Decide's sub-tabs: the priority matrix and the Decision page (with the pillars and evidence folded in).
   const partsWith = (pillars) => {
-    const node = { decision: <DecisionSummary s={s} now={now} next={next} detail={item.stage5?.pillars ? pillars : null} />, feasibility: <StageFeasibility s={s} />, assumptions: <Assumptions s={s} /> }
+    const node = { decision: <DecisionSummary s={s} now={now} next={next} detail={item.stage5?.pillars ? pillars : null} />, feasibility: <StageFeasibility s={s} /> }
     return partsFor('decide', { inUse: outputsInUse(item), client: isClientProject(item) }).map((p) => ({ ...p, node: node[p.id] }))
   }
   const DESC = 'Whether to build: the score and its evidence, how feasible it is, what is still assumed, and what you decide.'
@@ -569,13 +513,14 @@ export default function DecidePhase({ s, next }) {
             <p className="text-body font-semibold text-heading">{(VERDICT_LOOK[verdict.verdict] ?? VERDICT_LOOK.VALIDATE).means}</p>
             <p className="border-t border-ink/10 pt-3 text-body text-ink">{verdict.rationale}</p>
             {prov && (
-              <div className="flex flex-wrap items-center gap-2 rounded-md bg-provisional-tint px-3 py-2" role="note">
-                <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" />
-                <span className="flex-1 text-body text-ink">
+              // One column in the narrow side panel (user, 2026-12-10: "single column layout").
+              <div className="flex flex-col gap-2 rounded-md bg-provisional-tint px-4 py-3" role="note">
+                <p className="flex items-start gap-2 text-body font-semibold text-ink">
+                  <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0" />
                   Provisional: {prov.count} {prov.count === 1 ? 'item needs' : 'items need'} your review.
-                  <span className="block text-caption font-normal">{prov.reason}</span>
-                </span>
-                <Button pzId="decide.review-now" variant="primary" size="inner" to={`/sprints/${item.id}?view=review`}>Review now</Button>
+                </p>
+                <p className="text-caption font-normal text-ink">{prov.reason}</p>
+                <Button pzId="decide.review-now" variant="primary" size="inner" className="self-start" to={`/sprints/${item.id}?view=review`}>Review now</Button>
               </div>
             )}
             {Array.isArray(item.verdictHistory) && item.verdictHistory.length > 0 && (

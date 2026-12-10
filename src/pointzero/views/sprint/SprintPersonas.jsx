@@ -20,6 +20,7 @@ import EntryForm from '../client/EntryForm.jsx'
 import { Section } from './parts.jsx'
 import ProblemFirst from './ProblemFirst.jsx'
 import { draftSprintPersonas } from './draftSprintPersonas.js'
+import { agentRun, undoFor } from './agentUndoStore.js'
 
 export default function SprintPersonas({ s }) {
   const { item } = s
@@ -39,11 +40,11 @@ export default function SprintPersonas({ s }) {
     abort.current = ctrl
     setDrafting(true)
     try {
-      const r = await draftSprintPersonas(s, { signal: ctrl.signal })
+      const { result: r, entry } = await agentRun(s, 'Personas drafted by .0', () => draftSprintPersonas(s, { signal: ctrl.signal }))
       if (r.stopped) showToast({ severity: 'info', title: 'Drafting stopped', body: 'Nothing was added.', durationMs: 4000 })
       else if (r.problem) showToast({ severity: 'error', title: 'No personas drafted', body: `${r.problem} The model's answer is kept with the project.`, durationMs: 9000,
         actions: [{ label: 'Try again', onClick: (id) => { dismissToast(id); draft() } }] })
-      else showToast({ severity: 'success', title: `${r.added.length} ${r.added.length === 1 ? 'persona' : 'personas'} drafted`, body: 'Review each one: accept, edit or reject it.', durationMs: 7000 })
+      else showToast({ severity: 'success', title: `${r.added.length} ${r.added.length === 1 ? 'persona' : 'personas'} drafted`, body: 'Review each one: accept, edit or reject it.', durationMs: 8000, actions: undoFor(s, entry) })
     } finally {
       setDrafting(false)
       abort.current = null

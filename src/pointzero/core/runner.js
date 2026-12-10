@@ -16,6 +16,8 @@ import { recompute }           from './evidenceOps.js'
 import { markAI }              from './provenance.js'
 import { pathStagesOf }        from './stageMeta.js'
 import { loadFileKnowledge }   from './fileKnowledge.js'
+import { withSourceFiles, noteRefs } from './sourceFiles.js'
+import { ITEM_STAGES, keptItems, mergeKept } from './keepMine.js'
 import { protectedField, keptText } from './protect.js'
 
 // Stage problems are recorded on the item (stageErrors) for the UI; this is
@@ -80,11 +82,21 @@ async function latestOf(item) {
  * stage is now yours (you wrote or edited it during the run); `ai` are the
  * stages the model wrote, marked as AI content.
  */
-async function saveOnto(item, patch, ai = []) {
+async function saveOnto(item, patch, ai = [], fresh = {}) {
   const cur = await latestOf(item)
   const next = { ...patch }
-  for (const { key } of STAGES) if (key in next && protectedField(cur, key)) delete next[key]
-  const written = ai.filter((k) => k in next)
+  // A regenerate that keeps your items (keepMine.js): merged onto what is
+  // stored now, so an item you added or edited during the run is kept too.
+  const mergedOver = new Set()
+  for (const [k, items] of Object.entries(fresh)) {
+    if (!(k in next) || !Array.isArray(items)) continue
+    const kept = keptItems(cur[k], protectedField(cur, k))
+    next[k] = mergeKept(k, kept, items)
+    if (kept.length) mergedOver.add(k)
+  }
+  for (const { key } of STAGES) if (key in next && !(key in fresh) && protectedField(cur, key)) delete next[key]
+  // With your items in it, the stage stays yours; the fresh items are AI by having no mark.
+  const written = ai.filter((k) => k in next && !mergedOver.has(k))
   const provenance = written.length ? markAI(cur, written, { model: OLLAMA_CONFIG.model, via: 'analysis' }).provenance : cur.provenance
   await saveItem({ ...cur, ...next, ...(provenance ? { provenance } : {}) })
   return { ...cur, ...next }
@@ -129,7 +141,7 @@ export function carryEvidence(next, prev) {
  *        sprint's status as it was and records the error; it never marks a
  *        sprint failed that had output before.
  */
-export async function runSprint(item, onProgress, signal, { only } = {}) {
+export async function runSprint(item, onProgress, signal, { only, keepMine = false } = {}) {
   if (!item?.title || !item?.problemStatement) {
     throw new Error(
       'SprintItem is missing required fields: title and problemStatement must be set.',
@@ -144,7 +156,10 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
   // A stage you wrote or edited is never replaced, on a full run or a retry
   // (user, 2026-12-09: PointZero NEVER overrides what a person entered). It
   // stays and feeds the later stages.
-  const yours = STAGES.map((s) => s.key).filter((k) => protectedField(item, k))
+  // keepMine (user, 2026-12-10: regenerate the concepts): a list stage being
+  // regenerated keeps your items and replaces only .0's (keepMine.js).
+  const merging = new Set(retry && keepMine ? only.filter((k) => ITEM_STAGES.includes(k)) : [])
+  const yours = STAGES.map((s) => s.key).filter((k) => protectedField(item, k) && !merging.has(k))
   let selected = retry
     ? new Set(STAGES.map((s) => s.key).filter((k) => only.includes(k)))
     : needed.length < STAGES.length ? new Set(needed) : null
@@ -174,6 +189,8 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
   const stageRaw    = {}
   // Stages the model wrote on this run: they are AI content (provenance.js).
   const aiDone      = []
+  // The model's new items for a stage that keeps yours, merged at each save.
+  const fresh       = {}
   // The stages this run asked the model for: only these are written back.
   const ran         = new Set()
   // Stages whose answer did not pass their check: shown, never built on (agent-quality F3).
@@ -242,7 +259,12 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       }
 
       const { data, status } = extract(rawText)
-      stageData[key]   = key === 'stage5' ? carryEvidence(data, item.stage5) : data
+      // The file each part names (user, 2026-12-10), as the notes were numbered in this prompt.
+      stageData[key]   = key === 'stage5' ? carryEvidence(data, item.stage5) : withSourceFiles(key, data, noteRefs(item.id))
+      if (merging.has(key) && Array.isArray(stageData[key])) {
+        fresh[key] = stageData[key]
+        stageData[key] = mergeKept(key, keptItems(item[key], protectedField(item, key)), fresh[key])
+      }
       stageErrors[key] = status === 'success' ? null : status
       // The complete response (PRD FR-19): a parser bug can be diagnosed, and
       // the parsers re-tested, from what the model actually wrote. A stage is
@@ -282,7 +304,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
         stageErrors: normalizedStageErrors,
         stageRaw:    { ...stageRaw },
         contextWarnings: { ...contextWarnings },
-      }, aiDone)
+      }, aiDone, fresh)
     }
 
     // ── Guard: all stages empty → treat as Ollama failure ────────────────
@@ -362,7 +384,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       updatedAt:    new Date().toISOString(),
       runLogs:      [finalRunLog],
       error:        null,
-    }, aiDone)
+    }, aiDone, fresh)
 
   } catch (err) {
     const isAbort = err?.name === 'AbortError'

@@ -250,6 +250,11 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
               {Object.entries(queries).filter(([p]) => pillars.has(p)).map(([p, list]) => (
                 <div key={p} className="flex flex-col gap-1.5">
                   <h3 className="text-caption text-ink-soft">{p}</h3>
+                  {/* The add tile first in its list (user, 2026-12-10). */}
+                  {list.length < 4 && (
+                    <Button pzId="decide.research.add-query" data-pz-entity-id={p} variant="add" icon={Plus} className="h-10 self-start px-4"
+                      onClick={() => addQuery(p)}>Add a query</Button>
+                  )}
                   {list.map((q, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <div className="min-w-0 flex-1">
@@ -258,7 +263,6 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
                       <Button pzId="decide.research.remove-query" data-pz-entity-id={`${p}:${i}`} variant="tertiary" size="icon" icon={Trash2} aria-label={`Remove ${p} query ${i + 1}`} onClick={() => dropQuery(p, i)} />
                     </div>
                   ))}
-                  {list.length < 4 && <Button pzId="decide.research.add-query" data-pz-entity-id={p} variant="tertiary" size="sm" icon={Plus} onClick={() => addQuery(p)} className="self-start">Add a query</Button>}
                 </div>
               ))}
               <Button

@@ -206,7 +206,7 @@
         "page.sprint.build"
       ],
       "help": "Approve it, Dismiss it, or Open it for more.",
-      "explain": "Cards leave the list once decided. Every decision is noted in the Project audit."
+      "explain": "Cards leave the list once decided. Every decision is noted in the Project activities."
     },
     {
       "id": "review.hub.approve",

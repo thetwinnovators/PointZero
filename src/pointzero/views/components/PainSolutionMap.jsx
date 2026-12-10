@@ -9,7 +9,10 @@ import { Card, EmptyState } from '../../design/components/Misc.jsx'
 import { openAnalysis } from '../sprint/reveal.js'
 import { spaceTitle } from '../../core/stages/stage3Solutions.js'
 import RequirementLinks from './RequirementLinks.jsx'
+import SourceDocs from '../client/SourceDocs.jsx'
+import { filesOf } from '../../core/sourceFiles.js'
 import { requirementLinks } from '../../core/requirementMatch.js'
+import { ADD_TILE } from '../../design/components/AddTile.js'
 
 
 // ── Arrow SVG overlay ─────────────────────────────────────────────────────────
@@ -85,15 +88,18 @@ const NOTE_PALETTE = [
 ]
 
 // Dialog panel; the backdrop (with its own anchor) is written by each caller.
-function ModalPanel({ children, label }) {
+// `footer` is a bar under the scrolling content for the form's buttons, as in
+// the shared Dialog (user, 2026-12-10).
+function ModalPanel({ children, label, footer = null }) {
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="relative max-h-full w-full max-w-lg overflow-y-auto rounded-md border border-line bg-page p-6 shadow-pop"
+      className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-md border border-line bg-page shadow-pop"
     >
-      {children}
+      <div className="min-h-0 flex-1 overflow-y-auto p-6">{children}</div>
+      {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-page px-6 py-3">{footer}</div>}
     </div>
   )
 }
@@ -144,14 +150,21 @@ function PainDialog({ initial = null, onSave, onClose }) {
       data-pz-id="analyse.ideation.pain-backdrop"
       onClick={backdropClose(onClose)}
     >
-    <ModalPanel label={heading}>
+    <ModalPanel label={heading} footer={<>
+      <Button pzId="analyse.ideation.pain-cancel" variant="tertiary" onClick={onClose}>
+        Cancel
+      </Button>
+      <Button pzId="analyse.ideation.pain-submit" variant="primary" type="submit" form="pain-dialog-form" disabled={!title.trim()}>
+        {editing ? 'Save changes' : 'Add pain point'}
+      </Button>
+    </>}>
       <div className="absolute right-3 top-3">
         <Button pzId="analyse.ideation.pain-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
       </div>
 
       <div className="mb-4 text-h3 text-heading">{heading}</div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      <form id="pain-dialog-form" onSubmit={handleSubmit} className="flex flex-col gap-3">
         <TextField
           pzId="analyse.ideation.pain-title"
           label="Title"
@@ -224,15 +237,6 @@ function PainDialog({ initial = null, onSave, onClose }) {
             })}
           </div>
         </div>
-
-        <div className="mt-1 flex gap-2">
-          <Button pzId="analyse.ideation.pain-submit" variant="primary" type="submit" disabled={!title.trim()} className="flex-1">
-            {editing ? 'Save changes' : 'Add pain point'}
-          </Button>
-          <Button pzId="analyse.ideation.pain-cancel" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
       </form>
     </ModalPanel>
     </div>
@@ -248,10 +252,10 @@ function AddPainCard({ onAdd }) {
         type="button"
         data-pz-id="analyse.ideation.add-pain"
         onClick={() => setOpen(true)}
-        className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xs border border-dashed border-ink-muted bg-page p-3 text-ink transition-colors hover:border-primary hover:bg-primary-tint"
+        className={`flex aspect-square w-full min-w-0 flex-col items-center justify-center gap-2 p-3 ${ADD_TILE}`}
       >
         <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
-        <span className="text-caption font-medium">Add pain point</span>
+        <span>Add pain point</span>
       </button>
       {open && <PainDialog onSave={onAdd} onClose={() => setOpen(false)} />}
     </>
@@ -270,6 +274,8 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null, pai
   return (
     <Card
       radius="xs"
+      data-pz-id="analyse.ideation.solution"
+      data-pz-entity-id={id}
       data-solution-id={id}
       // Hover state (user, 2026-12-03): a teal edge and a lift.
       className="group/sol relative h-full cursor-default border border-line p-5 transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised"
@@ -328,8 +334,16 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null, pai
           </div>
         )
       })()}
-      {/* Where it shows up in the BRD and PRD, by word match (user, 2026-12-09). */}
-      {reqLinks?.length > 0 && <div className="mt-3 border-t border-line pt-2"><RequirementLinks item={item} links={reqLinks} pzId="analyse.requirements.link" entityId={id} /></div>}
+      {/* The file it was drafted from, as recorded (user, 2026-12-10). */}
+      {/* Where it shows up in the BRD and PRD, by word match (user, 2026-12-09),
+          in the same row as its files (user, 2026-12-10: "duplicates"). */}
+      {item && filesOf(solution).length > 0 ? (
+        <div className="mt-3">
+          <SourceDocs item={item} files={filesOf(solution)} pzId="analyse.ideation.solution-source">
+            {reqLinks?.length > 0 && <RequirementLinks inline item={item} links={reqLinks} pzId="analyse.requirements.link" entityId={id} />}
+          </SourceDocs>
+        </div>
+      ) : reqLinks?.length > 0 && <div className="mt-3"><RequirementLinks item={item} links={reqLinks} pzId="analyse.requirements.link" entityId={id} /></div>}
     </Card>
   )
 }
@@ -382,7 +396,14 @@ function SolutionDialog({ initial = null, onSave, onClose, existingPainIds = [] 
       data-pz-id="analyse.ideation.solution-backdrop"
       onClick={backdropClose(onClose)}
     >
-    <ModalPanel label={heading}>
+    <ModalPanel label={heading} footer={<>
+      <Button pzId="analyse.ideation.solution-cancel" variant="tertiary" onClick={onClose}>
+        Cancel
+      </Button>
+      <Button pzId="analyse.ideation.solution-submit" variant="primary" type="submit" form="solution-dialog-form" disabled={!title.trim()}>
+        {editing ? 'Save changes' : 'Add solution'}
+      </Button>
+    </>}>
       <div className="absolute right-3 top-3">
         <Button pzId="analyse.ideation.solution-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
       </div>
@@ -392,7 +413,7 @@ function SolutionDialog({ initial = null, onSave, onClose, existingPainIds = [] 
         <div className="text-h3 text-heading">{heading}</div>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      <form id="solution-dialog-form" onSubmit={handleSubmit} className="flex flex-col gap-3">
         <TextField
           pzId="analyse.ideation.solution-title"
           label="Name"
@@ -460,15 +481,6 @@ function SolutionDialog({ initial = null, onSave, onClose, existingPainIds = [] 
             </div>
           </div>
         )}
-
-        <div className="mt-1 flex gap-2">
-          <Button pzId="analyse.ideation.solution-submit" variant="primary" type="submit" disabled={!title.trim()} className="flex-1">
-            {editing ? 'Save changes' : 'Add solution'}
-          </Button>
-          <Button pzId="analyse.ideation.solution-cancel" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
       </form>
     </ModalPanel>
     </div>
@@ -483,11 +495,11 @@ function AddSolutionCard({ onAdd, existingPainIds = [] }) {
         type="button"
         data-pz-id="analyse.ideation.add-solution"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-xs border border-dashed border-ink-muted bg-page p-4 text-left text-ink transition-colors hover:border-primary hover:bg-primary-tint"
+        className={`flex w-full items-center gap-3 p-4 text-left ${ADD_TILE}`}
       >
         <Plus size={16} strokeWidth={1.5} className="flex-shrink-0" aria-hidden="true" />
         <span>
-          <span className="block text-body font-medium">Add a solution</span>
+          <span className="block">Add a solution</span>
           <span className="block text-caption font-normal">Describe a concept that addresses one or more pain points</span>
         </span>
       </button>

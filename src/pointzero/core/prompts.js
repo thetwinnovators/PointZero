@@ -27,6 +27,11 @@ When a "Problem Discovery" section is provided, treat the target-user's answers 
 primary evidence: derive your output from the concrete specifics, numbers, and
 frustrations they describe — never from generic assumptions that ignore them.`
 
+// Which file each part came from (user, 2026-12-10): the notes are numbered
+// [F1], [F2] (fileKnowledgeFacts numbered), and sourceFiles keeps only numbers sent.
+const FILES_RULE = `"files": the bracketed numbers of the project's files this item draws on, for example ["F2"].
+Use [] when it does not come from a file. Never name a number that is not listed.`
+
 /** Compact summary of stage1 for use as context in later stages */
 function ctx1(s1) {
   if (!s1) return ''
@@ -73,7 +78,7 @@ function problemContext(raw, notesChars = 2500) {
   const item = isClientProject(raw) ? maskItem(raw) : raw
   const client = isClientProject(raw) ? `\n\n=== the client ===\n${clientFacts(raw)}\n\n${checkedFacts(raw)}\n=== end the client ===` : ''
   // What the project's files say, from .0's notes (user, 2026-12-07): evidence, cut shorter in later stages.
-  const notes = fileKnowledgeFacts(raw?.id, { chars: notesChars, focus: raw?.problemStatement })
+  const notes = fileKnowledgeFacts(raw?.id, { chars: notesChars, focus: raw?.problemStatement, numbered: true })
   const files = notes ? `\n\n=== the project's files ===\n${isClientProject(raw) ? maskClient(notes, raw) : notes}\nTreat these notes as evidence the person supplied: use their specifics, and do not contradict them without saying so.\n=== end the project's files ===` : ''
   const base = `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}${client}${files}`
   const discovery = discoveryContextBlock(item)
@@ -122,8 +127,10 @@ Produce a JSON object with exactly this shape:
     "rootCause": "underlying structural reason this problem exists",
     "fiveWhys": ["Why #1 surface symptom","Why #2","Why #3","Why #4","Why #5 root cause"]
   },
-  "evidence": [{ "claim": "evidence at scale", "source": "optional community or study" }]
-}` },
+  "evidence": [{ "claim": "evidence at scale", "source": "optional community or study" }],
+  "files": ["F1"]
+}
+${FILES_RULE}` },
     { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 1500)}` },
   ]
 }
@@ -139,10 +146,12 @@ Produce a JSON array of 6-10 pain point objects. Each object:
   "description": "1-2 sentences",
   "severity": "critical | significant | minor",
   "category": "financial | emotional | time | risk | social | productivity",
-  "affectedPersona": "which part of the v1 segment"
+  "affectedPersona": "which part of the v1 segment",
+  "files": ["F1"]
 }
 
-Rules: 6-10 items. severity must be exactly one of the three values. category exactly one of the six values. No duplicates.` },
+Rules: 6-10 items. severity must be exactly one of the three values. category exactly one of the six values. No duplicates.
+${FILES_RULE}` },
     { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 1500)}${ctx1(prior.stage1)}` },
   ]
 }
@@ -162,10 +171,12 @@ Produce a JSON array of 3-5 solution concept objects. Each:
   "addressesPainIds": ["pp_1", "pp_2"],
   "mechanism": "2-3 sentences on core mechanic",
   "v1Scope": "3 or fewer capabilities for v1",
-  "successSignal": "specific measurable threshold proving it works"
+  "successSignal": "specific measurable threshold proving it works",
+  "files": ["F1"]
 }
 
-Valid pain IDs to reference: ${ppList}` },
+Valid pain IDs to reference: ${ppList}
+${FILES_RULE}` },
     { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 1500)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}` },
   ]
 }

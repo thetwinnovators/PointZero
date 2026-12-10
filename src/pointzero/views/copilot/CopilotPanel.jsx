@@ -371,7 +371,7 @@ export default function CopilotPanel() {
             { id: 'help', label: 'Help' },
             // Only inside a project (user, 2026-12-06); short names so all four fit the panel.
             ...(inProject ? [
-              { id: 'audit', label: 'Project audit', content: 'Audit', tone: 'project', note: 'this project' },
+              { id: 'audit', label: 'Project activities', content: 'Activities', tone: 'project', note: 'this project' },
               { id: 'comments', label: 'Comments', tone: 'project', note: 'this project', count: openComments || null },
             ] : []),
           ]} />

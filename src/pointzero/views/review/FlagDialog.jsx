@@ -33,15 +33,18 @@ export default function FlagDialog({ s, onFlagged }) {
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Mark as incorrect" data-pz-id="review.flag.dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4" onKeyDown={(e) => { if (e.key === 'Escape') closeFlag() }}>
-      <div ref={box} tabIndex={-1} className="flex w-full max-w-[520px] flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-pop">
-        <h2 className="flex items-center gap-2 text-h3 text-heading"><Flag size={16} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />Mark as incorrect</h2>
-        <p className="text-caption font-normal text-ink-soft">In {targetLabel(f.target)}:</p>
-        <blockquote className="max-h-32 overflow-y-auto rounded-sm bg-subtle px-3 py-2 text-body text-ink">{f.quote}</blockquote>
-        <TextArea pzId="review.flag.correction" label="What is right instead (optional)" rows={3} value={correction} onChange={(e) => setCorrection(e.target.value)} />
-        <p className="text-caption font-normal text-ink-soft">What depends on it: {impactText(f.target)}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button pzId="review.flag.save" variant="primary" size="inner" onClick={flag}>Mark as incorrect</Button>
+      <div ref={box} tabIndex={-1} className="flex max-h-[90vh] w-full max-w-[520px] flex-col overflow-hidden rounded-md border border-line bg-page shadow-pop">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-5">
+          <h2 className="flex items-center gap-2 text-h3 text-heading"><Flag size={16} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />Mark as incorrect</h2>
+          <p className="text-caption font-normal text-ink-soft">In {targetLabel(f.target)}:</p>
+          <blockquote className="max-h-32 overflow-y-auto rounded-sm bg-subtle px-3 py-2 text-body text-ink">{f.quote}</blockquote>
+          <TextArea pzId="review.flag.correction" label="What is right instead (optional)" rows={3} value={correction} onChange={(e) => setCorrection(e.target.value)} />
+          <p className="text-caption font-normal text-ink-soft">What depends on it: {impactText(f.target)}</p>
+        </div>
+        {/* A footer bar as in the shared Dialog, the main action last (user, 2026-12-10). */}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-page px-6 py-3">
           <Button pzId="review.flag.cancel" variant="tertiary" size="inner" onClick={closeFlag}>Cancel</Button>
+          <Button pzId="review.flag.save" variant="primary" size="inner" onClick={flag}>Mark as incorrect</Button>
         </div>
       </div>
     </div>

@@ -34,7 +34,7 @@ import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { fileName, saveBlob } from '../sprint/downloads.js'
 import EntryCard from './EntryCard.jsx'
 import DownloadArtifact from '../path/DownloadArtifact.jsx'
-import EntryForm from './EntryForm.jsx'
+import EntryForm, { EntryFormFooter } from './EntryForm.jsx'
 import ValueCanvas from './ValueCanvas.jsx'
 import { QuestionsAndAnswers } from '../sprint/DefinePhase.jsx'
 import { SectionLook } from '../sprint/sectionLook.js'
@@ -362,8 +362,9 @@ export default function ResearchPhase({ s, next, only = null, title = null, desc
                                   {here && (
                                     <Dialog open onClose={() => setAdding(null)} pzId="research.cell.dialog" width="max-w-[640px]"
                                       title={`Add to ${row.lane.label}`} description={`At the stage: ${st.text}`}
-                                      close={<Button pzId="research.cell.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setAdding(null)} />}>
-                                      <EntryForm item={item} section="journeys" initial={{ kind: 'cell', lane: row.lane.key }} saveLabel="Add to the map"
+                                      close={<Button pzId="research.cell.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setAdding(null)} />}
+                                      footer={<EntryFormFooter formId="research-cell-form" saveLabel="Add to the map" onCancel={() => setAdding(null)} />}>
+                                      <EntryForm item={item} section="journeys" initial={{ kind: 'cell', lane: row.lane.key }} formId="research-cell-form"
                                         fixed={{ kind: 'cell', stageId: st.id, ...(row.lane.entryId ? { lane: row.lane.key } : {}) }} onCancel={() => setAdding(null)}
                                         onSave={async (fields) => { await save((it) => addEntry(it, 'journeys', fields).item); setAdding(null) }} />
                                     </Dialog>
@@ -397,8 +398,9 @@ export default function ResearchPhase({ s, next, only = null, title = null, desc
           {painStage && (
             <Dialog open onClose={() => setAdding(null)} pzId="research.pains.dialog" width="max-w-[640px]"
               title="Add a pain point" description={`At the stage: ${painStage.text}`}
-              close={<Button pzId="research.pains.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setAdding(null)} />}>
-              <EntryForm item={item} section="journeys" initial={{ kind: 'cell', lane: 'pain' }} saveLabel="Add the pain point"
+              close={<Button pzId="research.pains.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setAdding(null)} />}
+              footer={<EntryFormFooter formId="research-pain-form" saveLabel="Add the pain point" onCancel={() => setAdding(null)} />}>
+              <EntryForm item={item} section="journeys" initial={{ kind: 'cell', lane: 'pain' }} formId="research-pain-form"
                 fixed={{ kind: 'cell', stageId: painStage.id, lane: 'pain' }} onCancel={() => setAdding(null)}
                 onSave={async (fields) => { await save((it) => addEntry(it, 'journeys', fields).item); setAdding(null) }} />
             </Dialog>

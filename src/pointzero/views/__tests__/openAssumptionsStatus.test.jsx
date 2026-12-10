@@ -23,14 +23,17 @@ describe('Info registry: change the status in the list', () => {
     const save = vi.fn((fn) => { item = fn(item) })
     render(<OpenAssumptions item={item} goTo={() => {}} save={save} />)
     fireEvent.click(screen.getByRole('button', { name: /Info registry/ }))
-    const pickers = within(screen.getByRole('dialog')).getAllByRole('combobox', { name: /^Status:/ })
-    expect(pickers.length).toBeGreaterThanOrEqual(2)
+    // The status chips open the evidence status menu (2026-12-10: merged with the source picker).
+    const pickers = () => within(screen.getByRole('dialog')).getAllByRole('button', { name: /^Evidence status:/ })
+    expect(pickers().length).toBeGreaterThanOrEqual(2)
 
-    fireEvent.change(pickers[0], { target: { value: 'client-reported' } })
+    fireEvent.click(pickers()[0])
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Client-reported/ }))
     expect(save).toHaveBeenCalledTimes(1)
     expect(item.hypotheses[0].status).toBe('client-reported')
 
-    fireEvent.change(pickers[1], { target: { value: 'validated' } })
+    fireEvent.click(pickers()[1])
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Validated/ }))
     expect(save).toHaveBeenCalledTimes(2)
     expect(accepted(item, 'stakeholders')[0].status).toBe('validated')
   })
@@ -38,7 +41,7 @@ describe('Info registry: change the status in the list', () => {
   it('without save, the badges only show', () => {
     render(<OpenAssumptions item={project()} goTo={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: /Info registry/ }))
-    expect(within(screen.getByRole('dialog')).queryAllByRole('combobox')).toHaveLength(0)
+    expect(within(screen.getByRole('dialog')).queryAllByRole('button', { name: /^Evidence status:/ })).toHaveLength(0)
   })
 })
 
@@ -66,5 +69,21 @@ describe('Info registry: search', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Clear search' }))
     expect(dialog.getByText('Kiosk staff')).toBeTruthy()
     expect(dialog.getByText('Advance booking would cut missed crossings.')).toBeTruthy()
+  })
+})
+
+describe('Info registry: areas not covered yet', () => {
+  // The Readiness button folded into the registry (user, 2026-12-10). Made-up data.
+  it('lists each area with no hypothesis and opens the Add form for it', () => {
+    const goTo = vi.fn()
+    render(<OpenAssumptions item={project()} goTo={goTo} save={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /Info registry/ }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: /^Not covered yet \(\d+\)$/ })).toBeTruthy()
+    const adds = within(dialog).getAllByRole('button', { name: /^Add a hypothesis about / })
+    expect(adds.length).toBeGreaterThan(0)
+    const type = adds[0].getAttribute('data-pz-entity-id')
+    fireEvent.click(adds[0])
+    expect(goTo).toHaveBeenCalledWith('validate', 'register', { add: type })
   })
 })

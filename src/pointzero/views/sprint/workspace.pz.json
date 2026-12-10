@@ -134,6 +134,34 @@
       ]
     },
     {
+      "id": "sprint.generated.hint",
+      "label": "How to write here",
+      "description": "Under a long text box that needs a format, such as the follow-up questions.",
+      "does": "Says how to write in the box: for questions, one per line.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Press Enter after each question.",
+      "explain": "PointZero reads each line as one question."
+    },
+    {
+      "id": "sprint.generated.note",
+      "label": "Note above the answers",
+      "description": "A line above the answer cards, from the top of the answers text.",
+      "does": "Shows the note .0 wrote above the first answer, such as that the answers are drafted, not found in interviews.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "To change or remove it, edit the whole text from the block header.",
+      "explain": "It is part of the saved text, so it stays with the answers; it is only shown as a line rather than a card."
+    },
+    {
       "id": "sprint.generated.stop",
       "label": "Stop",
       "description": "The Stop button shown while the model is writing.",
@@ -353,6 +381,17 @@
       ],
       "help": "Frame the problem now, or run the analysis, which frames it as its first stage.",
       "explain": "The framing is the model's reading of your problem statement. Check it before the answers and the analysis lean on it."
+    },
+    {
+      "id": "define.framing.source",
+      "label": "Source file link",
+      "description": "Small file names under the problem framing, when it drew on the project's files.",
+      "does": "Opens the file in the app as it is laid out, with a tab for the passages .0 read.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select a file name to read the file the framing drew on.",
+      "explain": "PointZero records the files the model says it used when drafting, and keeps only files that were sent to it. Something you wrote yourself, or drafted before links were recorded, names no file."
     },
     {
       "id": "define.framing.run",
@@ -986,6 +1025,20 @@
       ],
       "help": "Check the claim against this text.",
       "explain": "The model may only summarise this text; a claim it cannot tie to a source is dropped.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
+    },
+    {
+      "id": "decide.evidence.row",
+      "label": "Evidence",
+      "description": "One piece of evidence under a pillar: its status, the claim and where it came from.",
+      "does": "Shows the claim, its source and whether it counts toward the score.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Confirm, reject or remove it with the buttons on the row.",
+      "explain": "Only your own evidence and sources you confirmed count.",
       "reveal": {
         "click": "decide.pillar.toggle"
       }
@@ -1691,17 +1744,6 @@
       "explain": "Nothing changes when you open it."
     },
     {
-      "id": "decide.pillars.fold",
-      "label": "Pillars and evidence",
-      "description": "The button at the foot of the Decision page that opens or closes Pillars and evidence.",
-      "does": "Shows each pillar's score and evidence, the sources to confirm, web research and the scorecard detail.",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "Open it to confirm sources or add your own evidence.",
-      "explain": "Confirming outside evidence is what lets the verdict reach Build."
-    },
-    {
       "id": "build.readiness.item",
       "label": "Readiness check",
       "description": "A line in Readiness on Build: the verdict, evidence, decision, PRD or specification, done or not.",
@@ -1812,6 +1854,17 @@
       "explain": "The same text as the Markdown download."
     },
     {
+      "id": "build.export.print",
+      "label": "Printer friendly",
+      "description": "The Printer friendly link in Export, after Copy Markdown.",
+      "does": "Opens the project report in a new tab as a plain black-on-white page, ready to print or save as PDF from the browser.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it when the PDF server is not running, or for a copy that prints cleanly.",
+      "explain": "Made in the browser from the same Markdown as Download Markdown; nothing is sent anywhere."
+    },
+    {
       "id": "build.export.markdown-fallback",
       "label": "Download Markdown instead",
       "description": "Button shown when the PDF fails.",
@@ -1891,13 +1944,24 @@
     {
       "id": "build.handoff.tool",
       "label": "Coding tool",
-      "description": "One of the coding tool selection buttons, with its icon, in Launch readiness tasks.",
+      "description": "The coding tool switch, each option with its icon, in Launch readiness tasks.",
       "does": "Chooses the coding tool the prompts are written for, which sets the name of the brief file.",
       "appearsOn": [
         "page.sprint.build"
       ],
       "help": "Claude Code reads CLAUDE.md, Cursor a rules file, the GitHub coding agent its instructions file, others AGENTS.md.",
       "explain": "Only the file name and the tool's name change; the steps are the same."
+    },
+    {
+      "id": "build.handoff.target",
+      "label": "Build",
+      "description": "The switch at the top of Launch readiness tasks: Prototype for the client, or Full v1.",
+      "does": "Chooses what the tasks and AI prompts build: a clickable prototype with sample data to show the client, or the full v1 to put in front of users.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Start with the prototype to get the client's reaction; switch to Full v1 once the idea is agreed.",
+      "explain": "Nothing is saved; it only changes the tasks shown and downloaded."
     },
     {
       "id": "build.handoff.download",
@@ -2235,6 +2299,94 @@
       "explain": "Only one part is open at a time, so the results stay short. Nothing is hidden from the analysis; it reads them all."
     },
     {
+      "id": "define.discovery.edit-row",
+      "label": "Discovery tab actions",
+      "description": "Row under the discovery results tabs.",
+      "does": "Holds the button that edits the open tab, or links to the tabs the summary is built from.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Use the button here to change what the open tab says.",
+      "explain": "Each tab edits its own part of the discovery, so a change to one tab leaves the others as they are."
+    },
+    {
+      "id": "define.discovery.edit",
+      "label": "Edit this tab",
+      "description": "Button above the open discovery results tab.",
+      "does": "Opens the text of the open tab in a modal so you can change it.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Change the text, then press Save. Cancel leaves it as it was.",
+      "explain": "Only the sections in this tab change. Your edit is kept: a redraft by .0 will not write over it."
+    },
+    {
+      "id": "define.discovery.goto",
+      "label": "Edit the source tab",
+      "description": "Button on the What the analysis reads tab.",
+      "does": "Opens the anti-goals or verdict tab, where the summary's text is written.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "The summary is built from other tabs. Edit those and the summary follows.",
+      "explain": "The summary has no text of its own, so it has nothing to edit directly."
+    },
+    {
+      "id": "define.discovery.edit.dialog",
+      "label": "Edit discovery tab",
+      "description": "Modal for editing one tab of the discovery results.",
+      "does": "Shows the open tab's sections as written, one box each.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Edit the text in each box, then press Save in the footer.",
+      "explain": "Headings stay as they are; only the text under them changes."
+    },
+    {
+      "id": "define.discovery.edit.text",
+      "label": "Section text",
+      "description": "Text box in the Edit discovery tab modal.",
+      "does": "Holds one section's text, in the same plain format the discovery is written in.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Keep tables and lists in their format so the tab can still lay them out.",
+      "explain": "The tab reads this text to draw its cards."
+    },
+    {
+      "id": "define.discovery.edit.save",
+      "label": "Save",
+      "description": "Main button in the Edit discovery tab modal footer.",
+      "does": "Saves your changes to this tab and closes the modal.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Press it when the text says what you want.",
+      "explain": "The change is marked as yours, so a redraft by .0 keeps it."
+    },
+    {
+      "id": "define.discovery.edit.cancel",
+      "label": "Cancel",
+      "description": "Button in the Edit discovery tab modal footer.",
+      "does": "Closes the modal without saving.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Use it to leave the tab as it was.",
+      "explain": "Nothing you typed in the modal is kept."
+    },
+    {
+      "id": "define.discovery.edit.close",
+      "label": "Close",
+      "description": "Close button at the top right of the Edit discovery tab modal.",
+      "does": "Closes the modal without saving.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Same as Cancel.",
+      "explain": "Nothing you typed in the modal is kept."
+    },
+    {
       "id": "define.intent.draft-intents",
       "label": "Draft intents",
       "description": "Button on the Intents tab of the discovery results.",
@@ -2349,6 +2501,51 @@
       "explain": "Nothing changes until you save."
     },
     {
+      "id": "define.intent.dialog",
+      "label": "Edit intent",
+      "description": "The modal that opens from an intent card's pencil, a double-click on the card, or Add intent.",
+      "does": "Edits the intent's name and six parts, or adds a new intent.",
+      "affects": "The Intents section of the discovery.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Save keeps it as your edit. Remove intent takes it out.",
+      "explain": "Escape or Close leaves without saving."
+    },
+    {
+      "id": "define.intent.dialog.close",
+      "label": "Close",
+      "description": "Top right of the Edit intent modal.",
+      "does": "Closes the modal without saving.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Nothing you typed is kept.",
+      "explain": "Same as Cancel."
+    },
+    {
+      "id": "define.intent.sources",
+      "label": "Intent sources",
+      "description": "Under an intent card's title.",
+      "does": "Shows what .0 drew this intent from, and flags it Hypothesis when no file, brief, interview or research backs it.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Open a file to see it as written.",
+      "explain": "Only sources recorded when .0 drafted the intent are shown; nothing is matched afterwards. Intents drafted before this say their sources were not recorded."
+    },
+    {
+      "id": "define.intent.source",
+      "label": "Source file",
+      "description": "A file name under an intent card's title.",
+      "does": "Opens the file the intent came from, as written.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "The file opens in the app.",
+      "explain": "Only files .0 was allowed to read and named when drafting."
+    },
+    {
       "id": "define.intent.edit.text",
       "label": "Text field",
       "description": "Text box in an intent, business problem or target user editor.",
@@ -2435,6 +2632,20 @@
       "explain": "The team is kept with the project in this browser."
     },
     {
+      "id": "team.panel.done",
+      "label": "Close",
+      "description": "Close button in the footer of the Share panel, beside Invite.",
+      "does": "Closes the panel. Your changes to the team are already saved.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it, or press Escape.",
+      "explain": "The team is kept with the project in this browser."
+    },
+    {
       "id": "team.invite.who",
       "label": "Name or email",
       "description": "Text field in the Share panel.",
@@ -2493,7 +2704,7 @@
     {
       "id": "team.invite.send",
       "label": "Invite",
-      "description": "Primary button under the invite fields.",
+      "description": "Primary button in the Share panel's footer, for the invite fields.",
       "does": "Adds the person to the project with the permission you picked.",
       "appearsOn": [
         "page.sprint.define",
@@ -2732,7 +2943,7 @@
       "id": "team.claude.connect",
       "label": "Connect Claude button",
       "description": "The button beside the account list in Connect Claude.",
-      "does": "Connects Claude through the chosen account and notes it in the Project audit.",
+      "does": "Connects Claude through the chosen account and notes it in the Project activities.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.ideate",
@@ -2774,7 +2985,7 @@
       "id": "team.claude.disconnect",
       "label": "Disconnect Claude",
       "description": "The Disconnect button in a Claude connection row.",
-      "does": "Ends Claude's connection through that account and notes it in the Project audit.",
+      "does": "Ends Claude's connection through that account and notes it in the Project activities.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.ideate",
@@ -2816,7 +3027,7 @@
       "id": "team.claude.connected.role",
       "label": "What Claude can do",
       "description": "The list in each Claude connection row.",
-      "does": "Changes what Claude may do through that account and notes it in the Project audit.",
+      "does": "Changes what Claude may do through that account and notes it in the Project activities.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.ideate",

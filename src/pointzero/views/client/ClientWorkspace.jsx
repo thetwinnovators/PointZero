@@ -134,9 +134,11 @@ export default function ClientWorkspace({ s, headRef }) {
   // A locked phase cannot be opened, even from a link (as on idea projects).
   const phase = PHASE_KEYS.includes(requested) && states[requested]?.state !== 'locked' ? requested : 'frame'
   // A tab, and optionally its sub-tab (core/navigation.js).
-  const goTo = (p, part = null) => setParams((cur) => {
+  // extra: more address parameters, such as view=review or add=<type> (2026-12-10).
+  const goTo = (p, part = null, extra = null) => setParams((cur) => {
     const n = new URLSearchParams(cur); n.set('phase', p); n.delete('view')
     if (part) n.set('part', part); else if (cur.get('phase') !== p) n.delete('part')
+    for (const [k, v] of Object.entries(extra ?? {})) n.set(k, v)
     return n
   })
   const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })

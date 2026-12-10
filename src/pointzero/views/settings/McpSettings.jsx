@@ -87,7 +87,7 @@ export default function McpSettings() {
             <li>Invite the person whose account Claude will use, with the permission it should have.</li>
             <li>Under Connect Claude, pick that account and what Claude can do, then select Connect Claude.</li>
           </ol>
-          <p className="text-caption font-normal text-ink-soft">The project then shows the person&apos;s name with the Claude icon, and every tool Claude calls is listed in the Project audit with its name.</p>
+          <p className="text-caption font-normal text-ink-soft">The project then shows the person&apos;s name with the Claude icon, and every tool Claude calls is listed in the Project activities with its name.</p>
         </div>
       </div>
     </Section>

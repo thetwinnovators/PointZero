@@ -21,6 +21,9 @@ function ListEditor({ title, rows = [], fields, blank, onChange, disabled, addLa
   return (
     <fieldset className="flex flex-col gap-3" disabled={disabled}>
       <legend className="mb-2 text-body font-semibold text-heading">{title}</legend>
+      {/* The add tile first in its list (user, 2026-12-10). */}
+      <Button pzId="proposal.details.add" variant="add" icon={Plus} className="h-10 self-start px-4"
+        onClick={() => onChange([...rows, { ...blank, id: newId('row') }])}>{addLabel}</Button>
       {rows.map((r, i) => (
         <div key={r.id ?? i} className="flex flex-wrap items-end gap-3 rounded-md border border-line bg-page p-3">
           {fields.map(([k, label, type]) => (
@@ -37,7 +40,6 @@ function ListEditor({ title, rows = [], fields, blank, onChange, disabled, addLa
           </div>
         </div>
       ))}
-      <Button pzId="proposal.details.add" variant="secondary" size="sm" icon={Plus} className="self-start" onClick={() => onChange([...rows, { ...blank, id: newId('row') }])}>{addLabel}</Button>
     </fieldset>
   )
 }

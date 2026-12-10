@@ -40,6 +40,8 @@ import { conflictTitle } from '../../core/conflicts.js'
 import { mb, toBase64 } from '../../ui/fileData.js'
 import DocLayout from '../../ui/DocLayout.jsx'
 import { TabList } from '../../design/components/Tabs.jsx'
+import ConnectedInfo from './ConnectedInfo.jsx'
+import { takeUploads } from './uploadHandoff.js'
 
 const REMEMBER_KEY = 'pz_attach_choice'
 const readRemembered = () => { try { return localStorage.getItem(REMEMBER_KEY) } catch { return null } }
@@ -118,14 +120,16 @@ function PermissionToggle({ a, onChange }) {
 }
 
 // Also opened from a card that names the file it came from (SourceDocs).
-export function Viewer({ s, a, passage, onClose, onDownload }) {
+export function Viewer({ s, a, passage, startView = null, onClose, onDownload }) {
   const [parts, setParts] = useState(null)
   const [error, setError] = useState(null)
   // The file as it was written (user, 2026-12-09: "make this wider and main the original
   // format"): Word, CSV, text and Markdown files have a layout; PDF and PowerPoint show
   // the passages. A citation opens on its passage, so it starts on the passages.
   const [layout, setLayout] = useState(null)
-  const [view, setView] = useState(passage != null ? 'passages' : 'written')
+  // As written is always the first tab (user, 2026-12-10: "make this the
+  // default tab"), even when the viewer opens at a passage.
+  const [view, setView] = useState(startView ?? 'written')
   useEffect(() => {
     let live = true
     attachmentLayout(s.item.id, a.id).then((r) => { if (live) setLayout(r ?? { kind: 'passages' }) }).catch(() => { if (live) setLayout({ kind: 'passages' }) })
@@ -277,6 +281,17 @@ export default function AttachmentsPanel({ s, title = 'Upload documents' }) {
     setPending([...list].map((file) => ({ file, choice: remembered })))
   }
 
+  // Files chosen in Add research (Research sources) arrive here, waiting for
+  // the choice of what .0 may do with each (user, 2026-12-10).
+  useEffect(() => {
+    const handed = takeUploads()
+    if (!handed) return
+    choose(handed)
+    requestAnimationFrame(() => document.getElementById('define-files')?.scrollIntoView({ block: 'start' }))
+    // Once, when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   async function upload() {
     setBusy(true); setError(null)
     if (remember) { try { localStorage.setItem(REMEMBER_KEY, pending[0]?.choice ?? '') } catch { /* per-viewer only */ } }
@@ -311,6 +326,13 @@ export default function AttachmentsPanel({ s, title = 'Upload documents' }) {
 
   const summaryOf = (a) => (s.item.reviewItems ?? []).find((r) => r.id === `rv_file_${a.id}` && r.state !== 'rejected')
 
+  // Connected information (user, 2026-12-10): a row opens its tab; with nothing
+  // linked yet, the way on is where drafting starts for this kind of project.
+  const goTo = (phase, part) => setParams(new URLSearchParams(part ? { phase, part } : { phase }))
+  const draftFrom = isClientProject(s.item)
+    ? { label: 'Draft the Business Model Canvas', go: () => goTo('business', 'canvas') }
+    : { label: 'Go to Problem framing', go: () => goTo('define', 'problem') }
+
   return (
     // Two containers (user, 2026-12-08): adding files, then the files you have.
     <Section id="define-files" title={title} icon={Paperclip} cards
@@ -332,27 +354,35 @@ export default function AttachmentsPanel({ s, title = 'Upload documents' }) {
       )}
 
       {pending && (
-        <div role="group" aria-label="Choose for each file" className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3">
-          <p className="text-body text-ink">Choose what .0 may do with {pending.length === 1 ? 'this file' : 'each file'}.</p>
-          <p className="text-caption font-normal text-ink-soft">Readable: PDF, DOCX, PPTX, TXT, Markdown, CSV, up to {info ? mb(info.maxBytes) : '20 MB'} each. Other files are stored only.</p>
+        // Lighter and more open (user, 2026-12-10: "Create some separation to this
+        // layout. The grey is too dark"): a white panel, each file its own card.
+        <div role="group" aria-label="Choose for each file" className="flex flex-col gap-5 rounded-md border border-line bg-page p-5">
+          <div className="flex flex-col gap-1">
+            <p className="text-body font-semibold text-heading">Choose what .0 may do with {pending.length === 1 ? 'this file' : 'each file'}.</p>
+            <p className="text-caption font-normal text-ink-soft">Readable: PDF, DOCX, PPTX, TXT, Markdown, CSV, up to {info ? mb(info.maxBytes) : '20 MB'} each. Other files are stored only.</p>
+          </div>
           {info?.ollamaRemote && (
             <p className="flex items-start gap-1.5 text-caption font-normal text-ink-soft" role="alert"><AlertTriangle size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
               Your model server is on another computer. When .0 reads a file, passages from it are sent there.</p>
           )}
-          {pending.map((p, i) => (
-            <RadioGroup key={`${p.file.name}-${i}`} pzId="define.files.choice" className="border-t border-line pt-2"
-              legend={<>{p.file.name} <span className="font-normal">· {mb(p.file.size)}</span></>}
-              hint={info && p.file.size > info.maxBytes ? 'Too large: it will not be uploaded.' : null}
-              value={p.choice} onChange={(v) => setPending((cur) => cur.map((x, j) => (j === i ? { ...x, choice: v } : x)))}
-              options={CHOICES.map((c) => ({ value: c.id, label: c.label, description: c.hint }))} />
-          ))}
+          <ul className="flex flex-col gap-3">
+            {pending.map((p, i) => (
+              <li key={`${p.file.name}-${i}`} className="rounded-sm border border-line bg-page px-4 py-3">
+                <RadioGroup pzId="define.files.choice"
+                  legend={<>{p.file.name} <span className="font-normal text-ink-soft">· {mb(p.file.size)}</span></>}
+                  hint={info && p.file.size > info.maxBytes ? 'Too large: it will not be uploaded.' : null}
+                  value={p.choice} onChange={(v) => setPending((cur) => cur.map((x, j) => (j === i ? { ...x, choice: v } : x)))}
+                  options={CHOICES.map((c) => ({ value: c.id, label: c.label, description: c.hint }))} />
+              </li>
+            ))}
+          </ul>
           {pending.length > 1 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="-mt-2 flex flex-wrap gap-2">
               {CHOICES.map((c) => <Button key={c.id} pzId="define.files.apply-all" data-pz-entity-id={c.id} variant="tertiary" size="sm" onClick={() => setPending((cur) => cur.map((x) => ({ ...x, choice: c.id })))}>Apply “{c.label}” to all</Button>)}
             </div>
           )}
           <Checkbox pzId="define.files.remember" label="Remember my choice" description="Next time, start with the same choice selected. You still confirm each upload." checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
             <Button pzId="define.files.upload" variant="primary" size="inner" loading={busy} disabled={busy || pending.some((p) => !p.choice)} onClick={upload}>Upload</Button>
             <Button pzId="define.files.cancel" variant="tertiary" size="inner" disabled={busy} onClick={() => setPending(null)}>Cancel</Button>
             {pending.some((p) => !p.choice) && <span className="text-caption font-normal text-ink-soft">Choose for every file to upload.</span>}
@@ -379,7 +409,8 @@ export default function AttachmentsPanel({ s, title = 'Upload documents' }) {
           {files.map((a) => {
             const sum = summaryOf(a)
             return (
-              <Card as="li" radius="md" key={a.id} className="flex flex-col gap-3 border border-line px-4 pb-2 pt-4" data-pz-entity="attachment" data-pz-entity-id={a.id}>
+              // Hover state (user, 2026-12-10): a teal edge and a lift, as on the solution cards.
+              <Card as="li" radius="md" key={a.id} className="flex flex-col gap-3 border border-line px-4 pb-2 pt-4 transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised focus-within:border-primary-soft" data-pz-entity="attachment" data-pz-entity-id={a.id}>
                 <div className="flex flex-wrap items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-tray">
                     <FileTypeIcon name={a.name} ext={a.ext} size={30} />
@@ -404,6 +435,7 @@ export default function AttachmentsPanel({ s, title = 'Upload documents' }) {
                     <Button pzId="define.files.reread" data-pz-entity-id={a.id} variant="tertiary" size="sm" icon={RefreshCw} disabled={!!reading[a.id] && !reading[a.id].error} onClick={() => readInto(a)}>Read again</Button>
                   )}
                   <Button pzId="define.files.download" data-pz-entity-id={a.id} variant="tertiary" size="sm" icon={Download} onClick={() => download(a)}>Download</Button>
+                  <ConnectedInfo item={s.item} a={a} onGo={goTo} onDraft={a.permission === 'read' ? draftFrom : null} />
                   {confirm === a.id ? (
                     <span className="inline-flex flex-wrap items-center gap-1 text-caption text-ink-soft" role="alert">
                       Delete “{a.name}”? The file and its index are removed; this cannot be undone.

@@ -12,6 +12,7 @@ import Button from '../../design/components/Button.jsx'
 import { stageState, stageEntry, railParts } from '../../core/stages.js'
 import { useGeneratingTabs } from '../sprint/useGeneratingTabs.js'
 import { showToast } from '../../ui/toastStore.js'
+import { threadsOf } from '../../core/comments.js'
 
 // A rail row: the library's quiet button, full width and left-aligned, 14 px or more,
 // light on the dark rail (user, 2026-12-09). The open row is the bar's control grey.
@@ -65,6 +66,8 @@ function RailLink({ pzId, entity, on, locked, busy, note, group = false, status 
 export default function StageRail({ item, stages, labels, phaseStates, phase, part, nextPhase, busy = [], onSelect, onOverview }) {
   const generating = useGeneratingTabs()
   const rows = outputRows(item)
+  // Open threads, as on the .0 panel's Comments tab (user, 2026-12-10: "show the number of comments").
+  const openComments = threadsOf(item).filter((t) => t.status === 'open').length
   // The state of what a tab or sub-tab makes, as on the stage cards (user, 2026-12-09).
   const statusOf = (p, pt) => {
     if (p === 'frame') return pt === 'files' ? null : phaseStates.frame?.state === 'done' ? 'done' : 'not-started'
@@ -145,8 +148,8 @@ export default function StageRail({ item, stages, labels, phaseStates, phase, pa
       </ol>
       {/* The project's comments and audit, one click from any stage (user, 2026-12-10). They open those tabs of the side panel. */}
       <div className="flex flex-col items-start gap-1 border-t border-bar-control pt-3">
-        <Button pzId="stage.rail.comments" variant="tertiary" size="sm" icon={MessageSquare} className="text-page! hover:bg-bar-control!" onClick={() => setPanelOpen(true, 'comments')}>Comments</Button>
-        <Button pzId="stage.rail.audit" variant="tertiary" size="sm" icon={ClipboardCheck} className="text-page! hover:bg-bar-control!" onClick={() => setPanelOpen(true, 'audit')}>Project audit</Button>
+        <Button pzId="stage.rail.comments" variant="tertiary" size="sm" icon={MessageSquare} className="text-page! hover:bg-bar-control!" aria-label={openComments ? `Comments: ${openComments} open` : 'Comments'} onClick={() => setPanelOpen(true, 'comments')}>Comments{openComments > 0 && <span data-pz-id="stage.rail.comments-count" aria-hidden="true" className="inline-flex h-5 min-w-6 items-center justify-center rounded-pill bg-primary px-2 text-caption font-semibold text-page">{openComments}</span>}</Button>
+        <Button pzId="stage.rail.audit" variant="tertiary" size="sm" icon={ClipboardCheck} className="text-page! hover:bg-bar-control!" onClick={() => setPanelOpen(true, 'audit')}>Project activities</Button>
       </div>
     </nav>
   )

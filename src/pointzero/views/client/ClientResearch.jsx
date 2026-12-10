@@ -16,6 +16,7 @@ import {
   canResearchClient, clientQueries, MAX_QUERIES, applySuggestion, dismissSuggestion, fromClient, fieldLabel,
 } from '../../core/clientResearch.js'
 import { researchClient } from './researchClient.js'
+import { agentRun, undoFor } from '../sprint/agentUndoStore.js'
 import { focusIntake } from './focusIntake.js'
 
 /** Put the cursor on the Anonymize setting in About the client. */
@@ -51,9 +52,9 @@ export default function ClientResearch({ s }) {
     abort.current = ctrl
     setRunning(true)
     try {
-      const r = await researchClient(s, list, { signal: ctrl.signal, onStep: setStep })
+      const { result: r, entry } = await agentRun(s, 'Client research by .0', () => researchClient(s, list, { signal: ctrl.signal, onStep: setStep }), { keys: ['clientResearch'] })
       if (r.stopped) showToast({ severity: 'info', title: 'Research stopped', body: 'Nothing was saved.', durationMs: 4000 })
-      else if (r.suggestions) showToast({ severity: 'success', title: `${r.suggestions} ${r.suggestions === 1 ? 'fact' : 'facts'} found`, body: 'Check each one against its page, then Use or Dismiss it.', durationMs: 8000 })
+      else if (r.suggestions) showToast({ severity: 'success', title: `${r.suggestions} ${r.suggestions === 1 ? 'fact' : 'facts'} found`, body: 'Check each one against its page, then Use or Dismiss it.', durationMs: 8000, actions: undoFor(s, entry) })
       else showToast({ severity: r.results ? 'info' : 'error', title: r.results ? 'No facts suggested' : 'Nothing found', body: r.problem, durationMs: 9000 })
     } finally {
       setRunning(false)
@@ -86,6 +87,11 @@ export default function ClientResearch({ s }) {
           </p>
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 text-body font-semibold text-heading">Searches</legend>
+            {/* The add tile first in its list (user, 2026-12-10). */}
+            {queries.length < MAX_QUERIES && (
+              <Button pzId="frame.research.add-query" variant="add" icon={Plus} className="h-10 self-start px-4"
+                disabled={running} onClick={() => setEdited([...queries, ''])}>Add a search</Button>
+            )}
             {queries.map((q, i) => (
               <div key={i} className="flex items-end gap-2">
                 <div className="min-w-0 flex-1">
@@ -96,8 +102,7 @@ export default function ClientResearch({ s }) {
               </div>
             ))}
             <div className="flex flex-wrap items-center gap-2">
-              {queries.length < MAX_QUERIES && <Button pzId="frame.research.add-query" variant="tertiary" size="sm" icon={Plus} disabled={running} onClick={() => setEdited([...queries, ''])}>Add a search</Button>}
-              {edited && <Button pzId="frame.research.reset" variant="tertiary" size="sm" disabled={running} onClick={() => setEdited(null)}>Use the proposed searches</Button>}
+              {edited &&<Button pzId="frame.research.reset" variant="tertiary" size="sm" disabled={running} onClick={() => setEdited(null)}>Use the proposed searches</Button>}
             </div>
           </fieldset>
           <Button pzId="frame.research.run" variant="secondary" icon={Search} className="self-start" onClick={run}

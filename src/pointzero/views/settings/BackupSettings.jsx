@@ -36,10 +36,23 @@ function RestoreDialog({ backup, onClose, onRestored, onChooseAnother }) {
 
   // Once restored, the only way on is a reload: the open page still holds the old projects.
   const close = done ? () => window.location.reload() : onClose
+  const failed = !done && check && !check.ok
+  const asking = !done && !failed && !(check === null && !error)
+  // Each step's buttons in the footer, the main action last (user, 2026-12-10).
+  const footer = done ? (
+    <Button pzId="settings.backups.reload" variant="primary" icon={RotateCcw} onClick={() => window.location.reload()}>Reload PointZero</Button>
+  ) : failed ? (<>
+    <Button pzId="settings.backups.restore.cancel" variant="tertiary" onClick={onClose}>Close</Button>
+    <Button pzId="settings.backups.restore.another" variant="primary" icon={RotateCcw} onClick={onChooseAnother}>Choose another backup</Button>
+  </>) : asking ? (<>
+    <Button pzId="settings.backups.restore.cancel" variant="tertiary" onClick={onClose} disabled={restoring}>Cancel</Button>
+    <Button pzId="settings.backups.restore.confirm" variant="primary" icon={RotateCcw} loading={restoring} disabled={!check || restoring} onClick={restore}>Replace with this backup</Button>
+  </>) : null
   return (
     <Dialog open pzId="settings.backups.restore.dialog" width="max-w-[560px]" onClose={close}
       title={done ? 'Backup restored' : `Restore the backup of ${when(backup.createdAt)}?`}
-      close={<Button pzId="settings.backups.restore.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}>
+      close={<Button pzId="settings.backups.restore.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}
+      footer={footer}>
       {done ? (
         <>
           <p className="flex items-start gap-2 text-body text-ink" role="status">
@@ -47,7 +60,6 @@ function RestoreDialog({ backup, onClose, onRestored, onChooseAnother }) {
             <span>Your projects are now as they were on {when(done.restoredFrom.createdAt)}. Reload PointZero to see them.</span>
           </p>
           <p className="text-body text-ink">Your data from just before the restore is kept as the backup of {when(done.safetyBackup.createdAt)}, so you can go back to it.</p>
-          <Button pzId="settings.backups.reload" variant="primary" icon={RotateCcw} onClick={() => window.location.reload()} className="self-start">Reload PointZero</Button>
         </>
       ) : check === null && !error ? (
         <p className="text-body text-ink" role="status">Checking the backup…</p>
@@ -58,11 +70,6 @@ function RestoreDialog({ backup, onClose, onRestored, onChooseAnother }) {
             <span>This backup cannot be restored. Nothing was changed.</span>
           </p>
           <ul className="flex list-disc flex-col gap-1 pl-6 text-body text-ink">{check.problems.map((p) => <li key={p}>{p}</li>)}</ul>
-          {/* Back to the list of backups, to pick one from another date. */}
-          <div className="flex flex-wrap gap-3">
-            <Button pzId="settings.backups.restore.another" variant="secondary" icon={RotateCcw} onClick={onChooseAnother}>Choose another backup</Button>
-            <Button pzId="settings.backups.restore.cancel" variant="tertiary" onClick={onClose}>Close</Button>
-          </div>
         </>
       ) : (
         <>
@@ -80,10 +87,6 @@ function RestoreDialog({ backup, onClose, onRestored, onChooseAnother }) {
             <span>First, PointZero backs up your current data, so you can undo the restore.</span>
           </p>
           {error && <p role="alert" className="rounded-sm border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{error}</p>}
-          <div className="flex flex-wrap gap-3">
-            <Button pzId="settings.backups.restore.confirm" variant="destructive" icon={RotateCcw} loading={restoring} disabled={!check || restoring} onClick={restore}>Replace with this backup</Button>
-            <Button pzId="settings.backups.restore.cancel" variant="tertiary" onClick={onClose} disabled={restoring}>Cancel</Button>
-          </div>
         </>
       )}
     </Dialog>

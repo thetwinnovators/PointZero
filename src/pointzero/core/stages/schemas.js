@@ -24,6 +24,8 @@ export const STAGE_SCHEMAS = {
         type: 'array',
         items: { type: 'object', required: ['claim'], properties: { claim: str, source: str } },
       },
+      // The numbered project files it draws on, F1, F2 (user, 2026-12-10); optional.
+      files: strList,
     },
   },
   stage6: {

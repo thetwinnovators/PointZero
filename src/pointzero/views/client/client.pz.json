@@ -546,6 +546,34 @@
       "explain": "Only you set Validated or Invalidated; the change is recorded in the item's history."
     },
     {
+      "id": "client.assumptions.status-menu",
+      "label": "Evidence status menu",
+      "description": "The menu the status chip opens: Hypothesis, Client-reported, Sourced, Validated or Invalidated, each with a line on what it means.",
+      "does": "Lists the statuses to choose from; the chosen one has a tick.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Open it from the status chip; arrow keys move, Enter chooses, Esc closes.",
+      "explain": "The same menu as where a fact came from, so both read the same way."
+    },
+    {
+      "id": "client.assumptions.status-option",
+      "label": "Evidence status option",
+      "description": "One status in the evidence status menu, with its icon and a one-line hint.",
+      "does": "Sets what backs the item: Hypothesis, Client-reported, Sourced, Validated or Invalidated, and saves it at once.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Validated and Invalidated take the item off the list, since it is no longer open.",
+      "explain": "Only you set Validated or Invalidated; the change is recorded in the item's history."
+    },
+    {
       "id": "client.assumptions.close",
       "label": "Close",
       "description": "The X at the top of the Info registry list.",

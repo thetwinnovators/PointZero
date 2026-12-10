@@ -7,6 +7,7 @@ import { runPlan, journeyPersonas, shouldAutoRun, RUN_STEPS } from '../../core/c
 import { draftSection } from './draftSection.js'
 import { draftFromFrame } from './draftHypotheses.js'
 import { showToast } from '../../ui/toastStore.js'
+import { agentRun, undoFor } from '../sprint/agentUndoStore.js'
 
 const stamp = (s, patch) => s.save({ ...s.latest.current, clientRun: { ...(s.latest.current.clientRun ?? {}), ...patch } })
 
@@ -41,7 +42,8 @@ export function useClientRun(s) {
     const total = todo.length
     setState({ running: true, step: todo[0].label, done, total, added, problems, needs })
     await stamp(s, { startedAt: new Date().toISOString(), finishedAt: null })
-    try {
+    // The whole run is one .0 change you can undo (user, 2026-12-10).
+    const { entry } = await agentRun(s, 'Drafts by .0', async () => { try {
       for (const step of todo) {
         if (ctrl.signal.aborted) break
         setState((cur) => ({ ...cur, step: step.label, done }))
@@ -71,7 +73,8 @@ export function useClientRun(s) {
       abort.current = null
       await stamp(s, { finishedAt: new Date().toISOString(), stopped })
       setState((cur) => ({ ...cur, running: false, step: null, done, added, problems: [...problems], stopped }))
-    }
+    } })
+    if (entry && added) showToast({ severity: 'success', title: `${added} ${added === 1 ? 'draft' : 'drafts'} added by .0`, body: 'Review each one. Undo removes what .0 added in this run; anything you changed afterwards is kept.', durationMs: 10000, actions: undoFor(s, entry) })
   }
 
   function stop() { abort.current?.abort() }

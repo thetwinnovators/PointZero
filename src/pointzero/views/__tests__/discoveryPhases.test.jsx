@@ -154,7 +154,7 @@ describe('making a hypothesis from an entry shows where it went', () => {
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/phase=validate/))
     await waitFor(() => expect(document.activeElement?.dataset?.pzEntityId).toBe(h.id))
     expect(document.activeElement.dataset.pzLit).toBe('true')
-    expect(screen.getByRole('heading', { name: 'Register (1)' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Hypotheses (1)' })).toBeTruthy()
   })
 })
 

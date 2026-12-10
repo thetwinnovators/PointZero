@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { ClassicContext, ProjectContext } from './classic.js'
 import { PageAgentContext, textOf } from './pageAgent.js'
+import { ADD_TILE } from './AddTile.js'
 
 // Motion: colour, shadow and a 1 px press, 150 ms on the soft ease-out curve.
 // Button text is semibold (user, 2026-12-03). Square corners (user, 2026-12-05).
@@ -48,6 +49,11 @@ const INLINE = 'inline-flex items-center gap-1 text-left font-semibold text-prim
 // 2026-12-09). 20 px tall, 14 px text, the focus ring on the keyboard.
 const MARKER = 'mx-0.5 inline-flex h-5 items-center rounded-xs border border-line bg-page px-1.5 align-baseline text-caption font-medium text-primary transition-colors duration-150 ease-out-soft hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
 
+// The file an item was drafted from, on the item (user, 2026-12-10: "remove the
+// pill outline. just make the font 11px and bold"): 11 px bold teal, one line,
+// underlined on hover. The one place the 11 px source-link size is used.
+const SOURCE = 'inline-flex min-w-0 max-w-[7.5rem] items-center gap-0.5 text-left text-source-link text-primary select-none underline-offset-2 transition-colors duration-150 ease-out-soft hover:text-primary-hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
+
 // A comment pin on the corner of something with open comments (comments,
 // 2026-12-09): a dark drop with the number of open threads.
 const PIN = 'inline-flex h-7 w-7 items-center justify-center rounded-pill rounded-bl-none bg-heading text-caption font-semibold text-page shadow-raised transition-colors duration-150 ease-out-soft hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
@@ -79,7 +85,10 @@ const PROJECT = 'h-10 px-4 text-caption'
 function buttonClass({ variant = 'secondary', size = 'md', className = '', classic = false, project = false } = {}) {
   if (variant === 'inline') return `${INLINE} ${className}`
   if (variant === 'marker') return `${MARKER} ${className}`
+  if (variant === 'source') return `${SOURCE} ${className}`
   if (variant === 'pin') return `${PIN} ${className}`
+  // An Add tile in a list of cards, first in its list (user, 2026-12-10). Layout comes from className.
+  if (variant === 'add') return `inline-flex items-center justify-center gap-2 select-none ${ADD_TILE} ${className}`
   const look = (classic && CLASSIC[variant]) || VARIANTS[variant] || VARIANTS.secondary
   const sized = project && ['lg', 'md', 'inner'].includes(size ?? 'md') ? PROJECT : SIZES[size] ?? SIZES.md
   return `${BASE} ${look} ${sized} ${className}`

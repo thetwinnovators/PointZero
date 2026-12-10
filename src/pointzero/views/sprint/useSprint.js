@@ -26,13 +26,16 @@ import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { contextPressure } from '../../lib/llm/context.js'
 import { debounce } from '../../lib/debounce.js'
 import { showToast, dismissToast } from '../../ui/toastStore.js'
-import { DISCOVERY_STAGES, INTENTS_STAGE, withIntents } from '../../core/intentDiscovery.js'
+import { DISCOVERY_STAGES, INTENTS_STAGE, withIntents, resolveIntentSources } from '../../core/intentDiscovery.js'
+import { fileNotes } from '../../core/fileKnowledge.js'
 import { buildCompetitiveResearchPayload, buildFollowUpQuestionsPayload } from '../../core/sprintDocs.js'
 import { syncDerived } from '../../core/evidenceOps.js'
 import { markAI, markEdited } from '../../core/provenance.js'
 import { withOutputStatus } from '../../core/outputState.js'
 import { needsRewrite, rewriteAsQuestions } from '../../core/questionRewrite.js'
 import { protectedField, keptText } from '../../core/protect.js'
+import { undoChange, undoMessage } from '../../core/agentUndo.js'
+import { recordAgent, agentEntry, markUndone, setUndoer } from './agentUndoStore.js'
 
 // What a regenerate refused to replace is called in its message.
 const FIELD_NAME = {
@@ -104,6 +107,9 @@ export function useSprint(id) {
   const runRef = useRef(null)
   const genAbort = useRef(null)
   const latest = useRef(null)
+  // While .0 works, the fields you type in are noted, so its Undo leaves them alone.
+  const editing = useRef(new Set())
+  const undoRef = useRef(null)
 
   // The item shown carries what each output was made from (outputState.js),
   // so a save from it never loses a stale mark the server has.
@@ -183,10 +189,51 @@ export function useSprint(id) {
     const base = latest.current
     if (!base) return
     const edited = by === 'you' ? markEdited(base, field) : base
+    if (by === 'you') editing.current.forEach((mine) => mine.add(field))
     const next = { ...edited, [field]: value, updatedAt: now() }
     setItem(next)
     debouncedSave(next)
   }, [debouncedSave, setItem])
+
+  // ── Undo what .0 did (user, 2026-12-10: "Allow users to undo anything that .0 does") ──
+
+  /** Undo for a .0 result's toast; none when .0 changed nothing. */
+  const undoActions = useCallback((entry) => (entry ? [{ label: 'Undo', onClick: (tid) => { dismissToast(tid); undoRef.current?.(entry.id) } }] : undefined), [])
+
+  /**
+   * Run a .0 action and record what it changed (core/agentUndo.js). `keys`
+   * limits the record to the fields it writes. Returns { result, entry }.
+   */
+  const agentDo = useCallback(async (label, fn, { keys = null } = {}) => {
+    const before = latest.current
+    const mine = new Set()
+    editing.current.add(mine)
+    let result
+    try { result = await fn() } finally { editing.current.delete(mine) }
+    const entry = recordAgent(id, label, before, latest.current, { keys, except: [...mine] })
+    return { result, entry }
+  }, [id])
+
+  /** The same, with a toast that says what .0 did and offers Undo. */
+  const tracked = useCallback(async (label, fn, opts) => {
+    const { result, entry } = await agentDo(label, fn, opts)
+    if (entry) showToast({ severity: 'success', title: entry.label, body: 'Undo puts back what was there before. Anything you change afterwards is kept.', durationMs: 8000, actions: undoActions(entry) })
+    return result
+  }, [agentDo, undoActions])
+
+  /** Undo one recorded .0 change. Only what is still as .0 left it goes back. */
+  const undoAgent = useCallback(async (entryId) => {
+    const e = agentEntry(id, entryId)
+    if (!e || e.undone) return
+    if (running || generating) { showToast({ severity: 'info', title: 'Not undone yet', body: 'Wait until .0 finishes, then undo.', durationMs: 5000 }); return }
+    const r = undoChange(latest.current, e.change)
+    if (r.restored) await save(r.item)
+    markUndone(id, entryId)
+    showToast({ severity: r.restored ? 'success' : 'info', ...undoMessage(r), durationMs: 6000 })
+  }, [id, save, running, generating])
+  useEffect(() => { undoRef.current = undoAgent }, [undoAgent])
+  // The .0 panel's Activities tab undoes through the open project.
+  useEffect(() => setUndoer(id, (entryId) => undoRef.current?.(entryId)), [id])
 
   /** Apply an evidence/disposition operation result ({ item, change } or an item). */
   const apply = useCallback(async (result) => {
@@ -197,7 +244,7 @@ export function useSprint(id) {
   }, [save])
 
   // ── Analysis runs ──
-  const run = useCallback(async ({ only } = {}) => {
+  const run = useCallback(async ({ only, keepMine = false } = {}) => {
     const base = latest.current
     if (!base || running) return
     const ctrl = new AbortController()
@@ -209,18 +256,30 @@ export function useSprint(id) {
     debouncedSave.cancel()   // `reset` carries the typed text
     if (!only) await store(reset).catch(() => {})
     setItem(reset)
+    // What the run changes can be undone; fields you type in meanwhile stay yours.
+    const mine = new Set()
+    editing.current.add(mine)
+    let failure = null
     try {
-      await runSprint(reset, (msg) => { setProgress(msg); refresh() }, ctrl.signal, only ? { only } : undefined)
-      showToast({ severity: 'success', title: only ? 'Stage retried' : 'Analysis finished', durationMs: 4000 })
+      await runSprint(reset, (msg) => { setProgress(msg); refresh() }, ctrl.signal, only ? (keepMine ? { only, keepMine } : { only }) : undefined)
     } catch (err) {
-      if (err?.name !== 'AbortError') showToast({ severity: 'error', title: only ? 'The retry did not produce output' : 'The analysis stopped', body: `${err?.message ?? err}`,
-        actions: [{ label: only ? 'Retry it again' : 'Run it again', onClick: (id) => { dismissToast(id); runRef.current?.({ only }) } }] })
+      failure = err
     } finally {
       setRunning(false); setRunningStage(null); setProgress(''); setRunStartedAt(null)
       runAbort.current = null
       await refresh()
+      editing.current.delete(mine)
     }
-  }, [running, refresh, setItem, store, debouncedSave])
+    const entry = recordAgent(id, keepMine ? 'Regenerated by .0' : only ? 'Stage redone by .0' : 'Analysis by .0', base, latest.current, { except: [...mine] })
+    if (!failure) {
+      showToast(keepMine
+        ? { severity: 'success', title: 'Regenerated', body: 'Anything you added or edited was kept as it is.', durationMs: 8000, actions: undoActions(entry) }
+        : { severity: 'success', title: only ? 'Stage retried' : 'Analysis finished', durationMs: entry ? 8000 : 4000, actions: undoActions(entry) })
+    } else if (failure?.name !== 'AbortError') {
+      showToast({ severity: 'error', title: only ? 'The retry did not produce output' : 'The analysis stopped', body: `${failure?.message ?? failure}`,
+        actions: [{ label: only ? 'Retry it again' : 'Run it again', onClick: (tid) => { dismissToast(tid); runRef.current?.(keepMine ? { only, keepMine } : { only }) } }, ...(undoActions(entry) ?? [])] })
+    }
+  }, [id, running, refresh, setItem, store, debouncedSave, undoActions])
   // The failure toast's "Run it again" calls the current run, not the one it was made in.
   useEffect(() => { runRef.current = run }, [run])
 
@@ -392,6 +451,7 @@ export function useSprint(id) {
     const head = `# Intent-Driven Discovery: ${base.conceptTitle || base.title || 'Request'}\n\n`
     let doc = head
     let steps = 0
+    const files = fileNotes(base.id)
     let failure = null
     setItem({ ...base, intentDiscovery: doc })
     try {
@@ -406,6 +466,8 @@ export function useSprint(id) {
           setItem({ ...latest.current, intentDiscovery: doc + part })
         }
         if (!part.trim() && !ctrl.signal.aborted) throw new Error(`The model sent back nothing on the "${stage.label}" step. Ollama may be offline, or the model failed to load.`)
+        // The intents' file numbers become the names of the files that were sent.
+        if (stage.id === 'intents') part = resolveIntentSources(part, files)
         doc += `${part.trim()}\n\n`
         if (!ctrl.signal.aborted) steps++
       }
@@ -442,6 +504,7 @@ export function useSprint(id) {
     setDiscoveryStep({ n: 1, of: 1, label: INTENTS_STAGE.label })
     let part = ''
     let failure = null
+    const files = fileNotes(base.id)
     try {
       const { systemOverride, message } = INTENTS_STAGE.payload(base, prior)
       for await (const chunk of streamChat([{ role: 'system', content: systemOverride }, { role: 'user', content: message }], { signal: ctrl.signal })) {
@@ -459,15 +522,30 @@ export function useSprint(id) {
     const stopped = ctrl.signal.aborted
     if (failure || stopped || !part.trim()) return { ok: false, stopped, message: failure ?? 'Stopped.' }
     const written = markAI(latest.current, 'intentDiscovery', { model: OLLAMA_CONFIG.model, via: 'generate' })
-    await save({ ...written, intentDiscovery: withIntents(prior, part), updatedAt: now() })
+    await save({ ...written, intentDiscovery: withIntents(prior, resolveIntentSources(part, files)), updatedAt: now() })
     return { ok: true, stopped: false, message: null }
   }, [save])
+
+  const trackedGenerate = useCallback((field, payload) => tracked(`${FIELD_NAME[field] ?? 'Text'} written by .0`, () => generate(field, payload), { keys: [field, 'provenance'] }), [tracked, generate])
+  const trackedQuestions = useCallback(() => tracked('Questions drafted by .0', generateQuestions), [tracked, generateQuestions])
+  const trackedRewrite = useCallback(() => tracked('Questions reworded by .0', rewriteQuestions, { keys: ['followUpQuestions', 'provenance'] }), [tracked, rewriteQuestions])
+  const trackedCompetitors = useCallback(() => tracked('Competitive research by .0', generateCompetitors), [tracked, generateCompetitors])
+  const trackedDiscovery = useCallback(() => tracked('Intent discovery by .0', generateIntentDiscovery, { keys: ['intentDiscovery', 'provenance'] }), [tracked, generateIntentDiscovery])
+  const trackedIntents = useCallback(() => tracked('Intents drafted by .0', generateDiscoveryIntents, { keys: ['intentDiscovery', 'provenance'] }), [tracked, generateDiscoveryIntents])
 
   return {
     item, missing, latest,
     save, editField, apply, refresh,
     run, cancelRun, running, runningStage, progress, runStartedAt,
-    generate, generateQuestions, rewriteQuestions, generateCompetitors, generateIntentDiscovery, generateDiscoveryIntents, stopGenerating,
+    // Each .0 writer is recorded, and its toast offers Undo (user, 2026-12-10).
+    generate: trackedGenerate,
+    generateQuestions: trackedQuestions,
+    rewriteQuestions: trackedRewrite,
+    generateCompetitors: trackedCompetitors,
+    generateIntentDiscovery: trackedDiscovery,
+    generateDiscoveryIntents: trackedIntents,
+    stopGenerating,
+    agentDo, undoActions, undoAgent,
     generating, discoveryStep, generateError, clearGenerateError: () => setGenerateError(null),
     reportError: (field, message) => setGenerateError({ field, message }),
   }

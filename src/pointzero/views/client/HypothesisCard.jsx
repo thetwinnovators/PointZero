@@ -10,15 +10,15 @@ import { Chip, PendingReview } from '../../design/components/Badge.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Card, Segmented } from '../../design/components/Misc.jsx'
-import { STATUS, STATUS_ORDER, RISKS, typeLabel, confidenceOf, priorityOf, basisText, isPending } from '../../core/hypotheses.js'
+import { STATUS, RISKS, typeLabel, confidenceOf, priorityOf, basisText, isPending } from '../../core/hypotheses.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
+import StatusChip from './StatusChip.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 import SourceDocs from './SourceDocs.jsx'
 import ConflictCard, { ConflictPill } from './ConflictCard.jsx'
 import { hypothesisConflict } from '../../core/conflicts.js'
 
-const STATUS_OPTIONS = STATUS_ORDER.map((s) => ({ value: s, label: STATUS[s].label }))
 const EFFECT_WORD = { confirms: 'confirms it', contradicts: 'contradicts it', changes: 'changes it', none: 'no effect on it' }
 
 // Each fact is a small tile with an icon, two to a row, so a card scans at a
@@ -60,19 +60,14 @@ export default function HypothesisCard({ item = null, h, refLabel = null, answer
       data-pz-entity-id={h.id}
       aria-label={`${pending ? 'Draft hypothesis' : STATUS[h.status]?.label}: ${h.statement}`}
       data-pz-lit={lit || undefined}
-      className={`@container flex flex-col gap-3 border p-4 motion-safe:transition-shadow ${pending ? 'border-copilot-line bg-copilot-tint!' : lit ? 'border-primary bg-primary-tint! ring-2 ring-primary' : 'border-line'}`}
+      className={`@container flex flex-col gap-3 border p-4 motion-reduce:transform-none ${pending ? 'border-copilot-line bg-copilot-tint!' : lit ? 'border-primary bg-primary-tint! ring-2 ring-primary' : 'border-line'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         {/* The badge is the status picker, as on the journey notes (user, 2026-12-06); only you mark it Validated or Invalidated. */}
         {!pending && onStatus ? (
-          <span className="relative inline-flex rounded-pill focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary" title="Change its evidence status. Only you can mark it Validated or Invalidated.">
-            <HypothesisBadge status={h.status} chevron />
-            <select data-pz-id="validate.hypothesis.status" data-pz-entity-id={h.id} aria-label={`Evidence status: ${STATUS[h.status]?.label ?? 'Hypothesis'}`}
-              value={h.status} onChange={(e) => onStatus(e.target.value)}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-              {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </span>
+          // The same chip and menu as a fact's source (user, 2026-12-10: "Can we merge these components?").
+          <StatusChip pzId="validate.hypothesis.status" menuPzId="validate.hypothesis.status-menu" itemPzId="validate.hypothesis.status-option" entityId={h.id} status={h.status} onStatus={onStatus}
+            title="Change its evidence status. Only you can mark it Validated or Invalidated." />
         ) : <HypothesisBadge status={h.status} />}
         {/* Its short label, used by Questions to ask (approved 2026-12-08). */}
         {refLabel && <span className="font-data text-caption font-semibold text-heading" data-pz-id="validate.hypothesis.ref">{refLabel}</span>}

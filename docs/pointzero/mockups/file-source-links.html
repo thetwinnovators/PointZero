@@ -1,0 +1,192 @@
+<!doctype html>
+<!-- Mockup for approval: source-file links on drafted items, and the
+     "Connected information" dialog on an uploaded file's card. Token values
+     are copied from src/pointzero/design/tokens.css; nothing here ships. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<title>Mockup: file source links</title>
+<style>
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --soft:#5C6670; --line:#EBEBEB; --field:#D3D8DC;
+    --subtle:#F3F2F4; --canvas:#F3F7F7; --tray:#F9FBFB; --primary:#006E74; --tint:#E8F6F7; --psoft:#BFDBDC;
+    --title:#027081; --agent:#881E87; --agent-soft:#F4EBF4; --bar:#171D2E; --yellow:#FFF1D0; --coral:#FECACB; --sky:#CBEDFE;
+    --warn-tint:#FEF5EC; --warn:#8A5300;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/24px "Hanken Grotesk", sans-serif; }
+  h1,h2,h3 { font-family:"Public Sans", sans-serif; color:var(--heading); margin:0; }
+  .wrap { max-width:1180px; margin:0 auto; padding:40px; display:flex; flex-direction:column; gap:48px; }
+  .note { font-size:14px; line-height:20px; color:var(--soft); max-width:80ch; }
+  .label { font-size:14px; font-weight:600; color:var(--soft); margin:0 0 12px; }
+  section.open { border-top:1px solid var(--line); padding-top:32px; display:flex; flex-direction:column; gap:20px; }
+  section.open > h2 { font-size:20px; line-height:28px; font-weight:500; }
+  .row { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
+  /* the small source link */
+  /* 11 px bold: below the 14 px floor, needs a named exception (source-link) */
+  .src { display:inline-flex; align-items:center; gap:3px; max-width:7.5rem; font-size:11px; line-height:16px; font-weight:700; color:var(--primary); text-decoration:none; cursor:pointer; }
+  .src:hover { text-decoration:underline; text-underline-offset:2px; }
+  .src span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .src svg { flex:none; width:12px; height:12px; }
+  .from { font-size:13px; color:var(--soft); }
+  .srcrow { display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; }
+  /* pain point sticky note */
+  .sticky { width:240px; min-height:200px; padding:16px; display:flex; flex-direction:column; gap:8px; box-shadow:0 1px 2px rgba(35,31,32,.04),0 4px 12px -4px rgba(35,31,32,.06); }
+  .sticky h3 { font-size:16px; line-height:24px; font-weight:600; }
+  .sticky p { margin:0; font-size:14px; line-height:20px; }
+  .sticky .srcrow { margin-top:auto; padding-top:8px; border-top:1px solid rgba(35,31,32,.08); }
+  .chip { display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:9999px; font-size:13px; line-height:18px; font-weight:500; background:var(--subtle); }
+  .chip.ai { background:var(--agent-soft); }
+  /* journey grid */
+  table.j { border-collapse:separate; border-spacing:8px; margin:-8px; }
+  table.j th { font-size:14px; font-weight:600; text-align:left; color:var(--heading); padding:0 4px; }
+  table.j td { vertical-align:top; background:var(--page); border:1px solid var(--line); border-radius:8px; padding:12px; width:220px; font-size:14px; line-height:20px; }
+  table.j td .srcrow { margin-top:8px; }
+  table.j th.lane { width:120px; color:var(--soft); font-weight:600; }
+  /* intent / entry card */
+  .card { background:var(--page); border-radius:8px; box-shadow:0 1px 2px rgba(35,31,32,.04),0 4px 12px -4px rgba(35,31,32,.06); padding:20px; width:360px; display:flex; flex-direction:column; gap:12px; }
+  .card h3 { font-size:16px; font-weight:600; line-height:24px; }
+  .card footer { display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-top:1px solid var(--line); padding-top:12px; }
+  /* file card */
+  .file { background:var(--page); border:1px solid var(--line); border-radius:10px; box-shadow:0 1px 2px rgba(35,31,32,.04),0 4px 12px -4px rgba(35,31,32,.06); padding:16px 16px 8px; display:flex; flex-direction:column; gap:12px; }
+  .file .top { display:flex; gap:12px; align-items:flex-start; }
+  .icon { width:40px; height:40px; border-radius:6px; background:var(--tray); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:#3B4CC0; }
+  .meta { font-size:14px; color:var(--soft); }
+  .seg { margin-left:auto; display:inline-flex; background:var(--subtle); padding:2px; gap:2px; }
+  .seg b { font-size:14px; padding:4px 10px; font-weight:600; background:var(--page); }
+  .seg i { font-size:14px; padding:4px 10px; font-style:normal; color:var(--soft); }
+  .actions { display:flex; gap:4px; flex-wrap:wrap; }
+  .t { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; font-size:14px; font-weight:600; color:var(--primary); }
+  .t.new { background:var(--tint); outline:2px dashed var(--primary); outline-offset:2px; }
+  .count { min-width:24px; height:20px; padding:0 8px; border-radius:9999px; background:var(--primary); color:#fff; font-size:13px; display:inline-flex; align-items:center; justify-content:center; }
+  /* dialog */
+  .backdrop { background:rgba(51,62,72,.6); padding:32px 16px; }
+  .dialog { max-width:640px; margin:0 auto; background:var(--page); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 20px -6px rgba(35,31,32,.14),0 2px 6px rgba(35,31,32,.06); }
+  .dialog header { padding:20px 24px 12px; display:flex; flex-direction:column; gap:4px; }
+  .dialog header h2 { font-size:20px; line-height:28px; font-weight:500; }
+  .dialog .body { padding:8px 24px 24px; display:flex; flex-direction:column; gap:20px; }
+  .group h3 { font-size:14px; line-height:20px; font-weight:600; color:var(--heading); display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .group ul { list-style:none; margin:0; padding:0; border-top:1px solid var(--line); }
+  .group li { display:flex; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; line-height:20px; }
+  .group li .txt { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .group li .go { font-weight:600; color:var(--primary); white-space:nowrap; }
+  .dialog footer { border-top:1px solid var(--line); padding:12px 24px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .btn { height:40px; padding:0 16px; border:1px solid var(--field); background:var(--page); font:600 14px/1 "Hanken Grotesk", sans-serif; color:var(--heading); }
+  .hint { font-size:14px; color:var(--soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1 style="font-size:32px;line-height:40px;font-weight:600">Mockup: where each item came from</h1>
+    <p class="note">Two changes. 1. Any item drafted from an uploaded file shows a small link to that file; selecting it opens the file in the app, as written, at the passage that was read. 2. Each file's card gets "Connected information", which lists everything that came from the file. Only links recorded when the item was drafted are shown; nothing is guessed.</p>
+  </div>
+
+  <section class="open">
+    <h2>1. The small link on items</h2>
+    <p class="note">Same link everywhere: 11 px bold teal text with a 12 px file icon, no outline, underlined on hover. The name is cut to about 16 characters with the full name on hover. Several files show side by side. Items you wrote yourself get no link unless you add one.</p>
+
+    <p class="label">Pain point (sticky note)</p>
+    <div class="row">
+      <div class="sticky" style="background:var(--coral)">
+        <span class="chip">Critical · Time</span>
+        <h3>Schedules change without notice</h3>
+        <p>Planners rebuild the week by hand after each rush order, so the floor works from stale sheets.</p>
+        <div class="srcrow">
+          <a class="src" title="Open 06_Stakeholder_Interviews_and_Root_Cause_Workshop.docx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2h8.5L20 7.5V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M14 2v5.5H20"/></svg><span>06_Stakeholder_Interviews_and_Root_Cause_Workshop.docx</span></a>
+        </div>
+      </div>
+      <div class="sticky" style="background:var(--yellow)">
+        <span class="chip">Significant · Financial</span>
+        <h3>Overtime spikes at month end</h3>
+        <p>Rework after missed hand-offs adds overtime in the last week of each month.</p>
+        <div class="srcrow">
+          <a class="src" title="Open 04_PRD.docx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2h8.5L20 7.5V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M14 2v5.5H20"/></svg><span>04_PRD.docx</span></a>
+          <a class="src" title="Open 03_BRD.docx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2h8.5L20 7.5V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M14 2v5.5H20"/></svg><span>03_BRD.docx</span></a>
+        </div>
+      </div>
+      <div class="sticky" style="background:var(--sky)">
+        <span class="chip">Minor · Social</span>
+        <h3>Supervisors avoid the board</h3>
+        <p>Written by you. No file link.</p>
+      </div>
+    </div>
+
+    <p class="label">Journey map cell</p>
+    <table class="j">
+      <tr><th></th><th>Plan the week</th><th>Rush order lands</th></tr>
+      <tr><th class="lane">Pain points</th>
+        <td>Two versions of the plan live in different spreadsheets.
+          <div class="srcrow"><a class="src" title="Open 03_BRD.docx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2h8.5L20 7.5V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M14 2v5.5H20"/></svg><span>03_BRD.docx</span></a></div></td>
+        <td>Nobody tells the line lead until the shift has started.
+          <div class="srcrow"><a class="src" title="Open 06_Stakeholder_Interviews_and_Root_Cause_Workshop.docx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2h8.5L20 7.5V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M14 2v5.5H20"/></svg><span>06_Stakeholder_Interviews_and_Root_Cause_Workshop.docx</span></a></div></td>
+      </tr>
+    </table>
+
+    <p class="label">Intent, persona, hypothesis and other cards (the footer they already use)</p>
+    <div class="row">
+      <div class="card">
+        <span class="chip ai">AI</span>
+        <h3>Know today's plan before the shift starts</h3>
+        <p class="note" style="margin:0">User intent · Line lead</p>
+        <footer><span class="from">From</span>
+          <a class="src" title="Open 04_PRD.docx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2h8.5L20 7.5V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M14 2v5.5H20"/></svg><span>04_PRD.docx</span></a></footer>
+      </div>
+    </div>
+  </section>
+
+  <section class="open">
+    <h2>2. The file's card: Connected information</h2>
+    <p class="note">A new link in the card's action row, with a count. With nothing connected it reads "Connected information (0)" and the dialog offers "Draft from this file" so it is not a dead end.</p>
+    <div class="file">
+      <div class="top">
+        <div class="icon">DOC</div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+          <div><b style="color:var(--heading)">04_PRD.docx</b> <span class="chip ai">Read by .0</span></div>
+          <div class="meta">DOCX · 37 KB · uploaded 2026-12-10 · last read by .0 2026-12-10</div>
+        </div>
+        <div class="seg"><b>Readable by .0</b><i>Stored only</i></div>
+      </div>
+      <div class="meta">› .0's notes, in the project's context &nbsp;<span class="chip" style="background:var(--warn-tint);color:var(--warn)">Pending review</span></div>
+      <div class="actions">
+        <span class="t">Open</span><span class="t">Read again</span><span class="t">Download</span><span class="t">Delete</span>
+        <span class="t new">Connected information <span class="count">7</span></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="open">
+    <h2>3. The dialog</h2>
+    <p class="note">Grouped by kind, in stage order. "Go to it" closes the dialog and opens the item where it lives, highlighted. Drafts not yet reviewed are marked.</p>
+    <div class="backdrop">
+      <div class="dialog" role="dialog" aria-labelledby="dt">
+        <header>
+          <h2 id="dt">Connected to 04_PRD.docx</h2>
+          <span class="hint">7 items in this project were drafted from this file.</span>
+        </header>
+        <div class="body">
+          <div class="group"><h3>Pain points <span class="chip">2</span></h3>
+            <ul>
+              <li><span class="txt">Overtime spikes at month end</span><span class="go">Go to it</span></li>
+              <li><span class="txt">Quality holds are logged in two places</span><span class="chip" style="background:var(--warn-tint);color:var(--warn)">Draft to review</span><span class="go">Go to it</span></li>
+            </ul></div>
+          <div class="group"><h3>Journey maps <span class="chip">1</span></h3>
+            <ul><li><span class="txt">Plant manager · Plan the week · Pain points</span><span class="go">Go to it</span></li></ul></div>
+          <div class="group"><h3>Intents <span class="chip">2</span></h3>
+            <ul>
+              <li><span class="txt">Know today's plan before the shift starts</span><span class="go">Go to it</span></li>
+              <li><span class="txt">Cut overtime without missing ship dates</span><span class="go">Go to it</span></li>
+            </ul></div>
+          <div class="group"><h3>Hypotheses <span class="chip">1</span></h3>
+            <ul><li><span class="txt">Planners will use one shared board if it updates within an hour</span><span class="go">Go to it</span></li></ul></div>
+          <div class="group"><h3>Evidence <span class="chip">1</span></h3>
+            <ul><li><span class="txt">Viability · Signed commitment to the shared board</span><span class="go">Go to it</span></li></ul></div>
+        </div>
+        <footer><span class="hint">Only links recorded when an item was drafted, or added by you.</span><button class="btn">Close</button></footer>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

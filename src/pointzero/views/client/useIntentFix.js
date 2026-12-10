@@ -8,6 +8,7 @@ import { clientFacts } from '../../core/clientDiscovery.js'
 import { intentNeeds, intentFixMessages, parseIntentFix, applyIntentFix } from '../../core/intentFix.js'
 import { showToast } from '../../ui/toastStore.js'
 import { emptyAnswer } from './draftSection.js'
+import { agentRun, undoFor } from '../sprint/agentUndoStore.js'
 
 /** State for one intent: run, stop, the suggestions and which are ticked. */
 export function useIntentFix(s, intent) {
@@ -40,9 +41,9 @@ export function useIntentFix(s, intent) {
 
   async function apply() {
     const chosen = state.suggestions.filter((x) => state.ticked.includes(x.id))
-    await s.save(applyIntentFix(s.latest.current, intent.id, chosen, { model: OLLAMA_CONFIG.model }))
+    const { entry } = await agentRun(s, "Intent changes from .0", () => s.save(applyIntentFix(s.latest.current, intent.id, chosen, { model: OLLAMA_CONFIG.model })))
     const drafts = chosen.filter((x) => x.type === 'add').length
-    showToast({ severity: 'success', title: `${chosen.length} ${chosen.length === 1 ? 'change' : 'changes'} applied`, body: drafts ? 'New intents are drafts: accept them to put them on the map.' : undefined, durationMs: 6000 })
+    showToast({ severity: 'success', title: `${chosen.length} ${chosen.length === 1 ? 'change' : 'changes'} applied`, body: drafts ? 'New intents are drafts: accept them to put them on the map.' : undefined, durationMs: 8000, actions: undoFor(s, entry) })
     put({ for: id, busy: false, suggestions: null, ticked: [], problem: null })
   }
 

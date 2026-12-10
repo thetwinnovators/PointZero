@@ -17,19 +17,23 @@ import ProblemFirst from './ProblemFirst.jsx'
 import { EDIT_PROBLEM_EVENT, takeProblemEdit } from './problemEditor.js'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot, Target, Users, Crosshair, Cog, Flag, Info, ShieldCheck, Check, Trash2, Plus, AlertTriangle, ArrowRight, Play } from 'lucide-react'
+import { X, CircleHelp, FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot, Target, Users, Crosshair, Cog, Flag, Info, ShieldCheck, Check, Trash2, Plus, AlertTriangle, ArrowRight, Play } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Dialog } from '../../design/components/Dialog.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
+import SourceDocs from '../client/SourceDocs.jsx'
+import { fileNotes } from '../../core/fileKnowledge.js'
 import CopyButton from '../../ui/CopyButton.jsx'
 import { TextArea, TextField } from '../../design/components/Field.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
 import { SectionLook } from './sectionLook.js'
 import { TrayCard } from '../../design/components/TrayPanel.jsx'
 import { Section, GeneratedField, GeneratedActions, SubBlock } from './parts.jsx'
-import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
+import { Card, Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { TabList } from '../../design/components/Tabs.jsx'
 import { interviewView } from '../../core/interviewAnswers.js'
 import { DiscoveryExercise, DiscoveryFraming } from '../IntentDiscoveryView.jsx'
-import { DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext, discoverySections, discoveryPreamble, parseIntents, formatIntents, withIntents } from '../../core/intentDiscovery.js'
+import { DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext, discoverySections, discoveryPreamble, parseIntents, formatIntents, withIntents, withSectionBody, intentSources, INTENT_SOURCE_KINDS } from '../../core/intentDiscovery.js'
 import { downloadDiscoveryHtml } from '../../core/intentDiscoveryExport.js'
 import { downloadDiscoverySvg } from '../../core/intentDiscoverySvg.js'
 import { buildProblemDiscoveryBatches, mdText } from '../../core/sprintDocs.js'
@@ -170,9 +174,33 @@ function ProblemCard({ s, heading = 'Problem discovery' }) {
   )
 }
 
+const DISCOVERY_ABOUT = 'Treats the idea as a proposed solution, not a confirmed problem: finds the intent beneath it, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months. The analysis reads its reframed request and guardrails.'
+
 function IntentDiscovery({ s, onInterview }) {
   const { item } = s
   const busy = s.generating === 'intentDiscovery'
+  const [wholeEdit, setWholeEdit] = useState(false)
+  const md = item.intentDiscovery ?? ''
+  const downloads = md.trim() && !busy && (
+    <>
+      <Button pzId="define.intent.download-html" variant="tertiary" size="sm" icon={Download} onClick={() => downloadDiscoveryHtml(item, md)}>HTML</Button>
+      <Button pzId="define.intent.download-svg" variant="tertiary" size="sm" icon={Download} onClick={() => downloadDiscoverySvg(item, md)}>SVG</Button>
+    </>
+  )
+  // Once written, the discovery and its results are one section (user,
+  // 2026-12-10: "can we combine these"): its buttons in the header, then the
+  // tabs. The full text opens in the text box only when you ask for it.
+  const laidOut = md.trim() && !busy && !wholeEdit && (discoverySections(md).length > 0 || discoveryPreamble(md).length > 0)
+  if (laidOut) {
+    return (
+      <DiscoveryResults md={md} s={s} title="Intent-driven discovery" description={DISCOVERY_ABOUT}
+        actions={
+          <GeneratedActions pzId="define.intent.generate" value={md} origin={originOf(item, 'intentDiscovery')} generating={false}
+            disabled={!!s.generating} onGenerate={s.generateIntentDiscovery} generateLabel={`Run discovery (${DISCOVERY_STAGES.length} steps)`}
+            readFirst editLabel="Edit full text" editing={false} onEditing={() => setWholeEdit(true)} extraActions={downloads} />
+        } />
+    )
+  }
   return (
     <>
       <GeneratedField
@@ -180,8 +208,9 @@ function IntentDiscovery({ s, onInterview }) {
         origin={originOf(item, 'intentDiscovery')}
         title="Intent-driven discovery"
         icon={Compass}
-        description="Treats the idea as a proposed solution, not a confirmed problem: finds the intent beneath it, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months. The analysis reads its reframed request and guardrails."
-        value={item.intentDiscovery ?? ''}
+        description={DISCOVERY_ABOUT}
+        value={md}
+        editing={wholeEdit || undefined} onEditing={setWholeEdit}
         onChange={(v) => s.editField('intentDiscovery', v)}
         onGenerate={s.generateIntentDiscovery}
         onStop={s.stopGenerating}
@@ -196,12 +225,7 @@ function IntentDiscovery({ s, onInterview }) {
         readFirst
         readAsDocument
         summary="Discovery is done. The results are laid out below."
-        extraActions={item.intentDiscovery?.trim() && !busy && (
-          <>
-            <Button pzId="define.intent.download-html" variant="tertiary" size="sm" icon={Download} onClick={() => downloadDiscoveryHtml(item, item.intentDiscovery)}>HTML</Button>
-            <Button pzId="define.intent.download-svg" variant="tertiary" size="sm" icon={Download} onClick={() => downloadDiscoverySvg(item, item.intentDiscovery)}>SVG</Button>
-          </>
-        )}
+        extraActions={downloads}
       />
       {!hasResearchContext(item) && !item.intentDiscovery && (
         // Each with the place that adds it (user, 2026-12-08: never a dead end).
@@ -223,7 +247,7 @@ function IntentDiscovery({ s, onInterview }) {
  * discovery results are tabbed"): what the analysis reads, the request and
  * assumptions, then each exercise. One card, one tab open at a time.
  */
-function DiscoveryResults({ md, s }) {
+function DiscoveryResults({ md, s, title = 'Discovery results', description = null, actions = null }) {
   const parsed = parseIntentDiscovery(md)
   const framing = discoveryPreamble(md)
   const exercises = discoverySections(md)
@@ -235,19 +259,80 @@ function DiscoveryResults({ md, s }) {
     ...exercises.map((e) => ({ id: e.id, label: `${e.n}. ${e.title}` })),
   ].filter(Boolean)
   const [tab, setTab] = useState(null)
+  const [editing, setEditing] = useState(null)
   if (!tabs.length) return null
   const cur = tabs.some((t) => t.id === tab) ? tab : tabs[0].id
   const exercise = exercises.find((e) => e.id === cur)
+  // Each tab edits its own sections of the document (user, 2026-12-10:
+  // "users should be able to edit each tab separately"). The summary tab is
+  // built from the others, so it points at them instead.
+  const editParts = cur === 'framing' ? framing : exercise ? [exercise] : []
+  const busy = !!s.generating
+  const saveParts = (draft) => {
+    const next = editParts.reduce((doc, p) => withSectionBody(doc, p.heading, draft[p.id]), md)
+    s.editField('intentDiscovery', next)
+    setEditing(null)
+  }
+  const label = tabs.find((t) => t.id === cur)?.label ?? ''
   return (
-    <Section title="Discovery results" icon={Compass} id="define-discovery-results">
-      <TabList pzId="define.intent.tab" label="Discovery results" look="underline" tabs={tabs} value={cur} onChange={setTab}
-        idFor={(id) => `discovery-tab-${id}`} panelFor={() => 'discovery-tabpanel'} />
+    <Section title={title} icon={Compass} id="define-discovery-results" description={description} actions={actions}>
+      {/* A left nav that stays in view while the content scrolls (user, 2026-12-10:
+          "make this a left side fixed nav"); above the content on narrow screens. */}
+      <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
+      <nav aria-label="Discovery results" className="lg:sticky lg:top-[calc(var(--pz-sprint-top,8rem)+0.5rem)]">
+        <TabList pzId="define.intent.tab" label="Discovery results" look="side" tabs={tabs} value={cur} onChange={setTab}
+          idFor={(id) => `discovery-tab-${id}`} panelFor={() => 'discovery-tabpanel'} />
+      </nav>
+      {/* The content in its own container beside the nav (user, 2026-12-10). */}
+      <Card radius="card" className="flex min-w-0 flex-col gap-4 border border-line p-5 sm:p-6">
+      {/* What the tab holds, then its Edit, on one line (user, 2026-12-10: redesign). */}
+      <div data-pz-id="define.discovery.edit-row" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+        <p className="mr-auto max-w-[80ch] text-body font-normal text-ink-soft">
+          {cur === 'reads' ? 'These become the starting constraints for ideation, feasibility and the report. Built from the anti-goals and the verdict.'
+            : cur === 'framing' ? 'The request as it was given, what .0 inferred from it, and what is still unknown.'
+            : exercise?.caption}
+        </p>
+        {editParts.length > 0
+          ? <Button pzId="define.discovery.edit" variant="tertiary" size="sm" icon={Pencil} disabled={busy} onClick={() => setEditing(cur)}>Edit {label.replace(/^\d+\.\s*/, '')}</Button>
+          : cur === 'reads' && (
+            <>
+              {exercises.some((e) => e.id === 'antigoals') && <Button pzId="define.discovery.goto" variant="tertiary" size="sm" icon={Pencil} onClick={() => setTab('antigoals')}>Edit anti-goals</Button>}
+              {exercises.some((e) => e.id === 'verdict') && <Button pzId="define.discovery.goto" variant="tertiary" size="sm" icon={Pencil} onClick={() => setTab('verdict')}>Edit verdict</Button>}
+            </>
+          )}
+      </div>
+      {editing === cur && editParts.length > 0 && (
+        <DiscoveryEditDialog key={cur} title={`Edit ${label.replace(/^\d+\.\s*/, '')}`} parts={editParts} close={() => setEditing(null)} onSave={saveParts} />
+      )}
       <div id="discovery-tabpanel" role="tabpanel" aria-labelledby={`discovery-tab-${cur}`} tabIndex={0} className="flex flex-col gap-4 pt-2 outline-none focus-visible:ring-2 focus-visible:ring-focus">
         {cur === 'reads' && <DiscoveryReads parsed={parsed} />}
         {cur === 'framing' && <DiscoveryFraming sections={framing} />}
         {exercise && <DiscoveryExercise section={exercise} onRegenerate={s.generateIntentDiscovery} regenerateDisabled={!!s.generating} />}
       </div>
+      </Card>
+      </div>
     </Section>
+  )
+}
+
+/** One tab's sections as written, in a modal with Save in its footer. */
+function DiscoveryEditDialog({ title, parts, close, onSave }) {
+  const fields = parts.map((p) => ({ key: p.id, label: p.title, value: p.body }))
+  const { draft, set } = useDraft(fields)
+  const footer = (
+    <>
+      <Button pzId="define.discovery.edit.cancel" variant="tertiary" size="sm" onClick={close}>Cancel</Button>
+      <Button pzId="define.discovery.edit.save" variant="primary" size="sm" icon={Check} onClick={() => onSave(draft)}>Save</Button>
+    </>
+  )
+  return (
+    <Dialog open onClose={close} pzId="define.discovery.edit.dialog" width="max-w-[860px]" footer={footer} title={title}
+      description="Saved as your edit. A redraft by .0 will not write over it."
+      close={<Button pzId="define.discovery.edit.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}>
+      <div className="flex flex-col gap-4">
+        <DraftFields fields={fields} draft={draft} set={set} pzId="define.discovery.edit.text" rows={parts.length > 1 ? 8 : 18} />
+      </div>
+    </Dialog>
   )
 }
 
@@ -276,21 +361,98 @@ function IntentText({ text }) {
  * [{ key, label, value, short }]; short fields are one line. Save hands back
  * { key: value }; Escape cancels.
  */
-function IntentEditor({ fields, onSave, onCancel, onRemove, removeLabel = 'Remove' }) {
+function useDraft(fields) {
   const [draft, setDraft] = useState(() => Object.fromEntries(fields.map((f) => [f.key, f.value ?? ''])))
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }))
   const empty = fields.every((f) => !String(draft[f.key]).trim())
+  return { draft, set, empty }
+}
+
+function DraftFields({ fields, draft, set, pzId = 'define.intent.edit.text', rows = 3 }) {
+  return fields.map((f) => (f.short
+    ? <TextField key={f.key} pzId="define.intent.edit.name" label={f.label} value={draft[f.key]} onChange={set(f.key)} autoFocus={f === fields[0]} />
+    : <TextArea key={f.key} pzId={pzId} label={f.label} rows={rows} value={draft[f.key]} onChange={set(f.key)} autoFocus={f === fields[0]} />))
+}
+
+function IntentEditor({ fields, onSave, onCancel, onRemove, removeLabel = 'Remove' }) {
+  const { draft, set, empty } = useDraft(fields)
   return (
     <div data-pz-id="define.intent.edit" className="flex flex-col gap-4" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}>
-      {fields.map((f) => (f.short
-        ? <TextField key={f.key} pzId="define.intent.edit.name" label={f.label} value={draft[f.key]} onChange={set(f.key)} autoFocus={f === fields[0]} />
-        : <TextArea key={f.key} pzId="define.intent.edit.text" label={f.label} rows={3} value={draft[f.key]} onChange={set(f.key)} autoFocus={f === fields[0]} />))}
+      <DraftFields fields={fields} draft={draft} set={set} />
       <div className="flex flex-wrap items-center gap-2">
         <Button pzId="define.intent.edit.save" variant="secondary" size="sm" icon={Check} disabled={empty} onClick={() => onSave(draft)}>Save</Button>
         <Button pzId="define.intent.edit.cancel" variant="tertiary" size="sm" onClick={onCancel}>Cancel</Button>
         {onRemove && <Button pzId="define.intent.edit.remove" variant="tertiary" size="sm" icon={Trash2} className="ml-auto" onClick={onRemove}>{removeLabel}</Button>}
       </div>
     </div>
+  )
+}
+
+/**
+ * Where .0 got an intent from (user, 2026-12-10: "show where .0 got the
+ * information from. Tag the document and flag what is an hypothesis."). Files
+ * open as written; an intent no file, brief, interview or research backs is
+ * flagged Hypothesis. Sources are only what was recorded when .0 drafted it.
+ */
+function IntentSourceRow({ it, item }) {
+  const src = intentSources(it)
+  if (!src.recorded) {
+    return <p data-pz-id="define.intent.sources" className="pb-4 text-caption font-normal text-ink-soft">Sources not recorded. Redraft the intents with .0 to record them.</p>
+  }
+  const known = fileNotes(item?.id)
+  const files = src.files.map((f) => {
+    const hit = known.find((k) => k.name.toLowerCase() === f.name.toLowerCase())
+    return { id: hit?.id ?? null, name: f.name, n: null }
+  })
+  return (
+    <div data-pz-id="define.intent.sources" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-4">
+      {src.hypothesis && (
+        <Chip tone="provisional" icon={CircleHelp} className="font-normal"
+          title="No file, brief, interview or research says this. .0 inferred it. Check it before relying on it.">Hypothesis</Chip>
+      )}
+      <SourceDocs item={item} files={files} pzId="define.intent.source" label="From" />
+      {src.kinds.length > 0 && (
+        <span className="text-source-link font-normal text-ink-soft">
+          {files.length ? '' : 'From '}{src.kinds.join(', ')}
+        </span>
+      )}
+      {!files.length && !src.kinds.length && <span className="text-source-link font-normal text-ink-soft">From no document: .0&apos;s inference</span>}
+    </div>
+  )
+}
+
+/** Editing or adding an intent opens in a modal (user, 2026-12-10: "the edit should launch a modal"). */
+function IntentDialog({ editing, list, close, onSave, onRemove }) {
+  const key = typeof editing === 'string' && editing.startsWith('intent:') ? editing.slice(7) : null
+  if (key == null) return null
+  const i = key === 'new' ? null : Number(key)
+  const it = i == null ? {} : list[i]
+  if (!it) return null
+  return <IntentDialogBody key={key} i={i} it={it} n={i == null ? list.length + 1 : i + 1} close={close} onSave={onSave} onRemove={onRemove} />
+}
+
+/** Its buttons sit in the modal's footer, Save as the main action (user, 2026-12-10). */
+function IntentDialogBody({ i, it, n, close, onSave, onRemove }) {
+  const fields = [{ key: 'name', label: 'Name', value: it.name ?? '', short: true }, ...INTENT_FIELDS.map(([k, label]) => ({ key: k, label, value: it[k] ?? '' }))]
+  const { draft, set, empty } = useDraft(fields)
+  const footer = (
+    <>
+      {i != null && <Button pzId="define.intent.edit.remove" variant="tertiary" size="sm" icon={Trash2} className="mr-auto" onClick={() => onRemove(i)}>Remove intent</Button>}
+      <Button pzId="define.intent.edit.cancel" variant="tertiary" size="sm" onClick={close}>Cancel</Button>
+      <Button pzId="define.intent.edit.save" variant="primary" size="sm" icon={Check} disabled={empty} onClick={() => onSave(i, draft)}>
+        {i == null ? 'Add intent' : 'Save'}
+      </Button>
+    </>
+  )
+  return (
+    <Dialog open onClose={close} pzId="define.intent.dialog" width="max-w-[720px]" footer={footer}
+      title={i == null ? `New intent ${n}` : `Edit intent ${n}`}
+      description="Saved to this project's intents and marked as your edit."
+      close={<Button pzId="define.intent.dialog.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}>
+      <div data-pz-id="define.intent.edit" className="flex flex-col gap-4">
+        <DraftFields fields={fields} draft={draft} set={set} />
+      </div>
+    </Dialog>
   )
 }
 
@@ -362,6 +524,18 @@ function DiscoveryIntents({ intents, s }) {
       <div className="flex flex-col gap-4">
         <h3 className="flex items-center gap-2 text-h3 text-heading"><Users size={20} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Target users ({users.length})</h3>
         <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
+          {/* Add target user first in the list (user, 2026-12-10). */}
+          {editing === 'user:new' ? (
+            <li className="flex flex-col gap-2 rounded-md border border-primary bg-page px-5 py-4">
+              <IntentEditor fields={[{ key: 'name', label: 'User group', value: '', short: true }, { key: 'text', label: 'Their situation', value: '' }]}
+                onSave={(d) => save({ ...base, users: [...users, { name: d.name.trim(), text: d.text.trim() }] })} onCancel={() => setEditing(null)} />
+            </li>
+          ) : (
+            <li className="flex">
+              <Button pzId="define.intent.user.add" variant="add" icon={Plus} className="min-h-24 flex-1 px-5 py-4"
+                disabled={locked} onClick={() => open('user:new')}>Add target user</Button>
+            </li>
+          )}
           {users.map((u, i) => (
             <li key={i} className={`flex flex-col gap-2 rounded-md border border-line bg-page px-5 py-4 ${editing === `user:${i}` ? '' : `${HOVER} hover:border-ink-muted`}`}
               onDoubleClick={() => editing !== `user:${i}` && open(`user:${i}`)}>
@@ -380,19 +554,6 @@ function DiscoveryIntents({ intents, s }) {
               )}
             </li>
           ))}
-          {editing === 'user:new' ? (
-            <li className="flex flex-col gap-2 rounded-md border border-primary bg-page px-5 py-4">
-              <IntentEditor fields={[{ key: 'name', label: 'User group', value: '', short: true }, { key: 'text', label: 'Their situation', value: '' }]}
-                onSave={(d) => save({ ...base, users: [...users, { name: d.name.trim(), text: d.text.trim() }] })} onCancel={() => setEditing(null)} />
-            </li>
-          ) : (
-            <li className="flex">
-              <button type="button" data-pz-id="define.intent.user.add" disabled={locked} onClick={() => open('user:new')}
-                className="flex min-h-24 flex-1 items-center justify-center gap-2 rounded-md border border-dashed border-primary px-5 py-4 text-body font-semibold text-primary transition-[border-color,background-color] duration-150 ease-out-soft hover:border-primary hover:bg-primary-tint disabled:cursor-not-allowed disabled:text-ink-muted disabled:border-line disabled:hover:border-line disabled:hover:bg-transparent">
-                <Plus size={18} strokeWidth={1.5} aria-hidden="true" />Add target user
-              </button>
-            </li>
-          )}
         </ul>
       </div>
 
@@ -400,23 +561,18 @@ function DiscoveryIntents({ intents, s }) {
         <div className="flex flex-col gap-4">
           <h3 className="flex items-center gap-2 text-h3 text-heading"><Crosshair size={20} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Intents ({list.length})</h3>
           <ol className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+            {/* Add intent (user, 2026-12-04), first and top left (user, 2026-12-10). A compact
+                tile at the top of its row, not the height of the tallest card. */}
+            <li className="flex self-start">
+              <Button pzId="define.intent.card.add" variant="add" icon={Plus} className="h-24 flex-1 px-6 py-5"
+                disabled={locked} onClick={() => open('intent:new')}>Add intent</Button>
+            </li>
             {list.map((it, i) => {
               const fields = INTENT_FIELDS.filter(([key]) => it[key])
               const title = `Intent ${i + 1}${it.name ? `: ${it.name}` : ''}`
-              if (editing === `intent:${i}`) {
-                return (
-                  <li key={i} className="flex flex-col gap-4 rounded-md border border-t-2 border-primary bg-page px-6 py-5">
-                    <h4 className="text-lead text-heading">Edit intent {i + 1}</h4>
-                    <IntentEditor
-                      fields={[{ key: 'name', label: 'Name', value: it.name, short: true }, ...INTENT_FIELDS.map(([key, label]) => ({ key, label, value: it[key] }))]}
-                      onSave={(d) => save({ ...base, intents: replace(list, i, { ...it, ...d }) })}
-                      onCancel={() => setEditing(null)} onRemove={() => save({ ...base, intents: replace(list, i, null) })} removeLabel="Remove intent" />
-                  </li>
-                )
-              }
               return (
-                <li key={i} data-pz-copy onDoubleClick={() => open(`intent:${i}`)}
-                  className={`flex flex-col rounded-md border border-t-2 border-line border-t-primary bg-page px-6 py-5 ${HOVER} hover:border-x-ink-muted hover:border-b-ink-muted`}>
+                <Card as="li" radius="md" key={i} data-pz-copy onDoubleClick={() => open(`intent:${i}`)}
+                  className={`flex flex-col border border-line px-6 py-5 ${HOVER} hover:border-ink-muted`}>
                   <div className="flex items-center justify-between gap-3 pb-4">
                     <h4 className="text-lead text-heading">{title}</h4>
                     <div className="flex shrink-0 items-center gap-1">
@@ -425,33 +581,20 @@ function DiscoveryIntents({ intents, s }) {
                         text={[title, ...fields.map(([key, label]) => `${label}: ${it[key]}`)].join('\n')} />
                     </div>
                   </div>
+                  <IntentSourceRow it={it} item={s.item} />
                   {fields.map(([key, label, Icon]) => (
                     <div key={key} className="flex flex-col gap-2 border-t border-line py-4 last:pb-0">
                       <div className="flex items-center gap-2 text-caption text-ink-soft"><Icon size={16} strokeWidth={1.5} aria-hidden="true" />{label}</div>
                       <IntentText text={it[key]} />
                     </div>
                   ))}
-                </li>
+                </Card>
               )
             })}
-            {/* Add intent (user, 2026-12-04: "allow users to add additional intents"). */}
-            {editing === 'intent:new' ? (
-              <li className="flex flex-col gap-4 rounded-md border border-t-2 border-primary bg-page px-6 py-5">
-                <h4 className="text-lead text-heading">New intent {list.length + 1}</h4>
-                <IntentEditor
-                  fields={[{ key: 'name', label: 'Name', value: '', short: true }, ...INTENT_FIELDS.map(([key, label]) => ({ key, label, value: '' }))]}
-                  onSave={(d) => save({ ...base, intents: [...list, { ...d }] })} onCancel={() => setEditing(null)} />
-              </li>
-            ) : (
-              <li className="flex self-start">
-                {/* A compact tile at the top of its row, not the height of the tallest card (user, 2026-12-04). */}
-                <button type="button" data-pz-id="define.intent.card.add" disabled={locked} onClick={() => open('intent:new')}
-                  className="flex h-24 flex-1 items-center justify-center gap-2 rounded-md border border-dashed border-primary px-6 py-5 text-body font-semibold text-primary transition-[border-color,background-color] duration-150 ease-out-soft hover:border-primary hover:bg-primary-tint disabled:cursor-not-allowed disabled:text-ink-muted disabled:border-line disabled:hover:border-line disabled:hover:bg-transparent">
-                  <Plus size={18} strokeWidth={1.5} aria-hidden="true" />Add intent
-                </button>
-              </li>
-            )}
           </ol>
+          <IntentDialog editing={editing} list={list} close={() => setEditing(null)}
+            onSave={(i, d) => save({ ...base, intents: i == null ? [...list, { ...d, sources: INTENT_SOURCE_KINDS.YOU }] : replace(list, i, { ...list[i], ...d }) })}
+            onRemove={(i) => save({ ...base, intents: replace(list, i, null) })} />
         </div>
       )}
       {!thin && <div>{action}</div>}
@@ -460,35 +603,80 @@ function DiscoveryIntents({ intents, s }) {
 }
 
 /** What the analysis takes from discovery: the reframed request and the guardrails. */
+// Redesigned (user, 2026-12-10: "recreate these designs", replacing the older
+// layout): open rows on hairlines instead of tinted half-boxes, ids as tags,
+// and each open question with who can answer it.
+const READS_ID = 'shrink-0 rounded-pill bg-subtle px-2 py-0.5 text-chip font-normal tabular-nums text-ink'
+
+/** "G-1: Ensure …" → { id: 'G-1', text: 'Ensure …' }; text without an id keeps the fallback. */
+function splitId(raw, fallback) {
+  const t = mdText(raw)
+  const m = /^\s*((?:AG|G)-\d+)\s*[:.)-]\s*/i.exec(t)
+  return m ? { id: m[1].toUpperCase(), text: t.slice(m[0].length) } : { id: fallback, text: t }
+}
+
+/** "What is …? — IT Department" → the question and who can answer it. */
+function splitOwner(raw) {
+  const t = mdText(raw)
+  const m = /^(.*\S)\s+[—–-]\s+([^?—–]{2,40})$/.exec(t)
+  return m ? { q: m[1], owner: m[2].trim() } : { q: t, owner: null }
+}
+
 function DiscoveryReads({ parsed }) {
+  const pairs = parsed.antiGoalPairs
   return (
-    <>
-      <p className="max-w-[80ch] text-body text-ink">The reframed request and the guardrails become the starting constraints for ideation, feasibility and the report.</p>
-          {parsed.coreIntent && <div><h3 className="text-caption text-ink-soft">Core intent</h3><p className="text-body text-ink">{mdText(parsed.coreIntent)}</p></div>}
-          {parsed.reframedRequest && <div><h3 className="text-caption text-ink-soft">Reframed request</h3><p className="text-body text-ink">{mdText(parsed.reframedRequest)}</p></div>}
-          {parsed.antiGoalPairs.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <h3 className="text-caption text-ink-soft">Anti-goals and their guardrails ({parsed.antiGoalPairs.length})</h3>
-              {parsed.antiGoalPairs.map((a, i) => (
-                <div key={i} className="grid overflow-hidden rounded-md border border-line md:grid-cols-2 bg-page">
-                  <div className="border-b border-line bg-drop-tint/35 px-3 py-2 md:border-b-0 md:border-r">
-                    <div className="text-caption text-ink-soft">{a.n && /^AG-/i.test(a.n) ? a.n : `AG-${i + 1}`}: must not happen</div>
-                    <p className="text-body text-ink">{mdText(a.antiGoal)}</p>
-                  </div>
-                  <div className="px-3 py-2">
-                    <div className="text-caption text-ink-soft">Guardrail</div>
-                    <p className="text-body text-ink">{mdText(a.guardrail)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {parsed.openQuestions.length > 0 && (
-            <div><h3 className="text-caption text-ink-soft">Still unanswered</h3>
-              <ul className="list-disc pl-5 text-body text-ink">{parsed.openQuestions.map((q, i) => <li key={i}>{mdText(q)}</li>)}</ul>
-            </div>
-          )}
-    </>
+    <div className="flex flex-col gap-8">
+      {(parsed.coreIntent || parsed.reframedRequest) && (
+        <div className="grid gap-6 md:grid-cols-2">
+          {parsed.coreIntent && <div className="flex flex-col gap-1"><h3 className="text-card-label font-semibold uppercase text-ink-soft">Core intent</h3><p className="text-body text-ink">{mdText(parsed.coreIntent)}</p></div>}
+          {parsed.reframedRequest && <div className="flex flex-col gap-1"><h3 className="text-card-label font-semibold uppercase text-ink-soft">Reframed request</h3><p className="text-body text-ink">{mdText(parsed.reframedRequest)}</p></div>}
+        </div>
+      )}
+      {pairs.length > 0 && (
+        <section aria-labelledby="reads-guardrails" className="flex flex-col">
+          <h3 id="reads-guardrails" className="flex items-baseline gap-2 pb-3 text-lead text-heading">
+            Guardrails the analysis must hold <span className="text-body text-ink-soft">{pairs.length}</span>
+          </h3>
+          <div aria-hidden="true" className="hidden grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] pb-2 text-caption font-normal text-ink-soft md:grid">
+            <span className="flex items-center gap-1.5"><X size={14} strokeWidth={1.5} className="text-drop-accent" />Must not happen</span>
+            <span />
+            <span className="flex items-center gap-1.5"><ShieldCheck size={14} strokeWidth={1.5} className="text-build-accent" />Guardrail</span>
+          </div>
+          <ol className="flex flex-col">
+            {pairs.map((a, i) => {
+              const ag = splitId(a.n && /^AG-/i.test(a.n) ? `${a.n}: ${a.antiGoal}` : a.antiGoal, `AG-${i + 1}`)
+              const g = splitId(a.guardrail, `G-${i + 1}`)
+              return (
+                <li key={i} data-pz-copy className="grid gap-2 border-t border-line py-3.5 md:grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] md:gap-0">
+                  <p className="flex items-start gap-2.5 text-body text-ink"><span className={READS_ID}>{ag.id}</span><span><span className="sr-only">Must not happen: </span>{ag.text}</span></p>
+                  <ArrowRight size={16} strokeWidth={1.5} className="mt-1 hidden text-ink-muted md:block" aria-hidden="true" />
+                  <p className="flex items-start gap-2.5 text-body text-ink"><span className={READS_ID}>{g.id}</span><span><span className="sr-only">Guardrail: </span>{g.text}</span></p>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      )}
+      {parsed.openQuestions.length > 0 && (
+        <section aria-labelledby="reads-open" className="flex flex-col">
+          <h3 id="reads-open" className="flex items-baseline gap-2 pb-3 text-lead text-heading">
+            Still unanswered <span className="text-body text-ink-soft">{parsed.openQuestions.length}</span>
+          </h3>
+          <ul className="flex flex-col">
+            {parsed.openQuestions.map((raw, i) => {
+              const { q, owner } = splitOwner(raw)
+              return (
+                <li key={i} className="flex items-start gap-3 border-t border-line py-3 text-body text-ink">
+                  <HelpCircle size={16} strokeWidth={1.5} className="mt-1 shrink-0 text-validate" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">{q}</span>
+                  {owner && <Chip className="shrink-0" title={`Who can answer it: ${owner}`}>{owner}</Chip>}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
   )
 }
 
@@ -527,6 +715,13 @@ export function QuestionsAndAnswers({ s }) {
   const n = `${count} ${count === 1 ? 'question' : 'questions'}`
   const questionsBelow = mode === 'live' ? (live.rows.length ? `${n}. Each is listed below with its answer box.` : null)
     : String(item.problemDiscovery ?? '').trim() ? `${n}. Each is shown below with its answer. Add or edit to change the questions.` : null
+  // Shorter (user, 2026-12-10: "Streamline to reduce the height"): once the
+  // answers list the questions, the count joins the description and the
+  // questions' own line and the divider go.
+  // Only when each answer card carries its question (numbered Q1, Q2); free
+  // notes do not repeat the questions, so those stay shown.
+  const listedBelow = !!questionsBelow && mode !== 'live' && !editingQuestions && s.generating !== 'followUpQuestions'
+    && /^\s*\**\s*Q\d+\s*[:.)]/im.test(item.problemDiscovery ?? '')
   // One order in both modes (user, 2026-12-03: "Why is the layout changing?"):
   // the Live interview / Simulated switch first, then the action, then the status.
   const switcher = (
@@ -563,11 +758,13 @@ export function QuestionsAndAnswers({ s }) {
         </>
       )}
       icon={HelpCircle}
-      description="The questions to answer before designing anything, then the answers: what a real person told you in an interview, or what PointZero infers the target user would say."
+      description={listedBelow
+        ? `${n} to answer before designing anything, each with its answer. These are what PointZero infers the target user would say; live interview answers outweigh them, and the analysis reads both.`
+        : 'The questions to answer before designing anything, then the answers: what a real person told you in an interview, or what PointZero infers the target user would say.'}
     >
       {/* Generate questions waits for the problem: say so, with the control that writes it (user, 2026-12-08). */}
       {!item.problemStatement && <ProblemFirst />}
-      <GeneratedField
+      {!listedBelow && <GeneratedField
         bare
         pzId="define.questions.generate"
         origin={originOf(item, 'followUpQuestions')}
@@ -582,7 +779,8 @@ export function QuestionsAndAnswers({ s }) {
         generating={s.generating === 'followUpQuestions'}
         busyText={questions ? 'Writing…' : 'Loading the model; the first words can take about 30 seconds…'}
         generateLabel="Generate questions"
-        placeholder="Write your own questions, or generate them."
+        placeholder={'One question per line, for example:\nWhat do you do when a machine breaks down?\nWho approves a change to the schedule?'}
+        hint="One question per line: press Enter after each question to start the next."
         disabled={questionsDisabled}
         rows={6}
         reviewTarget="followUpQuestions"
@@ -591,9 +789,9 @@ export function QuestionsAndAnswers({ s }) {
         summary={questionsBelow}
         previewColumns       // two columns (user, 2026-12-02)
         badge={<ReviewBadge item={item} target="followUpQuestions" />}
-      />
+      />}
 
-      <div className="border-t border-line pt-5">
+      <div className={listedBelow ? '' : 'border-t border-line pt-5'}>
         {/* Never a dead end (user, 2026-12-09): each empty case offers the step that fills it. */}
         {!questions.trim() ? (
           <SubBlock title="Answers" icon={MessageSquare}>
@@ -624,7 +822,7 @@ export function QuestionsAndAnswers({ s }) {
             title="Answers"
             icon={MessageSquare}
             // The switch sits beside the card title (user, 2026-12-03).
-            description="The answers as the target user would give them. PointZero answers in the user's voice, so they are its inference, not evidence; write them from real interviews if you have them. The analysis unlocks once there are answers, live or simulated, and reads both; live answers outweigh these."
+            description={listedBelow ? null : 'The answers as the target user would give them: PointZero\'s inference, not evidence. Live answers outweigh these; the analysis reads both.'}
             value={item.problemDiscovery ?? ''}
             onChange={(v) => s.editField('problemDiscovery', v)}
             onGenerate={simulate}

@@ -24,6 +24,7 @@ import { takeBriefProblem } from '../../core/briefFill.js'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
 import FilesPage from '../sprint/FilesPage.jsx'
+import { agentRun, undoFor } from '../sprint/agentUndoStore.js'
 import { showsFiles } from '../sprint/filesTab.js'
 import { attachmentInfo } from '../../core/api.js'
 import { markYou } from '../../core/provenance.js'
@@ -89,10 +90,10 @@ export default function FramePhase({ s }) {
     abort.current = ctrl
     setGuessing(true)
     try {
-      const r = await guessIntake(s, { signal: ctrl.signal })
+      const { result: r, entry } = await agentRun(s, 'Fields guessed by .0', () => guessIntake(s, { signal: ctrl.signal }))
       if (r.stopped) showToast({ severity: 'info', title: 'Guessing stopped', body: 'Nothing was filled in.', durationMs: 4000 })
       else if (r.problem) showToast({ severity: 'error', title: 'Nothing guessed', body: r.problem, durationMs: 9000 })
-      else showToast({ severity: 'success', title: `${r.filled.length} fields guessed`, body: 'Each is marked Assumed. Check it, edit it, and say where it came from once the client confirms it.', durationMs: 8000 })
+      else showToast({ severity: 'success', title: `${r.filled.length} fields guessed`, body: 'Each is marked Assumed. Check it, edit it, and say where it came from once the client confirms it.', durationMs: 8000, actions: undoFor(s, entry) })
     } finally {
       setGuessing(false)
       abort.current = null
@@ -107,7 +108,7 @@ export default function FramePhase({ s }) {
     setFilling(true)
     setOffer(null)
     try {
-      const r = await fillFromBrief(s, { signal: ctrl.signal })
+      const { result: r, entry } = await agentRun(s, 'Filled from the brief by .0', () => fillFromBrief(s, { signal: ctrl.signal }))
       if (r.stopped) showToast({ severity: 'info', title: 'Reading stopped', body: 'Nothing was filled in.', durationMs: 4000 })
       else if (r.problem) showToast({ severity: 'error', title: 'Nothing filled from the brief', body: r.problem, durationMs: 9000,
         // No readable file: the way forward is the uploader on this page; otherwise the read can be tried again.
@@ -119,7 +120,7 @@ export default function FramePhase({ s }) {
         if (r.flagged?.length) showToast({ severity: 'warning', title: `${r.flagged.length} ${r.flagged.length === 1 ? 'fact is' : 'facts are'} in conflict`,
           body: 'The files give different values. Each is flagged on its field with both quotes, and left out of the analysis until you resolve it.', durationMs: 10000 })
         if (r.filled.length || r.offer) showToast({ severity: 'success', title: r.filled.length ? `${r.filled.length} ${r.filled.length === 1 ? 'field' : 'fields'} filled from the brief` : 'The brief has a problem statement for you',
-          body: `Marked From client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Define.' : ''}`, durationMs: 8000 })
+          body: `Marked From client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Define.' : ''}`, durationMs: 8000, actions: undoFor(s, entry) })
       }
       return r
     } finally {

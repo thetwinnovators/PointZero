@@ -114,7 +114,7 @@ export const overlays = [
     do: { text: 'Narrow the page beside it on a desktop, so nothing is covered.' },
     dont: { text: 'Open two side sheets at once.' },
     keyboard: 'Ctrl+K or Cmd+K opens .0 with the cursor in its box; Esc closes it and focus returns to the page. It is in the tab order after the page.',
-    screenReader: 'A complementary landmark named ".0", with its own tablist (Ask .0, Help, Project audit); inert while closed.',
+    screenReader: 'A complementary landmark named ".0", with its own tablist (Ask .0, Help, Project activities); inert while closed.',
     responsive: 'Beside the page, 400 px wide and the full height of the window, from 1024 px; below that a drawer over the page, up to 420 px wide.',
     variants: 'Beside the page; over the page (narrow screens).',
     tokens: ['--color-page', '--color-line', '--color-copilot', '--color-primary-tint', '--shadow-raised', '--z-panel'],

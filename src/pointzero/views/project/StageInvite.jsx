@@ -46,13 +46,17 @@ export default function StageInvite({ stage, projectId, members, onSave, onClose
   return (
     <Dialog open={open} onClose={onClose} pzId="stage.invite" width="max-w-[720px]" title={`Invite to ${stage.label}`}
       description="They can open the whole project and are listed on this stage's card. A simulation: nobody is emailed."
-      close={<Button pzId="stage.invite.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}>
-      <form className="flex flex-col gap-4 [&_label]:text-caption" onSubmit={(e) => { e.preventDefault(); add(who) }}>
-        <div className="grid items-end gap-3 sm:grid-cols-[1fr_11rem_auto]">
+      close={<Button pzId="stage.invite.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}
+      // Invite is the footer's main action, for the form above (user, 2026-12-10).
+      footer={<>
+        <Button pzId="stage.invite.done" variant="tertiary" onClick={onClose}>Close</Button>
+        <Button pzId="stage.invite.send" variant="primary" type="submit" form="stage-invite-form" icon={UserPlus} disabled={!who.trim()}>Invite</Button>
+      </>}>
+      <form id="stage-invite-form" className="flex flex-col gap-4 [&_label]:text-caption" onSubmit={(e) => { e.preventDefault(); add(who) }}>
+        <div className="grid items-end gap-3 sm:grid-cols-[1fr_11rem]">
           <TextField pzId="stage.invite.who" label="Name or email" placeholder="kel.a@example.com" value={who} error={error || undefined}
             onChange={(e) => { setWho(e.target.value); setError('') }} autoComplete="off" />
           <SelectField pzId="stage.invite.role" label="Permission" options={ROLE_OPTIONS} value={role} onChange={(e) => setRole(e.target.value)} />
-          <Button pzId="stage.invite.send" variant="primary" type="submit" icon={UserPlus} disabled={!who.trim()} className="h-9!">Invite</Button>
         </div>
         <p className="-mt-2 text-caption font-normal text-ink-soft">{ROLES.find((r) => r.id === role)?.note}.</p>
       </form>

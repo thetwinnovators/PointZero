@@ -352,6 +352,35 @@ export function artifactHtml(item, key, { at = new Date().toISOString() } = {}) 
 `
 }
 
+/**
+ * The project report as a plain page to print (user, 2026-12-10: "Add a link
+ * called printer friendly"): black text on white, no colour bands, no cover,
+ * made in the browser from the same Markdown as Download Markdown.
+ */
+export function printFriendlyHtml(markdown, title) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<style>
+body { margin: 0 auto; max-width: 46rem; padding: 2rem 1.5rem; font: 16px/1.55 'Public Sans', sans-serif; color: #000; background: #fff; }
+h1 { font-size: 26px; margin: 0 0 1rem; } h2 { font-size: 20px; margin: 2rem 0 .5rem; break-after: avoid; } h3 { font-size: 17px; margin: 1.5rem 0 .4rem; break-after: avoid; }
+p, li { orphans: 3; widows: 3; } table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 14px; } th, td { border: 1px solid #000; padding: 4px 6px; text-align: left; vertical-align: top; }
+tr { break-inside: avoid; } blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 1px solid #000; } a { color: #000; } code { font-family: inherit; }
+.tools { margin-bottom: 1.5rem; font: 14px/1.4 'Public Sans', sans-serif; } .tools button { font: inherit; padding: 6px 12px; border: 1px solid #000; background: #fff; cursor: pointer; }
+@media print { .tools { display: none; } body { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<div class="tools"><button type="button" onclick="window.print()">Print</button></div>
+${markdownToHtml(markdown)}
+</body>
+</html>
+`
+}
+
 /** The file name for an output, without the extension; masked like the report's. */
 export function artifactFileName(item, key) {
   const project = maskClient(projectName(item, 'project'), item)

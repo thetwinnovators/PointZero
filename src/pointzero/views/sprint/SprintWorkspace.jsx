@@ -146,9 +146,11 @@ export default function SprintWorkspace() {
   const lockedNow = item && shown.includes(requested) && phaseStates(item, { running: s.running })[requested]?.state === 'locked'
   const phase = shown.includes(requested) && !lockedNow ? requested : (nba?.phase ?? 'frame')
   // A tab, and optionally its sub-tab (core/navigation.js).
-  const goTo = (p, part = null) => setParams((cur) => {
+  // extra: more address parameters, such as view=review or add=<type> (2026-12-10).
+  const goTo = (p, part = null, extra = null) => setParams((cur) => {
     const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); n.delete('view'); n.delete('item')
     if (part) n.set('part', part); else if (cur.get('phase') !== p) n.delete('part')
+    for (const [k, v] of Object.entries(extra ?? {})) n.set(k, v)
     return n
   })
   const reviewing = params.get('view') === 'review'
@@ -270,7 +272,7 @@ export default function SprintWorkspace() {
   function doNext() {
     const a = nba
     const stageHome = a.id === 'retry-failed' ? STAGE_HOME[stageStates(item).find(needsWork)?.key]?.[1] : null
-    goTo(a.phase, stageHome ?? (a.id === 'run' || a.id === 'watch' ? 'pains' : null))
+    goTo(a.phase, stageHome ?? (a.id === 'run' || a.id === 'watch' ? 'pains' : a.id === 'gather-evidence' || a.id === 'set-disposition' ? 'decision' : null))
     if (a.id === 'write-problem') setTimeout(openProblemEditor, 60)
     else if (a.id === 'generate-questions') s.generateQuestions()
     else if (a.id === 'answer-questions') scrollTo('define-problem')

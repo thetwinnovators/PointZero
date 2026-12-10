@@ -99,9 +99,9 @@ describe('core tasks with no .0 and no help', () => {
 
   it('4. confirm a source, and see the evidence count change', async () => {
     store.items = [finished()]
-    app('/sprints/s1?phase=decide')
+    app('/sprints/s1?phase=decide&part=decision')
     // Pillars and evidence is folded into the Decision page (user, 2026-12-09).
-    use(await screen.findByRole('button', { name: 'Pillars and evidence', expanded: false }))
+    // Pillars and evidence is always open now (user, 2026-12-10).
     use((await screen.findAllByRole('button', { name: /Desirability/ }))[0])
     use(await screen.findByRole('button', { name: 'Confirm source' }))
     await waitFor(() => expect(store.saved.at(-1)?.stage5.pillars.Desirability.evidence[0].confirmedAt).toBeTruthy())
@@ -152,12 +152,12 @@ describe('core tasks with no .0 and no help', () => {
   it('9. write down one belief about the client, and say how much it would matter if it were wrong', async () => {
     store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [] }]
     app('/sprints/c1?phase=validate')
-    use(await screen.findByRole('button', { name: 'Add hypothesis' }))
+    use(await screen.findByRole('button', { name: 'Add the first hypothesis' }))
     fireEvent.change(screen.getByLabelText(/Statement/), { target: { value: 'We believe that store staff lose an hour a day to refill calls because patients cannot see the status.' } })
     fireEvent.change(screen.getByLabelText(/^Risk if it is wrong/), { target: { value: 'high' } })
     use(screen.getByRole('button', { name: 'Add to the register' }))
     await waitFor(() => expect(store.items[0].hypotheses?.[0]).toMatchObject({ risk: 'high', status: 'assumed' }))
-    expect(await screen.findByRole('heading', { name: 'Register (1)' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Hypotheses (1)' })).toBeTruthy()
   })
 
   it('11. write down how the client most likely makes money, and turn it into a hypothesis to check', async () => {

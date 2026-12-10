@@ -90,12 +90,17 @@ function weight(line, terms = []) {
  * heading or a date. So whole note lines are taken in turns across the files,
  * each file's results, percentages and money first, until the room is used.
  */
-export function fileKnowledgeFacts(sprintId, { chars = FACTS_CHARS, focus = '' } = {}) {
+export function fileKnowledgeFacts(sprintId, { chars = FACTS_CHARS, focus = '', numbered = false, start = 1 } = {}) {
   const notes = fileNotes(sprintId)
   if (!notes.length) return ''
   const terms = focusTerms(focus)
-  const head = "WHAT THE PROJECT'S FILES SAY (.0's notes on files the person allowed it to read; cite the file by name):"
-  const label = (n) => `File "${n.name}":`
+  // Numbered (user, 2026-12-10: link each item to the file it came from): the
+  // model names files as F1, F2 in "files", in fileNotes order (sourceFiles.noteRefs).
+  const head = numbered
+    ? "WHAT THE PROJECT'S FILES SAY (.0's notes on files the person allowed it to read; each file has a number in brackets):"
+    : "WHAT THE PROJECT'S FILES SAY (.0's notes on files the person allowed it to read; cite the file by name):"
+  const tag = new Map(notes.map((n, i) => [n, `[F${start + i}] `]))
+  const label = (n) => `${numbered ? tag.get(n) : ''}File "${n.name}":`
   const files = notes.map((n) => {
     const lines = n.notes.split('\n').map((l) => l.trim()).filter((l) => l && !/^file:/i.test(l))
       .map((l) => (l.length > LINE_CHARS ? `${l.slice(0, LINE_CHARS - 1).trimEnd()}…` : l))

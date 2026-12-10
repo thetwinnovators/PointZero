@@ -812,28 +812,6 @@
       "explain": "Each step was saved as it finished."
     },
     {
-      "id": "decide.assumptions.review",
-      "label": "Mark reviewed",
-      "description": "Mark reviewed, on an assumption.",
-      "does": "Records that you have checked this assumption (edit it first if it is wrong).",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "Review every assumption to make the verdict final.",
-      "explain": "While any assumption is unreviewed, the verdict is shown as Provisional. The score and verdict are still computed by code."
-    },
-    {
-      "id": "decide.assumptions.next",
-      "label": "Go to Decision",
-      "description": "Button on Assumptions when .0 has drafted nothing to review.",
-      "does": "Opens the Decision part of Decide.",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "With nothing assumed, go on to record your decision.",
-      "explain": "Assumptions lists only answers .0 drafted for you; with none, there is nothing to review."
-    },
-    {
       "id": "decide.disposition.locked.go",
       "label": "See what the score needs",
       "description": "Button in Your decision, on the Decision page, while there is no score.",
@@ -876,28 +854,6 @@
       ],
       "help": "One saved decision: the choice, the reason, who signed it and when.",
       "explain": "The signature ID is made from the choice, the reason, the signer and the time, so a changed record would no longer match it."
-    },
-    {
-      "id": "decide.assumptions.text",
-      "label": "Assumption",
-      "description": "The editable text of an assumption.",
-      "does": "Holds the assumption; correct it if it is wrong.",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "Correct it, then mark it reviewed.",
-      "explain": "Correcting the text does not re-run the analysis; re-run the stages if the change matters."
-    },
-    {
-      "id": "decide.assumptions.reopen",
-      "label": "Reopen",
-      "description": "Reopen, on a reviewed assumption.",
-      "does": "Marks the assumption as not reviewed again.",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "Use it if you are no longer sure.",
-      "explain": "The verdict becomes Provisional again."
     },
     {
       "id": "doit.plan.mode",
@@ -1216,8 +1172,8 @@
     },
     {
       "id": "audit.panel",
-      "label": "Project audit",
-      "description": "The Project audit tab in the .0 window, next to Help.",
+      "label": "Project activities",
+      "description": "The Project activities tab in the .0 window, next to Help.",
       "does": "Shows the open project's activity by day, newest first: what .0, you and PointZero did, who decided or validated what and when, and the comments made.",
       "appearsOn": [
         "page.sprint.define",
@@ -1230,7 +1186,7 @@
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "Open .0, then select Project audit. Use the filters to see only decisions and validations, one actor, or comments.",
+      "help": "Open .0, then select Project activities. Use the filters to see only decisions and validations, one actor, or comments.",
       "explain": "Built by PointZero from what the project records and from .0's log, which is append-only. An event with no recorded time is left out."
     },
     {
@@ -1251,6 +1207,64 @@
       ],
       "help": "Decisions and validations answers who decided or checked what, and when.",
       "explain": "Filtering changes only what is shown."
+    },
+    {
+      "id": "audit.undo",
+      "label": "Undo what .0 did",
+      "description": "Top of the Activities tab of the .0 panel, once .0 has changed something since you opened the project.",
+      "does": "Lists each .0 change with Undo, newest first.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "The same Undo is on the message .0 shows when it finishes.",
+      "explain": "Undo puts back only what is still as .0 left it. Anything you changed afterwards is kept. The list starts again when you reload."
+    },
+    {
+      "id": "audit.undo.row",
+      "label": ".0 change",
+      "description": "One row under Undo what .0 did.",
+      "does": "What .0 did, when, and how many things it changed.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Undo it, or leave it.",
+      "explain": "Changes you undo leave the list."
+    },
+    {
+      "id": "audit.undo.go",
+      "label": "Undo",
+      "description": "Right of each .0 change.",
+      "does": "Puts back what .0 changed: removes what it added, restores what it changed or removed.",
+      "affects": "Whatever that .0 action wrote.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Wait until .0 has finished before you undo.",
+      "explain": "What you changed after .0 is never overwritten."
     },
     {
       "id": "audit.show-all",
@@ -1312,7 +1326,7 @@
     {
       "id": "audit.open-projects",
       "label": "Open Projects",
-      "description": "Button on the Project audit tab when no project is open.",
+      "description": "Button on the Project activities tab when no project is open.",
       "does": "Opens Projects, where you can open one to see its audit.",
       "appearsOn": [
         "page.home",
@@ -1321,7 +1335,7 @@
         "page.help",
         "page.review"
       ],
-      "help": "Open a project, then select Project audit again.",
+      "help": "Open a project, then select Project activities again.",
       "explain": "The audit belongs to one project, so it needs one open."
     }
   ],

@@ -81,11 +81,11 @@ export const PARTS = {
     { id: 'plan', label: 'Research plan', outputs: ['researchPlan'], client: true },
     { id: 'sources', label: 'Research sources', outputs: [] },
   ],
-  // Decision first: the page for leadership, the detail after it (user, 2026-12-09: "build the new decision page").
+  // The Decision page for leadership (user, 2026-12-09: "build the new decision
+  // page"), last in the list (user, 2026-12-10: "make this last in the list").
   decide: [
-    { id: 'decision', label: 'Decision', outputs: [] },
     { id: 'feasibility', label: 'Priority matrix', outputs: ['feasibility'] },
-    { id: 'assumptions', label: 'Assumptions', outputs: [] },
+    { id: 'decision', label: 'Decision', outputs: [] },
   ],
   build: [
     { id: 'tasks', label: 'Launch readiness tasks', outputs: [] },

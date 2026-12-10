@@ -13,8 +13,11 @@ import { TYPES, BASIS_KINDS, RISKS } from '../../core/hypotheses.js'
 const MIN = 20
 const RISK_OPTIONS = [{ value: '', label: 'Not set yet (counted as Medium)' }, ...RISKS]
 
-/** `initial` is a hypothesis when editing, or starting values ({ type }) when adding; `onSave(fields)` gets the form's values. */
-export default function HypothesisForm({ initial = null, onSave, onCancel, saveLabel = 'Add to the register' }) {
+/**
+ * `initial` is a hypothesis when editing, or starting values ({ type }) when adding; `onSave(fields)` gets the form's values.
+ * `formId`: the form is in a modal whose footer holds its buttons (HypothesisFormFooter, user, 2026-12-10).
+ */
+export default function HypothesisForm({ initial = null, onSave, onCancel, saveLabel = 'Add to the register', formId = null }) {
   const [f, setF] = useState(() => ({
     statement: initial?.statement ?? '',
     type: initial?.type ?? 'business',
@@ -49,7 +52,7 @@ export default function HypothesisForm({ initial = null, onSave, onCancel, saveL
   }
 
   return (
-    <form ref={opened} onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={initial?.id ? 'Edit hypothesis' : 'Add a hypothesis'}>
+    <form ref={opened} id={formId ?? undefined} onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={initial?.id ? 'Edit hypothesis' : 'Add a hypothesis'}>
       <TextArea
         pzId="validate.form.statement"
         label="Statement"
@@ -83,10 +86,22 @@ export default function HypothesisForm({ initial = null, onSave, onCancel, saveL
       <TextField pzId="validate.form.note" label="Note on where it came from" value={f.note} onChange={set('note')} placeholder="Example: Said by the operations director on the first call" />
       <TextField pzId="validate.form.method" label="How to check it" value={f.method} onChange={set('method')} placeholder="Example: Ask how many calls a day are about repeat prescriptions." />
       <TextField pzId="validate.form.change-if" label="What would show it is wrong" value={f.changeIf} onChange={set('changeIf')} placeholder="Example: Most calls are about stock, not prescriptions." />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button pzId="validate.form.save" type="submit" variant="secondary" icon={Check}>{saveLabel}</Button>
-        <Button pzId="validate.form.cancel" variant="tertiary" onClick={onCancel}>Cancel</Button>
-      </div>
+      {!formId && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button pzId="validate.form.save" type="submit" variant="secondary" icon={Check}>{saveLabel}</Button>
+          <Button pzId="validate.form.cancel" variant="tertiary" onClick={onCancel}>Cancel</Button>
+        </div>
+      )}
     </form>
+  )
+}
+
+/** The buttons of a HypothesisForm in a modal, for the modal's footer: Cancel, then the main action (user, 2026-12-10). */
+export function HypothesisFormFooter({ formId, saveLabel = 'Add to the register', onCancel }) {
+  return (
+    <>
+      <Button pzId="validate.form.cancel" variant="tertiary" onClick={onCancel}>Cancel</Button>
+      <Button pzId="validate.form.save" type="submit" form={formId} variant="primary" icon={Check}>{saveLabel}</Button>
+    </>
   )
 }

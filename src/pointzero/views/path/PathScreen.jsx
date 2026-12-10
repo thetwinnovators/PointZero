@@ -21,6 +21,7 @@
 // `order` (your preferred order) and `settings` ({ key: { depth, skip } }).
 
 import { useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Bookmark, Check, MessageCircleQuestion, Plus, SearchX, X } from 'lucide-react'
 import { EmptyState } from '../../design/components/Misc.jsx'
 import Button from '../../design/components/Button.jsx'
@@ -43,7 +44,8 @@ const LABEL = { ai: 'AI', hypothesis: 'Hypothesis' }
 const keysOf = (list) => list.map((s) => (typeof s === 'string' ? s : s?.key))
 const same = (a, b) => a.length === b.length && keysOf(a).sort().join() === keysOf(b).sort().join()
 
-export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null, box: initialBox = null, boxNote = null, timeAnswered = false, extra = null, context = null, ask = askRecommend, first = null, panels = false }) {
+// `actionsSlot`: an element in a modal's footer; the actions row is drawn there (user, 2026-12-10).
+export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, actionsSlot = null, item = null, box: initialBox = null, boxNote = null, timeAnswered = false, extra = null, context = null, ask = askRecommend, first = null, panels = false }) {
   const [view, setView] = useState('path')
   const [box, setBox] = useState(initialBox)
   const [example, setExample] = useState(null)
@@ -127,13 +129,14 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       {/* On the start page the actions sit in the fixed bottom bar, as on the questions (user, 2026-12-03). */}
       {(() => {
         const row = (
-          <div className={`flex flex-wrap items-center gap-3 ${panels ? '' : 'border-t border-line pt-4'}`}>
-            <Button pzId="path.edit" variant="secondary" onClick={() => setView(view === 'path' ? 'picker' : 'path')}>
+          <div className={`flex flex-wrap items-center gap-3 ${actionsSlot ? 'w-full justify-end' : panels ? '' : 'border-t border-line pt-4'}`}>
+            <Button pzId="path.edit" variant="secondary" className={actionsSlot ? 'mr-auto' : ''} onClick={() => setView(view === 'path' ? 'picker' : 'path')}>
               {view === 'path' ? 'Edit path' : 'Done: back to your path'}
             </Button>
             {actions}
           </div>
         )
+        if (actionsSlot) return createPortal(row, actionsSlot)
         return panels ? <StickyActionBar>{row}</StickyActionBar> : row
       })()}
       {extra}
@@ -141,12 +144,11 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       {example && <ExampleDialog outputKey={example} onClose={() => setExample(null)} />}
       {confirm && (
         <Dialog open pzId="path.remove" title={`Remove ${outputOf(confirm.key).name}?`} description={confirm.text} onClose={() => setConfirm(null)}
-          close={<Button pzId="path.remove.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setConfirm(null)} />}>
-          <div className="flex flex-wrap justify-end gap-3">
+          close={<Button pzId="path.remove.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setConfirm(null)} />}
+          footer={<>
             <Button pzId="path.remove.cancel" variant="tertiary" onClick={() => setConfirm(null)}>Keep them</Button>
             <Button pzId="path.remove.confirm" variant="primary" onClick={() => { apply(removeOutput(selection, confirm.key, { confirmed: true }), confirm.text.replace(/^Removing/, 'Removed').replace(/, which needs? it\.$/, '.')); setConfirm(null) }}>Remove them</Button>
-          </div>
-        </Dialog>
+          </>} />
       )}
     </div>
   )
@@ -257,7 +259,13 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
       )}
       {edit && (
         <Dialog open pzId="path.step.edit" title={edit.name} description={edit.skip ? 'Skipped for now' : `About ${edit.minutes} min`} onClose={done}
-          close={<Button pzId="path.step.edit.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={done} />}>
+          close={<Button pzId="path.step.edit.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={done} />}
+          // Its buttons in the footer, Done as the main one (user, 2026-12-10).
+          footer={<>
+            <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={edit.skip} onClick={() => onSet(edit.key, { skip: !edit.skip })} aria-label={`${edit.skip ? 'Include' : 'Skip for now'}: ${edit.name}`}>{edit.skip ? 'Include again' : 'Skip for now'}</Button>
+            <Button pzId="path.step.remove" size="sm" variant="tertiary" className="mr-auto" onClick={() => { done(); onRemove(edit.key) }} aria-label={`Remove: ${edit.name}`}>Remove</Button>
+            <Button pzId="path.step.edit.done" variant="primary" onClick={done}>Done</Button>
+          </>}>
           {/* The output's name as the title, and room between the parts (user, 2026-12-03). */}
           <div className="flex flex-col gap-8">
             <div className="flex flex-col gap-2">
@@ -267,11 +275,6 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
             </div>
             <div className="flex flex-col gap-3">
               <DepthChoice output={edit.name} value={edit.depth} onChange={(d) => onSet(edit.key, { depth: d })} disabled={edit.skip} />
-            </div>
-            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
-              <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={edit.skip} onClick={() => onSet(edit.key, { skip: !edit.skip })} aria-label={`${edit.skip ? 'Include' : 'Skip for now'}: ${edit.name}`}>{edit.skip ? 'Include again' : 'Skip for now'}</Button>
-              <Button pzId="path.step.remove" size="sm" variant="tertiary" onClick={() => { done(); onRemove(edit.key) }} aria-label={`Remove: ${edit.name}`}>Remove</Button>
-              <Button pzId="path.step.edit.done" variant="primary" className="ml-auto" onClick={done}>Done</Button>
             </div>
           </div>
         </Dialog>

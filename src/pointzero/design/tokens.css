@@ -87,6 +87,11 @@
   --text-card-label: 12px;
   --text-card-label--line-height: 16px;
   --text-card-label--font-weight: 600;
+  /* The link to the file an item was drafted from (user, 2026-12-10: "make the
+     font 11px and bold"): the one 11 px size, named so the check allows it. */
+  --text-source-link: 11px;
+  --text-source-link--line-height: 16px;
+  --text-source-link--font-weight: 700;
   /* Component library levels (2026-12-09). Defined: the sizes above. Derived:
      h4 to h6, label and overline, which fill gaps in the hierarchy. */
   --text-h4: 18px;                    /* Derived */

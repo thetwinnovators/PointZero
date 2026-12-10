@@ -83,15 +83,17 @@ describe('Outputs (CP-13)', () => {
 
 // Adding and removing happen on the same view, by stage, with a tick on each card (user, 2026-12-09: "combine these view").
 const side = () => within(document.querySelector('[data-pz-id="outputs.side"]'))
+// Save the path and Undo sit in the modal's footer (user, 2026-12-10).
+const panel = () => within(document.querySelector('[data-pz-id="outputs.panel"]'))
 
 describe('changing the path mid-project (CP-14)', () => {
   it('adding an output saves a new version with only the new steps; what was made stays', async () => {
     render(<Harness item={start()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     expect(side().getByRole('checkbox', { name: 'Solution concepts' }).checked).toBe(true)
-    expect(side().queryByRole('button', { name: 'Save the path' })).toBeNull()   // nothing changed yet
+    expect(panel().queryByRole('button', { name: 'Save the path' })).toBeNull()   // nothing changed yet
     fireEvent.click(side().getByRole('checkbox', { name: 'Feasibility matrix' }))
-    fireEvent.click(side().getByRole('button', { name: 'Save the path' }))
+    fireEvent.click(panel().getByRole('button', { name: 'Save the path' }))
     expect((await screen.findByText(/^Path saved/)).textContent).toBe('Path saved (version 2). Added one step, not started yet.')
     expect(saved()).toMatchObject({ version: 2, steps: ['framing', 'painMap', 'concepts', 'feasibility'], stage3: stage(3) })
     expect(within(row('feasibility')).getByText('Not started')).toBeTruthy()
@@ -103,7 +105,7 @@ describe('changing the path mid-project (CP-14)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     fireEvent.click(side().getByRole('checkbox', { name: 'Competitors & market' }))
     fireEvent.click(side().getByRole('checkbox', { name: 'Solution concepts' }))
-    fireEvent.click(side().getByRole('button', { name: 'Save the path' }))
+    fireEvent.click(panel().getByRole('button', { name: 'Save the path' }))
     expect((await screen.findByText(/^Path saved/)).textContent).toBe('Path saved (version 2). Added one step, not started yet. Removed 2 outputs from the path; what they made is kept.')   // Competitors & market in; Solution concepts and the Pain points it needed out
     expect(saved().stage3).toEqual(stage(3))
   })
@@ -112,9 +114,9 @@ describe('changing the path mid-project (CP-14)', () => {
     render(<Harness item={start()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     fireEvent.click(side().getByRole('checkbox', { name: 'Feasibility matrix' }))
-    fireEvent.click(side().getByRole('button', { name: 'Undo these changes' }))
+    fireEvent.click(panel().getByRole('button', { name: 'Undo these changes' }))
     expect(side().getByRole('checkbox', { name: 'Feasibility matrix' }).checked).toBe(false)
-    expect(side().queryByRole('button', { name: 'Save the path' })).toBeNull()
+    expect(panel().queryByRole('button', { name: 'Save the path' })).toBeNull()
     expect(saved().version).toBe(1)
   })
 

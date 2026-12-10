@@ -45,7 +45,7 @@ describe('Research sources', () => {
     show({ ...base, clientResearch: { ranAt: '2026-12-08', queries: [{ query: 'q', count: 1 }], results: [{ id: 'r1', url: 'https://example.org/report', title: 'A fake report', domain: 'example.org' }] } })
     expect(await screen.findByText('Everything else the searches returned (1)')).toBeTruthy()
     expect(screen.getByRole('link', { name: /A fake report/ }).getAttribute('href')).toBe('https://example.org/report')
-    await waitFor(() => expect(screen.getByText('Where to look yourself, and searches to run')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Where to look yourself')).toBeTruthy())
     expect(screen.queryByText('Web search is not working')).toBeNull()
   })
 

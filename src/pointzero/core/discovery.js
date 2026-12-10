@@ -942,7 +942,7 @@ export function sectionMessages(section, { facts, files = [], existing = [], con
     `Answer with JSON only, in this shape: ${a.shape}`,
     a.note,
     !BASED_ON.includes(section) ? null : `basedOn lists the fact keys it rests on, from: ${INTAKE_FIELDS.map((f) => f.key).join(', ')}.`,
-    files.length ? 'Each item may also have "files": the FILE numbers it uses, or [].' : null,
+    files.length || /\[F\d+\]/.test(facts) ? 'Each item may also have "files": the FILE numbers it uses, or [].' : null,
   ].filter(Boolean).join('\n')
   const parts = [`FACTS:\n${facts}`]
   if (context) parts.push(`CONTEXT:\n${context}`)

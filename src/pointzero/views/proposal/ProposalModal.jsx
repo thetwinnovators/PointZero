@@ -79,28 +79,32 @@ const DOT = { blockers: 'text-drop-accent', confirm: 'text-primary', quality: 't
 
 const ICON = { blockers: AlertTriangle, confirm: CircleHelp, quality: CheckCircle2 }
 
-function ReviewPanel({ p, onGo, onConfirm, onApprove, approving, exportError, onRetry }) {
+// Approve is in the modal's footer (user, 2026-12-10).
+function ReviewPanel({ p, onGo, onConfirm, exportError, onRetry }) {
   const r = useMemo(() => reviewItems(p), [p])
-  const gate = approvalGate(p)
   const group = (key, title, items, empty) => {
     const Icon = ICON[key]
     return (
       <section className="flex flex-col gap-1.5" aria-label={title}>
         <h3 className="flex items-center gap-2 text-caption font-semibold text-heading"><Icon size={14} strokeWidth={1.5} aria-hidden="true" />{title}<span className="text-caption font-normal text-ink-soft">{items.length ? `${items.filter((x) => !x.done).length} open` : empty}</span></h3>
         {items.map((it) => (
-          <div key={it.id} className={`flex flex-col gap-1 rounded-md border px-3 py-2 text-caption leading-snug text-ink ${it.done ? 'border-line bg-build-tint' : TONE[key]}`}>
+          // One layout for every card (user, 2026-12-10: "uniformed in layout and reduce the
+          // curve radius"): the text, then Go to on the left and Confirm on the right.
+          <div key={it.id} className={`flex flex-col gap-2 rounded-xs border px-3 py-2.5 text-caption leading-snug text-ink ${it.done ? 'border-line bg-build-tint' : TONE[key]}`}>
             <span className="flex gap-2">{it.done ? <CheckCircle2 size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-build" aria-hidden="true" /> : <Circle size={14} strokeWidth={2} className={`mt-1 flex-shrink-0 ${DOT[key]}`} aria-hidden="true" />}<span>{it.text}</span></span>
-            <span className="flex flex-wrap gap-2">
-              {it.slide && <Button pzId="proposal.review.go" variant="tertiary" size="sm" onClick={() => onGo(it.slide)}>Go to {slideLabel(it.slide)}</Button>}
-              {key === 'confirm' && p.status === 'draft' && <Button pzId="proposal.review.confirm" variant={it.done ? 'tertiary' : 'secondary'} size="sm" onClick={() => onConfirm(it.id, !it.done)}>{it.done ? 'Undo confirm' : 'Confirm'}</Button>}
-            </span>
+            {(it.slide || (key === 'confirm' && p.status === 'draft')) && (
+              <span className="flex items-center gap-2 pl-[22px]">
+                {it.slide && <Button pzId="proposal.review.go" variant="tertiary" size="sm" className="h-auto! min-h-8 min-w-0 justify-start! whitespace-normal! px-0! text-left hover:bg-transparent! hover:underline" onClick={() => onGo(it.slide)}>Go to {slideLabel(it.slide)}</Button>}
+                {key === 'confirm' && p.status === 'draft' && <Button pzId="proposal.review.confirm" variant={it.done ? 'tertiary' : 'secondary'} size="sm" className="ml-auto shrink-0" onClick={() => onConfirm(it.id, !it.done)}>{it.done ? 'Undo confirm' : 'Confirm'}</Button>}
+              </span>
+            )}
           </div>
         ))}
       </section>
     )
   }
   return (
-    <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto border-line p-4 lg:border-l" aria-label="Review">
+    <aside className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto overflow-x-hidden border-line p-4 lg:border-l" aria-label="Review">
       <h2 className="text-body font-semibold text-heading">Review</h2>
       {p.status === 'approved' ? (
         <p className="flex items-start gap-2 text-body text-ink"><Lock size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0" aria-hidden="true" />Approved by {p.approval.by} on {new Date(p.approval.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. Version {p.approval.version}. Read-only.</p>
@@ -110,14 +114,10 @@ function ReviewPanel({ p, onGo, onConfirm, onApprove, approving, exportError, on
           {group('confirm', 'Please confirm', r.confirm, 'nothing')}
           {group('quality', 'Quality checks', r.quality, 'all clear')}
           <p className="text-caption text-ink-soft">Spelling is not checked here; read the deck through before you approve.</p>
-          <div className="mt-auto flex flex-col gap-2 border-t border-line pt-4">
-            <Button pzId="proposal.approve" variant="primary" icon={CheckCircle2} loading={approving} disabled={!gate.ok || approving} onClick={onApprove}>Approve and export PDF</Button>
-            {!gate.ok && <p className="text-caption text-ink">Clear {gate.reasons.join(', ')} first.</p>}
-          </div>
         </>
       )}
       {exportError && (
-        <div role="alert" className="flex flex-col gap-2 rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-caption text-ink">
+        <div role="alert" className="flex flex-col gap-2 rounded-xs border border-drop-accent bg-drop-tint px-3 py-2 text-caption text-ink">
           <span>The PDF could not be made: {exportError}. The proposal is approved and saved; the PDF is printed by the PointZero server, so check that it is running.</span>
           <Button pzId="proposal.export.retry" variant="secondary" size="sm" onClick={onRetry} className="self-start">Try again</Button>
         </div>
@@ -266,9 +266,18 @@ export default function ProposalModal({ open, onClose, item, proposal, onSave })
   const shown = p ? visibleSlides(p) : []
   const slideMeta = SLIDES.find((s) => s.id === current)
   const canWrite = WRITTEN.includes(current)
+  const gate = p && !locked ? approvalGate(p) : null
+  // The deck's main action in the footer: Approve, or once approved Download PDF (user, 2026-12-10).
+  const footer = !p ? null : locked ? (<>
+    <Button pzId="proposal.edit-again" variant="secondary" size="sm" icon={Pencil} onClick={() => change(editAgain(latest.current))}>Edit again (starts version {p.version + 1})</Button>
+    <Button pzId="proposal.download" variant="primary" size="sm" icon={Download} onClick={() => exportPdf()}>Download PDF</Button>
+  </>) : (<>
+    {!gate.ok && <p className="mr-auto text-caption text-ink">Clear {gate.reasons.join(', ')} first.</p>}
+    <Button pzId="proposal.approve" variant="primary" icon={CheckCircle2} loading={approving} disabled={!gate.ok || approving} onClick={doApprove}>Approve and export PDF</Button>
+  </>)
 
   return (
-    <Dialog open pzId="proposal.dialog" width="max-w-[1500px]" height="h-full" onClose={requestClose}
+    <Dialog open pzId="proposal.dialog" width="max-w-[1500px]" height="h-full" onClose={requestClose} footer={footer}
       headerClass="relative z-10 mb-3 shadow-raised"
       title={`Client proposal${p?.client?.name ? `: ${p.client.name}` : ''}`}
       description={p ? `${p.id}, version ${p.version}. ${locked ? 'Approved' : gen ? 'Writing' : saved ? 'Draft, saved' : 'Draft, saving'}.` : 'Preparing the deck.'}
@@ -357,8 +366,6 @@ export default function ProposalModal({ open, onClose, item, proposal, onSave })
               <div className="flex flex-wrap items-center gap-2 rounded-md bg-build-tint px-4 py-3 text-body text-heading">
                 <Lock size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span className="flex-1">Approved, version {p.approval.version}. Read-only.</span>
-                <Button pzId="proposal.download" variant="primary" size="sm" icon={Download} onClick={() => exportPdf()}>Download PDF</Button>
-                <Button pzId="proposal.edit-again" variant="secondary" size="sm" icon={Pencil} onClick={() => change(editAgain(latest.current))}>Edit again (starts version {p.version + 1})</Button>
               </div>
             )}
             <EditContext.Provider value={{ onEdit, locked: locked || gen }}>
@@ -371,7 +378,7 @@ export default function ProposalModal({ open, onClose, item, proposal, onSave })
           </div>
 
           <ReviewPanel p={p} onGo={setCurrent} onConfirm={(id, on) => change(confirmItem(latest.current, id, on))}
-            onApprove={doApprove} approving={approving} exportError={exportError} onRetry={() => exportPdf()} />
+            exportError={exportError} onRetry={() => exportPdf()} />
         </div>
       )}
     </Dialog>

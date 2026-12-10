@@ -33,6 +33,6 @@ describe('Info registry in an idea project', () => {
     expect(within(dialog).queryByText('Audience: islanders')).toBeNull()
     const assumed = dialog.querySelector('[data-pz-id="client.assumptions.assumed"]')
     fireEvent.click(within(assumed).getByRole('button', { name: 'Go to it' }))
-    expect(goTo).toHaveBeenCalledWith('decide', 'assumptions')
+    expect(goTo).toHaveBeenCalledWith('decide', null, { view: 'review' })
   })
 })

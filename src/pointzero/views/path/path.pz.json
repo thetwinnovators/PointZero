@@ -961,6 +961,25 @@
       "explain": "Nothing changes until you save."
     },
     {
+      "id": "outputs.info",
+      "label": "What this output is",
+      "description": "Info icon at the top right of each output card.",
+      "does": "Shows, on hover or keyboard focus, what the output is and what it is good for.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Esc hides it.",
+      "explain": "The words come from PointZero's list of outputs, the same as in the path editor."
+    },
+    {
       "id": "outputs.side.save",
       "label": "Save the path",
       "description": "The button at the foot of Outputs.",

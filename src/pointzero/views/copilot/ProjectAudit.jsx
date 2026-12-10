@@ -18,6 +18,7 @@ import { loadTeamActivity, onTeamActivity } from '../../core/teamActivity.js'
 import { colourOf, initials } from '../../core/team.js'
 import ClaudeMark from '../../ui/ClaudeMark.jsx'
 import { projectAudit, filterAudit, byDay, AUDIT_FILTERS, ACTORS } from '../../core/projectAudit.js'
+import AgentChanges from './AgentChanges.jsx'
 
 const ICON = { agent: Bot, you: User, system: Cpu }
 const KIND_TAG = { decision: 'Decision', validation: 'Validated' }
@@ -106,6 +107,7 @@ export default function ProjectAudit({ host }) {
         <FolderOpen size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
         <span><span className="sr-only">Project: </span>{projectTitle({ ...item, title: projectName(item) })}</span>
       </p>
+      <AgentChanges projectId={id} />
       <ChoiceChips pzId="audit.filter" label="Show" size="sm" value={filter} onChange={setFilter}
         options={AUDIT_FILTERS.map((f) => ({ value: f.id, label: f.label }))} />
 

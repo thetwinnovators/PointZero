@@ -202,7 +202,31 @@
       "id": "discovery.entry.status",
       "label": "Status",
       "description": "The status badge on an accepted entry, which is also a picker.",
-      "does": "Changes the entry's status, for example from Hypothesis to Validated. The change is recorded in the Project audit.",
+      "does": "Changes the entry's status, for example from Hypothesis to Validated. The change is recorded in the Project activities.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Select the badge and choose a status. Choose Validated once the client or research has confirmed it.",
+      "explain": "When the entry was turned into a hypothesis that has been checked, the register sets its status instead, and the badge is not a picker."
+    },
+    {
+      "id": "discovery.entry.status-menu",
+      "label": "Evidence status menu",
+      "description": "The menu the status chip opens: Hypothesis, Client-reported, Sourced, Validated or Invalidated, each with a line on what it means.",
+      "does": "Lists the statuses to choose from; the chosen one has a tick.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Open it from the status chip; arrow keys move, Enter chooses, Esc closes.",
+      "explain": "The same menu as where a fact came from, so both read the same way."
+    },
+    {
+      "id": "discovery.entry.status-option",
+      "label": "Evidence status option",
+      "description": "One status in the evidence status menu, with its icon and a one-line hint.",
+      "does": "Changes the entry's status, for example from Hypothesis to Validated. The change is recorded in the Project activities.",
       "appearsOn": [
         "page.client.business",
         "page.client.research"
@@ -1666,15 +1690,15 @@
     },
     {
       "id": "discovery.entry.source",
-      "label": "From: the client document",
-      "description": "In the card's footer, when its content came from one of the client's files.",
-      "does": "Opens the file at the passage the model read when it drafted the card.",
+      "label": "Source file link",
+      "description": "A small file name in the card's footer, or on a journey cell, when its content came from one of the project's files.",
+      "does": "Opens the file in the app as it is laid out, with a tab for the passages .0 read.",
       "appearsOn": [
         "page.client.business",
         "page.client.research"
       ],
-      "help": "Select the file name to read the passage it came from.",
-      "explain": "PointZero records the files the model says it used when drafting; a card you wrote yourself names no file."
+      "help": "Select the file name to read the file it came from.",
+      "explain": "PointZero records the files the model says it used when drafting, and keeps only files that were sent to it. Something you wrote yourself, or drafted before links were recorded, names no file."
     }
   ]
 }

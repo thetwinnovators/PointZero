@@ -215,7 +215,7 @@ export const content = [
   },
   {
     id: 'timeline', name: 'Timeline', relevance: 'R', status: 'New', source: 'Timeline.jsx', phase: 5,
-    why: 'The project audit and the review history each list activity in their own layout.',
+    why: 'The project activities and the review history each list activity in their own layout.',
     purpose: 'An activity log: what happened, who or what did it, and when, in order, joined by a hairline.',
     use: ['Project activity, a source\'s history, what .0 changed.'],
     avoid: ['Planned dates and deadlines: use a table or a list.', 'Steps to do next: use the phase stepper.'],
@@ -227,7 +227,7 @@ export const content = [
     variants: 'Icon tones: neutral, primary, .0, success, error; with a badge; with a detail line.',
     tokens: ['--color-line', '--color-line-field', '--color-page', '--color-primary-soft', '--color-agent-line', '--radius-pill', '--text-caption'],
     builtFrom: ['Divider', 'Icon', 'Badge'],
-    usedBy: ['No screen yet; planned for the Activity log, Project audit and Review repository'],
+    usedBy: ['No screen yet; planned for the Activity log, Project activities and Review repository'],
     notFor: 'Chat transcripts.',
     Demo: TimelineDemo,
   },

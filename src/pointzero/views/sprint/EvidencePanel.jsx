@@ -96,7 +96,7 @@ function EvidenceItem({ s, pillar, e, now, th, again }) {
   const Icon = status.icon
 
   return (
-    <li className={`flex flex-col gap-2 rounded-md border p-3 ${confirmed && counts ? 'border-build-accent' : 'border-line'} ${rejected ? 'bg-subtle' : 'bg-page'}`} data-pz-entity="evidence" data-pz-entity-id={e.id}>
+    <li className={`flex flex-col gap-2 rounded-md border p-3 ${confirmed && counts ? 'border-build-accent' : 'border-line'} ${rejected ? 'bg-subtle' : 'bg-page'}`} data-pz-id="decide.evidence.row" data-pz-entity="evidence" data-pz-entity-id={e.id}>
       <p className="flex items-center gap-1.5 text-caption text-ink-soft"><Icon size={14} strokeWidth={1.5} aria-hidden="true" />{status.text}</p>
       <p className={`text-body text-ink ${rejected ? 'line-through' : ''}`}>{e.claim}</p>
       {e.detail && <p className="text-caption font-normal text-ink-soft">{e.detail}</p>}

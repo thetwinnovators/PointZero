@@ -151,6 +151,19 @@ export function clientSources(item) {
  * returned. Only http(s) addresses.
  */
 export function projectPages(item) {
+  const { behind, other } = ownPages(item)
+  // What .0's web search on Research sources returned (core/sourceSearch.js), after the rest.
+  const seen = new Set([...behind, ...other].map((p) => sourceKey(p.url)))
+  for (const r of Array.isArray(item?.sourceSearch?.results) ? item.sourceSearch.results : []) {
+    const k = sourceKey(r?.url)
+    if (!k || seen.has(k)) continue
+    seen.add(k)
+    other.push({ url: r.url, title: String(r.title ?? '').trim() || hostOf(r.url), domain: r.domain || hostOf(r.url) })
+  }
+  return { behind, other }
+}
+
+function ownPages(item) {
   if (isClientProject(item)) {
     // clientSources also lists every search result; those go under "Everything else".
     const behind = clientSources(item).filter((s) => sourceKey(s.url) && s.fact !== 'Found by Research the client')

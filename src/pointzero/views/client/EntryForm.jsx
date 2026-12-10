@@ -22,8 +22,10 @@ const BASIS_HINT = { client: 'Labelled Client-reported.', public: 'Labelled Sour
  * kind and stage, a stage's persona), which the form does not show.
  * `onAddIntent(kind)` leaves this form to add an intent of that kind, when
  * there is none to link to (user, 2026-12-08: no dead ends).
+ * `formId`: the form is in a modal whose footer holds its buttons
+ * (EntryFormFooter, user, 2026-12-10), so the form shows none of its own.
  */
-export default function EntryForm({ item, section, initial = null, editing = false, onSave, onCancel, saveLabel, fixed = null, onAddIntent = null }) {
+export default function EntryForm({ item, section, initial = null, editing = false, onSave, onCancel, saveLabel, fixed = null, onAddIntent = null, formId = null }) {
   const [kind, setKind] = useState(initial?.kind && INTENT_KINDS[initial.kind] ? initial.kind : 'business')
   const kinds = SECTIONS[section]?.kinds
   const fieldKind = section === 'intents' ? kind : kinds ? (initial?.kind ?? fixed?.kind ?? Object.keys(kinds)[0]) : section
@@ -64,7 +66,7 @@ export default function EntryForm({ item, section, initial = null, editing = fal
   const toggle = (set, setter, id) => setter(() => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   return (
-    <form ref={opened} onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={editing ? 'Edit entry' : 'Add an entry'}>
+    <form ref={opened} id={formId ?? undefined} onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={editing ? 'Edit entry' : 'Add an entry'}>
       {section === 'intents' && !editing && (
         <SelectField pzId="discovery.form.kind" label="Kind of intent" value={kind} options={KIND_OPTIONS}
           onChange={(e) => { setKind(e.target.value); setServes(new Set()) }}
@@ -147,10 +149,22 @@ export default function EntryForm({ item, section, initial = null, editing = fal
       )}
       <TextField pzId="discovery.form.note" label="Note on where it came from" value={basis.note} onChange={(e) => setBasis((b) => ({ ...b, note: e.target.value }))} placeholder="Example: Mentioned by the operations director" />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button pzId="discovery.form.save" type="submit" variant="secondary" icon={Check}>{saveLabel ?? (editing ? 'Save changes' : 'Add')}</Button>
-        <Button pzId="discovery.form.cancel" variant="tertiary" onClick={onCancel}>Cancel</Button>
-      </div>
+      {!formId && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button pzId="discovery.form.save" type="submit" variant="secondary" icon={Check}>{saveLabel ?? (editing ? 'Save changes' : 'Add')}</Button>
+          <Button pzId="discovery.form.cancel" variant="tertiary" onClick={onCancel}>Cancel</Button>
+        </div>
+      )}
     </form>
+  )
+}
+
+/** The buttons of an EntryForm in a modal, for the modal's footer: Cancel, then the main action (user, 2026-12-10). */
+export function EntryFormFooter({ formId, saveLabel, onCancel }) {
+  return (
+    <>
+      <Button pzId="discovery.form.cancel" variant="tertiary" onClick={onCancel}>Cancel</Button>
+      <Button pzId="discovery.form.save" type="submit" form={formId} variant="primary" icon={Check}>{saveLabel}</Button>
+    </>
   )
 }

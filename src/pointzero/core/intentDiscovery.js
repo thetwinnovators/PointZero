@@ -10,6 +10,7 @@
 
 /** Section headings the model must emit, in order. Also the parser's contract. */
 import { hasLiveAnswers, liveAnswersText } from './interviewAnswers.js'
+import { fileKnowledgeFacts } from './fileKnowledge.js'
 
 export const DISCOVERY_SECTIONS = [
   'Request as Stated',
@@ -293,7 +294,7 @@ export const DISCOVERY_STAGES = [
         '### First-Order Effects\n' +
         'THREE first-order effects, each as a #### block:\n' +
         '#### 1. [short title of the direct effect]\n' +
-        'One sentence of plain explanation.\n\n' +
+        '[one sentence saying, in plain words, what this effect means for the people involved]\n\n' +
         '- **1st:** [the direct effect]\n' +
         '  - **2nd:** [what it triggers, naming WHO is affected]\n' +
         '    - **3rd:** [where that leads in 12–18 months]\n' +
@@ -407,7 +408,9 @@ export const DISCOVERY_STAGES = [
     payload: (item, prior) => ({
       systemOverride: `You write the intents section of an intent-driven discovery. ${SHARED_RULES}`,
       message:
-        `${briefContext(item)}\n\n${briefResearch(item)}\n\n=== THE ANALYSIS SO FAR ===\n${clip(prior, 2200)}\n\n` +
+        `${briefContext(item)}\n\n${briefResearch(item)}\n\n` +
+        `${fileKnowledgeFacts(item.id, { chars: 1800, numbered: true }) || '(no files read)'}\n\n` +
+        `=== THE ANALYSIS SO FAR ===\n${clip(prior, 2200)}\n\n` +
         'Write one ## section with exactly these ### sub-headings, and nothing else.\n\n' +
         `## ${INTENTS_HEADING}\n\n` +
         '### Business Problem\n' +
@@ -416,7 +419,7 @@ export const DISCOVERY_STAGES = [
         '### Target Users\n' +
         'A bulleted list of the user groups, each a bold name followed by one sentence on their situation.\n\n' +
         '### Intent 1: [a short name]\n' +
-        'Exactly six bullets, each on one line, labelled exactly like this:\n' +
+        'Exactly seven bullets, each on one line, labelled exactly like this:\n' +
         '- **Intent statement:** "When [situation], I want to [goal], so I can [result]." In the user\'s terms, solution-neutral.\n' +
         '- **Context:** two or three sentences on why this intent matters, citing what the analysis above found ' +
         '(an assumption, an anti-goal, a consequence on the futures wheel, or an open question).\n' +
@@ -424,7 +427,11 @@ export const DISCOVERY_STAGES = [
         '- **What the system should do:** two or three concrete behaviours, separated by semicolons.\n' +
         '- **Expected outcome:** what changes for the user and for the business, and the signal that shows it ' +
         'happened. No invented numbers.\n' +
-        '- **Guardrail:** what must not get worse while serving this intent, taken from the anti-goals.\n\n' +
+        '- **Guardrail:** what must not get worse while serving this intent, taken from the anti-goals.\n' +
+        '- **Sources:** what this intent rests on, as codes separated by commas: F1, F2 and so on for the numbered ' +
+        'files above, BRIEF for the problem as recorded, INTERVIEWS for real user interviews, SIMULATED for the ' +
+        'simulated interview, RESEARCH for the competitive research. Write NONE when nothing above says it and it ' +
+        'is your inference. Name only what actually says it.\n\n' +
         'Write three to five intents in this form, numbered Intent 1, Intent 2 and so on.',
     }),
   },
@@ -461,6 +468,7 @@ export function parseIntents(md) {
         statement: field('intent statement').replace(/^"(.*)"$/, '$1'),
         context: field('context'), who: field('who it serves'),
         does: field('what the system should do'), outcome: field('expected outcome'), guardrail: field('guardrail'),
+        ...(field('sources') ? { sources: field('sources') } : {}),
       })
     } else subs[head.toLowerCase()] = text
   }
@@ -497,9 +505,67 @@ export function formatIntents({ problem = '', users = [], intents = [] } = {}) {
   intents.forEach((it, i) => {
     out.push(`### Intent ${i + 1}: ${oneLine(it.name)}`.trimEnd())
     for (const [key, label] of INTENT_LABELS) if (oneLine(it[key])) out.push(`- **${label}:** ${oneLine(it[key])}`)
+    if (oneLine(it.sources)) out.push(`- **Sources:** ${oneLine(it.sources)}`)
     out.push('')
   })
   return out.join('\n').trim()
+}
+
+// ── Where each intent came from ─────────────────────────────────────────────
+// (user, 2026-12-10: "show where .0 got the information from. Tag the document
+// and flag what is an hypothesis.") .0 names codes when it drafts; PointZero
+// keeps only files that were actually sent, by name. Nothing is matched or
+// guessed afterwards, so an intent drafted before this says it was not recorded.
+
+/** The codes .0 may write, and the words kept in the document for each. */
+export const INTENT_SOURCE_KINDS = {
+  BRIEF: 'Problem as recorded',
+  INTERVIEWS: 'User interviews',
+  RESEARCH: 'Competitive research',
+  SIMULATED: 'Simulated interview',
+  YOU: 'Written by you',
+}
+/** Kinds that ground an intent in something a person said or a document holds. */
+const GROUNDED = new Set([INTENT_SOURCE_KINDS.BRIEF, INTENT_SOURCE_KINDS.INTERVIEWS, INTENT_SOURCE_KINDS.RESEARCH, INTENT_SOURCE_KINDS.YOU])
+const NONE = 'None'
+const SOURCES_LINE = /^(\s*[-*]\s*\**\s*sources\s*\**\s*:?\s*\**\s*)(.*)$/gim
+
+/**
+ * The intents section with each Sources line's codes turned into what they
+ * name: `File "name"` for a file sent as F1, F2 (`files`, in the order the
+ * prompt numbered them), the kind's words, or None. Unknown codes are dropped.
+ */
+export function resolveIntentSources(section, files = []) {
+  return String(section ?? '').replace(SOURCES_LINE, (_, lead, rest) => {
+    const out = []
+    for (const raw of rest.replace(/\*\*/g, '').split(/[,;]/)) {
+      const t = raw.trim().replace(/^\[|\]\.?$/g, '').replace(/\.$/, '')
+      const f = /^F\s*(\d+)$/i.exec(t)
+      const words = f ? (files[Number(f[1]) - 1]?.name ? `File "${files[Number(f[1]) - 1].name}"` : null)
+        : INTENT_SOURCE_KINDS[t.toUpperCase()] ?? null
+      if (words && words !== INTENT_SOURCE_KINDS.YOU && !out.includes(words)) out.push(words)
+    }
+    return `${lead}${out.length ? out.join('; ') : NONE}`
+  })
+}
+
+/**
+ * An intent's sources, read: { recorded, files: [{ name }], kinds: [words],
+ * hypothesis }. Not recorded when the intent has no Sources line. A hypothesis
+ * rests on no file, brief, interview or research: only the simulated
+ * interview or .0's own inference.
+ */
+export function intentSources(it) {
+  const raw = String(it?.sources ?? '').trim()
+  if (!raw) return { recorded: false, files: [], kinds: [], hypothesis: false }
+  const files = []
+  const kinds = []
+  for (const part of raw.split(';').map((p) => p.trim()).filter(Boolean)) {
+    const f = /^file\s+"(.+)"$/i.exec(part)
+    if (f) files.push({ name: f[1] })
+    else if (Object.values(INTENT_SOURCE_KINDS).includes(part)) kinds.push(part)
+  }
+  return { recorded: true, files, kinds, hypothesis: !files.length && !kinds.some((k) => GROUNDED.has(k)) }
 }
 
 /** The document with its intents section replaced by `section` (or added at the end). */
@@ -614,6 +680,26 @@ function sectionBody(md, heading) {
     if (head === want) return (nl === -1 ? '' : part.slice(nl + 1)).trim()
   }
   return ''
+}
+
+/**
+ * The document with one "## heading" section's body replaced, everything else
+ * untouched (user, 2026-12-10: "users should be able to edit each tab
+ * separately"). A heading the document lacks is added at the end.
+ */
+export function withSectionBody(md, heading, body) {
+  const doc = String(md ?? '')
+  const want = heading.trim().toLowerCase()
+  const clean = String(body ?? '').trim()
+  const parts = doc.split(/^(?=##\s+)/m)
+  let hit = false
+  const next = parts.map((part) => {
+    const m = part.match(/^##\s+([^\n]*)/)
+    if (hit || !m || m[1].trim().toLowerCase() !== want) return part
+    hit = true
+    return `## ${m[1].trim()}\n\n${clean}\n\n`
+  })
+  return hit ? next.join('').trim() : `${doc.trim()}\n\n## ${heading}\n\n${clean}`.trim()
 }
 
 /** Sub-section body with any echoed brief removed (see stripInstructionEcho). */
@@ -1159,16 +1245,16 @@ export function parseVerdict(body) {
 export function discoverySections(md) {
   if (!md || !md.trim()) return []
   return [
-    { id: 'ladder',   n: 1, title: 'Intent Ladder',
+    { id: 'ladder',   n: 1, title: 'Intent Ladder', heading: '1. Intent Ladder',
       caption: 'Root motivation and the measurable outcome beneath the request.',
       body: sectionBody(md, '1. Intent Ladder') },
-    { id: 'antigoals', n: 2, title: 'Anti-Goals and Guardrails',
+    { id: 'antigoals', n: 2, title: 'Anti-Goals and Guardrails', heading: '2. Anti-Goals and Guardrails',
       caption: 'What must not be sacrificed while pursuing the intent, and the control that holds each line.',
       body: sectionBody(md, '2. Anti-Goals and Guardrails') },
-    { id: 'futures',  n: 3, title: 'Futures Wheel',
+    { id: 'futures',  n: 3, title: 'Futures Wheel', heading: '3. Futures Wheel',
       caption: 'First-, second- and third-order consequences over 6–18 months.',
       body: sectionBody(md, '3. Futures Wheel') },
-    { id: 'verdict',  n: 4, title: 'Discovery Verdict',
+    { id: 'verdict',  n: 4, title: 'Discovery Verdict', heading: 'Discovery Verdict',
       caption: 'The position taken, and the reframed request the PointZero scopes.',
       body: sectionBody(md, 'Discovery Verdict') },
   ].filter((s) => s.body)
@@ -1178,9 +1264,9 @@ export function discoverySections(md) {
 export function discoveryPreamble(md) {
   if (!md || !md.trim()) return []
   return [
-    { id: 'request',     title: 'Request as Stated', body: sectionBody(md, 'Request as Stated') },
-    { id: 'assumptions', title: 'Assumptions',       body: sectionBody(md, 'Assumptions') },
-    { id: 'questions',   title: 'Open Questions',    body: sectionBody(md, 'Open Questions') },
+    { id: 'request',     title: 'Request as Stated', heading: 'Request as Stated', body: sectionBody(md, 'Request as Stated') },
+    { id: 'assumptions', title: 'Assumptions',       heading: 'Assumptions', body: sectionBody(md, 'Assumptions') },
+    { id: 'questions',   title: 'Open Questions',    heading: 'Open Questions', body: sectionBody(md, 'Open Questions') },
   ].filter((s) => s.body)
 }
 

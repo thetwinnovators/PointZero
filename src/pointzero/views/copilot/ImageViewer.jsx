@@ -99,7 +99,14 @@ export default function ImageViewer({ images, index = 0, onClose, onSaved, onReg
   return (
     <Dialog open title="AI-generated images" pzId="image.viewer" width="max-w-[960px]" onClose={onClose}
       description={`${images.length} image${images.length === 1 ? '' : 's'}. Nothing is saved or added to a project until you choose.`}
-      close={<Button pzId="image.viewer.close" variant="tertiary" size="icon" icon={X} aria-label="Close the image viewer" onClick={onClose} />}>
+      close={<Button pzId="image.viewer.close" variant="tertiary" size="icon" icon={X} aria-label="Close the image viewer" onClick={onClose} />}
+      // The image's actions in the footer, Save to Media as the main one (user, 2026-12-10).
+      footer={<>
+        {onEditPrompt && <Button pzId="image.viewer.edit-prompt" variant="tertiary" size="sm" icon={Pencil} onClick={() => onEditPrompt(image)}>Edit prompt</Button>}
+        {onRegenerate && <Button pzId="image.viewer.regenerate" variant="agent" size="inner" icon={RefreshCw} onClick={() => onRegenerate(image)}>Regenerate</Button>}
+        <Button pzId="image.viewer.download" variant="secondary" size="inner" icon={Download} disabled={!url} onClick={download}>Download</Button>
+        <Button pzId="image.viewer.save" variant="primary" size="inner" icon={Save} loading={busy === 'save'} disabled={!!busy || image.saved} onClick={save}>{image.saved ? 'Saved to Media' : 'Save to Media'}</Button>
+      </>}>
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_280px]">
         <div className="flex flex-col gap-3">
           <div className="flex min-h-[240px] items-center justify-center overflow-hidden rounded-sm border border-line bg-subtle">
@@ -152,17 +159,6 @@ export default function ImageViewer({ images, index = 0, onClose, onSaved, onReg
               {status.text}
             </p>
           )}
-
-          <div className="flex flex-col gap-2">
-            <Button pzId="image.viewer.save" variant="primary" size="inner" icon={Save} loading={busy === 'save'} disabled={!!busy || image.saved} onClick={save}>{image.saved ? 'Saved to Media' : 'Save to Media'}</Button>
-            <Button pzId="image.viewer.download" variant="secondary" size="inner" icon={Download} disabled={!url} onClick={download}>Download</Button>
-            {(onRegenerate || onEditPrompt) && (
-              <div className="flex flex-wrap gap-2">
-                {onRegenerate && <Button pzId="image.viewer.regenerate" variant="agent" size="inner" icon={RefreshCw} onClick={() => onRegenerate(image)}>Regenerate</Button>}
-                {onEditPrompt && <Button pzId="image.viewer.edit-prompt" variant="tertiary" size="sm" icon={Pencil} onClick={() => onEditPrompt(image)}>Edit prompt</Button>}
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </Dialog>

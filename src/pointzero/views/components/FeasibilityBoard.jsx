@@ -11,14 +11,14 @@
 // numbers and what it adds to the total (user, 2026-12-05), with Edit in the
 // table from there. The board is square, with its scales marked, and beside
 // it a reading of what it shows, worked out from the same numbers.
-// Notes sit exactly where their values put them and may overlap; the one you
-// point at or focus comes to the front (user, 2026-12-02).
+// Each factor has a dot at its exact point; its note sits in the same quadrant,
+// near the dot and clear of the others (user, 2026-12-10; see arrangeNotes).
 // Position, colour and the quadrant name all say the same thing, so colour is
 // never the only cue.
 
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, X, Table2 } from 'lucide-react'
-import { QUADRANTS, placeFactors, valuesAt, boardReading } from './feasibilityLayout.js'
+import { QUADRANTS, placeFactors, arrangeNotes, valuesAt, boardReading } from './feasibilityLayout.js'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import Button from '../../design/components/Button.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
@@ -97,7 +97,15 @@ function NoteDetail({ note, fair, onClose, onEdit, onReevaluate = null }) {
   return (
     <Dialog open onClose={onClose} pzId="analyse.feasibility.note-dialog" title={f.name}
       description={`${QUADRANTS[quadrant].label}: ${QUADRANTS[quadrant].hint.toLowerCase()}.`}
-      close={<Button pzId="analyse.feasibility.note-close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={onClose} />}>
+      close={<Button pzId="analyse.feasibility.note-close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={onClose} />}
+      // Its actions in the footer, the main one last (user, 2026-12-10).
+      footer={<>
+        {/* No reason given: PointZero can score it again, with one (user, 2026-12-08: never a dead end). */}
+        {!f.rationale && onReevaluate && (
+          <Button pzId="analyse.feasibility.note-reevaluate" variant="agent" size="inner" icon={PointIcon} onClick={() => { onClose(); onReevaluate() }}>Reevaluate with PointZero</Button>
+        )}
+        <Button pzId="analyse.feasibility.note-edit" variant="primary" size="inner" icon={Table2} onClick={onEdit}>Edit in the table</Button>
+      </>}>
       <div className="flex flex-col gap-5">
         <dl className="grid grid-cols-3 gap-3">
           <div className="flex flex-col gap-0.5 rounded-xs bg-tray p-3">
@@ -124,27 +132,16 @@ function NoteDetail({ note, fair, onClose, onEdit, onReevaluate = null }) {
           </h4>
           <p className="text-body text-ink">{f.rationale || 'No reason was given for this score.'}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button pzId="analyse.feasibility.note-edit" variant="secondary" size="inner" icon={Table2} onClick={onEdit}>Edit in the table</Button>
-          {/* No reason given: PointZero can score it again, with one (user, 2026-12-08: never a dead end). */}
-          {!f.rationale && onReevaluate && (
-            <Button pzId="analyse.feasibility.note-reevaluate" variant="agent" size="inner" icon={PointIcon} onClick={() => { onClose(); onReevaluate() }}>Reevaluate with PointZero</Button>
-          )}
-        </div>
       </div>
     </Dialog>
   )
 }
 
-const NOTE_W = 148   // px, also used to keep notes inside the board
+const NOTE_W = 132   // px: two notes across a quadrant, so each sits in its own (user, 2026-12-10)
 const NOTE_H = 76
 const PAD_X = 12     // the gap kept at the left and right edges
 const PAD_TOP = 28   // room for the quadrant names
-const PAD_BOTTOM = 12
 const DRAG_FROM = 4  // px a pointer moves before a press becomes a drag
-const STACK_STEP = 10 // px between notes that share a spot
-/** The fan-out for the n-th note on a spot: towards the board's middle, so it stays inside. */
-const fan = (pos, n) => (pos > 0.5 ? -1 : 1) * n * STACK_STEP
 
 export default function FeasibilityBoard({ factors, onOpen, onMove, onReevaluate = null }) {
   const boardRef = useRef(null)
@@ -154,19 +151,27 @@ export default function FeasibilityBoard({ factors, onOpen, onMove, onReevaluate
   const [openIndex, setOpenIndex] = useState(null)
   const reading = useMemo(() => boardReading(notes), [notes])
   const opened = notes.find((n) => n.index === openIndex) ?? null
+  // The board's size, to lay the notes out in px (it is square and follows its column).
+  const [size, setSize] = useState(null)
+  useLayoutEffect(() => {
+    const el = boardRef.current
+    if (!el) return undefined
+    const read = () => { const r = el.getBoundingClientRect(); if (r.width > 0) setSize({ w: r.width, h: r.height }) }
+    read()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  // A nominal size until measured (and in tests), so the layout always has numbers.
+  const board = size ?? { w: 640, h: 640 }
+  const spots = useMemo(() => arrangeNotes(notes, { w: board.w, h: board.h, noteW: NOTE_W, noteH: NOTE_H, edge: PAD_X, labelRoom: PAD_TOP }), [notes, board.w, board.h])
 
-  /** The board's travel for a note's top-left corner, in px. */
-  const travel = () => {
-    const r = boardRef.current?.getBoundingClientRect()
-    return r ? { w: r.width - NOTE_W - 2 * PAD_X, h: r.height - NOTE_H - PAD_TOP - PAD_BOTTOM } : null
-  }
-
+  // A drag moves the factor's exact point (its dot): where it lands sets the score and weight.
   function drop(note, d) {
-    const t = travel()
-    if (!t || t.w <= 0 || t.h <= 0) return
-    const x = (note.x * t.w + d.dx) / t.w
-    const ny = 1 - ((1 - note.ny) * t.h + d.dy) / t.h
-    onMove?.(note.index, valuesAt(factors, x, ny))
+    const spot = spots[notes.indexOf(note)]
+    if (!spot || board.w <= 0 || board.h <= 0) return
+    onMove?.(note.index, valuesAt(factors, (spot.dotX + d.dx) / board.w, 1 - (spot.dotY + d.dy) / board.h))
   }
 
   function onKey(e, note) {
@@ -208,8 +213,31 @@ export default function FeasibilityBoard({ factors, onOpen, onMove, onReevaluate
             </span>
           ))}
 
+          {/* Each factor's exact point, and a thin line to its note when the note had to
+              sit away from it (user, 2026-12-10: placement with a logic behind it). */}
+          <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+            {notes.map((note, i) => {
+              const sp = spots[i]
+              if (!sp) return null
+              const moving = drag?.index === note.index && drag.moved
+              const dx = moving ? drag.dx : 0, dy = moving ? drag.dy : 0
+              const cx = sp.dotX + dx, cy = sp.dotY + dy
+              // The nearest point of the note's box to its dot.
+              const nx = Math.max(sp.left + dx, Math.min(sp.left + dx + NOTE_W, cx))
+              const ny2 = Math.max(sp.top + dy, Math.min(sp.top + dy + NOTE_H, cy))
+              const far = Math.hypot(nx - cx, ny2 - cy) > 6
+              return (
+                <g key={note.f.name ?? note.index}>
+                  {far && <line x1={cx} y1={cy} x2={nx} y2={ny2} className="stroke-ink-muted" strokeWidth={1} strokeDasharray="3 3" />}
+                  <circle cx={cx} cy={cy} r={4} className="fill-ink stroke-page" strokeWidth={1.5} />
+                </g>
+              )
+            })}
+          </svg>
+
           {notes.map((note, i) => {
-            const { f, index, score, x, ny, quadrant, stack } = note
+            const { f, index, score, quadrant } = note
+            const sp = spots[i]
             const dragging = drag?.index === index && drag.moved
             return (
               <button
@@ -242,10 +270,9 @@ export default function FeasibilityBoard({ factors, onOpen, onMove, onReevaluate
                 style={{
                   width: NOTE_W,
                   minHeight: NOTE_H,
-                  // Kept inside the board: the note's own size is taken off the travel.
-                  // Notes on the same spot fan out by STACK_STEP px each, so a pile shows every note.
-                  left: `calc(${x} * (100% - ${NOTE_W + 2 * PAD_X}px) + ${PAD_X}px + ${fan(x, stack)}px)`,
-                  top: `calc(${1 - ny} * (100% - ${NOTE_H + PAD_TOP + PAD_BOTTOM}px) + ${PAD_TOP}px + ${fan(1 - ny, stack)}px)`,
+                  // Inside its dot's quadrant, as near the dot as the other notes allow (arrangeNotes).
+                  left: sp.left,
+                  top: sp.top,
                   // translate and rotate, not transform: the entry animation holds transform.
                   translate: dragging ? `${drag.dx}px ${drag.dy}px` : undefined,
                   rotate: dragging ? '-1deg' : undefined,

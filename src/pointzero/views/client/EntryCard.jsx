@@ -4,19 +4,20 @@
 // into), what it says, and its details. A model draft waits for Accept or
 // Reject; an accepted entry can be edited, deleted or sent to the register.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, ListPlus, Pencil, Trash2, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
-import { isPending, STATUS, STATUS_ORDER } from '../../core/hypotheses.js'
+import { isPending, STATUS } from '../../core/hypotheses.js'
 import { labelOf, entryFacts, linkedHypotheses, blockLabel, INTENT_KINDS, hypothesisWording, hypothesisTypeOf, findEntry, entryTitle, laneLabel, HEURISTICS, noHypothesis } from '../../core/discovery.js'
 import { methodFor } from '../../core/researchPlan.js'
 import { METHODS } from '../../core/researchMethods.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
+import StatusChip from './StatusChip.jsx'
 import EmpathyMap from './EmpathyMap.jsx'
-import HypothesisForm from './HypothesisForm.jsx'
-import EntryForm from './EntryForm.jsx'
+import HypothesisForm, { HypothesisFormFooter } from './HypothesisForm.jsx'
+import EntryForm, { EntryFormFooter } from './EntryForm.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 import SourceDocs from './SourceDocs.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
@@ -37,6 +38,8 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
   // Closing a form shrinks the card and moves the cards below it; keep this card
   // in view with focus on it, so the next click lands where you look (usability test, 2026-12-03).
   const card = useRef(null)
+  // The edit and register forms are in modals whose footers hold their buttons (user, 2026-12-10).
+  const formId = useId()
   const close = () => {
     setMode(null)
     setTimeout(() => {
@@ -101,14 +104,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
             <span className="text-caption font-normal text-ink-soft" aria-hidden="true">Status</span>
             {onStatus && label.via !== 'register' ? (
               // The badge is the status picker (user, 2026-12-04): Hypothesis → Validated and back.
-              <span className="relative inline-flex rounded-pill focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary" title="Change its status.">
-                <HypothesisBadge status={label.status} chevron />
-                <select data-pz-id="discovery.entry.status" data-pz-entity-id={e.id} aria-label={`Status: ${STATUS[label.status]?.label ?? 'Hypothesis'}`}
-                  value={label.status} onChange={(ev) => onStatus(ev.target.value)}
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-                  {STATUS_ORDER.map((k) => <option key={k} value={k}>{STATUS[k].label}</option>)}
-                </select>
-              </span>
+              <StatusChip pzId="discovery.entry.status" menuPzId="discovery.entry.status-menu" itemPzId="discovery.entry.status-option" entityId={e.id} status={label.status} onStatus={onStatus} title="Change its status." />
             ) : (
               <span title={label.via ? 'The label of the hypothesis it was turned into, in the register. Change it there.' : 'Where it came from.'}><HypothesisBadge status={label.status} /></span>
             )}
@@ -123,18 +119,20 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
       <Dialog open={mode === 'edit'} pzId="discovery.entry.edit-dialog" onClose={close} width="max-w-[720px]"
         title={pending ? 'Edit, then accept' : 'Edit this entry'}
         description={kindLabel ? `${kindLabel}: ${entryTitle(item, e)}` : entryTitle(item, e)}
-        close={<Button pzId="discovery.entry.edit-dialog.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={close} />}>
-        <EntryForm item={item} section={section} initial={e} editing saveLabel={pending ? 'Accept with changes' : 'Save changes'}
+        close={<Button pzId="discovery.entry.edit-dialog.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={close} />}
+        footer={<EntryFormFooter formId={`${formId}-edit`} saveLabel={pending ? 'Accept with changes' : 'Save changes'} onCancel={close} />}>
+        <EntryForm item={item} section={section} initial={e} editing formId={`${formId}-edit`}
           onCancel={close} onSave={async (fields) => { await onSave(fields); close() }}
           onAddIntent={onAddIntent ? (kind) => { setMode(null); onAddIntent(kind) } : null} />
       </Dialog>
       <Dialog open={mode === 'register'} pzId="discovery.entry.register-dialog" onClose={close} width="max-w-[720px]"
         title="Add to the register"
         description="Write it as a hypothesis to check with the client. It stays linked to this entry."
-        close={<Button pzId="discovery.entry.register-dialog.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={close} />}>
+        close={<Button pzId="discovery.entry.register-dialog.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={close} />}
+        footer={<HypothesisFormFooter formId={`${formId}-register`} saveLabel="Add to the register" onCancel={close} />}>
         <blockquote className="rounded-sm bg-tray px-4 py-3 text-body text-ink">{entryTitle(item, e)}</blockquote>
         <HypothesisForm initial={{ statement: hypothesisWording(section, e), type: hypothesisTypeOf(section, e), basis: { kind: ['client', 'public'].includes(e.basis?.kind) ? e.basis.kind : 'you', source: e.basis?.source ?? null, note: e.basis?.note ?? '' } }}
-          saveLabel="Add to the register" onCancel={close} onSave={toRegister} />
+          formId={`${formId}-register`} onCancel={close} onSave={toRegister} />
       </Dialog>
 
       {(

@@ -172,16 +172,22 @@ describe('workspace', () => {
     store.items = [sprint({ stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 6, evidence: [draft(n)] }])) }, stage3: [{ title: 'Churn alert', pitch: 'Warns before a member leaves.', v1Scope: 'Import visits; flag lapsing members' }] })]
     open('/sprints/s1?phase=build')
     const list = await screen.findByRole('list', { name: 'Launch readiness tasks' })
+    // A prototype for the client first (user, 2026-12-10): one screen per scope item.
     expect(list.querySelectorAll('[data-pz-id="build.handoff.prompt"]')).toHaveLength(8)
+    expect(within(list).getByText('Save the prototype brief as CLAUDE.md')).toBeTruthy()
+    expect(within(list).getByText('Build screen 2 of 2: flag lapsing members')).toBeTruthy()
     // The first task is open: its purpose, its subtasks, then its AI prompt.
     expect(within(list).getByRole('heading', { name: 'Purpose' })).toBeTruthy()
     expect(within(list).getByText('Paste the brief exactly as written')).toBeTruthy()
     expect(within(list).getByRole('heading', { name: 'AI prompt for Claude Code' })).toBeTruthy()
+    // The full v1 is one switch away.
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'What to build' })).getByRole('radio', { name: 'Full v1' }))
+    expect(list.querySelectorAll('[data-pz-id="build.handoff.prompt"]')).toHaveLength(8)
     fireEvent.click(within(list).getByRole('button', { name: /Put v1 online/ }))
     expect(within(list).getByText('Choose where it runs, with your yes')).toBeTruthy()
     expect(within(list).getByText('Save the project brief as CLAUDE.md')).toBeTruthy()
     expect(within(list).getByText('Build capability 2 of 2: flag lapsing members')).toBeTruthy()
-    fireEvent.click(within(screen.getByRole('group', { name: 'Coding tool' })).getByRole('radio', { name: 'Cursor' }))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Coding tool' })).getByRole('radio', { name: 'Cursor' }))
     expect(within(list).getByText('Save the project brief as .cursor/rules/project.mdc')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Complete PRD' }))   // in the stage rail (user, 2026-12-09)
     expect(screen.getByText(/Scored \d+\/100\. A PRD is only produced at 70 or more/)).toBeTruthy()
@@ -209,7 +215,7 @@ describe('workspace', () => {
 
   it('confirming sources is a click per source; the verdict moves to Build in code and is saved', async () => {
     store.items = [sprint()]
-    open('/sprints/s1?phase=decide'); fireEvent.click(await screen.findByRole('button', { name: 'Pillars and evidence', expanded: false }))
+    open('/sprints/s1?phase=decide&part=decision')
     for (const n of NAMES.slice(0, 3)) {
       fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${n}`) }))
       const row = screen.getByText(`${n} claim`).closest('li')
@@ -242,7 +248,7 @@ describe('workspace', () => {
 
   it('web research is off until turned on, and the privacy notice is shown', async () => {
     store.items = [sprint()]
-    open('/sprints/s1?phase=decide'); fireEvent.click(await screen.findByRole('button', { name: 'Pillars and evidence', expanded: false }))
+    open('/sprints/s1?phase=decide&part=decision')
     expect(await screen.findByText(/Web research sends your search queries to the search engines your SearXNG instance uses/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Propose queries' })).toBeNull()
     fireEvent.click(screen.getByLabelText(/Use web research for this project/))

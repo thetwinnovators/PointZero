@@ -16,7 +16,7 @@ import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
 
 import {
   Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle,
-  Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight, Pencil, Check, Loader2,
+  Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight, Pencil, Check, Loader2, Info,
 } from 'lucide-react'
 import { useGeneratingTabs } from './useGeneratingTabs.js'
 import Button from '../../design/components/Button.jsx'
@@ -164,7 +164,7 @@ export function GeneratedActions({ pzId, value, origin, generating, disabled, on
 
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = againOf(generateLabel), editLabel = 'Edit', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
+  generating, busyText, generateLabel, regenerateLabel = againOf(generateLabel), editLabel = 'Edit', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null, hint = null,
   headless = false, editing: editingProp, onEditing, readAsDocument = false, formatted = false, questions = null, questionsOrigin = null,
   asPage = false,
 }) {
@@ -179,6 +179,11 @@ export function GeneratedField({
   const has = typeof value === 'string' && value.trim().length > 0
   const reading = readFirst && has && !editing && !generating
   const blocks = reading ? questionBlocks(value) : []
+  // A note .0 put above the first answer ("> Drafted by .0 …") is a line over
+  // the cards, not a card of its own (user, 2026-12-10). It stays in the text.
+  const QNUM = /^\s*\**\s*Q\d+\s*[:.)]/i
+  const leadNote = questions && blocks.length > 1 && !QNUM.test(blocks[0]) && blocks.slice(1).some((b) => QNUM.test(b))
+    ? blocks[0].replace(/^\s*>\s?/gm, '').trim() : null
   // `formatted` (user, 2026-12-06): the text box only while the model writes or you edit; otherwise the formatted text.
   const showFormatted = formatted && has && !editing && !generating
   // Improve with .0 beside Dictate (user, 2026-12-10): a draft under the box, applied only when you choose.
@@ -227,10 +232,17 @@ export function GeneratedField({
           className="text-body text-ink">{summary}</p>
       ) : reading ? (
         // Read first: the answers formatted, one question per cell, two columns on wide screens, row by row (1 2 / 3 4).
+        <>
+        {leadNote && (
+          <p data-pz-id="sprint.generated.note" data-pz-entity-id={pzId} className="flex items-start gap-2 text-body font-normal text-ink-soft">
+            <Info size={16} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden="true" />{leadNote}
+          </p>
+        )}
         <div data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
           // Each answer its own white container on the grey tray, as in the shared project container (user, 2026-12-09).
           className={`grid gap-3 rounded-xs bg-tray p-3 ${blocks.length > 1 ? 'md:grid-cols-2 2xl:grid-cols-3' : previewColumns ? TWO_COLUMNS : ''}`}>
           {blocks.map((b, i) => {
+            if (i === 0 && leadNote) return null
             // The question on top, bigger and bold, then the answer (user, 2026-12-07).
             const m = questions ? /^\s*\**\s*Q(\d+)\s*[:.)]\s*\**\s*/i.exec(b) : null
             const q = m ? questions.find((x) => x.n === Number(m[1])) : null
@@ -272,6 +284,7 @@ export function GeneratedField({
             )
           })}
         </div>
+        </>
       ) : (
       // Dictate inside the box, as on every long box (user, 2026-12-04).
       <>
@@ -286,6 +299,7 @@ export function GeneratedField({
         disabled={generating || disabled}
         rows={has ? Math.max(rows, Math.min(30, value.split('\n').length + 1)) : 4}
         placeholder={placeholder}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         className="w-full resize-y rounded-md border border-ink-muted bg-page px-4 py-3 pb-12 text-body text-ink disabled:bg-subtle"
       />
         <span className="absolute bottom-2 right-5 flex items-center gap-1 rounded-md bg-page">
@@ -294,6 +308,8 @@ export function GeneratedField({
             onText={(t) => onChange((value ?? '').trim() ? `${value.trimEnd()} ${t}` : t)} />
         </span>
       </div>
+      {/* How to write in the box (user, 2026-12-10: "let users know how to format their question"). */}
+      {hint && <p id={`${id}-hint`} data-pz-id="sprint.generated.hint" data-pz-entity-id={pzId} className="mt-1.5 text-caption font-normal text-ink-soft">{hint}</p>}
       {improve.panel}
       </>
       )}

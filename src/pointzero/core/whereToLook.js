@@ -120,6 +120,40 @@ export function whereToLook(item, { max = 6 } = {}) {
   return out.map(({ key, name, url, kind, why }) => ({ key, name, url, kind, why }))
 }
 
+// ── Sources you add yourself (user, 2026-12-10: "add a source") ─────────────
+// Kept in their own list on the project, as you wrote them, with your name and
+// the date. PointZero's own list never replaces or edits them.
+
+/** The sources you added to Where to look, oldest first. */
+export function addedPlaces(item) {
+  return Array.isArray(item?.lookPlaces) ? item.lookPlaces : []
+}
+
+/** A copy of the project with one source added. Throws with a message to show. */
+export function addPlace(item, { name, url, why = '', kind = '' }, now = new Date(), by = null) {
+  const n = String(name ?? '').trim()
+  if (!n) throw new Error('Give the source a name.')
+  let link = null
+  try { const p = new URL(String(url ?? '').trim()); if (p.protocol === 'http:' || p.protocol === 'https:') link = p.href } catch { /* below */ }
+  if (!link) throw new Error('The link must start with http:// or https://')
+  if (addedPlaces(item).some((p) => p.url === link)) throw new Error('That link is already in the list.')
+  const place = {
+    id: `lp_${now.getTime().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    name: n.slice(0, 120),
+    url: link,
+    why: String(why ?? '').trim().slice(0, 300),
+    kind: String(kind ?? '').trim().slice(0, 60),
+    at: now.toISOString(),
+    by: by ? { id: by.id ?? null, name: by.name ?? null } : null,
+  }
+  return { ...item, lookPlaces: [...addedPlaces(item), place], updatedAt: now.toISOString() }
+}
+
+/** A copy of the project without that source. */
+export function removePlace(item, id) {
+  return { ...item, lookPlaces: addedPlaces(item).filter((p) => p.id !== id), updatedAt: new Date().toISOString() }
+}
+
 /** The project's subject in a few words, safe to search with: no client name. */
 function subjectOf(item) {
   const industry = String(item?.clientProfile?.industry ?? '').trim()

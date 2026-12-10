@@ -84,25 +84,16 @@ describe('the register (CD-4)', () => {
     expect(draft.className).toMatch(/\bpz-agent-button\b/)
     // Questions to ask, further down, keeps its own Draft button (every Draft button is the gradient, 2026-12-07).
     expect([...document.querySelectorAll('button')].filter((b) => !b.closest('[data-pz-id="validate.questions"]') && /\bpz-agent-button\b/.test(b.className) && /\btext-page\b/.test(b.className))).toHaveLength(1)
-    // Readiness is a small button with the headline numbers; the details open in a dialog.
-    const readyBtn = document.querySelector('[data-pz-id="validate.readiness.open"]')
-    expect(readyBtn.textContent).toMatch(/Readiness: 0 hypotheses, 0 high priority/)
-    expect(document.querySelector('[data-pz-id="validate.readiness"]')).toBeNull()
-    readyBtn.focus()
-    fireEvent.click(readyBtn)
-    const dialog = screen.getByRole('dialog', { name: 'Readiness to validate' })
-    expect(within(dialog).getByText(/6 areas with no information/)).toBeTruthy()
-    expect(document.activeElement).toBe(dialog)
-    fireEvent.keyDown(dialog, { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(document.activeElement).toBe(readyBtn)
+    // No Readiness button: the areas with no hypothesis are in the Info registry (2026-12-10).
+    expect(document.querySelector('[data-pz-id="validate.readiness.open"]')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Readiness/ })).toBeNull()
   })
 
   it('adds a hypothesis you write; its status follows where it came from, and confidence is computed', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Add hypothesis' }))
-    expect(screen.getAllByRole('button', { name: /^Add/ }).map((b) => b.textContent)).toEqual(['Add hypothesis', 'Add to the register'])   // Questions to ask is its own tab now (2026-12-08)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add the first hypothesis' }))
+    expect(screen.getAllByRole('button', { name: /^Add/ }).map((b) => b.textContent)).toEqual(['Add to the register'])   // Questions to ask is its own tab now (2026-12-08)
     fireEvent.change(screen.getByLabelText(/Statement/), { target: { value: 'short' } })
     fireEvent.click(document.querySelector('[data-pz-id="validate.form.save"]'))
     expect(screen.getByText(/at least 20 characters/)).toBeTruthy()
@@ -114,7 +105,7 @@ describe('the register (CD-4)', () => {
     await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(1))
     expect(store.items[0].hypotheses[0]).toMatchObject({ status: 'client-reported', type: 'operations', risk: 'high', origin: 'you' })
     const c = await waitFor(() => card('We believe that pharmacists lose an hour a day to calls because there is no status page.'))
-    expect(within(c).getByText('Client-reported', { selector: 'span' })).toBeTruthy()
+    expect(within(c).getByRole('button', { name: /Evidence status: Client-reported/ })).toBeTruthy()
     expect(within(c).getByText(/The client said so; not yet checked/)).toBeTruthy()
     expect(within(c).getByText('High', { selector: 'span.font-data' })).toBeTruthy()   // priority: high risk × medium confidence = 6
   })
@@ -140,9 +131,6 @@ describe('drafting from Define (CD-20, tests 4, 5 and 6)', () => {
     expect(within(first).getByText('Hypothesis')).toBeTruthy()
     expect(within(first).getByText(/Pending review: a model draft adds no confidence/)).toBeTruthy()
     expect(within(first).getByText(/file: The client brief\.txt/)).toBeTruthy()
-    fireEvent.click(document.querySelector('[data-pz-id="validate.readiness.open"]'))
-    const panel = document.querySelector('[data-pz-id="validate.readiness"]')
-    expect(within(panel).getByText(/2 drafts wait for review and are not counted/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Review (2)' })).toBeTruthy()
   })
 
@@ -156,7 +144,7 @@ describe('drafting from Define (CD-20, tests 4, 5 and 6)', () => {
     fireEvent.click(within(card('We believe that the client loses staff hours to refill calls because patients cannot see refill status.')).getByRole('button', { name: 'Accept' }))
     await waitFor(() => expect(store.items[0].hypotheses[0].review).toBe('accepted'))
     expect(store.items[0].reviewItems.map((r) => r.state).sort()).toEqual(['approved', 'rejected'])
-    expect(await screen.findByRole('heading', { name: 'Register (1)' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Hypotheses (1)' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Review \(/ })).toBeNull()
   })
 
@@ -189,7 +177,8 @@ describe('only you settle a hypothesis (invariant 2)', () => {
     expect(within(c).getByText('Risk not set; counted as Medium.')).toBeTruthy()
     fireEvent.click(within(c).getByRole('radio', { name: 'High' }))
     await waitFor(() => expect(store.items[0].hypotheses[0].risk).toBe('high'))
-    fireEvent.change(within(card(hyp().statement)).getByLabelText(/Evidence status/), { target: { value: 'validated' } })
+    fireEvent.click(within(card(hyp().statement)).getByRole('button', { name: /Evidence status: Hypothesis/ }))   // the status chip opens its menu (2026-12-10)
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Validated/ }))
     await waitFor(() => expect(store.items[0].hypotheses[0].status).toBe('validated'))
     expect(store.items[0].hypotheses[0].history.at(-1)).toMatchObject({ by: 'you', from: 'assumed', to: 'validated' })
     const learned = await within(card(hyp().statement)).findByLabelText('What you learned')

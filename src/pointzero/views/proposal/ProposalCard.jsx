@@ -51,7 +51,7 @@ function SlideList({ p }) {
   if (!rows.length) return null
   const n = rows.filter((r) => r.edited).length
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 rounded-xs border border-line-field p-4">
       <p className="text-caption text-ink-soft">{n} of {rows.length} slides edited by you</p>
       <ul className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
         {rows.map((r) => (

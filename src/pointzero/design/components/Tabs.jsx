@@ -72,8 +72,20 @@ const SUB = {
   count: () => 'bg-subtle text-ink',
 }
 
+// A left-side nav (user, 2026-12-10: "make this a left side fixed nav"):
+// one tab per line, the chosen one tinted (no left bar: the design rules).
+const SIDE = {
+  row: 'flex flex-col gap-0.5',
+  tab: 'flex min-h-10 items-center gap-1.5 rounded-xs px-3 py-2 text-left text-body transition-[color,background-color] duration-200 ease-out-soft motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
+  on: 'bg-primary-tint font-semibold text-heading',
+  off: 'text-ink hover:bg-subtle hover:text-heading',
+  hover: 'bg-subtle text-heading',
+  shut: 'cursor-not-allowed text-ink-muted',
+  count: () => 'bg-subtle text-ink',
+}
+
 function TabRow({ pzId, base, label, tabs, value, onChange, onBlocked, look, panelId, stretch, idFor = null, panelFor = null, tone = 'primary', className = '' }) {
-  const L = look === 'sub' ? SUB : look === 'bar' ? BAR : look === 'folder' ? FOLDER : TOP
+  const L = look === 'side' ? SIDE : look === 'sub' ? SUB : look === 'bar' ? BAR : look === 'folder' ? FOLDER : TOP
   const on_ = look === 'sub' && tone === 'agent' ? AGENT_ON : L.on
   const tabId = idFor ?? ((id) => `${base}-${look}-${id}`)
   const open = tabs.filter((t) => !t.disabled)
@@ -81,8 +93,10 @@ function TabRow({ pzId, base, label, tabs, value, onChange, onBlocked, look, pan
   function move(e, t) {
     const i = open.findIndex((x) => x.id === t.id)
     let next = null
-    if (e.key === 'ArrowRight') next = open[(i + 1) % open.length]
-    else if (e.key === 'ArrowLeft') next = open[(i - 1 + open.length) % open.length]
+    const fwd = look === 'side' ? 'ArrowDown' : 'ArrowRight'
+    const back = look === 'side' ? 'ArrowUp' : 'ArrowLeft'
+    if (e.key === fwd) next = open[(i + 1) % open.length]
+    else if (e.key === back) next = open[(i - 1 + open.length) % open.length]
     else if (e.key === 'Home') next = open[0]
     else if (e.key === 'End') next = open.at(-1)
     if (!next) return
@@ -92,7 +106,7 @@ function TabRow({ pzId, base, label, tabs, value, onChange, onBlocked, look, pan
   }
 
   return (
-    <div role="tablist" aria-label={label} className={`${L.row} ${className}`}>
+    <div role="tablist" aria-label={label} aria-orientation={look === 'side' ? 'vertical' : undefined} className={`${L.row} ${className}`}>
       {tabs.map((t, i) => {
         const on = t.id === value
         const Icon = t.icon
@@ -133,7 +147,7 @@ export function TabList({ pzId, label, tabs, value, onChange, onBlocked, look = 
   const base = useId()
   return (
     <TabRow pzId={pzId} base={base} label={label} tabs={tabs} value={value} onChange={onChange} onBlocked={onBlocked}
-      look={look === 'underline' ? 'sub' : look === 'bar' || look === 'folder' ? look : 'top'} panelId={undefined} panelFor={panelFor} idFor={idFor} tone={tone} stretch={stretch} className={className} />
+      look={look === 'underline' ? 'sub' : look === 'bar' || look === 'folder' || look === 'side' ? look : 'top'} panelId={undefined} panelFor={panelFor} idFor={idFor} tone={tone} stretch={stretch} className={className} />
   )
 }
 

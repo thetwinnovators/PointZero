@@ -10,9 +10,8 @@ import { Hammer, ListChecks, BookOpen, Clipboard, Check, FileDown, ArrowRight, P
 import { ClaudeCodeMark, CursorMark, GitHubMark } from '../../ui/brandIcons.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
-import { RadioCards } from '../../design/components/RadioGroup.jsx'
 import { Section } from './parts.jsx'
-import { implementationPrompts, promptsMarkdown, TOOLS } from '../../core/handoff.js'
+import { implementationPrompts, promptsMarkdown, TOOLS, TARGETS } from '../../core/handoff.js'
 import { buildPrdMarkdown, PRD_MIN_SCORE } from '../../core/prd.js'
 import { itemVerdict, stageStates, PHASE_LABELS } from '../../core/sprintFlow.js'
 import { fileName, saveBlob } from './downloads.js'
@@ -23,16 +22,14 @@ import { showToast } from '../../ui/toastStore.js'
 // The tools' real marks (user, 2026-12-09); another IDE keeps the generic code icon.
 const TOOL_ICON = { 'claude-code': ClaudeCodeMark, cursor: CursorMark, copilot: GitHubMark, other: Code }
 
-// RadioCards' compact look was modelled on this picker. Its compact boxes do
-// not draw a description, so the line each button used to carry as a title
-// is the group's hint, for the tool chosen.
-function ToolPicker({ value, onChange }) {
-  const t = TOOLS.find((x) => x.value === value) ?? TOOLS[0]
+// One row of controls (user, 2026-12-10: "reduce the height. streamline the
+// content"): what to build, then the coding tool, each a labelled switch.
+function Picker({ label, children }) {
   return (
-    <RadioCards pzId="build.handoff.tool" legend="Coding tool" look="compact"
-      hint={`The prompts are written for ${t.label}; the brief is saved as ${t.file}`}
-      options={TOOLS.map((x) => ({ value: x.value, label: x.label, icon: TOOL_ICON[x.value] ?? Code }))}
-      value={value} onChange={onChange} />
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-caption font-semibold text-ink">{label}</span>
+      {children}
+    </div>
   )
 }
 
@@ -62,9 +59,11 @@ function Prompts({ s }) {
   const { item } = s
   const go = useGo()
   const [tool, setTool] = useState('claude-code')
+  // A prototype to show the client first (user, 2026-12-10); the full v1 is one switch away.
+  const [target, setTarget] = useState('prototype')
   const [copied, copy] = useCopy()
   const [open, setOpen] = useState(() => new Set(['brief']))
-  const r = implementationPrompts(item, { tool, verdict: itemVerdict(item)?.verdict ?? null })
+  const r = implementationPrompts(item, { tool, target, verdict: itemVerdict(item)?.verdict ?? null })
   if (!r.ok) {
     // No solution concept: stage 3 makes it (user, 2026-12-08: never a dead end).
     const st3 = stageStates(item).find((x) => x.key === 'stage3')
@@ -85,7 +84,7 @@ function Prompts({ s }) {
       </div>
     )
   }
-  const download = () => saveBlob(new Blob([promptsMarkdown(r)], { type: 'text/markdown' }), `${fileName(item)}-launch-readiness.md`)
+  const download = () => saveBlob(new Blob([promptsMarkdown(r)], { type: 'text/markdown' }), `${fileName(item)}-${target === 'prototype' ? 'prototype' : 'launch-readiness'}.md`)
   const allOpen = r.prompts.every((p) => open.has(p.id))
   const toggle = (id) => setOpen((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
@@ -93,22 +92,26 @@ function Prompts({ s }) {
   // prompt that builds it (user, 2026-12-08); all of it downloads as one .md.
   return (
     <div className="flex flex-col gap-5">
-      <p className="max-w-[80ch] text-body text-ink">
-        Do these in order. Open a task to see why it matters, its subtasks, and the AI prompt to paste into {r.tool.label}; check each result before the next.
-        The first saves a brief as <code>{r.tool.file}</code>, which the tool reads before every task.
-      </p>
-      <ToolPicker value={tool} onChange={setTool} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Button pzId="build.handoff.download" variant="secondary" size="sm" icon={FileDown} onClick={download}>Download .md ({r.prompts.length} tasks)</Button>
-        <Button pzId="build.handoff.open-all" variant="tertiary" size="sm" onClick={() => setOpen(allOpen ? new Set() : new Set(r.prompts.map((p) => p.id)))}>
-          {allOpen ? 'Close all' : 'Open all'}
-        </Button>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Picker label="Build">
+          <Segmented pzId="build.handoff.target" label="What to build" value={target} onChange={setTarget} options={TARGETS} />
+        </Picker>
+        <Picker label="Coding tool">
+          <Segmented pzId="build.handoff.tool" label="Coding tool" value={tool} onChange={setTool}
+            options={TOOLS.map((x) => ({ value: x.value, label: x.label, icon: TOOL_ICON[x.value] ?? Code }))} />
+        </Picker>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button pzId="build.handoff.download" variant="secondary" size="sm" icon={FileDown} onClick={download}>Download .md ({r.prompts.length} tasks)</Button>
+          <Button pzId="build.handoff.open-all" variant="tertiary" size="sm" onClick={() => setOpen(allOpen ? new Set() : new Set(r.prompts.map((p) => p.id)))}>
+            {allOpen ? 'Close all' : 'Open all'}
+          </Button>
+        </div>
       </div>
       <ol className="flex flex-col gap-3" aria-label="Launch readiness tasks">
         {r.prompts.map((p, i) => {
           const on = open.has(p.id)
           return (
-            <li key={p.id} data-pz-id="build.handoff.prompt" data-pz-entity-id={p.id} className="flex flex-col rounded-md border border-line bg-page transition-[border-color,box-shadow] duration-150 ease-out-soft has-[>button:hover]:border-ink-muted has-[>button:hover]:shadow-card">
+            <li key={p.id} data-pz-id="build.handoff.prompt" data-pz-entity-id={p.id} className="flex flex-col rounded-md border border-line-field bg-page transition-[border-color,box-shadow] duration-150 ease-out-soft has-[>button:hover]:border-ink-muted has-[>button:hover]:shadow-card">
               <button type="button" data-pz-id="build.handoff.task" data-pz-entity-id={p.id} aria-expanded={on} aria-controls={`task-${p.id}`} onClick={() => toggle(p.id)}
                 className={`flex w-full items-start gap-3 px-4 py-4 text-left transition-[background-color] duration-150 ease-out-soft hover:bg-primary-tint ${on ? 'rounded-t-md' : 'rounded-md'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}>
                 <StepNumber n={i + 1} size="xl" className="w-14 self-center" />
@@ -120,7 +123,7 @@ function Prompts({ s }) {
                 {on ? <ChevronDown size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-soft" /> : <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-soft" />}
               </button>
               {on && (
-                <div id={`task-${p.id}`} className="flex flex-col gap-5 border-t border-line px-4 pt-4 pb-5 sm:pl-12">
+                <div id={`task-${p.id}`} className="flex flex-col gap-5 border-t border-line-field px-4 pt-4 pb-5 sm:pl-12">
                   <div className="flex flex-col gap-1">
                     <h4 className="text-body font-semibold text-heading">Purpose</h4>
                     <p className="max-w-[80ch] text-body text-ink">{p.why}</p>
@@ -139,7 +142,7 @@ function Prompts({ s }) {
                       <Button pzId="build.handoff.copy" data-pz-entity-id={p.id} variant="tertiary" size="sm" icon={copied === p.id ? Check : Clipboard}
                         aria-label={`Copy the AI prompt for task ${i + 1}: ${p.title}`} onClick={() => copy(p.id, p.text)}>{copied === p.id ? 'Copied' : 'Copy'}</Button>
                     </div>
-                    <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-canvas px-3 py-2 font-data text-caption font-normal text-ink-soft">{p.text}</pre>
+                    <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-bar px-4 py-3 font-data text-caption font-normal text-page">{p.text}</pre>
                   </div>
                 </div>
               )}
@@ -205,7 +208,7 @@ export default function Handoff({ s, only = null }) {
   if (only === 'prompts') {
     return (
       <Section id="build-handoff" title="Launch readiness tasks" icon={ListChecks}
-        description="Take the project into code: each task has an AI prompt for Claude Code or any coding tool. Written by PointZero from the project, not by the model.">
+        description="Do the tasks in order: paste each AI prompt into your coding tool and check the result before the next. Written by PointZero from the project, not by the model.">
         <Prompts s={s} />
       </Section>
     )

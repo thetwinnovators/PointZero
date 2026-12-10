@@ -83,7 +83,7 @@ export function queue(item) {
     id: a.id, source: 'assumption', group: 'provisional', kind: 'assumption', title: a.text.replace(/\s*\((\.0|You) [^)]*\)$/, ''),
     what: a.origin === 'copilot-draft' ? '.0 drafted this; it is not from interviews.' : a.origin === 'skipped' ? 'You skipped this question, so it is not specified.' : '.0 assumed this when you chose “Let .0 assume”.',
     why: 'It is an input to the analysis.', alternatives: 'Correct it, or confirm it as it is.', text: a.text,
-    target: a.inputId === 'problemDiscovery' ? 'problemDiscovery' : null, anchor: a.inputId === 'problemDiscovery' ? 'sprint.generated.text' : 'decide.assumptions.review',
+    target: a.inputId === 'problemDiscovery' ? 'problemDiscovery' : null, anchor: a.inputId === 'problemDiscovery' ? 'sprint.generated.text' : null,   // the Assumptions page is gone (2026-12-10)
     entity: a.inputId === 'problemDiscovery' ? 'define.interview.generate' : a.id, state: 'pending', risk: 'medium', history: [],
   }))
   return [...openItems(item).map((x) => ({ ...x, source: 'item' })), ...assumptions]

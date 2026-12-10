@@ -327,7 +327,9 @@ export function parseDrafts(text, { files = [], existing = [] } = {}) {
       statement,
       type: TYPE_KEYS.includes(type) ? type : type === 'uiux' || type === 'ui' ? 'ux' : 'business',
       fields: (Array.isArray(x?.basedOn) ? x.basedOn : []).map(String).filter((k) => intakeField(k)).slice(0, 6),
-      files: (Array.isArray(x?.files) ? x.files : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= files.length).map((n) => ({ id: files[n - 1].attachmentId, name: files[n - 1].name, n: files[n - 1].n })),
+      // "F3" and 3 both name the third file sent (user, 2026-12-10: notes are numbered after the passages).
+      files: [...new Set((Array.isArray(x?.files) ? x.files : []).map((v) => Number(String(v).replace(/^\[?F/i, '').replace(/\]$/, ''))))]
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= files.length).map((n) => ({ id: files[n - 1].attachmentId ?? null, name: files[n - 1].name, n: files[n - 1].n ?? null })),
       method: own(x?.howToCheck),
       changeIf: own(x?.wouldChangeIf),
     })

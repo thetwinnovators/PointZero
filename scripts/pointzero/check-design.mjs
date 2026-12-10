@@ -256,8 +256,9 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
     }
     for (const m of line.matchAll(/--text-([a-z0-9-]+?)\s*:\s*(\d+(?:\.\d+)?)px/g)) {
       // Named exceptions: starter chips 13 px (the 10 px eyebrow was retired
-      // 2026-12-09); the project cards' metric labels 12 px (user, 2026-12-09).
-      const fixed = { chip: 13, 'card-label': 12 }[m[1]]
+      // 2026-12-09); the project cards' metric labels 12 px (user, 2026-12-09);
+      // the source-file link 11 px bold (user, 2026-12-10).
+      const fixed = { chip: 13, 'card-label': 12, 'source-link': 11 }[m[1]]
       if (fixed != null ? Number(m[2]) !== fixed : Number(m[2]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
     }
 

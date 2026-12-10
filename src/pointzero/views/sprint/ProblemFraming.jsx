@@ -18,6 +18,8 @@ import { SectionLook } from './sectionLook.js'
 import { TrayCard } from '../../design/components/TrayPanel.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
 import ProblemFirst from './ProblemFirst.jsx'
+import SourceDocs from '../client/SourceDocs.jsx'
+import { filesOf } from '../../core/sourceFiles.js'
 
 function Field({ label, children, big = false }) {
   // Sub-headings 18 px, semibold (user, 2026-12-04); on cards, card headings (user, 2026-12-06).
@@ -196,6 +198,11 @@ export default function ProblemFraming({ s }) {
     </EmptyState>
   )
 
+  // The files the framing was drafted from (user, 2026-12-10).
+  const sources = has && filesOf(item.stage1).length > 0
+    ? <SourceDocs item={item} files={filesOf(item.stage1)} pzId="define.framing.source" />
+    : null
+
   // On a panel: the AI pill and Reframe on the header, the framing as cards (user, 2026-12-06).
   if (panel) {
     return (
@@ -205,7 +212,7 @@ export default function ProblemFraming({ s }) {
             : editing ? <TrayCard><FramingEditor s={s} onDone={() => setEditing(false)} /></TrayCard>
             : has ? (
               // Two columns on wide screens (user, 2026-12-06); the evidence spans both.
-              <AIContent origin={originOf(item, 'stage1')} className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2"><ProblemBreakdown stage1={item.stage1} cards byYou={byYou} /></AIContent>
+              <><AIContent origin={originOf(item, 'stage1')} className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2"><ProblemBreakdown stage1={item.stage1} cards byYou={byYou} /></AIContent>{sources}</>
             ) : (
               <TrayCard className="gap-1">{notYet}</TrayCard>
             )}
@@ -223,6 +230,7 @@ export default function ProblemFraming({ s }) {
             <div className="flex flex-col gap-2">
               <OriginChip origin={originOf(item, 'stage1')} />
               <AIContent origin={originOf(item, 'stage1')}><ProblemBreakdown stage1={item.stage1} byYou={byYou} /></AIContent>
+              {sources}
             </div>
           ) : (
             notYet

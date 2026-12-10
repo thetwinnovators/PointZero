@@ -370,8 +370,9 @@
 
 /* Text links (user, 2026-12-03): 16 px, teal, semibold, whatever size class
    the surrounding text uses. A link is anything styled as one: teal and
-   underlined, or marked .pz-link. Buttons and navigation are not links. */
-:is(a, button).text-primary:is(.underline, .hover\:underline), .pz-link {
+   underlined, or marked .pz-link. Buttons and navigation are not links.
+   Source links keep their own 11 px bold size (user, 2026-12-10). */
+:is(a, button).text-primary:is(.underline, .hover\:underline):not(.text-source-link), .pz-link {
   font-size: 16px;
   line-height: 24px;
   font-weight: 600;

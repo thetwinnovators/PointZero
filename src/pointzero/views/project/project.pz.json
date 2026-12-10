@@ -183,10 +183,30 @@
       "explain": "Comments stay with the project; the link only opens the panel."
     },
     {
+      "id": "stage.rail.comments-count",
+      "label": "Open comments",
+      "description": "Number badge on Comments in the stage rail. Hidden when there are none.",
+      "does": "Shows how many comment threads in this project are still open.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select Comments to read and resolve them.",
+      "explain": "Resolved threads are not counted, as on the Comments tab of the .0 panel."
+    },
+    {
       "id": "stage.rail.audit",
-      "label": "Project audit",
+      "label": "Project activities",
       "description": "Link at the foot of the stage rail, under Comments.",
-      "does": "Opens the side panel on the Project audit tab for this project.",
+      "does": "Opens the side panel on the Project activities tab for this project.",
       "appearsOn": [
         "page.sprint.frame",
         "page.sprint.define",
@@ -287,6 +307,27 @@
       "id": "stage.invite.close",
       "label": "Close",
       "description": "The close button of Invite to a stage.",
+      "does": "Closes the dialog.",
+      "appearsOn": [
+        "page.project.overview",
+        "page.sprint.frame",
+        "page.sprint.define",
+        "page.sprint.research",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it when you are done.",
+      "explain": "Each change is saved as you make it."
+    },
+    {
+      "id": "stage.invite.done",
+      "label": "Close",
+      "description": "The Close button in the footer of Invite to a stage, beside Invite.",
       "does": "Closes the dialog.",
       "appearsOn": [
         "page.project.overview",

@@ -276,7 +276,7 @@ export function DraftCardDemo() {
 
 // ── .0 panel ────────────────────────────────────────────────────────────
 
-const PANEL_TABS = [{ id: 'ask', label: 'Ask .0' }, { id: 'help', label: 'Help' }, { id: 'audit', label: 'Project audit' }]
+const PANEL_TABS = [{ id: 'ask', label: 'Ask .0' }, { id: 'help', label: 'Help' }, { id: 'audit', label: 'Project activities' }]
 const QUICK = ['Why is the verdict Validate?', 'What should I do next?', '/improve']
 
 export function AgentPanelDemo() {

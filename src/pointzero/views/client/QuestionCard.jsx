@@ -44,8 +44,8 @@ export default function QuestionCard({ item, q, refs, editing, onEdit, onSave, o
 
   return (
     // A draft keeps its .0 tint over the card's white, hence the important fill.
-    <Card as="article" radius="card" data-pz-id="validate.question" data-pz-entity-id={q.id} aria-label={`${draft ? 'Draft question' : 'Question'}: ${q.text}`}
-      className={`flex flex-col gap-3 border p-4 ${draft ? 'border-copilot-line bg-copilot-tint!' : 'border-line'}`}>
+    <Card as="article" radius="card" interactive data-pz-id="validate.question" data-pz-entity-id={q.id} aria-label={`${draft ? 'Draft question' : 'Question'}: ${q.text}`}
+      className={`flex flex-col gap-3 border p-4 motion-reduce:transform-none ${draft ? 'border-copilot-line bg-copilot-tint!' : 'border-line'}`}>
       {editing ? (
         <QuestionForm item={item} initial={q} saveLabel={draft ? 'Accept with changes' : 'Save changes'} onSave={onSave} onCancel={() => onEdit(false)} />
       ) : (<>

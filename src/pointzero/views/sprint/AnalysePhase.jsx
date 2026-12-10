@@ -18,6 +18,8 @@ import {
   ListChecks, Scale, Swords, X, ArrowRight, Route,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { PointIcon } from '../../design/components/Logo.jsx'
+import { markMine } from '../../core/keepMine.js'
 import { EmptyState } from '../../design/components/Misc.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { Section, GeneratedField } from './parts.jsx'
@@ -85,7 +87,18 @@ export default function AnalysisMenu({ s, phases, goTo }) {
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} pzId="analyse.stages.dialog" width="max-w-[1040px]" title="Analysis"
         description={`PointZero runs ${inPath.length === stages.length ? 'six stages' : `the ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'} your path needs`}, in order, each reading the one before. Each result is shown in the tab of its step.${elsewhere.length ? ` Your path's other ${elsewhere.length === 1 ? 'step' : `${elsewhere.length} steps`} (${elsewhere.join(', ')}) ${elsewhere.length === 1 ? 'is' : 'are'} made outside the analysis.` : ''}`}
-        close={<Button pzId="analyse.stages.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setOpen(false)} />}>
+        close={<Button pzId="analyse.stages.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setOpen(false)} />}
+        // Run, retry or cancel is the footer's action (user, 2026-12-10).
+        footer={isRunning ? (
+          <Button pzId="analyse.run.cancel" variant="destructive" size="sm" icon={Square} onClick={s.cancelRun} title={s.running ? 'Stop the analysis' : 'The run stopped when the page reloaded; release it so you can run it again'}>Cancel</Button>
+        ) : retry?.id === 'retry-failed' ? (
+          <Button pzId="analyse.run.retry" variant="agent" size="sm" icon={RotateCcw} disabled={!ready || !!s.generating}
+            onClick={() => s.run({ only: stageStates(item).filter(needsWork).map((x) => x.key) })}>{retry.label}</Button>
+        ) : (
+          <Button pzId="analyse.run.start" variant="agent" size="sm" icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}>
+            {!hasOutput(item) ? 'Run analysis' : inPath.length === stages.length ? 'Re-run all stages' : `Re-run your path's ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'}`}
+          </Button>
+        )}>
         <div className="flex flex-col gap-3">
           {!ready && (
             <div className="flex flex-wrap items-center gap-3">
@@ -99,16 +112,6 @@ export default function AnalysisMenu({ s, phases, goTo }) {
             <p role="alert" className="rounded-xs border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{item.error}</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            {isRunning ? (
-              <Button pzId="analyse.run.cancel" variant="destructive" size="sm" icon={Square} onClick={s.cancelRun} title={s.running ? 'Stop the analysis' : 'The run stopped when the page reloaded; release it so you can run it again'}>Cancel</Button>
-            ) : retry?.id === 'retry-failed' ? (
-              <Button pzId="analyse.run.retry" variant="agent" size="sm" icon={RotateCcw} disabled={!ready || !!s.generating}
-                onClick={() => s.run({ only: stageStates(item).filter(needsWork).map((x) => x.key) })}>{retry.label}</Button>
-            ) : (
-              <Button pzId="analyse.run.start" variant="agent" size="sm" icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}>
-                {!hasOutput(item) ? 'Run analysis' : inPath.length === stages.length ? 'Re-run all stages' : `Re-run your path's ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'}`}
-              </Button>
-            )}
             <span className="ml-auto font-data text-caption font-normal text-ink-soft">{done}/{inPath.length} done</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-xs bg-line" aria-hidden="true">
@@ -273,12 +276,13 @@ function StageSlot({ s, keys, children }) {
 function useStageEdits(s) {
   async function addTo(key, entry) {
     const base = s.latest.current
-    await s.save({ ...markEdited(base, key), [key]: [...(Array.isArray(base[key]) ? base[key] : []), entry], updatedAt: new Date().toISOString() })
+    // Each item you add or edit is marked yours, so a regenerate keeps it (keepMine.js).
+    await s.save({ ...markEdited(base, key), [key]: [...(Array.isArray(base[key]) ? base[key] : []), markMine(entry)], updatedAt: new Date().toISOString() })
   }
   async function replaceIn(key, entry) {
     const base = s.latest.current
     const list = Array.isArray(base[key]) ? base[key] : []
-    await s.save({ ...markEdited(base, key), [key]: list.map((x) => (x?.id === entry.id ? entry : x)), updatedAt: new Date().toISOString() })
+    await s.save({ ...markEdited(base, key), [key]: list.map((x) => (x?.id === entry.id ? markMine(entry, x) : x)), updatedAt: new Date().toISOString() })
   }
   return { addTo, replaceIn }
 }
@@ -307,8 +311,19 @@ export function StageSolutions({ s }) {
   const { item } = s
   const { addTo, replaceIn } = useStageEdits(s)
   const reqDocs = useRequirementDocs(item.id)
+  // Regenerate (user, 2026-12-10: "I don't see a regenerate solutions button
+  // here"): on the page's .0 button. .0's concepts are replaced; any you
+  // added or edited are kept (core/keepMine.js).
+  const has = Array.isArray(item.stage3) && item.stage3.length > 0
+  const noPains = !(Array.isArray(item.stage2) && item.stage2.length)
   return (
     <div data-pz-review-target="stage3">
+      <Button pzId="ideate.concepts.regenerate" variant="agent" icon={PointIcon}
+        disabled={s.running || !!s.generating || noPains}
+        title={noPains ? 'Add or draft the pain points first: concepts answer them.' : "Replaces .0's concepts. Anything you added or edited is kept as it is."}
+        onClick={() => s.run({ only: ['stage3'], keepMine: true })}>
+        {has ? 'Regenerate solution concepts' : 'Draft solution concepts'}
+      </Button>
       <StageSlot s={s} keys={['stage3']}>
         {(chip) => (
           <>

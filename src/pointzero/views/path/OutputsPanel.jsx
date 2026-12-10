@@ -12,8 +12,9 @@
 // Statuses come from outputState.js (code); this file only shows them.
 
 import { createElement, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { EDIT_PATH_EVENT } from './editPath.js'
-import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, CircleDashed, X } from 'lucide-react'
+import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, CircleDashed, Info, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { Card } from '../../design/components/Misc.jsx'
@@ -24,7 +25,8 @@ import { partLabel } from '../../core/navigation.js'
 import { outputIcon } from './outputIcons.js'
 import { recommend } from '../../core/questionnaire.js'
 import { Checkbox } from '../../design/components/Field.jsx'
-import { CATALOG, GROUPS } from '../../core/outputs.js'
+import { CATALOG, GROUPS, outputOf } from '../../core/outputs.js'
+import { Tooltip } from '../../design/components/Tooltip.jsx'
 import { STAGES, stageOfPhase } from '../../core/stages.js'
 import { OUTPUT_HOME } from '../../core/navigation.js'
 import { STAGE_ICON } from '../project/stageIcons.js'
@@ -39,7 +41,7 @@ const MARK = {
   'in-progress': { icon: Loader2, cls: 'text-primary animate-spin', tone: 'primary' },
   done: { icon: CheckCircle2, cls: 'text-build', tone: 'build' },
   'needs-review': { icon: ClipboardCheck, cls: 'text-park-accent', tone: 'park' },
-  stale: { icon: AlertTriangle, cls: 'text-drop-accent', tone: 'drop' },
+  stale: { icon: AlertTriangle, cls: 'text-copilot', tone: 'copilot' },   // magenta (user, 2026-12-10)
   skipped: { icon: CircleDashed, cls: 'text-ink-soft', tone: 'neutral' },
 }
 const ORDER = ['stale', 'needs-review', 'in-progress', 'not-started', 'done']
@@ -78,6 +80,8 @@ function Row({ row, output, step, checked, onToggle, onShow, onStart, onKeep }) 
   const name = saved ? row.name : output.name
   const ready = saved || output.ready !== false
   const mark = saved ? (row.skip ? 'skipped' : row.status) : null
+  const info = outputOf(key)
+  const about = info?.description ? `${info.description}${info.goodFor ? ` Good for: ${info.goodFor.replace(/^./, (c) => c.toLowerCase())}` : ''}` : null
   // One short line at most: why it is stale, that it comes off or goes on at save, or that it is not built yet.
   const note = saved
     ? (!checked ? 'Comes off when you save; what it made stays.'
@@ -88,6 +92,7 @@ function Row({ row, output, step, checked, onToggle, onShow, onStart, onKeep }) 
     // Tick, name, status, then where it is; nothing else (no .0 actions, no downloads).
     <li data-pz-id="outputs.row" data-output={key} data-status={mark ?? (checked ? 'adding' : 'off')}
       className={`flex h-full min-h-24 min-w-0 flex-col justify-between gap-4 rounded-card border px-4 py-4 transition-colors duration-150 ease-out-soft ${!ready ? 'border-line bg-subtle' : checked ? (saved ? 'border-line bg-page' : 'border-primary bg-primary-tint') : 'border-line bg-page hover:border-ink-muted'}`}>
+      <div className="flex min-w-0 items-start justify-between gap-2">
       <Checkbox size="sm" pzId="outputs.side.toggle" data-pz-entity-id={key} checked={checked} disabled={!ready}
         onChange={(e) => onToggle(key, e.target.checked)} className="min-w-0 [&_label]:min-w-0 [&_label]:font-semibold [&_label]:text-heading"
         label={(
@@ -96,6 +101,14 @@ function Row({ row, output, step, checked, onToggle, onShow, onStart, onKeep }) 
             <span className="truncate">{name}</span>
           </span>
         )} />
+      {/* What the output is, from the catalog (user, 2026-12-10: "an info icon that will explain in a tooltip what each output type is"). */}
+      {about && (
+        <Tooltip text={about} placement="bottom-end">
+          <Button pzId="outputs.info" data-pz-entity-id={key} variant="quiet" size="xs" icon={Info}
+            aria-label={`What ${name} is`} className="-mr-1 -mt-0.5 w-6 shrink-0 px-0!" />
+        </Tooltip>
+      )}
+      </div>
       {/* Every card the same two rows (user, 2026-12-09: "make all of the cards uniformed"), at most four a row so
           each is wide enough for its name, status and links with room between them ("make the card wider"). */}
       <div className="flex min-h-6 items-center justify-between gap-3">
@@ -144,7 +157,7 @@ const stageOfOutput = (o) => stageOfPhase(OUTPUT_HOME[o.key]?.[0])?.key ?? GROUP
  * changes by accident; taking off one that others need says what else goes
  * and asks first. What an output already made always stays on the project.
  */
-function OutputsView({ item, s, rows, said, focus, onSave, onMore, cardProps }) {
+function OutputsView({ item, s, rows, said, focus, onSave, onMore, cardProps, slot = null, onBar = null }) {
   const plan = planOf(item)
   const env = { running: s.running, generating: s.generating }
   const counts = outputCounts(item, env)
@@ -159,6 +172,10 @@ function OutputsView({ item, s, rows, said, focus, onSave, onMore, cardProps }) 
   const chosen = new Set(selection.map((x) => (typeof x === 'string' ? x : x?.key)))
   const onPath = (key) => inPath.has(key) || chosen.has(key)
   const changed = !sameKeys(start, selection)
+  // Save or undo sit in the modal's footer once something is ticked or unticked (user, 2026-12-10).
+  const bar = changed || !!confirm
+  useEffect(() => { onBar?.(bar) }, [bar, onBar])
+  useEffect(() => () => onBar?.(false), [onBar])
 
   useEffect(() => {
     if (!focus) return undefined
@@ -237,9 +254,9 @@ function OutputsView({ item, s, rows, said, focus, onSave, onMore, cardProps }) 
         })}
       </div>
 
-      {(changed || confirm) && (
-        // Only once something is ticked or unticked: save or undo, at the foot of the view.
-        <div className="sticky bottom-0 mt-auto flex flex-col gap-3 border-t border-line bg-canvas py-4">
+      {bar && slot && createPortal(
+        // Only once something is ticked or unticked: save or undo, in the modal's footer.
+        <div className="flex w-full flex-col gap-3">
           {confirm && (
             <Card role="alert" radius="card" className="flex flex-col gap-2 p-3">
               <p className="text-caption text-ink">{confirm.text}</p>
@@ -251,21 +268,22 @@ function OutputsView({ item, s, rows, said, focus, onSave, onMore, cardProps }) 
             </Card>
           )}
           {changed && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+              <span className="mr-auto text-caption font-normal text-ink-soft">{path.totals.steps} {path.totals.steps === 1 ? 'step' : 'steps'}, about {path.totals.minutes} minutes once saved.</span>
+              <Button pzId="outputs.side.reset" variant="inline" className="text-caption" onClick={() => { setSelection(start); setConfirm(null) }}>Undo these changes</Button>
               <Button pzId="outputs.side.save" variant="primary" size="sm" disabled={!selection.length}
                 onClick={() => onSave(selection, opts)}>Save the path</Button>
-              <Button pzId="outputs.side.reset" variant="inline" className="text-caption" onClick={() => { setSelection(start); setConfirm(null) }}>Undo these changes</Button>
-              <span className="text-caption font-normal text-ink-soft">{path.totals.steps} {path.totals.steps === 1 ? 'step' : 'steps'}, about {path.totals.minutes} minutes once saved.</span>
             </div>
           )}
-        </div>
+        </div>,
+        slot,
       )}
     </section>
   )
 }
 
 /** The path editor inside the panel: the same Your path screen as at the start. */
-function EditPath({ item, onSave, onCancel }) {
+function EditPath({ item, onSave, onCancel, slot = null }) {
   const plan = planOf(item)
   const [selection, setSelection] = useState(() => selectionOf(item))
   const [order, setOrder] = useState(() => plan.order ?? [])
@@ -276,11 +294,11 @@ function EditPath({ item, onSave, onCancel }) {
   return (
     <div>
       <PathScreen selection={selection} onSelection={setSelection} order={order} onOrder={setOrder} settings={settings} onSettings={setSettings}
-        recommended={recommended} item={item}
+        recommended={recommended} item={item} actionsSlot={slot}
         context={{ statement: item.problemStatement ?? '', answers: item.intakeAnswers ?? {}, item }}
         actions={(
           <>
-            <Button pzId="outputs.edit.cancel" variant="secondary" onClick={onCancel}>Cancel</Button>
+            <Button pzId="outputs.edit.cancel" variant="tertiary" onClick={onCancel}>Cancel</Button>
             <Button pzId="outputs.edit.save" variant="primary" disabled={!selection.length} onClick={() => onSave(selection, { order, settings })}>Save the path</Button>
           </>
         )} />
@@ -300,6 +318,9 @@ export default function OutputsPanel({ s, onShow, onStart = null, button = true 
   const [editing, setEditing] = useState(false)
   const [said, setSaid] = useState(null)
   const [focusSide, setFocusSide] = useState(null) // { key? }: what to focus when Outputs opens
+  // The modal's footer: the path editor's buttons, or Save the path once a tick changes (user, 2026-12-10).
+  const [slot, setSlot] = useState(null)
+  const [bar, setBar] = useState(false)
   const openEditor = useMemo(() => () => { setSaid(null); setEditing(true) }, [])
   const env = { running: s.running, generating: s.generating }
   const rows = outputRows(item, env)
@@ -334,8 +355,8 @@ export default function OutputsPanel({ s, onShow, onStart = null, button = true 
         {counts.stale > 0 && (
           // The anchor stays on a wrapper, since Chip takes no pzId.
           <span data-pz-id="sprint.outputs.stale" className="-mr-1 inline-flex">
-            <Chip tone="drop">
-              <AlertTriangle size={13} strokeWidth={2} className="text-drop-accent" aria-hidden="true" />
+            <Chip tone="copilot">
+              <AlertTriangle size={13} strokeWidth={2} className="text-copilot" aria-hidden="true" />
               {counts.stale} stale
             </Chip>
           </span>
@@ -345,13 +366,14 @@ export default function OutputsPanel({ s, onShow, onStart = null, button = true 
         description={editing
           ? 'Add or remove outputs. What is already made stays on the project; only new steps start from the beginning.'
           : 'What your path makes, by the stage each output appears in, and where each one stands. Statuses are worked out by PointZero from the project.'}
-        close={<Button pzId="outputs.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}>
+        close={<Button pzId="outputs.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}
+        footer={editing || bar ? <div ref={setSlot} className="contents" /> : null}>
         {editing ? (
-          <EditPath item={item} onCancel={() => setEditing(false)} onSave={save} />
+          <EditPath item={item} slot={slot} onCancel={() => setEditing(false)} onSave={save} />
         ) : (
           // One view: status, actions and the path's ticks together (user, 2026-12-09: "combine these view").
           <OutputsView key={plan.version ?? 'derived'} item={item} s={s} rows={rows} said={said} focus={focusSide}
-            onSave={save} onMore={openEditor}
+            slot={slot} onBar={setBar} onSave={save} onMore={openEditor}
             cardProps={{
               onShow: (phase, part) => { close(); onShow(phase, part) },
               onStart: onStart ? (row) => { close(); onStart(row) } : null,

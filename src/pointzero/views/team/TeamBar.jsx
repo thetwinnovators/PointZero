@@ -210,7 +210,12 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
 
   return (
     <Dialog open={open} onClose={onClose} pzId="team.panel" width="max-w-[880px]" title="Share this project"
-      close={<Button pzId="team.panel.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}>
+      close={<Button pzId="team.panel.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}
+      // Invite is the footer's main action, for the form at the top (user, 2026-12-10).
+      footer={<>
+        <Button pzId="team.panel.done" variant="tertiary" onClick={onClose}>Close</Button>
+        <Button pzId="team.invite.send" variant="primary" type="submit" form="team-invite-form" icon={UserPlus} disabled={!who.trim()}>Invite</Button>
+      </>}>
       {/* Collapsed (user, 2026-12-06): one line until opened. */}
       <details className="group rounded-md bg-primary-tint px-4 py-2 text-caption font-normal text-ink">
         <summary data-pz-id="team.panel.note" className="flex cursor-pointer list-none items-center gap-2 font-semibold text-heading [&::-webkit-details-marker]:hidden">
@@ -221,13 +226,12 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
         <p className="pb-1 pl-6 pt-1.5">Nothing leaves this computer. People you invite join a moment later; watch their cursors, or click their avatar to follow them. They never change anything.</p>
       </details>
 
-      <form className="flex flex-col gap-4 [&_label]:text-caption" onSubmit={(e) => { e.preventDefault(); add(who) }}>
-        {/* One row: who, permission, Invite (user, 2026-12-06). */}
-        <div className="grid items-end gap-3 sm:grid-cols-[1fr_11rem_auto]">
+      <form id="team-invite-form" className="flex flex-col gap-4 [&_label]:text-caption" onSubmit={(e) => { e.preventDefault(); add(who) }}>
+        {/* One row: who and permission; Invite is in the footer (user, 2026-12-10). */}
+        <div className="grid items-end gap-3 sm:grid-cols-[1fr_11rem]">
           <TextField pzId="team.invite.who" label="Name or email" placeholder="kel.a@example.com" value={who} error={error || undefined}
             onChange={(e) => { setWho(e.target.value); setError('') }} autoComplete="off" />
           <SelectField pzId="team.invite.role" label="Permission" options={ROLE_OPTIONS} value={role} onChange={(e) => setRoleChoice(e.target.value)} />
-          <Button pzId="team.invite.send" variant="primary" type="submit" icon={UserPlus} disabled={!who.trim()} className="h-9!">Invite</Button>
         </div>
         <p className="-mt-2 text-caption font-normal text-ink-soft">{ROLES.find((r) => r.id === role)?.note}.</p>
       </form>

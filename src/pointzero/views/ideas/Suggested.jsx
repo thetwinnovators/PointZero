@@ -85,6 +85,15 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
         width="max-w-[640px]"
         onClose={() => { setOpen(false); setEditing(false) }}
         close={<Button pzId="ideas.suggested.details-close" data-pz-entity-id={item.id} variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={() => { setOpen(false); setEditing(false) }} />}
+        // The choices in the footer, Approve as the main one (user, 2026-12-10).
+        footer={<>
+          <Button pzId="ideas.suggested.dismiss" data-pz-entity-id={item.id} variant="tertiary" size="sm" icon={X} onClick={dismiss} disabled={busy} className="mr-auto">Dismiss</Button>
+          <Button pzId="ideas.suggested.edit" data-pz-entity-id={item.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setEditing((v) => !v)} disabled={busy}>
+            {editing ? 'Done editing' : 'Edit'}
+          </Button>
+          <Button pzId="ideas.suggested.later" data-pz-entity-id={item.id} variant="tertiary" size="sm" icon={Clock} onClick={() => { setOpen(false); onDefer(item) }} disabled={busy}>Later</Button>
+          <Button pzId="ideas.suggested.approve" data-pz-entity-id={item.id} variant="primary" size="sm" icon={Check} disabled={busy} onClick={approve}>{approveLabel}</Button>
+        </>}
       >
         {TAGS}
         {editing ? (
@@ -112,14 +121,6 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
             </ul>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-          <Button pzId="ideas.suggested.approve" data-pz-entity-id={item.id} variant="primary" size="sm" icon={Check} disabled={busy} onClick={approve}>{approveLabel}</Button>
-          <Button pzId="ideas.suggested.edit" data-pz-entity-id={item.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setEditing((v) => !v)} disabled={busy}>
-            {editing ? 'Done editing' : 'Edit'}
-          </Button>
-          <Button pzId="ideas.suggested.later" data-pz-entity-id={item.id} variant="tertiary" size="sm" icon={Clock} onClick={() => { setOpen(false); onDefer(item) }} disabled={busy}>Later</Button>
-          <Button pzId="ideas.suggested.dismiss" data-pz-entity-id={item.id} variant="tertiary" size="sm" icon={X} onClick={dismiss} disabled={busy} className="ml-auto">Dismiss</Button>
-        </div>
       </Dialog>
     </article>
   )

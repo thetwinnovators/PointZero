@@ -70,13 +70,13 @@ export default function FromOtherProjects({ item, save }) {
   }
 
   return (
-    <Card as="section" radius="md" aria-labelledby="reused-h" data-pz-id="validate.sources.reused" className="px-6 py-5">
+    <Card as="section" radius="md" aria-labelledby="reused-h" data-pz-id="validate.sources.reused" className="px-6 py-5 transition-shadow duration-200 ease-out-soft has-[summary:hover]:shadow-raised">
       {/* Collapsed until you open it (user, 2026-12-09: "collapse this"); the count and
           Needs review stay on the closed line, so nothing waiting is hidden. */}
       <details className="group">
-        <summary data-pz-id="validate.sources.reused.toggle" className="flex cursor-pointer list-none items-center gap-2 rounded-xs [&::-webkit-details-marker]:hidden">
+        <summary data-pz-id="validate.sources.reused.toggle" className="group/sum flex cursor-pointer list-none items-center gap-2 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
           <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-primary transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" />
-          <h3 id="reused-h" className="flex flex-wrap items-center gap-3 text-h3 text-heading">
+          <h3 id="reused-h" className="flex flex-wrap items-center gap-3 text-h3 text-heading transition-colors duration-150 group-hover/sum:text-primary">
             From your other projects ({offered.length + accepted.length}){offered.length > 0 && <NeedsReview />}
           </h3>
         </summary>
@@ -87,7 +87,7 @@ export default function FromOtherProjects({ item, save }) {
         // Tiled cards, as the hypotheses and questions are (user, 2026-12-09).
         <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
           {offered.map((r) => (
-            <Card as="li" radius="card" key={r.key} data-pz-id="validate.sources.reused.offer" data-pz-entity-id={r.key} className="flex flex-col gap-3 border border-line p-4">
+            <Card as="li" radius="card" interactive key={r.key} data-pz-id="validate.sources.reused.offer" data-pz-entity-id={r.key} className="flex flex-col gap-3 border border-line p-4 motion-reduce:transform-none">
               <div className="flex flex-wrap items-center gap-2"><NeedsReview />{r.differs && <ConflictPill />}</div>
               <Title r={r} />
               {(r.title || r.quote !== r.statement) && <Quote text={r.quote} />}

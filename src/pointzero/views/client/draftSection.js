@@ -14,6 +14,7 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { retrieveAttachments } from '../../core/api.js'
 import { fileKnowledgeFacts } from '../../core/fileKnowledge.js'
+import { noteRefs } from '../../core/sourceFiles.js'
 import { INTAKE_FIELDS, clientFacts, maskClient } from '../../core/clientDiscovery.js'
 import { addSectionDrafts, draftContext, existingText, parseSection, sectionMessages } from '../../core/discovery.js'
 
@@ -38,7 +39,9 @@ export async function draftSection(s, section, { signal, personaId = null, image
   } catch { /* no files, or the server could not read them: draft from the intake alone */ }
   const existing = existingText(base, section, { personaId })
   const { context, refs } = draftContext(base, section, { personaId, withDrafts })
-  const notes = maskClient(fileKnowledgeFacts(base.id), base)
+  // The notes are numbered after the passages, so an entry can name the file it came from (user, 2026-12-10).
+  const notes = maskClient(fileKnowledgeFacts(base.id, { numbered: true, start: files.length + 1 }), base)
+  const cites = [...files, ...noteRefs(base.id)]
   const messages = sectionMessages(section, { facts: [clientFacts(base), notes].filter(Boolean).join('\n'), files, existing, context })
   const vision = section === 'heuristics' && images.length && OLLAMA_CONFIG.visionModel ? OLLAMA_CONFIG.visionModel : null
   if (vision) messages[1] = { ...messages[1], images: images.slice(0, 3) }
@@ -56,7 +59,7 @@ export async function draftSection(s, section, { signal, personaId = null, image
   // Costs and revenue are drafted only from what the research states (user, 2026-12-02).
   const facts = messages[1].content
   const known = INTAKE_FIELDS.filter((f) => String(base.clientProfile?.[f.key] ?? '').trim()).map((f) => f.key)
-  const parsed = raw ? parseSection(section, raw, { existing, source: facts, known, refs, personaId, files }) : { drafts: [], problem: null }
+  const parsed = raw ? parseSection(section, raw, { existing, source: facts, known, refs, personaId, files: cites }) : { drafts: [], problem: null }
   const problem = error ?? parsed.problem ?? (raw ? null : emptyAnswer(meta))
   const { item, added } = addSectionDrafts(s.latest.current, section, parsed.drafts, { raw, model: vision ?? OLLAMA_CONFIG.model, problem: parsed.drafts.length ? null : problem })
   await s.save(item)

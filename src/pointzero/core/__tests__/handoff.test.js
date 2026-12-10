@@ -91,3 +91,25 @@ describe('implementationPrompts', () => {
     expect(promptsMarkdown({ ok: false })).toBe('')
   })
 })
+
+// A prototype to show the client (user, 2026-12-10): screens with labelled sample
+// data, no back end or hosting, and the assumptions as questions for the client.
+describe('implementationPrompts, prototype for the client', () => {
+  it('builds one screen per scope item, from a brief that rules out real data and hosting', () => {
+    const r = implementationPrompts(item(), { target: 'prototype' })
+    expect(r.ok).toBe(true)
+    expect(r.prompts.map((p) => p.id)).toEqual(['brief', 'story', 'setup', 'screen-1', 'screen-2', 'screen-3', 'walkthrough', 'review', 'share'])
+    expect(r.prompts[0].title).toBe('Save the prototype brief as CLAUDE.md')
+    expect(r.brief).toMatch(/no back end, no sign-in, no real integrations and no real data/)
+    expect(r.brief).toMatch(/labelled "Sample data" on screen/)
+    expect(r.brief).toMatch(/## Still assumed[\s\S]*Managers will type the note once/)
+    expect(r.prompts.find((p) => p.id === 'share').text).toMatch(/Do not put it online/)
+    expect(promptsMarkdown(r)).toMatch(/^# .*: prototype for the client and AI prompts for Claude Code/)
+  })
+
+  it('with no recorded scope, agrees the screens first and builds them one at a time', () => {
+    const r = implementationPrompts(item({ stage3: [{ title: 'Handover capture', pitch: 'One note.' }] }), { target: 'prototype' })
+    expect(r.prompts.map((p) => p.id)).toEqual(['brief', 'story', 'setup', 'screen-next', 'walkthrough', 'review', 'share'])
+    expect(r.prompts[1].text).toMatch(/Propose three to five screens/)
+  })
+})

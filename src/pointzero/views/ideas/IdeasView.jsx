@@ -104,7 +104,7 @@ function FiltersDialog({ open, onClose, filters, setFilter, onClear }) {
       footer={(
         <>
           {set > 0 && <Button pzId="ideas.filters.clear" variant="tertiary" onClick={onClear}>Clear filters</Button>}
-          <Button pzId="ideas.filters.done" onClick={onClose}>Done</Button>
+          <Button pzId="ideas.filters.done" variant="primary" onClick={onClose}>Done</Button>
         </>
       )}>
       <div className="grid gap-4 sm:grid-cols-2">

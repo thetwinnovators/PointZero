@@ -1,6 +1,6 @@
 // Where to look and searches to run yourself: fixed sources, code-built searches, no client name.
 import { describe, it, expect } from 'vitest'
-import { whereToLook, searchesToRun, regionOf, SOURCE_DIRECTORY } from '../whereToLook.js'
+import { whereToLook, searchesToRun, regionOf, SOURCE_DIRECTORY, addPlace, addedPlaces, removePlace } from '../whereToLook.js'
 import { hypothesisRefs } from '../hypotheses.js'
 
 const gym = {
@@ -73,5 +73,28 @@ describe('searches to run yourself', () => {
     expect(runs[0].query).toContain('"Gyms and fitness"')
     expect(runs[0].query).toMatch(/ AND /)
     expect(runs.some((r) => r.query.includes('site:gov.uk'))).toBe(true)
+  })
+})
+
+describe('sources you add to Where to look (2026-12-10)', () => {
+  const now = new Date('2026-12-10T10:00:00Z')
+  const me = { id: 'owner', name: 'Test User' }
+  it('adds one as written, with who and when, and leaves the fixed list alone', () => {
+    const before = whereToLook({ id: 'p1' })
+    const it1 = addPlace({ id: 'p1' }, { name: ' Made-up Trade Body ', url: 'https://example.org/stats', why: 'Member surveys', kind: 'Trade body' }, now, me)
+    expect(addedPlaces(it1)).toEqual([expect.objectContaining({ name: 'Made-up Trade Body', url: 'https://example.org/stats', why: 'Member surveys', kind: 'Trade body', at: now.toISOString(), by: { id: 'owner', name: 'Test User' } })])
+    expect(whereToLook(it1)).toEqual(before)
+  })
+  it('refuses a missing name, a non-web link and a duplicate', () => {
+    expect(() => addPlace({}, { name: '', url: 'https://example.org' }, now)).toThrow(/name/)
+    expect(() => addPlace({}, { name: 'X', url: 'javascript:alert(1)' }, now)).toThrow(/http/)
+    const one = addPlace({}, { name: 'X', url: 'https://example.org/' }, now)
+    expect(() => addPlace(one, { name: 'Y', url: 'https://example.org/' }, now)).toThrow(/already/)
+  })
+  it('removes only the one you choose', () => {
+    let it2 = addPlace({}, { name: 'A', url: 'https://a.example/' }, now)
+    it2 = addPlace(it2, { name: 'B', url: 'https://b.example/' }, now)
+    const [a] = addedPlaces(it2)
+    expect(addedPlaces(removePlace(it2, a.id)).map((p) => p.name)).toEqual(['B'])
   })
 })

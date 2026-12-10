@@ -99,7 +99,7 @@
       "id": "comments.composer.post",
       "label": "Post comment",
       "description": "Button in the comment box.",
-      "does": "Saves the comment on this project and lists it in Comments and Project audit.",
+      "does": "Saves the comment on this project and lists it in Comments and Project activities.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.ideate",
@@ -302,7 +302,7 @@
         "page.client.validate"
       ],
       "help": "A reply opens a resolved comment again.",
-      "explain": "Replies are listed in Project audit too."
+      "explain": "Replies are listed in Project activities too."
     },
     {
       "id": "comments.thread.reply.text",
@@ -397,7 +397,7 @@
         "page.client.validate"
       ],
       "help": "Reopen brings it back.",
-      "explain": "Resolving is listed in Project audit."
+      "explain": "Resolving is listed in Project activities."
     },
     {
       "id": "comments.thread.reopen",
@@ -421,7 +421,7 @@
     {
       "id": "audit.comment",
       "label": "Add a comment",
-      "description": "Button under the Comments filter in Project audit when there are none.",
+      "description": "Button under the Comments filter in Project activities when there are none.",
       "does": "Starts comment mode, so you can select what the comment is about.",
       "appearsOn": [
         "page.sprint.define",

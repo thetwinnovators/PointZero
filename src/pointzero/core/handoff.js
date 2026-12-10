@@ -63,7 +63,14 @@ export function handoffReadiness(item) {
  * { id, title, purpose, why, subtasks, text }; `text` is the AI prompt.
  * `verdict` is the code-computed verdict word (BUILD, VALIDATE, …) or null.
  */
-export function implementationPrompts(item, { tool = 'claude-code', verdict = null } = {}) {
+/** What the tasks build (user, 2026-12-10): a prototype to show the client, or the full v1. */
+export const TARGETS = [
+  { value: 'prototype', label: 'Prototype for the client' },
+  { value: 'v1', label: 'Full v1' },
+]
+
+export function implementationPrompts(item, { tool = 'claude-code', verdict = null, target = 'v1' } = {}) {
+  if (target === 'prototype') return prototypePrompts(item, { tool })
   const ready = handoffReadiness(item)
   if (!ready.ok) return { ok: false, reason: ready.reason, prompts: [] }
   const { lead } = ready
@@ -267,10 +274,165 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
   return { ok: true, name, tool: t, brief, prompts }
 }
 
+/**
+ * A clickable prototype to show the client (user, 2026-12-10: "This should be a
+ * prompt to help the user build an MVC prototype to show to the client"). Screens
+ * with labelled sample data that run from one command: no back end, sign-in, real
+ * integrations, hosting or client data. Built from the same record as the v1
+ * tasks; where the record has nothing, the tool proposes and waits for a yes.
+ */
+export function prototypePrompts(item, { tool = 'claude-code' } = {}) {
+  const ready = handoffReadiness(item)
+  if (!ready.ok) return { ok: false, reason: ready.reason, prompts: [] }
+  const { lead } = ready
+  const t = toolOf(tool)
+  const name = ideaName(item)
+  const who = str(item?.stage1?.who?.primary) || str(item?.stage1?.who)
+  const pains = painPoints(item)
+  const addressed = pains.filter((p) => list(lead.addressesPainIds).includes(p.id))
+  const painList = addressed.length ? addressed : pains.slice(0, 5)
+  const screens = scopeItems(lead.v1Scope)
+  const assumptions = list(item?.stage6?.assumptions).map(str).filter(Boolean)
+
+  const B = []
+  B.push(`# ${name}: prototype for the client`, '')
+  B.push('Standing instructions for a clickable prototype to show the client. Written by PointZero from the project\'s analysis; read it before every task.', '')
+  B.push('## What this is', '', 'A prototype the client can click through in a meeting, so they can react to the idea. It is not the product: it has no back end, no sign-in, no real integrations and no real data.', '')
+  B.push('## The idea', '', str(lead.pitch) || lead.title, '')
+  if (str(lead.mechanism)) B.push(`How it works: ${str(lead.mechanism)}`, '')
+  B.push('## The problem', '', str(item?.problemStatement) || 'Not recorded.', '')
+  B.push('## Who it is for', '', who || 'Not recorded. Ask me before designing for a particular user.', '')
+  if (painList.length) {
+    B.push('## Pain points the prototype must show relieved', '')
+    for (const p of painList) B.push(`- ${p.title}${str(p.description) ? `: ${str(p.description)}` : ''}`)
+    B.push('')
+  }
+  B.push('## Screens to show', '')
+  if (screens.length) screens.forEach((c, i) => B.push(`${i + 1}. ${c}`))
+  else B.push('Not agreed yet. They are agreed in the next step and added here; until then, build nothing.')
+  B.push('')
+  if (assumptions.length) {
+    B.push('## Still assumed', '', 'Show these as open questions for the client, never as fact.', '')
+    for (const a of assumptions) B.push(`- ${a}`)
+    B.push('')
+  }
+  B.push('## Working rules', '')
+  B.push('- Front end only. It runs on my computer from one command and works offline.')
+  B.push('- Sample data only: made up, plausible, and labelled "Sample data" on screen. Never real client data, names or figures.')
+  B.push('- Every button goes somewhere. One that would need the real product shows a short "Not in the prototype" note.')
+  B.push('- Ask before adding a dependency, and keep them few.')
+  B.push('- When something here is unclear or missing, ask me instead of guessing.')
+  const brief = B.join('\n')
+
+  const prompts = []
+  prompts.push({
+    id: 'brief',
+    title: `Save the prototype brief as ${t.file}`,
+    purpose: `${t.label} reads it before every task, so the later prompts stay short.`,
+    why: 'Every later prompt assumes the tool knows what the prototype is for and what it must not do. Saving it once keeps it on track.',
+    subtasks: [`Create ${t.file} at the root of the repository`, 'Paste the brief exactly as written', 'Check the tool replies "Saved" and has built nothing yet'],
+    text: [`Create the file \`${t.file}\` at the root of this repository with exactly the content between the lines below. Do not change it and do not start building yet. Reply with "Saved" when it is done.`, '', '---', brief, '---'].join('\n'),
+  })
+  prompts.push({
+    id: 'story',
+    title: 'Agree the demo story',
+    purpose: screens.length ? 'The screens to show, in the order the client sees them.' : 'No screens were recorded, so the tool proposes them and waits for your yes.',
+    why: 'A client meeting has a few minutes for the prototype. Agreeing the click path first keeps it to what shows the pain points relieved.',
+    subtasks: ['The click path, three to five screens', 'Which pain point each screen relieves', 'What the client should notice on each', `The agreed screens written into ${t.file}`],
+    text: [
+      `Read \`${t.file}\`.`,
+      '',
+      screens.length
+        ? 'Turn its screens into a click path for a short client demo: the order the client sees them, what they click to move on, and which pain point each one relieves.'
+        : 'Propose three to five screens for a short client demo: the order the client sees them, what they click to move on, and which pain point each one relieves.',
+      '',
+      `Wait for my yes or my changes. Then write the agreed screens into the "Screens to show" section of \`${t.file}\`, and change nothing else.`,
+    ].join('\n'),
+  })
+  prompts.push({
+    id: 'setup',
+    title: 'Set up the prototype',
+    purpose: 'A front end that runs from one command, with labelled sample data.',
+    why: 'A light setup keeps the time on the screens. Sample data in one file makes it easy to change before the meeting and clear that none of it is real.',
+    subtasks: ['Approve the proposed setup', 'One command to run it', 'A sample data file, labelled as made up', 'Navigation between the agreed screens', 'A README that says how to start it'],
+    text: [
+      `Read \`${t.file}\`.`,
+      '',
+      'Propose the lightest front-end setup that runs on my computer from one command and works offline, in a short list with one reason each. Wait for my yes before installing anything.',
+      '',
+      'Then set it up: navigation between the agreed screens (empty for now), one file of made-up sample data that fits the brief, and a README that says how to start it. Do not build the screens yet.',
+    ].join('\n'),
+  })
+  const screenTask = (id, title, which) => ({
+    id,
+    title,
+    purpose: 'Clickable, with sample data, and nothing that needs the real product.',
+    why: 'Each screen has to show the client one thing clearly. Building one at a time lets you check it reads right before the next.',
+    subtasks: ['What the client should see and click', 'Sample data labelled on screen', 'Every button goes somewhere', 'A "Not in the prototype" note where the real product would be needed', 'A screenshot or description of the result'],
+    text: [
+      `Read \`${t.file}\`. Build ${which}.`,
+      '',
+      '1. Say in two or three lines what the client should see and click on it. Wait for my yes.',
+      '2. Build it with the sample data. Every button goes somewhere; one that would need the real product shows a short "Not in the prototype" note.',
+      '3. Tell me how to see it, and what you assumed.',
+      painList.length ? `\nIt should make these easier to picture: ${painList.map((p) => p.title).join('; ')}.` : '',
+    ].filter((x) => x !== '').join('\n'),
+  })
+  if (screens.length) screens.forEach((c, i) => prompts.push(screenTask(`screen-${i + 1}`, `Build screen ${i + 1} of ${screens.length}: ${c}`, `screen ${i + 1} of ${screens.length}: ${c}`)))
+  else prompts.push(screenTask('screen-next', 'Build the next screen', 'the next agreed screen that is not built yet. Name it before you start'))
+  prompts.push({
+    id: 'walkthrough',
+    title: 'Write the demo script',
+    purpose: assumptions.length ? 'The click path, and the open questions to ask the client.' : 'The click path for the meeting, step by step.',
+    why: 'The meeting is to learn, not to sell. A short script keeps the demo on the pain points and makes room for the client to say what is wrong.',
+    subtasks: ['The click path, step by step', 'What each step shows', 'What is sample data or not in the prototype', ...(assumptions.length ? ['The open questions to ask'] : []), 'Saved as DEMO.md'],
+    text: [
+      `Read \`${t.file}\` and look at the built screens. Write \`DEMO.md\`: a script for a short client demo.`,
+      '',
+      '- The click path, step by step, and what each step shows.',
+      '- Which pain point each step relieves.',
+      '- What is sample data or not in the prototype, so I can say so.',
+      assumptions.length ? '- The questions to ask the client, one per assumption in the brief.' : '- Three questions to ask the client about what they saw.',
+    ].join('\n'),
+  })
+  prompts.push({
+    id: 'review',
+    title: 'Check it before the client sees it',
+    purpose: 'Nothing that looks real when it is not, and every click works.',
+    why: 'A prototype that shows a made-up figure as real, or a dead button, costs trust in the meeting. This checks for both.',
+    subtasks: ['Every screen in the story is built', 'Every button goes somewhere', 'Sample data labelled; no real client data', 'No assumption shown as fact', 'It runs from a fresh copy with the README'],
+    text: [
+      `Read \`${t.file}\` and review the prototype against it. Do not change code in this step.`,
+      '',
+      '- Is every screen in the story built, and does every button go somewhere?',
+      '- Is all data made up and labelled, with no real client names, figures or documents?',
+      '- Does any text present an assumption as fact?',
+      '- Does it start from a fresh copy by following the README?',
+      '',
+      'Reply with a list of findings, most important first, each with the file and line.',
+    ].join('\n'),
+  })
+  prompts.push({
+    id: 'share',
+    title: 'Get it ready to show',
+    purpose: 'Runs offline in the meeting, with a fallback.',
+    why: 'Meetings go wrong at the start. A build that opens offline and a short recording mean the demo happens anyway.',
+    subtasks: ['A build that opens offline', 'Steps to open it in the meeting', 'A short screen recording as a fallback', 'Your yes before putting it online'],
+    text: [
+      `Read \`${t.file}\`. Get the prototype ready to show in a meeting.`,
+      '',
+      '1. Make a build I can open offline, and tell me exactly how to open it.',
+      '2. Tell me how to record a short screen recording of the demo script as a fallback.',
+      '3. Do not put it online. If you think it should be, say why and wait for my yes.',
+    ].join('\n'),
+  })
+  return { ok: true, name, tool: t, brief, prompts, target: 'prototype' }
+}
+
 /** The tasks, their subtasks and their AI prompts as one Markdown file, in order. */
 export function promptsMarkdown(result) {
   if (!result?.ok) return ''
-  const L = [`# ${result.name}: launch readiness tasks and AI prompts for ${result.tool.label}`, '',
+  const L = [`# ${result.name}: ${result.target === 'prototype' ? 'prototype for the client' : 'launch readiness tasks'} and AI prompts for ${result.tool.label}`, '',
     'Written by PointZero from the project\'s analysis. Do the tasks in order: paste each AI prompt into your coding tool and check the result before the next.', '']
   result.prompts.forEach((p, i) => {
     L.push(`## ${i + 1}. ${p.title}`, '', `_${p.purpose}_`, '')

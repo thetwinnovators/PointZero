@@ -4,7 +4,7 @@
       "id": "page.client.validate",
       "title": "Hypotheses & validation plan",
       "route": "/sprints/:id?phase=validate",
-      "purpose": "Phase 5 of Understand a client: the hypothesis register. Add hypotheses or have the model draft some from Define, accept or reject the drafts, set the risk of each, and record what you learn. Readiness on the right says how many there are, how many are high priority and which areas have none.",
+      "purpose": "Phase 5 of Understand a client: the hypothesis register. Add hypotheses or have the model draft some from Define, accept or reject the drafts, set the risk of each, and record what you learn. The Info registry lists the areas that have no hypothesis yet.",
       "phase": "Define",
       "prerequisites": [
         "A client project with the problem described in Define"
@@ -287,9 +287,31 @@
     {
       "id": "validate.hypothesis.status",
       "label": "Evidence status",
-      "description": "The status list on a hypothesis.",
+      "description": "The status chip on a hypothesis; it opens the evidence status menu.",
       "does": "Records what backs it now: Hypothesis, Client-reported, Sourced, Validated or Invalidated.",
       "affects": "The confidence, the priority and readiness.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "After you check a hypothesis, mark it Validated or Invalidated and say what you learned.",
+      "explain": "Only you can mark a hypothesis Validated or Invalidated; .0 cannot."
+    },
+    {
+      "id": "validate.hypothesis.status-menu",
+      "label": "Evidence status menu",
+      "description": "The menu the evidence status chip opens: Hypothesis, Client-reported, Sourced, Validated or Invalidated, each with a line on what it means.",
+      "does": "Lists the statuses to choose from; the chosen one has a tick.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Open it from the status chip; arrow keys move, Enter chooses, Esc closes.",
+      "explain": "The same menu as where a fact came from, so both read the same way."
+    },
+    {
+      "id": "validate.hypothesis.status-option",
+      "label": "Evidence status option",
+      "description": "One status in the evidence status menu, with its icon and a one-line hint.",
+      "does": "Records what backs it now: Hypothesis, Client-reported, Sourced, Validated or Invalidated.",
       "appearsOn": [
         "page.client.validate"
       ],
@@ -349,50 +371,6 @@
         "page.client.validate"
       ],
       "help": "Select Keep if you selected the bin by mistake.",
-      "explain": "Nothing changes."
-    },
-    {
-      "id": "validate.readiness",
-      "label": "Readiness to validate",
-      "description": "The details in the Readiness dialog.",
-      "does": "Shows how many hypotheses you have, how many are high priority, which areas have none, and how many have each status.",
-      "appearsOn": [
-        "page.client.validate"
-      ],
-      "help": "Use it before meeting the client: fill the areas with none, and plan to check the high-priority ones.",
-      "explain": "Computed by PointZero from the accepted hypotheses; drafts pending review are not counted. It is not a go or no-go verdict."
-    },
-    {
-      "id": "validate.readiness.open",
-      "label": "Readiness",
-      "description": "The small button at the right of the register's toolbar, with the number of hypotheses and how many are high priority.",
-      "does": "Opens the Readiness to validate dialog.",
-      "appearsOn": [
-        "page.client.validate"
-      ],
-      "help": "Select it before meeting the client, to see which areas have no hypothesis yet.",
-      "explain": "The numbers on the button and in the dialog are computed by PointZero from the accepted hypotheses."
-    },
-    {
-      "id": "validate.readiness.dialog",
-      "label": "Readiness to validate dialog",
-      "description": "A dialog over the register.",
-      "does": "Shows how ready the register is to check with the client: hypotheses, high priority, areas with none, and the count of each status.",
-      "appearsOn": [
-        "page.client.validate"
-      ],
-      "help": "Press Escape or select Close to go back to the register.",
-      "explain": "It changes nothing; it only shows figures PointZero computed."
-    },
-    {
-      "id": "validate.readiness.close",
-      "label": "Close",
-      "description": "The X at the top right of the Readiness dialog.",
-      "does": "Closes the dialog.",
-      "appearsOn": [
-        "page.client.validate"
-      ],
-      "help": "Escape does the same.",
       "explain": "Nothing changes."
     },
     {
@@ -1119,28 +1097,6 @@
       "explain": "Hypotheses are drafted from the problem you describe."
     },
     {
-      "id": "validate.readiness.add",
-      "label": "Add a hypothesis",
-      "description": "Beside each area with no hypothesis in Readiness to validate.",
-      "does": "Closes Readiness and opens the add form with that type chosen.",
-      "appearsOn": [
-        "page.client.validate"
-      ],
-      "help": "Write a hypothesis about the area, then add it.",
-      "explain": "An area with none is a gap in what you plan to check."
-    },
-    {
-      "id": "validate.readiness.disputed",
-      "label": "Disputed hypotheses",
-      "description": "A note in Readiness to validate when a client document disputes a hypothesis.",
-      "does": "Says how many are disputed and how they are counted.",
-      "appearsOn": [
-        "page.client.validate"
-      ],
-      "help": "Settle each conflict on the hypothesis card: keep its status with a reason, or change it.",
-      "explain": "While disputed, a hypothesis counts as open with Low confidence and is not counted under its status."
-    },
-    {
       "id": "validate.questions.add-audience",
       "label": "Add a question for this audience",
       "description": "In an audience group with no questions and no open gaps.",
@@ -1339,6 +1295,138 @@
       "explain": "The list is kept in PointZero, not chosen by a model; no blogs or forums."
     },
     {
+      "id": "validate.sources.look.add",
+      "label": "Add a source",
+      "description": "Button at the top of Where to look.",
+      "does": "Opens a dialog to add a source of your own to the list.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Use it for a trade body, a regulator or a research group you trust for this project.",
+      "explain": "Your sources are kept as you write them and marked as yours; PointZero's list never replaces them."
+    },
+    {
+      "id": "validate.sources.look.dialog",
+      "label": "Add a source dialog",
+      "description": "Opened by Add a source.",
+      "does": "Holds the form for a source of your own.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Fill the name and the link, then select Add source.",
+      "explain": "Closing it adds nothing."
+    },
+    {
+      "id": "validate.sources.look.close",
+      "label": "Close",
+      "description": "Close button of the Add a source dialog.",
+      "does": "Closes the dialog without adding anything.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Escape does the same.",
+      "explain": "Nothing you typed is kept."
+    },
+    {
+      "id": "validate.sources.look.cancel",
+      "label": "Cancel",
+      "description": "Footer button of the Add a source dialog.",
+      "does": "Closes the dialog without adding anything.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it to go back without adding.",
+      "explain": "Nothing you typed is kept."
+    },
+    {
+      "id": "validate.sources.look.save",
+      "label": "Add source",
+      "description": "Primary footer button of the Add a source dialog.",
+      "does": "Adds the source to Where to look, with your name and the date.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "It needs a name and a link starting with http:// or https://.",
+      "explain": "A link already in your list is refused."
+    },
+    {
+      "id": "validate.sources.look.form",
+      "label": "Add a source form",
+      "description": "The fields in the Add a source dialog.",
+      "does": "Collects the name, link, what it offers and its kind.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Only the name and the link are needed.",
+      "explain": "Saved only when you select Add source."
+    },
+    {
+      "id": "validate.sources.look.name",
+      "label": "Name",
+      "description": "Name field in the Add a source dialog.",
+      "does": "The name shown as the link in Where to look.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Write the organisation or site name.",
+      "explain": "Required."
+    },
+    {
+      "id": "validate.sources.look.link",
+      "label": "Link",
+      "description": "Link field in the Add a source dialog.",
+      "does": "Where the name links to; it opens in a new tab.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Paste an address starting with http:// or https://.",
+      "explain": "Nothing is looked up when you add it."
+    },
+    {
+      "id": "validate.sources.look.why",
+      "label": "What it offers",
+      "description": "Optional field in the Add a source dialog.",
+      "does": "A line on what the source is good for.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Say what you would look up there.",
+      "explain": "Optional."
+    },
+    {
+      "id": "validate.sources.look.kind",
+      "label": "Kind",
+      "description": "Optional field in the Add a source dialog.",
+      "does": "The kind of source, such as Trade body.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Leave it empty to show Your source.",
+      "explain": "Optional."
+    },
+    {
+      "id": "validate.sources.look.yours",
+      "label": "Your source",
+      "description": "A row in Where to look that you added.",
+      "does": "Shows the source you added, who added it and when, marked Added by you.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select the name to open it in a new tab.",
+      "explain": "PointZero never edits or removes it."
+    },
+    {
+      "id": "validate.sources.look.remove",
+      "label": "Remove",
+      "description": "Button on a source you added to Where to look.",
+      "does": "Takes that source out of the list.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it when the source is no longer useful.",
+      "explain": "Only sources you added can be removed."
+    },
+    {
       "id": "validate.sources.place",
       "label": "A source",
       "description": "A link in Where to look.",
@@ -1372,15 +1460,374 @@
       "explain": "Nothing is sent anywhere until you search."
     },
     {
-      "id": "validate.hypothesis.source",
-      "label": "From: the client document",
-      "description": "In the card's footer, when its content came from one of the client's files.",
-      "does": "Opens the file at the passage the model read when it drafted the card.",
+      "id": "validate.sources.add",
+      "label": "Add research",
+      "description": "Button in the Research sources header.",
+      "does": "Opens a dialog with three ways to add research: upload files, enter it manually, or let .0 search the web.",
       "appearsOn": [
         "page.client.validate"
       ],
-      "help": "Select the file name to read the passage it came from.",
-      "explain": "PointZero records the files the model says it used when drafting; a card you wrote yourself names no file."
+      "help": "Use it whenever you find something on the open hypotheses.",
+      "explain": "Research you add is a lead until you check it."
+    },
+    {
+      "id": "validate.sources.add.picker",
+      "label": "File picker",
+      "description": "Hidden file input behind Upload files.",
+      "does": "Lets you choose files on this computer.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Choose one or more files.",
+      "explain": "Nothing is uploaded until you choose what .0 may do with each file on Upload documents."
+    },
+    {
+      "id": "validate.sources.add.dialog",
+      "label": "Add research dialog",
+      "description": "Opened by Add research.",
+      "does": "Lists the three ways to add research, or the form for entering it yourself.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick a way, or close it.",
+      "explain": "Closing it changes nothing."
+    },
+    {
+      "id": "validate.sources.add.close",
+      "label": "Close",
+      "description": "X at the top right of the Add research dialog.",
+      "does": "Closes the dialog without adding anything.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Escape does the same.",
+      "explain": "Nothing is saved."
+    },
+    {
+      "id": "validate.sources.add.choices",
+      "label": "Ways to add research",
+      "description": "The three choices in the Add research dialog.",
+      "does": "Upload files, enter it manually, or let .0 search the web.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick the one that matches what you have.",
+      "explain": "Each one says what happens next."
+    },
+    {
+      "id": "validate.sources.add.upload",
+      "label": "Upload files",
+      "description": "First choice in the Add research dialog.",
+      "does": "Opens the file picker, then Upload documents with the files waiting there.",
+      "affects": "Upload documents",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Reports, survey results or interview notes.",
+      "explain": "On Upload documents you choose what .0 may do with each file before it is uploaded."
+    },
+    {
+      "id": "validate.sources.add.manual",
+      "label": "Enter it manually",
+      "description": "Second choice in the Add research dialog.",
+      "does": "Opens a form for what you found, the hypothesis it backs and where it came from.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Write the result, with the figure.",
+      "explain": "It is kept as you write it, with your name and the date."
+    },
+    {
+      "id": "validate.sources.add.web",
+      "label": "Let .0 search the web",
+      "description": "Third choice in the Add research dialog.",
+      "does": "Opens the dialog that shows the searches .0 will send, before anything is sent.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Needs at least one search on this page.",
+      "explain": "Only the searches leave this computer. The client's name is never in them."
+    },
+    {
+      "id": "validate.sources.add.form",
+      "label": "Enter what you found",
+      "description": "The form in the Add research dialog.",
+      "does": "Records research you found yourself.",
+      "affects": "Research you added, on this page.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Only what you found is required.",
+      "explain": "It never changes a hypothesis. To raise its confidence, set where it came from in the hypothesis."
+    },
+    {
+      "id": "validate.sources.add.back",
+      "label": "Other ways to add research",
+      "description": "Top of the Enter what you found form.",
+      "does": "Goes back to the three choices.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "What you typed is not kept.",
+      "explain": "Nothing is saved."
+    },
+    {
+      "id": "validate.sources.add.claim",
+      "label": "What you found, with the figure",
+      "description": "Required text box in the form.",
+      "does": "The result you found.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Write the result, not the activity.",
+      "explain": "Kept exactly as you write it."
+    },
+    {
+      "id": "validate.sources.add.backs",
+      "label": "The hypothesis it backs",
+      "description": "Optional list in the form.",
+      "does": "Links what you found to one hypothesis, by its label.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Leave it at None for general research.",
+      "explain": "The hypothesis itself is not changed."
+    },
+    {
+      "id": "validate.sources.add.direction",
+      "label": "What it does to the hypothesis",
+      "description": "Shown once you pick a hypothesis.",
+      "does": "Says whether it supports or weakens the hypothesis.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick Weakens when it argues against it.",
+      "explain": "Shown with the entry."
+    },
+    {
+      "id": "validate.sources.add.source",
+      "label": "Where it came from",
+      "description": "List of the project's files, or A link.",
+      "does": "Records the source of what you found.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Upload the file first to pick it here.",
+      "explain": "A link must start with http:// or https://."
+    },
+    {
+      "id": "validate.sources.add.date",
+      "label": "Date of the research",
+      "description": "Date field in the form.",
+      "does": "When the research was published or done.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Leave it empty when you do not know.",
+      "explain": "Shown with the entry."
+    },
+    {
+      "id": "validate.sources.add.link",
+      "label": "Link",
+      "description": "Shown when Where it came from is A link.",
+      "does": "The web address of the source.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Paste the full address.",
+      "explain": "Only web addresses become links."
+    },
+    {
+      "id": "validate.sources.add.cancel",
+      "label": "Cancel",
+      "description": "Footer of the Enter what you found form.",
+      "does": "Closes the dialog without saving.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "What you typed is not kept.",
+      "explain": "Nothing is saved."
+    },
+    {
+      "id": "validate.sources.add.save",
+      "label": "Add research",
+      "description": "Footer of the Enter what you found form.",
+      "does": "Saves what you found under Research you added.",
+      "affects": "Research you added, on this page.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Needs what you found.",
+      "explain": "Saved with your name and the time."
+    },
+    {
+      "id": "validate.sources.added",
+      "label": "Research you added",
+      "description": "Container on Research sources, once you add research.",
+      "does": "Lists the research you entered yourself, as you wrote it.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Remove an entry you no longer need.",
+      "explain": "It does not change a hypothesis."
+    },
+    {
+      "id": "validate.sources.added.row",
+      "label": "Research entry",
+      "description": "One entry under Research you added.",
+      "does": "What you found, the hypothesis it backs, its source and date.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Open its link to check it again.",
+      "explain": "Kept as you wrote it."
+    },
+    {
+      "id": "validate.sources.added.link",
+      "label": "Source link",
+      "description": "In a research entry.",
+      "does": "Opens the source in a new tab.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Only web addresses become links.",
+      "explain": "Opens outside PointZero."
+    },
+    {
+      "id": "validate.sources.added.remove",
+      "label": "Remove",
+      "description": "Right of each research entry.",
+      "does": "Removes the entry.",
+      "affects": "Research you added.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Use it for an entry you added by mistake.",
+      "explain": "Only you add or remove these."
+    },
+    {
+      "id": "validate.sources.web.open",
+      "label": "Search the web with these",
+      "description": "Action on the .0 button at the top right of Research sources.",
+      "does": "Opens the dialog that shows the searches .0 will send.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Needs at least one search.",
+      "explain": "Nothing is sent until you choose Search the web in the dialog."
+    },
+    {
+      "id": "validate.sources.web.dialog",
+      "label": "Search the web with these searches?",
+      "description": "Opened by Search the web with these, or Let .0 search the web.",
+      "does": "Shows each search that will be sent, and the privacy notice.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Check the searches, then search or cancel.",
+      "explain": "Only the searches leave this computer. The client's name is never in them."
+    },
+    {
+      "id": "validate.sources.web.list",
+      "label": "The searches",
+      "description": "In the search dialog.",
+      "does": "The exact searches that will be sent.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Regenerate search queries to change them.",
+      "explain": "Nothing else from the project is sent."
+    },
+    {
+      "id": "validate.sources.web.close",
+      "label": "Close",
+      "description": "X at the top right of the search dialog.",
+      "does": "Closes it without searching.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Escape does the same.",
+      "explain": "Nothing is sent."
+    },
+    {
+      "id": "validate.sources.web.cancel",
+      "label": "Cancel",
+      "description": "Footer of the search dialog.",
+      "does": "Closes it without searching.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Nothing is sent.",
+      "explain": "Nothing is saved."
+    },
+    {
+      "id": "validate.sources.web.go",
+      "label": "Search the web",
+      "description": "Footer of the search dialog.",
+      "does": "Sends the searches to your search service and lists the pages it finds.",
+      "affects": "Everything else the searches returned, on this page.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Set up web search in Settings if it is not working.",
+      "explain": "Each page is a lead until you check it. Nothing is put into a fact or a hypothesis."
+    },
+    {
+      "id": "validate.sources.web.stop",
+      "label": "Stop",
+      "description": "Beside the progress while .0 searches.",
+      "does": "Stops the search.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Use it if the search service is slow.",
+      "explain": "Nothing is saved when you stop."
+    },
+    {
+      "id": "validate.sources.redraft",
+      "label": "Regenerate search queries",
+      "description": "Action on the .0 button at the top right of Research sources.",
+      "does": ".0 writes new searches from the project and the open hypotheses, with the model on this computer.",
+      "affects": "Searches to run yourself.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Use it after the hypotheses change, or when the searches find little.",
+      "explain": "A search that names the client is left out. Use PointZero's searches instead goes back to the built ones."
+    },
+    {
+      "id": "validate.sources.redraft.stop",
+      "label": "Stop",
+      "description": "Beside the progress while .0 redrafts the searches.",
+      "does": "Stops the redraft.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "The searches stay as they were.",
+      "explain": "Nothing is saved when you stop."
+    },
+    {
+      "id": "validate.sources.built",
+      "label": "Use PointZero's searches instead",
+      "description": "Under Searches to run yourself, once .0 has drafted them.",
+      "does": "Goes back to the searches PointZero builds from the project.",
+      "affects": "Searches to run yourself.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Regenerate search queries to get .0's again.",
+      "explain": "PointZero's searches are built by code, not a model."
+    },
+    {
+      "id": "validate.hypothesis.source",
+      "label": "Source file link",
+      "description": "A small file name in the card's footer, when the hypothesis came from one of the project's files.",
+      "does": "Opens the file in the app as it is laid out, with a tab for the passages .0 read.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select the file name to read the file it came from.",
+      "explain": "PointZero records the files the model says it used when drafting, and keeps only files that were sent to it. Something you wrote yourself, or drafted before links were recorded, names no file."
     },
     {
       "id": "conflict.card",
@@ -1644,7 +2091,29 @@
       "description": "In the Info registry: what .0 assumed to fill a gap and nobody has reviewed yet.",
       "does": "Lists each assumption; Go to it opens Assumptions, where you review it.",
       "help": "While any is unreviewed, the verdict shows as Provisional.",
-      "explain": "The registry lists them; reviewing happens in Assumptions, never here."
+      "explain": "The registry lists them; you confirm or correct each in Review, never here."
+    },
+    {
+      "id": "client.assumptions.gaps",
+      "label": "Not covered yet",
+      "description": "Group in the Info registry listing the areas with no hypothesis.",
+      "does": "Lists each kind of hypothesis the register has none of yet, so nothing in it will be checked.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Add a hypothesis where the area matters for this project.",
+      "explain": "It replaced the Readiness button on Hypotheses & validation plan."
+    },
+    {
+      "id": "client.assumptions.gap-add",
+      "label": "Add a hypothesis",
+      "description": "Button on each area in Not covered yet.",
+      "does": "Closes the Info registry and opens the Add hypothesis form on the register, set to that area.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it, then write the hypothesis.",
+      "explain": "Nothing is added until you save the form."
     },
     {
       "id": "client.assumptions.review",

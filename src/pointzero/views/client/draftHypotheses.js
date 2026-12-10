@@ -9,6 +9,7 @@ import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { contextPressure } from '../../lib/llm/context.js'
 import { retrieveAttachments } from '../../core/api.js'
 import { fileKnowledgeFacts } from '../../core/fileKnowledge.js'
+import { noteRefs } from '../../core/sourceFiles.js'
 import { clientFacts, maskClient, isClientProject } from '../../core/clientDiscovery.js'
 
 const clip = (v, n) => String(v ?? '').trim().slice(0, n)
@@ -35,7 +36,9 @@ export async function draftFromFrame(s, { signal } = {}) {
     files = (r?.passages ?? []).map((p) => ({ ...p, name: maskClient(p.name, base), text: maskClient(p.text, base) }))
   } catch { /* no files, or the server could not read them: draft from the intake alone */ }
   const existing = register(base).map((h) => maskClient(h.statement, base))
-  const notes = maskClient(fileKnowledgeFacts(base.id), base)
+  // The notes are numbered after the passages, so a hypothesis can name the file it came from (user, 2026-12-10).
+  const notes = maskClient(fileKnowledgeFacts(base.id, { numbered: true, start: files.length + 1 }), base)
+  const cites = [...files, ...noteRefs(base.id)]
   // An idea project drafts from Problem definition: its name, problem and discovery answers.
   const idea = !isClientProject(base)
   const facts = idea ? ideaFacts(base) : clientFacts(base)
@@ -52,7 +55,7 @@ export async function draftFromFrame(s, { signal } = {}) {
   }
   if (signal?.aborted) return { added: [], problem: null, stopped: true }
 
-  const parsed = raw ? parseDrafts(raw, { files, existing }) : { drafts: [], problem: null }
+  const parsed = raw ? parseDrafts(raw, { files: cites, existing }) : { drafts: [], problem: null }
   const problem = error ?? parsed.problem ?? (raw ? null : meta.thinking
     ? 'The model spent its whole answer thinking and wrote nothing. Pick a non-thinking model in Settings.'
     : 'The model sent back nothing. Ollama may be offline, or the model failed to load.')
