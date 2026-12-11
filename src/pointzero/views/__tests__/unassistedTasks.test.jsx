@@ -93,7 +93,8 @@ describe('core tasks with no .0 and no help', () => {
   it('3. find the verdict and why it is not Build, on the screen', async () => {
     store.items = [finished()]
     app('/sprints/s1?phase=decide')
-    expect(await screen.findByText('Why not Build?')).toBeTruthy()
+    // Why not Build lived in the side column, now removed (user, 2026-12-10); the Decision page says what would change it.
+    expect(await screen.findByText('What would change the decision')).toBeTruthy()
     expect(document.querySelector('[data-pz-id="decide.verdict"]').textContent).toMatch(/Score \d+/)   // the reason, in plain words
   })
 

@@ -81,11 +81,12 @@ const PHASE_VIEW = { frame: DefineStart, research: ResearchStart, define: Client
  */
 // Research's questions and answers are their own controls on the page (user, 2026-12-03).
 const ON_SCREEN = { frame: ['write-problem'], research: ['generate-questions', 'answer-questions'], decide: ['gather-evidence'] }
-function headerAction(nba, phase, item) {
+function headerAction(nba, phase, item, part = null) {
   if (!nba) return 'none'
   if (nba.phase === phase && ON_SCREEN[phase]?.includes(nba.id)) {
-    // Decide shows Gather evidence only under "Why not Build?".
-    if (nba.id === 'gather-evidence' && !whyNotBuild(item).some((w) => w.kind === 'evidence' || w.kind === 'age')) return 'primary'
+    // Decide shows Gather evidence only on the Decision page, in What would change the decision
+    // (the Priority matrix's side column is gone, user 2026-12-10).
+    if (nba.id === 'gather-evidence' && (part !== 'decision' || !whyNotBuild(item).some((w) => w.kind === 'evidence' || w.kind === 'age'))) return 'primary'
     return 'none'
   }
   return phase === 'build' ? 'secondary' : 'primary'
@@ -285,7 +286,7 @@ export default function SprintWorkspace() {
     else if (a.id === 'set-disposition') scrollTo('decide-disposition')
     else if (a.id === 'export') scrollTo('build-exports')
   }
-  const headerKind = reviewing ? 'primary' : headerAction(nba, phase, item)
+  const headerKind = reviewing ? 'primary' : headerAction(nba, phase, item, params.get('part'))
   const nbaBusy = (nba.id === 'run' || nba.id === 'retry-failed') ? s.running : (nba.id === 'generate-questions' || nba.id === 'generate-prd') && !!s.generating
 
   const phaseList = shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))

@@ -948,17 +948,6 @@
       }
     },
     {
-      "id": "decide.gather-evidence",
-      "label": "Gather evidence",
-      "description": "Button under Why not Build?",
-      "does": "Takes you to Web research, where you can search for sources.",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "Use it when the verdict is capped because pillars lack evidence.",
-      "explain": "BUILD needs evidence that is not the model's own on at least 60% of pillars."
-    },
-    {
       "id": "decide.pillar.toggle",
       "label": "Pillar",
       "description": "A row in Pillars and evidence.",
@@ -1900,7 +1889,7 @@
     {
       "id": "decide.coverage",
       "label": "Coverage",
-      "description": "The pillar coverage, evidence coverage and freshness lines beside the score.",
+      "description": "The Coverage section under Score and verdict on the Decision page: pillar coverage, evidence coverage and web source freshness.",
       "does": "Shows how many pillars are scored and how many are backed by evidence that is not the model's own.",
       "appearsOn": [
         "page.sprint.decide"
@@ -1918,17 +1907,6 @@
       ],
       "help": "Read the reason, then Why not Build for what would move it.",
       "explain": "The verdict is computed by code from the score and the evidence; the reason is written by the same code."
-    },
-    {
-      "id": "decide.why",
-      "label": "Why not Build?",
-      "description": "The last card in Score and verdict, when the verdict is not Build.",
-      "does": "Lists what stands between the project and a Build verdict, with the way to fix each.",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "Read each reason, then use Gather evidence or Go to Analyze.",
-      "explain": "Written by PointZero from the score and the evidence, not by the model."
     },
     {
       "id": "build.handoff.view",

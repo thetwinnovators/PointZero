@@ -58,7 +58,7 @@
     {
       "id": "decide.freshness.gather",
       "label": "Find web sources",
-      "description": "Under Web sources when no web source is on file.",
+      "description": "In Coverage on the Decision page, under Web sources, when no web source is on file and Gather evidence is not already on the page.",
       "does": "Takes you to Web research, where you can search for sources.",
       "appearsOn": [
         "page.sprint.decide"
@@ -67,20 +67,9 @@
       "explain": "Dated web sources show how fresh the evidence is."
     },
     {
-      "id": "decide.why.analyse",
-      "label": "Go to Analyze",
-      "description": "Under Why not Build? when the score or a pillar is too low.",
-      "does": "Opens Analyze, where the pains, solutions and feasibility behind the scores are.",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "Strengthen the weak part there, then run stage 5 again.",
-      "explain": "The pillar scores come from the analysis; PointZero computes the score from them."
-    },
-    {
       "id": "decide.known",
       "label": "What you now know",
-      "description": "In Score and verdict, under the verdict: what a person, the client or a source has backed, and how much is still assumed.",
+      "description": "Its own section on the Decision page, above Your decision: what a person, the client or a source has backed, and how much is still assumed.",
       "does": "Counts and lists the hypotheses and entries that are Confirmed (Validated), Ruled out (Invalidated), From the client or From a source, strongest first.",
       "appearsOn": [
         "page.sprint.decide"

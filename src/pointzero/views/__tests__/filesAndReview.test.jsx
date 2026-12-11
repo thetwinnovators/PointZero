@@ -174,7 +174,7 @@ describe('the review queue (RV-1 to RV-3, RV-5, RV-7)', () => {
 
   it('the project header offers Review while anything is pending, and Decide says the verdict is Provisional', async () => {
     store.items = [sprint({ reviewItems: [item({ id: 'rv_s5', group: 'content', kind: 'stage', target: 'stage5', title: 'Stage 5' })] })]
-    open('/sprints/s1?phase=decide')
+    open('/sprints/s1?phase=decide&part=decision')
     expect(await screen.findByRole('button', { name: 'Review (1)' })).toBeTruthy()
     expect(screen.getAllByText(/Provisional: 1 item needs your review\./).length).toBeGreaterThan(0)
     expect(screen.getAllByRole('link', { name: 'Review now' })[0].getAttribute('href')).toBe('/sprints/s1?view=review')

@@ -59,9 +59,9 @@ describe('workspace', () => {
     expect(document.querySelectorAll('[data-pz-id="stage.card.continue"]')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: /^(Continue|Start) Decision/ }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=decide')
-    // The screen has the next step's button, so it is the primary and the header gives only the reason (PZ-UX-011).
-    expect(document.querySelector('[data-pz-id="sprint.next-best-action"]')).toBeNull()
-    expect(document.getElementById('nba-reason')).toBeNull()   // the header no longer carries the next step (user, 2026-12-03)
+    // Decide opens on the Priority matrix, which has no Gather evidence of its own since its side column went
+    // (user, 2026-12-10), so the header leads there; on the Decision page the screen's button is the primary (PZ-UX-011).
+    expect(document.querySelector('[data-pz-id="sprint.next-best-action"]').textContent).toBe('Gather evidence')
     const gather = screen.getAllByRole('button', { name: 'Gather evidence' })
     expect(gather).toHaveLength(1)
     expect(gather[0].className).toMatch(/\bbg-action\b/)

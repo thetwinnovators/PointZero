@@ -115,7 +115,7 @@ function Readiness({ item }) {
   const field = (pz) => () => document.querySelector(`[data-pz-entity-id="${pz}"]`)?.closest('section')
   // Each check takes you to where it is done (user, 2026-12-06).
   const checks = [
-    { key: 'verdict', ok: !!verdict, text: verdict ? `Verdict: ${verdict.verdict.toLowerCase()}` : 'No verdict yet', to: () => go('decide', byId('decide-verdict')) },
+    { key: 'verdict', ok: !!verdict, text: verdict ? `Verdict: ${verdict.verdict.toLowerCase()}` : 'No verdict yet', to: () => go('decide', byId('decide-summary-verdict'), 'decision') },
     { key: 'evidence', ok: !!cov && cov.evidence.fraction >= 0.6, text: cov ? `Evidence on ${cov.evidence.backed} of ${cov.evidence.total} pillars` : 'No evidence yet', to: () => go('decide', byId('decide-pillars'), 'decision') },
     { key: 'decision', ok: !!item.disposition?.value, text: item.disposition?.value ? `Decision recorded: ${item.disposition.value}` : 'No decision recorded (Decide)', to: () => go('decide', byId('decide-disposition'), 'decision') },
     { key: 'prd', ok: !!item.prdNotes?.trim(), text: 'Product requirements document', to: () => go(null, field('build.prd.generate')) },
