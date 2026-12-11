@@ -1,15 +1,15 @@
 {
-  "name": "flowagent-operator-daemon",
+  "name": "pointzero-server",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
+    "start": "tsx src/pointzero/server.ts",
+    "dev": "tsx watch src/pointzero/server.ts",
+    "pointzero": "tsx src/pointzero/server.ts",
     "build": "tsc",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "pointzero": "tsx src/pointzero/server.ts"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.0",

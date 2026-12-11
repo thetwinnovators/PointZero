@@ -6,7 +6,7 @@ import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createPointZeroServer } from '../../server.js'
-import { FIXTURE, ROWS } from './makeLegacyFixture.js'
+import { FIXTURE, ROWS } from './legacyFixture.js'
 
 it('a fresh server imports legacy sprints before its first request, once', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'pz-startup-'))

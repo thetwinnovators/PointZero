@@ -5,7 +5,8 @@
 //
 // PointZero's code is self-contained in src/pointzero/: the single entry,
 // pointzero.html → src/pointzero/main.jsx, imports nothing outside that
-// folder. None of the other Vite plugins in this repository are loaded.
+// folder. vite.config.js re-exports this file, so plain `vite` and `vitest`
+// use it too.
 //
 // The build writes dist-pointzero/.meta/modules.json, the list of every source
 // module in the bundle, which scripts/pointzero/check-bundle.mjs audits.
@@ -84,5 +85,12 @@ export default defineConfig({
     outDir: OUT_DIR,
     emptyOutDir: true,
     rollupOptions: { input: resolve(ROOT, 'pointzero.html') },
+  },
+  // The server in daemon/ has its own test runner, config and dependencies.
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: './vitest.setup.js',
+    exclude: ['**/node_modules/**', '**/dist/**', '**/dist-pointzero/**', '**/.claude/worktrees/**', 'daemon/**'],
   },
 })

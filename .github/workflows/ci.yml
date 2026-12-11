@@ -1,31 +1,6 @@
-# What runs on every push, so the 135 test files stop being documentation.
-#
-# ── Why this is narrow ──────────────────────────────────────────────────────
-#
-# FlowAgent is a personal, local-first tool. There is no deployment to gate and
-# nobody waiting on a green tick, so this is not a release pipeline — it is a
-# second pair of eyes on a push, and it earns its keep only if it is believed.
-#
-# A job that fails for reasons unrelated to the change is a job people learn to
-# ignore, and an ignored red build is worse than no build. So the suites that
-# are known green run as hard failures, and the ones that are not yet are run
-# and reported without failing the build. Each is listed by name below with what
-# it would take to promote it, rather than being quietly excluded.
-#
-# What gates today: the app's 587 tests across 28 files, and the app build.
-# What is reported: the app lint baseline, the app's full suite, the daemon's
-# 196 files, and the daemon typecheck. The daemon step carries the longest note
-# because the reason it cannot gate is a real defect, not a missing effort.
-#
-# ── Why Node 24 ─────────────────────────────────────────────────────────────
-#
-# Not a default, and not "the newest". `daemon/.npmrc` sets
-# `node-options=--use-system-ca`, which Node 20 knows but refuses to accept from
-# NODE_OPTIONS — so every npm command in `daemon/` exits before it runs. This
-# workflow was first written pinned to 20 and failed on all eight of its runs
-# for exactly that, while the same commands passed locally on 24. Pin to what
-# the machine that runs this app runs, so a red build here means the code is
-# broken rather than the runner is.
+# PointZero CI: on every push, build the app and run all its checks and tests
+# (npm run ci:pointzero). Node 24 because daemon/.npmrc sets
+# node-options=--use-system-ca, which older Node versions refuse.
 
 name: CI
 
@@ -35,137 +10,12 @@ on:
   pull_request:
   workflow_dispatch:
 
-# A second push supersedes the first: nothing here is worth finishing for a
-# commit that has already been replaced.
+# A second push supersedes the first.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  app:
-    name: App — lint, tests, build
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      # Reported, not enforced. The lint baseline has not been brought to zero,
-      # and turning it on as a gate today would fail every push for faults the
-      # push did not introduce. Promote by dropping `|| true` once it is clean.
-      - name: Lint (reported)
-        run: npm run lint || true
-
-      # ── The gate, and why it is these paths ─────────────────────────────
-      #
-      # Measured before this workflow was written: 715 tests across 33 files,
-      # all green. Nine files elsewhere in `src/lib` fail today, four of them
-      # because they talk to a real Ollama that will not exist on a runner, so
-      # gating on them would fail every push for a reason no push caused.
-      #
-      # A gate is only worth having if a red build means something. Widen this
-      # list as those are fixed; do not widen it to make the number bigger.
-      - name: Tests
-        run: npm run test:run -- src/flow-academy src/flow-academy-sharing src/views src/data-flow src/lib/search src/lib/telemetry src/lib/daemon
-
-      # Everything, including the nine files that fail today. Run so the count
-      # stays visible and the failures do not rot unseen — an excluded test is
-      # one nobody remembers to fix.
-      - name: Full test suite (reported)
-        run: npm run test:run || true
-
-      - name: Build
-        run: npm run build
-
-  daemon:
-    name: Daemon — tests
-    # Pinned, not `ubuntu-latest`: see the PointZero job below.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: daemon
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: daemon/package-lock.json
-
-      - run: npm ci
-
-      # 63 of the POSCHI report tests render a real PDF through headless
-      # Chromium. Without this they fail on any machine that has not installed
-      # the browser by hand, which is every machine except the developer's —
-      # the worst case, because the suite is then green where it is written and
-      # red where it is read, and neither result means anything. `--with-deps`
-      # adds the shared libraries Chromium needs on a bare runner.
-      # Not allowed to fail the job either, now that nothing in it gates. If the
-      # download goes wrong the 63 PDF tests say so in the reported count, which
-      # is the right place for it — a build reddened by a CDN is a build reddened
-      # by nothing the push did.
-      - name: Install the browser the PDF tests render through
-        run: npx playwright install --with-deps chromium || true
-
-      # ── Reported, not enforced — and exactly why ────────────────────────
-      #
-      # 189 of the 196 files pass. Seven do not run at all: the forked process
-      # dies inside the database driver before they report.
-      #
-      #   Assertion failed: (env) != nullptr
-      #   node::RemoveEnvironmentCleanupHook ... at ../src/api/hooks.cc:142
-      #   Database::~Database() [better_sqlite3.node]
-      #
-      # better-sqlite3 11.10.0 registers a Node environment cleanup hook and
-      # frees its Database after that environment is gone. Node 24 asserts
-      # rather than tolerating it. It is not a flaky test and not something a
-      # timeout or a retry would fix — the driver is two majors behind (13.0.3
-      # is current) and the crash is in its teardown. The long-running daemon
-      # does not hit it because it almost never tears down.
-      #
-      # The seven: core/orchestrator, core/agents/hypothesisToExperiment,
-      # flow-memory/routes, flow-reports/analyzers/adapters,
-      # flow-reports/report/export, media/routes, venture-intel/intel.
-      #
-      # There is also one genuine failure underneath, unrelated to the crash:
-      # flowtask/taskService "listTasksCursor: second page starts after last
-      # item of first page" expects 2 rows and gets 1, so the cursor is
-      # dropping a row.
-      #
-      # Promote this to a gate by upgrading better-sqlite3 and fixing that
-      # cursor. Gating on it today would fail every push for neither reason.
-      #
-      # Serial because several of these files boot a server and, run in
-      # parallel, contend on SQLite until one loses with "database is locked" —
-      # a different file each run. A reported number is only worth reading if
-      # it is the same number twice. Local runs keep the parallelism.
-      - name: Tests (reported)
-        run: npm test -- --no-file-parallelism || true
-
-      # `tsc` on the daemon reports errors that predate this workflow, in
-      # flow-trade, poschi and live-sky. Reported so they are visible and
-      # countable; promote to a gate when the count reaches zero.
-      - name: Typecheck (reported)
-        run: npm run build || true
-
-  # ── PointZero ─────────────────────────────────────────────────────────────
-  #
-  # The standalone app (src/pointzero, daemon/src/pointzero). Every step here
-  # gates: PointZero's tests are green, and the checks are what keeps it a
-  # separate product rather than a re-skin.
-  #   - check:pointzero-bundle   every bundled source module is under src/pointzero
-  #   - check:pointzero-names    no retired product name in source, bundle,
-  #                              generated PDF (Playwright) or PPTX
-  #   - lint:pointzero           full lint; three React-structure rules are
-  #                              warnings until the Phase 4 view split
   pointzero:
     name: PointZero — build, isolation, names, lint, tests
     # Pinned, not `ubuntu-latest` (2026-12-08). `ubuntu-latest` moved to 26.04,
