@@ -10,7 +10,7 @@
 // after (RV-10). Sign-off appears once nothing is pending (RV-7). Below, the
 // activity of every Do it for me session on this sprint (UA-11).
 
-import { useEffect, useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ClipboardList, CheckCircle2, CheckCheck, Pencil, RotateCcw, Replace, SkipForward, Crosshair, History, BadgeCheck, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -214,7 +214,9 @@ export default function ReviewView({ s }) {
     } finally { setApproving(false) }
   }
 
-  useEffect(() => {
+  // Layout effect: the keys are heard from the moment the list is on screen,
+  // and always against the item shown (a passive effect left a gap on slow machines).
+  useLayoutEffect(() => {
     const onKey = (e) => {
       if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || !ordered.length) return
       const i = Math.max(0, ordered.findIndex((x) => x.id === r?.id))
