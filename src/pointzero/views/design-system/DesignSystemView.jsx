@@ -6,8 +6,8 @@
 // nothing: the examples use fake data, and the downloads are made in the
 // browser from the app's own token and component CSS.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, Download, FileJson, FileCode2 } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Download, FileJson, FileCode2 } from 'lucide-react'
 import tokensCss from '../../design/tokens.css?raw'
 import baseCss from '../../design/base.css?raw'
 import { tokensJson } from '../../core/designTokens.js'
@@ -33,27 +33,6 @@ function download(name, type, text) {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function BackToTop() {
-  const [shown, setShown] = useState(false)
-  useEffect(() => {
-    const on = () => setShown(window.scrollY > window.innerHeight)
-    on()
-    window.addEventListener('scroll', on, { passive: true })
-    return () => window.removeEventListener('scroll', on)
-  }, [])
-  if (!shown) return null
-  const go = () => {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
-    document.getElementById('ds-title')?.focus({ preventScroll: true })
-  }
-  return (
-    <div className="fixed right-4 z-[20] bottom-[calc(var(--pz-footer-h,0px)+1rem)] md:right-8 md:bottom-[calc(var(--pz-footer-h,0px)+2rem)]">
-      <Button pzId="ds.top" variant="secondary" size="inner" icon={ArrowUp} onClick={go} className="shadow-card">Back to top</Button>
-    </div>
-  )
 }
 
 function Contents({ query, setQuery, count, groups }) {
@@ -170,7 +149,6 @@ export default function DesignSystemView() {
           )}
         </div>
       </div>
-      <BackToTop />
     </div>
   )
 }

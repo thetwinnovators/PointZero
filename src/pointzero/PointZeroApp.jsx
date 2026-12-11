@@ -40,6 +40,7 @@ initStudy()
 import { LogoLockup, LogoMark } from './design/components/Logo.jsx'
 import Splash from './design/components/Splash.jsx'
 import AppFooter from './ui/AppFooter.jsx'
+import BackToTop from './ui/BackToTop.jsx'
 import { Skeleton } from './design/components/Misc.jsx'
 
 // Each page is its own chunk, loaded when first visited; hovering or focusing
@@ -216,6 +217,8 @@ export default function PointZeroApp() {
         </PageMotion>
         </div>
         <AppFooter />
+        {/* Back to top on every page but Home (user, 2026-12-11). */}
+        <BackToTop />
       </main>
       </div>
       {!copilotHidden() && <CopilotPanel />}

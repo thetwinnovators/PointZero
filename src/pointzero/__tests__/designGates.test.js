@@ -83,6 +83,8 @@ describe('font rules', () => {
     expect(fonts(`font-family: 'Hanken Grotesk', sans-serif;`)).toEqual([])
     expect(fonts(`body{font:15px/1.65 "Hanken Grotesk Variable","Hanken Grotesk",sans-serif;}`)).toEqual([])
     expect(fonts(`--font-heading: "Public Sans Variable", sans-serif;`)).toEqual([])
+    // Aptos first where the computer has it (user, 2026-12-11).
+    expect(fonts(`--font-heading: "Aptos Display", "Aptos", "Public Sans Variable", sans-serif;`)).toEqual([])
     expect(fonts(`<a:latin typeface="Public Sans"/>`)).toEqual([])
     expect(fonts('font-family="${SANS}" font-family:${BODY_STACK}; font-family: var(--font-data);')).toEqual([])
     expect(fonts(`className="font-data font-heading font-brand font-[600]"`)).toEqual([])
@@ -104,9 +106,9 @@ describe('font rules', () => {
     expect(checkFontRoles((r) => readFileSync(resolve(cwd(), r), 'utf8'))).toEqual([])
     const swapped = (r) => {
       const t = readFileSync(resolve(cwd(), r), 'utf8')
-      return r.endsWith('tokens.css') ? t.replace('--font-heading: "Public Sans Variable"', '--font-heading: "Hanken Grotesk Variable"') : t
+      return r.endsWith('tokens.css') ? t.replace('--font-heading: "Aptos Display", "Aptos", "Public Sans Variable"', '--font-heading: "Aptos Display", "Aptos", "Hanken Grotesk Variable"') : t
     }
-    expect(checkFontRoles(swapped).map((f) => f.msg)).toEqual(['--font-heading is Public Sans'])
+    expect(checkFontRoles(swapped).map((f) => f.msg)).toEqual(['--font-heading is Aptos Display where installed, else Public Sans'])
   })
   it('scans the built app: its CSS and JS, and its font files', () => {
     const dist = mkdtempSync(join(tmpdir(), 'pz-dist-'))
@@ -118,8 +120,8 @@ describe('font rules', () => {
       writeFileSync(join(dist, 'assets', 'inter-latin-wght-normal-abc.woff2'), '')
       writeFileSync(join(dist, 'assets', 'app.css'), 'code{font-family:ui-monospace,monospace}')
       expect(checkBundleFonts(dist).map((f) => f.msg).sort()).toEqual([
-        '"monospace": only Public Sans and Hanken Grotesk, falling back to sans-serif',
-        '"ui-monospace": only Public Sans and Hanken Grotesk, falling back to sans-serif',
+        '"monospace": only Aptos, Public Sans and Hanken Grotesk, falling back to sans-serif',
+        '"ui-monospace": only Aptos, Public Sans and Hanken Grotesk, falling back to sans-serif',
         'a font file other than Public Sans or Hanken Grotesk',
       ])
     } finally { rmSync(dist, { recursive: true, force: true }) }

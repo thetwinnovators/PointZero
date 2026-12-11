@@ -334,7 +334,7 @@ export default function SprintWorkspace() {
 
   if (overview) {
     return (
-      <TechFrame wide>
+      <TechFrame wide grid>
         <ProjectContext.Provider value>
           <ProjectOverview s={s} header={titleRow} notice={isPractice(item) ? <PracticeBanner /> : null} phases={phaseList} states={states} nextPhase={nba?.phase} members={team} saveMembers={saveTeamList} goTo={goTo} />
           {/* Add to path opens the Outputs panel's path editor (editPath.js). */}
@@ -345,8 +345,8 @@ export default function SprintWorkspace() {
   }
 
   return (
-    <TechFrame wide>
-      {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
+    <TechFrame wide grid>
+      {/* The honeycomb behind the top of the page (user, 2026-12-11: "add the patterns to the project pages"). */}
       <ProjectContext.Provider value>
       <div className="flex flex-col">
         <div ref={headRef} data-pz-project-head="" className="pz-project-head sticky top-4 z-20 bg-page shadow-raised">

@@ -326,13 +326,22 @@
 
   /* Technical surfaces (the user's Supernova reference): a faint graph-paper
      grid in the line colour, fading out downwards. */
+  /* A honeycomb, not squares (user, 2026-12-11). The hexagons are a mask over
+     the line colour, so the colour stays a token; the second mask fades it out
+     down the page. One tile: a flat-topped hexagon 32 px across, plus the edge
+     it shares with its neighbours. */
   .pz-grid {
-    background-image:
-      linear-gradient(to right, var(--color-line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
-    background-size: 32px 32px;
-    -webkit-mask-image: linear-gradient(to bottom, black, transparent 70%);
-    mask-image: linear-gradient(to bottom, black, transparent 70%);
+    /* Soft teal, a shade darker than the line grey (user, 2026-12-11). */
+    background-color: var(--color-primary-soft);
+    --pz-hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='27.7128' viewBox='0 0 48 27.7128'%3E%3Cpath d='M0 13.8564 8 0h16l8 13.8564-8 13.8564H8ZM32 13.8564h16' fill='none' stroke='white' stroke-width='1'/%3E%3C/svg%3E");
+    -webkit-mask-image: var(--pz-hex), linear-gradient(to bottom, black, transparent 70%);
+    mask-image: var(--pz-hex), linear-gradient(to bottom, black, transparent 70%);
+    -webkit-mask-size: 48px 27.7128px, 100% 100%;
+    mask-size: 48px 27.7128px, 100% 100%;
+    -webkit-mask-repeat: repeat, no-repeat;
+    mask-repeat: repeat, no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
   }
 
   @media (prefers-reduced-motion: reduce) {

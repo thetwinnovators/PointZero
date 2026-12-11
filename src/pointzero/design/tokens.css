@@ -32,10 +32,13 @@
   /* ── Type ─────────────────────────────────────────────────────────────── */
   /* Clear Tailwind's own families (its mono and serif stacks) so only these exist. */
   --font-*: initial;
-  --font-sans: "Hanken Grotesk Variable", sans-serif;
-  --font-heading: "Public Sans Variable", sans-serif;
+  /* Aptos where the computer has it (user, 2026-12-11: "Aptos where installed").
+     It is not bundled: without it, the self-hosted Public Sans and Hanken
+     Grotesk show as before. The brand lines stay in Public Sans. */
+  --font-sans: "Aptos", "Hanken Grotesk Variable", sans-serif;
+  --font-heading: "Aptos Display", "Aptos", "Public Sans Variable", sans-serif;
   --font-brand: "Public Sans Variable", sans-serif;
-  --font-data: "Hanken Grotesk Variable", sans-serif;
+  --font-data: "Aptos", "Hanken Grotesk Variable", sans-serif;
   /* What Tailwind's base styles give html and code, kbd, samp and pre. */
   --default-font-family: var(--font-sans);
   --default-mono-font-family: var(--font-data);

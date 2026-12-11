@@ -23,7 +23,8 @@
 //   contrast   every text/background pair the components use, computed from
 //              the tokens: 4.5:1 for text, 3:1 for large text and UI parts;
 //   font       Public Sans and Hanken Grotesk only, falling back to the generic
-//              sans-serif (typeface correction, 2026-12-02): any other family,
+//              sans-serif (typeface correction, 2026-12-02), with Aptos first
+//              where the computer has it (user, 2026-12-11; never bundled): any other family,
 //              generic monospace and system-ui included, fails, in the UI
 //              files, the exports and the built bundle (dist-pointzero); and
 //              each role keeps its face (headings, brand and score in Public
@@ -93,7 +94,7 @@ export const PRD_PALETTE = new Set([
 
 // ── Typefaces (typeface correction, 2026-12-02) ────────────────────────────
 /** The only families a font list may name. */
-const ALLOWED_FAMILY = /^(?:public sans(?: variable)?|hanken grotesk(?: variable)?|sans-serif|inherit|initial|unset)$/i
+const ALLOWED_FAMILY = /^(?:aptos(?: display)?|public sans(?: variable)?|hanken grotesk(?: variable)?|sans-serif|inherit|initial|unset)$/i
 
 /** Drop comments so prose about fonts is not read as a font list. */
 function stripComments(text) {
@@ -135,7 +136,7 @@ export function checkFonts(file, text) {
         if (/^--font-\*/.test(m[0]) && /initial/.test(list)) continue
         for (const f of families(list.replace(/\\"/g, '"'))) {
           if (/^\d|^normal$|^bold$|^italic$/i.test(f)) continue
-          if (!ALLOWED_FAMILY.test(f)) out.push({ file, line: i + 1, rule: 'font', msg: `"${f}": only Public Sans and Hanken Grotesk, falling back to sans-serif` })
+          if (!ALLOWED_FAMILY.test(f)) out.push({ file, line: i + 1, rule: 'font', msg: `"${f}": only Aptos, Public Sans and Hanken Grotesk, falling back to sans-serif` })
         }
       }
     }
@@ -150,10 +151,12 @@ export function checkFontRoles(read) {
   const out = []
   const want = (file, ok, msg) => { if (!ok) out.push({ file, line: 0, rule: 'font-role', msg }) }
   const first = (css, token) => (css.match(new RegExp(`--font-${token}\\s*:\\s*["']?([^"',;]+)`)) ?? [])[1]
+  // The whole list: Aptos where installed (user, 2026-12-11), then the self-hosted face.
+  const stack = (css, token) => ((css.match(new RegExp(`--font-${token}\\s*:\\s*([^;]+);`)) ?? [])[1] ?? '').split(',').map((f) => f.trim().replace(/^["']|["']$/g, '')).join(', ')
   const tokens = read(TOKENS)
-  want(TOKENS, first(tokens, 'sans') === 'Hanken Grotesk Variable', '--font-sans (body, UI, labels) is Hanken Grotesk')
-  want(TOKENS, first(tokens, 'data') === 'Hanken Grotesk Variable', '--font-data (numbers, IDs, code) is Hanken Grotesk')
-  want(TOKENS, first(tokens, 'heading') === 'Public Sans Variable', '--font-heading is Public Sans')
+  want(TOKENS, stack(tokens, 'sans') === 'Aptos, Hanken Grotesk Variable, sans-serif', '--font-sans (body, UI, labels) is Aptos where installed, else Hanken Grotesk')
+  want(TOKENS, stack(tokens, 'data') === 'Aptos, Hanken Grotesk Variable, sans-serif', '--font-data (numbers, IDs, code) is Aptos where installed, else Hanken Grotesk')
+  want(TOKENS, stack(tokens, 'heading') === 'Aptos Display, Aptos, Public Sans Variable, sans-serif', '--font-heading is Aptos Display where installed, else Public Sans')
   want(TOKENS, first(tokens, 'brand') === 'Public Sans Variable', '--font-brand (brand lines) is Public Sans')
   want(TOKENS, /--default-mono-font-family\s*:\s*var\(--font-data\)/.test(tokens), 'code, kbd, samp and pre take --font-data, not a monospace face')
   want(TOKENS, /--font-\*\s*:\s*initial/.test(tokens), "Tailwind's own mono and serif families are cleared (--font-*: initial)")
@@ -438,7 +441,7 @@ function main() {
     console.error(`\nFAIL — ${findings.length} finding(s).`)
     process.exit(1)
   }
-  console.log(`PASS — tokens only, radius on the scale, weight 300–700, light only, contrast met, Public Sans and Hanken Grotesk only${existsSync(dist) ? ' (built app included)' : ' (no build to scan)'}.`)
+  console.log(`PASS — tokens only, radius on the scale, weight 300–700, light only, contrast met, Aptos where installed, else Public Sans and Hanken Grotesk${existsSync(dist) ? ' (built app included)' : ' (no build to scan)'}.`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

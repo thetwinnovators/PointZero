@@ -46,15 +46,6 @@
       "explain": "The files are made in the browser from the app's own tokens.css and base.css, so they always match the app. Nothing is sent anywhere."
     },
     {
-      "id": "ds.top",
-      "label": "Back to top",
-      "description": "A button in the bottom right corner of the library, after one screen of scrolling.",
-      "does": "Scrolls to the top of the page and moves focus to its title.",
-      "appearsOn": ["page.design-system"],
-      "help": "Choose Back to top to return to the contents and search.",
-      "explain": "With reduced motion set on your device, it jumps instead of scrolling smoothly."
-    },
-    {
       "id": "ds.demo",
       "label": "Library example",
       "description": "A live example of a component on the library page.",

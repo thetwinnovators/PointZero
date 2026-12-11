@@ -323,7 +323,7 @@ export default function IdeasView() {
   )
 
   return (
-    <TechFrame wide>
+    <TechFrame wide grid>
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
       <div className="flex w-full flex-col gap-8 px-10 py-8">
         {/* The page's heading and its own actions (user, 2026-12-08: "improve the page layout"). */}

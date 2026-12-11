@@ -83,7 +83,7 @@ export const actions = [
     screenReader: 'A button named "Back to top".',
     responsive: 'Bottom right, 16 px in from the edges on a phone, 32 px on a desktop; never over the focused element.',
     tokens: ['--z-sticky', '--shadow-card'],
-    builtFrom: ['Button', 'Anchor link'], usedBy: ['This page'], notFor: 'Navigation between pages.',
+    builtFrom: ['Button', 'Anchor link'], usedBy: ['Every page but Home and the print views'], notFor: 'Navigation between pages.',
     Demo: BackToTopDemo,
   },
 ]

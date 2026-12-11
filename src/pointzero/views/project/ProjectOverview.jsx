@@ -139,14 +139,14 @@ function StageCard({ st, s, current, rows, pages, members, files = null, score =
               ))}
               {shown.length > 3 && <span aria-hidden="true" className="pl-3 text-caption text-ink-soft">+{shown.length - 3}</span>}
             </span>
+            {/* Invite sits right beside the people (user, 2026-12-11: "make these closer together"). */}
+            <Button pzId="stage.card.invite" data-pz-entity-id={st.key} variant="tertiary" size="icon" icon={Plus} aria-label={`Invite to ${st.label}`} title={`Invite to ${st.label}`}
+              className="rounded-pill! border border-dashed border-ink-muted" onClick={onInvite} />
             {here.length > 0 && (
               <span data-pz-id="stage.card.here" data-pz-entity-id={st.key} aria-hidden="true" className="min-w-0 truncate text-caption font-normal text-ink-soft">
                 {here.length === 1 ? `${here[0].name} is here now` : `${here.length} here now`}
               </span>
             )}
-            <span className="flex-1" />
-            <Button pzId="stage.card.invite" data-pz-entity-id={st.key} variant="tertiary" size="icon" icon={Plus} aria-label={`Invite to ${st.label}`} title={`Invite to ${st.label}`}
-              className="rounded-pill! border border-dashed border-ink-muted" onClick={onInvite} />
           </div>
           {current ? (
             <Button pzId="stage.card.continue" data-pz-entity-id={st.key} variant="primary" size="inner" className="w-full" onClick={onOpen}>

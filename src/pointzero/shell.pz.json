@@ -275,6 +275,25 @@
       "explain": "Skip to content lets keyboard and screen reader users bypass the header."
     },
     {
+      "id": "shell.top",
+      "label": "Back to top",
+      "description": "A button in the bottom right corner of the page, after one screen of scrolling. Every page has it except Home and the print views.",
+      "does": "Scrolls to the top of the page and moves focus to its title.",
+      "appearsOn": [
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.design-system",
+        "page.not-found"
+      ],
+      "help": "Choose Back to top to return to the top of a long page.",
+      "explain": "It stays inside the page, clear of the .0 panel and above a floating action bar. With reduced motion set on your device, it jumps instead of scrolling smoothly."
+    },
+    {
       "id": "notfound.ideas",
       "label": "Go to your projects",
       "description": "Link on the Page not found screen.",

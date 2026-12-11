@@ -27,7 +27,8 @@ function CornerMark({ corner }) {
 
 /** backdrop: what fills the window behind the page (the landing page's waves, full width and height, user 2026-12-02); the faint grid otherwise. */
 /** wide: the page spans the window with no frame or corner marks (Review, user 2026-12-04: full width). */
-export function TechFrame({ children, className = '', backdrop = null, wide = false, classic = false }) {
+/** grid: a wide page that still shows the honeycomb at its top (project pages, Projects, Settings; user 2026-12-11). */
+export function TechFrame({ children, className = '', backdrop = null, wide = false, grid = false, classic = false }) {
   // overflow-clip, not hidden: it still clips the waves, and sticky bars
   // inside keep working (user, 2026-12-03). `classic` keeps the landing look
   // on home and sign-in (see classic.js).
@@ -35,9 +36,11 @@ export function TechFrame({ children, className = '', backdrop = null, wide = fa
     <ClassicContext.Provider value={classic}>
     <div className={`relative isolate overflow-clip${classic ? ' pz-classic' : ''}`}>
       {/* Full-width pages (projects, Ideas, Settings) sit on the plain canvas, no
-          graph-paper grid (user, 2026-12-05: "it shouldn't feel like a wireframe"). */}
-      {(backdrop || !wide) && (
-        <div aria-hidden="true" className={backdrop ? 'fixed inset-0 -z-10 pz-fade-bottom' : 'absolute inset-x-0 top-0 -z-10 h-[640px]'}>
+          graph-paper grid (user, 2026-12-05: "it shouldn't feel like a wireframe");
+          project pages, Projects and Settings take the honeycomb back with `grid` (user, 2026-12-11).
+          The pattern is fixed: the page scrolls over it (user, 2026-12-11). */}
+      {(backdrop || !wide || grid) && (
+        <div aria-hidden="true" className={backdrop ? 'fixed inset-0 -z-10 pz-fade-bottom' : 'fixed inset-x-0 top-0 -z-10 h-[640px]'}>
           {backdrop ?? <div className="pz-grid absolute inset-0" />}
         </div>
       )}

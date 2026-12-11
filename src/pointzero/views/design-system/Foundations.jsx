@@ -247,7 +247,7 @@ const TYPE_CLASS = {
 export function TypeSection() {
   const scale = useMemo(() => Object.fromEntries(typeScale(tokensCss).map((t) => [t.name, t])), [])
   return (
-    <Section id="type" title="Typography" intro="Two typefaces: Public Sans for headings, Hanken Grotesk for everything else. Nothing is smaller than 14 px except the starter chips. Numbers use tabular figures so columns line up.">
+    <Section id="type" title="Typography" intro="Aptos where your computer has it (Aptos Display for headings). Without it, the faces below: Public Sans for headings, Hanken Grotesk for everything else. Nothing is smaller than 14 px except the starter chips. Numbers use tabular figures.">
       <ul className="flex flex-col">
         {TYPE_ROWS.map(([k, label, face, use]) => {
           const t = scale[k] ?? {}

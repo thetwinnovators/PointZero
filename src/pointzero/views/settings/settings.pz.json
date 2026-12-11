@@ -68,7 +68,11 @@
         "page.settings"
       ],
       "help": "Test after changing the model or starting Ollama.",
-      "explain": "A model that answers with nothing (often a thinking model) would make every stage come back empty; the test finds that first."
+      "explain": "A model that answers with nothing (often a thinking model) would make every stage come back empty; the test finds that first.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-model"
+      }
     },
     {
       "id": "settings.model.recheck",
@@ -79,7 +83,11 @@
         "page.settings"
       ],
       "help": "Use it after starting Ollama or installing a model in a terminal.",
-      "explain": "The list comes from Ollama on this computer; nothing needs a reload."
+      "explain": "The list comes from Ollama on this computer; nothing needs a reload.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-model"
+      }
     },
     {
       "id": "settings.model.copy-command",
@@ -90,7 +98,11 @@
         "page.settings"
       ],
       "help": "Paste it in a terminal, wait for the download, then select Check again.",
-      "explain": "PointZero does not install models itself; Ollama downloads them on this computer."
+      "explain": "PointZero does not install models itself; Ollama downloads them on this computer.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-model"
+      }
     },
     {
       "id": "settings.model.copy-vision-command",
@@ -101,7 +113,11 @@
         "page.settings"
       ],
       "help": "Paste it in a terminal, wait for the download, then select Check again.",
-      "explain": "A vision model is needed only for screenshots in a heuristic review."
+      "explain": "A vision model is needed only for screenshots in a heuristic review.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-model"
+      }
     },
     {
       "id": "settings.research.retry",
@@ -112,7 +128,11 @@
         "page.settings"
       ],
       "help": "Use it once the PointZero server is running.",
-      "explain": "The settings are kept by the server, so the form needs it to answer first."
+      "explain": "The settings are kept by the server, so the form needs it to answer first.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-research"
+      }
     },
     {
       "id": "settings.covers.retry",
@@ -123,7 +143,11 @@
         "page.settings"
       ],
       "help": "Use it once the PointZero server is running.",
-      "explain": "The key is kept by the server and never sent to the page; only whether one is saved."
+      "explain": "The key is kept by the server and never sent to the page; only whether one is saved.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-covers"
+      }
     },
     {
       "id": "settings.images.retry",
@@ -134,7 +158,11 @@
         "page.settings"
       ],
       "help": "Use it once the PointZero server is running.",
-      "explain": "The settings are kept by the server, so the form needs it to answer first."
+      "explain": "The settings are kept by the server, so the form needs it to answer first.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.outside.retry",
@@ -145,7 +173,11 @@
         "page.settings"
       ],
       "help": "Use it once the PointZero server is running.",
-      "explain": "The list reads the server's settings, so it needs the server to answer."
+      "explain": "The list reads the server's settings, so it needs the server to answer.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-outside"
+      }
     },
     {
       "id": "settings.backups.retry",
@@ -156,7 +188,11 @@
         "page.settings"
       ],
       "help": "Use it once the PointZero server is running.",
-      "explain": "Backups are made and listed by the server on this computer."
+      "explain": "Backups are made and listed by the server on this computer.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-backups"
+      }
     },
     {
       "id": "settings.backups.restore.another",
@@ -167,7 +203,11 @@
         "page.settings"
       ],
       "help": "Pick a backup from another date; each is checked before anything changes.",
-      "explain": "A backup that fails its check cannot be restored, and nothing was changed."
+      "explain": "A backup that fails its check cannot be restored, and nothing was changed.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-backups"
+      }
     },
     {
       "id": "settings.model.choice",
@@ -179,7 +219,11 @@
         "page.settings"
       ],
       "help": "qwen2.5:7b is recommended. Models marked as thinking models may return empty stages.",
-      "explain": "Your choice is kept; PointZero no longer switches models on its own once you have picked one."
+      "explain": "Your choice is kept; PointZero no longer switches models on its own once you have picked one.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-model"
+      }
     },
     {
       "id": "settings.model.context",
@@ -190,7 +234,11 @@
         "page.settings"
       ],
       "help": "Keep 4096 unless the model is slow. It cannot go higher.",
-      "explain": "4096 is the most this computer's GPU holds; larger windows make requests hang instead of fail. PointZero warns when a prompt nearly fills it."
+      "explain": "4096 is the most this computer's GPU holds; larger windows make requests hang instead of fail. PointZero warns when a prompt nearly fills it.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-model"
+      }
     },
     {
       "id": "settings.model.vision",
@@ -201,7 +249,11 @@
         "page.settings"
       ],
       "help": "Pick an installed vision model, such as qwen2.5vl:3b, to add screenshots to a heuristic review.",
-      "explain": "Off by default. Screenshots go only to this model on this computer and are not stored; the findings are hypotheses, pending your review."
+      "explain": "Off by default. Screenshots go only to this model on this computer and are not stored; the findings are hypotheses, pending your review.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-model"
+      }
     },
     {
       "id": "settings.research.url",
@@ -212,7 +264,11 @@
         "page.settings"
       ],
       "help": "The address of your SearXNG, for example http://127.0.0.1:8888, with JSON output enabled.",
-      "explain": "Searches go from the PointZero server to this service, never from the browser."
+      "explain": "Searches go from the PointZero server to this service, never from the browser.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-research"
+      }
     },
     {
       "id": "settings.research.engines",
@@ -223,7 +279,11 @@
         "page.settings"
       ],
       "help": "List engines that answer on your instance; Test connection shows which fail.",
-      "explain": "Many engines block automated searches. Pinning working ones avoids empty results."
+      "explain": "Many engines block automated searches. Pinning working ones avoids empty results.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-research"
+      }
     },
     {
       "id": "settings.research.fresh",
@@ -237,7 +297,11 @@
         "freshness"
       ],
       "help": "Default 24 months.",
-      "explain": "Fresh and aging sources count toward BUILD once confirmed; stale ones need a written reason."
+      "explain": "Fresh and aging sources count toward BUILD once confirmed; stale ones need a written reason.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-research"
+      }
     },
     {
       "id": "settings.research.aging",
@@ -251,7 +315,11 @@
         "freshness"
       ],
       "help": "Default 60 months. Must be longer than Fresh.",
-      "explain": "Stale sources are shown but count only with a written reason."
+      "explain": "Stale sources are shown but count only with a written reason.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-research"
+      }
     },
     {
       "id": "settings.research.save",
@@ -262,7 +330,11 @@
         "page.settings"
       ],
       "help": "Invalid values are refused with the reason.",
-      "explain": "Settings are stored by the server, so every browser uses the same ones."
+      "explain": "Settings are stored by the server, so every browser uses the same ones.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-research"
+      }
     },
     {
       "id": "settings.copilot.trust",
@@ -274,7 +346,11 @@
         "page.settings"
       ],
       "help": "Choose how often .0 stops to ask you during Do it for me.",
-      "explain": "Automatic asks before every step in your first three runs, then only at decision points. Ask only for risky steps lets the problem statement and the drafted answers go ahead as provisional drafts that wait for you in Review."
+      "explain": "Automatic asks before every step in your first three runs, then only at decision points. Ask only for risky steps lets the problem statement and the drafted answers go ahead as provisional drafts that wait for you in Review.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-copilot"
+      }
     },
     {
       "id": "settings.mcp",
@@ -285,7 +361,11 @@
         "page.settings"
       ],
       "help": "To connect Claude, open a project, choose Team and use Connect Claude with an invited person's account.",
-      "explain": "The connector is a simulation: nothing is served at the address and nothing leaves this computer. Claude can do only what the account's permission allows."
+      "explain": "The connector is a simulation: nothing is served at the address and nothing leaves this computer. Claude can do only what the account's permission allows.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-mcp"
+      }
     },
     {
       "id": "settings.mcp.tool",
@@ -296,7 +376,11 @@
         "page.settings"
       ],
       "help": "An account with View gets the reading tools; Comment adds add_comment; Edit adds update_card.",
-      "explain": "Every tool Claude calls is listed in the Project activities with its name."
+      "explain": "Every tool Claude calls is listed in the Project activities with its name.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-mcp"
+      }
     },
     {
       "id": "settings.mcp.tool.allow",
@@ -307,7 +391,11 @@
         "page.settings"
       ],
       "help": "Clear it to stop Claude calling that tool, for example update_card to keep Claude from proposing card changes. Select it again to give the tool back.",
-      "explain": "A switch only takes a tool away: Claude never gets a tool the account's permission does not allow. Kept in this browser."
+      "explain": "A switch only takes a tool away: Claude never gets a tool the account's permission does not allow. Kept in this browser.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-mcp"
+      }
     },
     {
       "id": "settings.mcp.tools.reset",
@@ -318,7 +406,11 @@
         "page.settings"
       ],
       "help": "Use it to undo every switch you turned off.",
-      "explain": "Claude still gets only what the account's permission, and any limit chosen in Team, allows."
+      "explain": "Claude still gets only what the account's permission, and any limit chosen in Team, allows.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-mcp"
+      }
     },
     {
       "id": "settings.research.test",
@@ -329,7 +421,11 @@
         "page.settings"
       ],
       "help": "Test after setting up SearXNG or changing engines.",
-      "explain": "The same check runs before every research run; a failing service stops the run with the reason."
+      "explain": "The same check runs before every research run; a failing service stops the run with the reason.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-research"
+      }
     },
     {
       "id": "settings.covers.key",
@@ -340,7 +436,11 @@
         "page.settings"
       ],
       "help": "Create a free app at unsplash.com/developers and paste its Access Key here.",
-      "explain": "The key is kept by the PointZero server in its own folder and is never shown again or sent to the browser."
+      "explain": "The key is kept by the PointZero server in its own folder and is never shown again or sent to the browser.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-covers"
+      }
     },
     {
       "id": "settings.covers.save",
@@ -352,7 +452,11 @@
         "page.settings"
       ],
       "help": "Save the key, then open Projects to see the photos.",
-      "explain": "Each project searches once; the chosen photo is kept."
+      "explain": "Each project searches once; the chosen photo is kept.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-covers"
+      }
     },
     {
       "id": "settings.covers.remove",
@@ -364,7 +468,11 @@
         "page.settings"
       ],
       "help": "Remove the key to stop searching Unsplash.",
-      "explain": "Cards then use the photos that come with PointZero, chosen on this computer."
+      "explain": "Cards then use the photos that come with PointZero, chosen on this computer.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-covers"
+      }
     },
     {
       "id": "settings.images.provider",
@@ -375,7 +483,11 @@
         "page.settings"
       ],
       "help": "Pick Cloudflare for its free daily allowance, or ComfyUI to keep every prompt on this computer.",
-      "explain": ".0's image tool and the image viewer work the same with every provider; only where the prompt goes changes."
+      "explain": ".0's image tool and the image viewer work the same with every provider; only where the prompt goes changes.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.model",
@@ -386,7 +498,11 @@
         "page.settings"
       ],
       "help": "For Cloudflare, a Workers AI model ID such as @cf/black-forest-labs/flux-1-schnell.",
-      "explain": "Each provider remembers its own model, so switching back keeps your choice."
+      "explain": "Each provider remembers its own model, so switching back keeps your choice.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.cf-account",
@@ -397,7 +513,11 @@
         "page.settings"
       ],
       "help": "Find it in the Cloudflare dashboard under Workers AI, Use REST API.",
-      "explain": "It is kept by the PointZero server; the page shows only its first and last four characters."
+      "explain": "It is kept by the PointZero server; the page shows only its first and last four characters.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.cf-token",
@@ -408,7 +528,11 @@
         "page.settings"
       ],
       "help": "Create a token with Workers AI Read and Edit, then paste it here.",
-      "explain": "The token is kept by the PointZero server and is never sent back to the browser."
+      "explain": "The token is kept by the PointZero server and is never sent back to the browser.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.cf-remove",
@@ -419,7 +543,11 @@
         "page.settings"
       ],
       "help": "Use it to stop image generation through Cloudflare.",
-      "explain": "If the server's environment sets CLOUDFLARE_API_TOKEN, that one applies again."
+      "explain": "If the server's environment sets CLOUDFLARE_API_TOKEN, that one applies again.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.comfy-url",
@@ -430,7 +558,11 @@
         "page.settings"
       ],
       "help": "Usually http://127.0.0.1:8188.",
-      "explain": "On this computer, prompts and images never leave it. The workflow ComfyUI runs is a file you can edit."
+      "explain": "On this computer, prompts and images never leave it. The workflow ComfyUI runs is a file you can edit.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.pollinations-token",
@@ -441,7 +573,11 @@
         "page.settings"
       ],
       "help": "Leave it empty unless Pollinations requires a token.",
-      "explain": "Pollinations is experimental because its free access terms change."
+      "explain": "Pollinations is experimental because its free access terms change.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.daily-cap",
@@ -452,7 +588,11 @@
         "page.settings"
       ],
       "help": "Keep it under your provider's free allowance.",
-      "explain": "The count resets at 00:00 UTC, when Cloudflare's free allowance resets."
+      "explain": "The count resets at 00:00 UTC, when Cloudflare's free allowance resets.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.remaining",
@@ -463,7 +603,11 @@
         "page.settings"
       ],
       "help": "When it reaches zero, wait until 00:00 UTC or raise the limit.",
-      "explain": ".0's image card shows the same count before you generate."
+      "explain": ".0's image card shows the same count before you generate.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.save",
@@ -474,7 +618,11 @@
         "page.settings"
       ],
       "help": "Save before testing the connection.",
-      "explain": "Empty credential fields keep what is already saved."
+      "explain": "Empty credential fields keep what is already saved.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.test",
@@ -485,7 +633,11 @@
         "page.settings"
       ],
       "help": "Use it after saving a token or an address.",
-      "explain": "For Cloudflare it checks the token and the model with a model search, so it does not use the free allowance."
+      "explain": "For Cloudflare it checks the token and the model with a model search, so it does not use the free allowance.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.images.saved",
@@ -496,7 +648,11 @@
         "page.settings"
       ],
       "help": "Change its alt text or download it there.",
-      "explain": "These are the AI-generated images you saved to Media; none of them is in a project."
+      "explain": "These are the AI-generated images you saved to Media; none of them is in a project.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-images"
+      }
     },
     {
       "id": "settings.backups.now",
@@ -508,7 +664,11 @@
         "page.settings"
       ],
       "help": "Use it before a big change, such as clearing out old projects.",
-      "explain": "The copy uses SQLite's online backup, so it is consistent even while PointZero saves. It never leaves this computer."
+      "explain": "The copy uses SQLite's online backup, so it is consistent even while PointZero saves. It never leaves this computer.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-backups"
+      }
     },
     {
       "id": "settings.backups.restore",
@@ -519,7 +679,11 @@
         "page.settings"
       ],
       "help": "Pick the backup from the date you want to go back to.",
-      "explain": "Nothing changes until you confirm in the dialog."
+      "explain": "Nothing changes until you confirm in the dialog.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-backups"
+      }
     },
     {
       "id": "settings.backups.restore.dialog",
@@ -530,7 +694,11 @@
         "page.settings"
       ],
       "help": "Read what will be replaced, then confirm or cancel.",
-      "explain": "A backup that fails its check cannot be restored."
+      "explain": "A backup that fails its check cannot be restored.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-backups"
+      }
     },
     {
       "id": "settings.backups.restore.confirm",
@@ -542,7 +710,11 @@
         "page.settings"
       ],
       "help": "Reload PointZero afterwards to see the restored projects.",
-      "explain": "You can undo it by restoring the Before a restore backup it makes."
+      "explain": "You can undo it by restoring the Before a restore backup it makes.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-backups"
+      }
     },
     {
       "id": "settings.backups.restore.cancel",
@@ -553,7 +725,11 @@
         "page.settings"
       ],
       "help": "Nothing is restored.",
-      "explain": "The check made no changes."
+      "explain": "The check made no changes.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-backups"
+      }
     },
     {
       "id": "settings.backups.restore.close",
@@ -564,7 +740,11 @@
         "page.settings"
       ],
       "help": "Before you confirm, closing changes nothing.",
-      "explain": "After a restore the page must reload so it shows the restored projects."
+      "explain": "After a restore the page must reload so it shows the restored projects.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-backups"
+      }
     },
     {
       "id": "settings.backups.reload",
@@ -575,29 +755,37 @@
         "page.settings"
       ],
       "help": "Reload before you edit anything.",
-      "explain": "The page still held the old projects; reloading stops it from saving them back."
+      "explain": "The page still held the old projects; reloading stops it from saving them back.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-backups"
+      }
     },
     {
       "id": "settings.outside.goto",
       "label": "Change it in Settings",
       "description": "Link under a service in the Leaves this computer card.",
-      "does": "Scrolls to the Settings card where that service is turned on or off.",
+      "does": "Opens the Settings page where that service is turned on or off.",
       "appearsOn": [
         "page.settings"
       ],
-      "help": "Each service is changed in its own card; this list only shows where things stand.",
-      "explain": "The list reads the same settings the services use, so it shows their state now."
+      "help": "Each service is changed on its own Settings page; this list only shows where things stand.",
+      "explain": "The list reads the same settings the services use, so it shows their state now.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-outside"
+      }
     },
     {
       "id": "settings.nav.link",
-      "label": "Settings section link",
-      "description": "A link in the list of sections at the left of Settings.",
-      "does": "Scrolls to that section and moves focus to its heading.",
+      "label": "Settings page link",
+      "description": "A link in the list of Settings pages: at the left on wider windows, in a row above the page on narrower ones.",
+      "does": "Opens that Settings page and moves focus to its heading.",
       "appearsOn": [
         "page.settings"
       ],
-      "help": "The section you are reading is highlighted as you scroll.",
-      "explain": "The list stays in place while the page scrolls. It shows on wider windows; narrower ones keep one column."
+      "help": "The page you are on is filled in the list.",
+      "explain": "Each Settings section is its own page, with its own address, so links from elsewhere open the right one."
     },
     {
       "id": "settings.company.name",
@@ -608,7 +796,11 @@
         "page.settings"
       ],
       "help": "Type your company's name as clients know it.",
-      "explain": "Approval stays closed until a company name is set."
+      "explain": "Approval stays closed until a company name is set.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-company"
+      }
     },
     {
       "id": "settings.company.website",
@@ -619,7 +811,11 @@
         "page.settings"
       ],
       "help": "Type the address, for example example.com.",
-      "explain": "Kept on this computer."
+      "explain": "Kept on this computer.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-company"
+      }
     },
     {
       "id": "settings.company.positioning",
@@ -630,7 +826,11 @@
         "page.settings"
       ],
       "help": "Keep it to one plain sentence.",
-      "explain": ".0 uses it as a fact about you."
+      "explain": ".0 uses it as a fact about you.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-company"
+      }
     },
     {
       "id": "settings.company.contact",
@@ -641,7 +841,11 @@
         "page.settings"
       ],
       "help": "For example: Sam Lee, Director.",
-      "explain": "Shown on the Next steps slide."
+      "explain": "Shown on the Next steps slide.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-company"
+      }
     },
     {
       "id": "settings.company.accent",
@@ -652,7 +856,11 @@
         "page.settings"
       ],
       "help": "Pick your brand colour.",
-      "explain": "With none set, proposals use the PointZero teal."
+      "explain": "With none set, proposals use the PointZero teal.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-company"
+      }
     },
     {
       "id": "settings.company.logo",
@@ -663,7 +871,11 @@
         "page.settings"
       ],
       "help": "Choose a PNG, JPEG or WebP under 300 KB.",
-      "explain": "The logo appears on the cover and in every footer."
+      "explain": "The logo appears on the cover and in every footer.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-company"
+      }
     },
     {
       "id": "settings.company.logo.file",
@@ -674,7 +886,11 @@
         "page.settings"
       ],
       "help": "Use Add logo to open it.",
-      "explain": "The image stays on this computer."
+      "explain": "The image stays on this computer.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-company"
+      }
     },
     {
       "id": "settings.company.logo.remove",
@@ -685,7 +901,11 @@
         "page.settings"
       ],
       "help": "Save afterwards to keep the change.",
-      "explain": "Proposals then show the company name only."
+      "explain": "Proposals then show the company name only.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-company"
+      }
     },
     {
       "id": "settings.company.save",
@@ -696,7 +916,11 @@
         "page.settings"
       ],
       "help": "Save after any change; drafts take them up when next opened.",
-      "explain": "Approved proposals keep the details they were approved with."
+      "explain": "Approved proposals keep the details they were approved with.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-company"
+      }
     }
   ]
 }

@@ -7,6 +7,8 @@
 // (research update §3.7).
 
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { toTop, focusQuietly } from '../../ui/arrival.js'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon, ShieldCheck, Wand2, Archive, Building2, Plug, Copy } from 'lucide-react'
 import { TRUST_LEVELS } from '../../core/copilot/doit.js'
@@ -313,90 +315,52 @@ function CopilotSettings() {
   )
 }
 
-/** The sections, in page order, for the side navigation. */
+/** The Settings pages, in order, for the list at the left. */
 const SETTINGS_NAV = [
-  { id: 'settings-outside', label: 'Leaves this computer', icon: ShieldCheck },
-  { id: 'settings-model', label: 'AI models', icon: Cpu },
-  { id: 'settings-research', label: 'Web research', icon: Globe },
-  { id: 'settings-covers', label: 'Card photos', icon: ImageIcon },
-  { id: 'settings-images', label: 'Image generation', icon: Wand2 },
-  { id: 'settings-copilot', label: '.0 preferences', icon: PointIcon },
-  { id: 'settings-mcp', label: 'MCP connector', icon: Plug },
-  { id: 'settings-company', label: 'Your company', icon: Building2 },
-  { id: 'settings-backups', label: 'Backups', icon: Archive },
+  { id: 'settings-outside', label: 'Leaves this computer', icon: ShieldCheck, Page: OutsideServices },
+  { id: 'settings-model', label: 'AI models', icon: Cpu, Page: ModelSettings },
+  { id: 'settings-research', label: 'Web research', icon: Globe, Page: ResearchSettings },
+  { id: 'settings-covers', label: 'Card photos', icon: ImageIcon, Page: CoverSettings },
+  { id: 'settings-images', label: 'Image generation', icon: Wand2, Page: ImageGenerationSettings },
+  { id: 'settings-copilot', label: '.0 preferences', icon: PointIcon, Page: CopilotSettings },
+  { id: 'settings-mcp', label: 'MCP connector', icon: Plug, Page: McpSettings },
+  { id: 'settings-company', label: 'Your company', icon: Building2, Page: CompanySettings },
+  { id: 'settings-backups', label: 'Backups', icon: Archive, Page: BackupSettings },
 ]
 
+/** The page the address names (/settings#settings-model), or the first one. */
+const pageFrom = (hash) => SETTINGS_NAV.find((s) => `#${s.id}` === hash) ?? SETTINGS_NAV[0]
+
 /**
- * A fixed list of the sections at the left (user, 2026-12-04: "a fixed left
- * side navigation to quickly anchor the user to the sections on this page").
- * The section in view is marked; selecting one scrolls to it and moves focus
- * to its heading.
+ * Each section is its own page (user, 2026-12-11: "make each section have
+ * it's own page"). The address keeps the section's id as before
+ * (/settings#settings-model), so every "Open Settings" link elsewhere still
+ * lands on the right page. The list at the left (user, 2026-12-04) moves
+ * between them; below 1024 px it is a row above the page.
  */
-function SettingsNav() {
-  const [current, setCurrent] = useState(SETTINGS_NAV[0].id)
-  // After a click the chosen section stays marked while the page scrolls to it.
-  const chosenUntil = useRef(0)
+function SettingsNav({ current }) {
+  // In the row on a narrow screen, keep the current page in view.
+  const list = useRef(null)
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return undefined
-    const seen = new Map()
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null)
-      if (performance.now() < chosenUntil.current) return
-      // At the very bottom the last section is the one in view, even if it is short.
-      const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
-      const first = end ? SETTINGS_NAV.at(-1) : SETTINGS_NAV.find((s) => seen.get(s.id) != null)
-      if (first) setCurrent(first.id)
-    }, { rootMargin: '-15% 0px -55% 0px' })
-    for (const s of SETTINGS_NAV) { const el = document.getElementById(s.id); if (el) io.observe(el) }
-    return () => io.disconnect()
-  }, [])
-  // A link such as /settings#settings-model (an "Open Settings" fix elsewhere)
-  // lands on that section, not the top of the page.
-  useEffect(() => {
-    const id = window.location.hash.slice(1)
-    if (!SETTINGS_NAV.some((s) => s.id === id)) return undefined
-    // Sections above it load their settings after the first paint and push it
-    // down, so it is scrolled to again until it stops moving (at most ~1.5 s).
-    let last = null, still = 0, tries = 0, t = 0
-    const land = () => {
-      const el = document.getElementById(id)
-      if (!el) return
-      const at = Math.round(el.getBoundingClientRect().top + window.scrollY)
-      if (at !== last) el.scrollIntoView({ block: 'start' })
-      still = at === last ? still + 1 : 0
-      last = at
-      if (still < 3 && tries++ < 10) { t = setTimeout(land, 150); return }
-      const h = document.getElementById(`${id}-h`)
-      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) }
-    }
-    t = setTimeout(land, 0)
-    return () => clearTimeout(t)
-  }, [])
-  const go = (e, id) => {
-    e.preventDefault()
-    chosenUntil.current = e.timeStamp + 1200 // same clock as performance.now()
-    const el = document.getElementById(id)
-    if (!el) return
-    el.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-    const h = document.getElementById(`${id}-h`)
-    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) }
-    setCurrent(id)
-  }
+    const ul = list.current, on = ul?.querySelector('[aria-current="page"]')
+    if (!ul || !on || ul.scrollWidth <= ul.clientWidth) return
+    const li = on.parentElement
+    ul.scrollLeft = Math.max(0, li.offsetLeft - (ul.clientWidth - li.offsetWidth) / 2)
+  }, [current])
   return (
-    <nav aria-label="Settings sections" className="sticky top-24 hidden w-60 shrink-0 self-start lg:block">
-      <p className="px-3 pb-2 text-caption text-ink-soft">On this page</p>
-      {/* The current section is a tint and a teal icon, not a left rule (design rule). */}
-      <ul className="flex flex-col gap-1">
+    <nav aria-label="Settings pages" className="w-full shrink-0 self-start lg:sticky lg:top-24 lg:w-60">
+      <p className="px-3 pb-2 text-caption text-ink-soft">Settings pages</p>
+      {/* The current page is filled, not a left rule (design rule). */}
+      <ul ref={list} className="relative flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin] lg:flex-col lg:overflow-visible lg:pb-0">
         {SETTINGS_NAV.map(({ id, label, icon: Icon }) => {
           const on = id === current
           return (
-            <li key={id}>
-              <a href={`#${id}`} data-pz-id="settings.nav.link" data-pz-entity-id={id} aria-current={on ? 'location' : undefined}
-                onClick={(e) => go(e, id)}
-                className={`flex items-center gap-2 rounded-sm px-3 py-2 text-body transition-[background-color,color] duration-150 ease-out-soft ${on ? 'bg-title font-semibold text-page' : 'text-ink hover:bg-canvas hover:text-heading'}`}>
+            <li key={id} className="shrink-0">
+              <Link to={{ hash: id }} data-pz-id="settings.nav.link" data-pz-entity-id={id} aria-current={on ? 'page' : undefined}
+                className={`flex items-center gap-2 whitespace-nowrap rounded-sm px-3 py-2 text-body transition-[background-color,color] duration-150 ease-out-soft ${on ? 'bg-title font-semibold text-page' : 'text-ink hover:bg-canvas hover:text-heading'}`}>
                 <Icon size={16} strokeWidth={1.5} className={on ? 'text-page' : 'text-ink-soft'} aria-hidden="true" />
                 {label}
-              </a>
+              </Link>
             </li>
           )
         })}
@@ -406,26 +370,25 @@ function SettingsNav() {
 }
 
 export default function SettingsView() {
+  const { hash } = useLocation()
+  const page = pageFrom(hash)
+  const first = useRef(true)
+  // Moving to another Settings page starts at its top, with focus on its heading.
+  useEffect(() => {
+    if (first.current) { first.current = false; if (!hash) return undefined }
+    toTop()
+    const t = setTimeout(() => focusQuietly(document.getElementById(`${page.id}-h`)), 0)
+    return () => clearTimeout(t)
+  }, [page.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { Page } = page
   return (
-    <TechFrame wide>
-      {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
-      <div className="mx-auto flex max-w-[1200px] items-start gap-10 px-6 py-8">
-        <SettingsNav />
+    <TechFrame wide grid>
+      <div className="mx-auto flex max-w-[1200px] flex-col items-start gap-6 px-6 py-8 lg:flex-row lg:gap-10">
+        <SettingsNav current={page.id} />
         <SectionLook.Provider value="panel">
-        <div className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-h1 text-heading">Settings</h1>
-            <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often .0 asks, who your client proposals are from, and backups of your projects.</p>
-          </div>
-          <OutsideServices />
-          <ModelSettings />
-          <ResearchSettings />
-          <CoverSettings />
-          <ImageGenerationSettings />
-          <CopilotSettings />
-          <McpSettings />
-          <CompanySettings />
-          <BackupSettings />
+        <div className="flex w-full min-w-0 max-w-[880px] flex-1 flex-col gap-4">
+          <h1 className="text-h1 text-heading">Settings</h1>
+          <Page key={page.id} />
         </div>
         </SectionLook.Provider>
       </div>
