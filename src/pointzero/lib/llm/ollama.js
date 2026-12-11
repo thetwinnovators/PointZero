@@ -7,6 +7,7 @@
 
 import { OLLAMA_CONFIG, addTokenUsage } from './ollamaConfig.js'
 import { thinkOption } from './thinking.js'
+import { callHealth, PromptCutError } from './context.js'
 
 let lastErrorAt = 0
 const ERROR_LOG_INTERVAL_MS = 30_000
@@ -113,7 +114,7 @@ export async function generateSummary(text, opts = {}) {
     prompt,
     stream: false,
     keep_alive: -1,   // keep model resident — eviction adds ~10s cold-start per call
-    options: { temperature: 0.2 },
+    options: { temperature: 0.2, num_ctx: effectiveNumCtx() },
   }, opts.signal)
 
   if (!json?.response) return null
@@ -135,7 +136,7 @@ export async function generateResponse(prompt, opts = {}) {
     prompt: trimmed,
     stream: false,
     keep_alive: -1,  // keep model loaded indefinitely — used by Telegram bot, cold-start adds ~15s delay
-    options: { temperature: opts.temperature ?? 0.7 },
+    options: { temperature: opts.temperature ?? 0.7, num_ctx: effectiveNumCtx() },
   }, opts.signal)
 
   if (!json?.response) return null
@@ -202,6 +203,8 @@ export async function* streamChat(messages, opts = {}) {
           num_ctx: effectiveNumCtx(opts.num_ctx),
           // -1 = no hard output cap; model runs to natural completion (or num_ctx).
           num_predict: opts.num_predict ?? -1,
+          // A fixed seed only when asked (the evaluation runs, agent-quality F7).
+          ...(Number.isInteger(opts.seed) ? { seed: opts.seed } : {}),
         },
       }),
       signal: ctrl.signal,
@@ -236,8 +239,9 @@ export async function* streamChat(messages, opts = {}) {
   if (!reader) { clearTimeout(timer); opts.signal?.removeEventListener('abort', onCallerAbort); release(); return }
   const decoder = new TextDecoder()
   let buffer = ''
+  let final = null
   try {
-    while (true) {
+    outer: while (true) {
       const { value, done } = await reader.read()
       if (done) break
       buffer += decoder.decode(value, { stream: true })
@@ -253,7 +257,7 @@ export async function* streamChat(messages, opts = {}) {
           // is all thinking and no answer is reported, not silently empty (FR-17).
           if (json?.message?.thinking && opts.meta) opts.meta.thinking = true
           if (content) yield content
-          if (json?.done) return
+          if (json?.done) { final = json; break outer }
         } catch { /* malformed chunk — skip */ }
       }
     }
@@ -261,6 +265,14 @@ export async function* streamChat(messages, opts = {}) {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onCallerAbort)
     release()   // always free the semaphore slot when streaming ends or errors
+  }
+  // What Ollama reports at the end (agent-quality F1): how much of the prompt
+  // it read and why it stopped. A cut prompt lost its instructions, so the
+  // answer is not usable: say so instead of letting it pass as an answer.
+  if (final) {
+    const health = callHealth(messages, { promptEval: final.prompt_eval_count, doneReason: final.done_reason }, effectiveNumCtx(opts.num_ctx))
+    if (opts.meta) Object.assign(opts.meta, { promptEval: health.readTokens, sentTokens: health.sentTokens, doneReason: final.done_reason ?? null, promptCut: health.promptCut, answerCut: health.answerCut })
+    if (health.promptCut && !opts.allowPromptCut) throw new PromptCutError(health)
   }
 }
 
@@ -377,6 +389,10 @@ export async function chatJson(messages, opts = {}) {
 
   if (!content) return null
   addTokenUsage(model, promptEval + evalCount)
+  // A cut prompt lost its instructions (agent-quality F1): no usable answer.
+  const health = callHealth(messages, { promptEval }, effectiveNumCtx(opts.num_ctx))
+  if (opts.meta) Object.assign(opts.meta, { promptEval: health.readTokens, sentTokens: health.sentTokens, promptCut: health.promptCut })
+  if (health.promptCut) { devWarn('chatJson: the prompt was cut; answer dropped.', health); return null }
   try {
     return JSON.parse(content)
   } catch {

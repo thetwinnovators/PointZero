@@ -42,7 +42,7 @@ export default function UploadGuide({ maxSize = '20 MB' }) {
           <ul className="list-disc space-y-1 pl-5 text-body text-ink">
             <li>A date in the document tells the analysis how fresh the evidence is.</li>
             <li>Take out names and personal details you do not need.</li>
-            <li>PDF, DOCX, TXT, Markdown and CSV can be read, up to {maxSize} each. Other files are stored only.</li>
+            <li>PDF, DOCX, PPTX, TXT, Markdown and CSV can be read, up to {maxSize} each. Other files are stored only.</li>
           </ul>
         </div>
       </Dialog>

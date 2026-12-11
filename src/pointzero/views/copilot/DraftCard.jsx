@@ -5,8 +5,9 @@
 
 import { useEffect, useState } from 'react'
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { Check, X, Undo2, Pencil, AlertTriangle, Wand2, Square, Lock } from 'lucide-react'
+import { Check, X, Undo2, Pencil, AlertTriangle, Wand2, Square, Lock, RotateCcw } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { TextArea } from '../../design/components/Field.jsx'
 import ImageResults from './ImageResults.jsx'
 import { getImageQuota } from '../../core/api.js'
 
@@ -26,9 +27,8 @@ function ImagePreview({ p, editing, value, setValue, done }) {
       {p.original && p.original !== value && <p className="text-caption font-normal text-ink-soft"><span className="font-medium">You asked for: </span>{p.original}</p>}
       <p className="text-caption text-ink-soft">Prompt{p.style ? ` · style: ${p.style}` : ''} · {p.aspect_ratio} · {p.count} image{p.count === 1 ? '' : 's'}</p>
       {editing ? (
-        <textarea data-pz-id="copilot.image.edit-prompt" aria-label="Edit the image prompt" value={value} maxLength={1000}
-          onChange={(e) => setValue(e.target.value)} rows={Math.min(8, Math.max(3, Math.ceil(value.length / 50)))}
-          className="w-full rounded-md border border-ink-muted bg-page px-2 py-1 text-body text-ink" />
+        <TextArea pzId="copilot.image.edit-prompt" aria-label="Edit the image prompt" value={value} maxLength={1000} dictate={false}
+          onChange={(e) => setValue(e.target.value)} rows={Math.min(8, Math.max(3, Math.ceil(value.length / 50)))} />
       ) : (
         <p className="whitespace-pre-wrap rounded-sm pz-ai-wash p-2 text-body text-ink">{value}</p>
       )}
@@ -60,19 +60,19 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
     <div className="flex flex-col gap-2 rounded-md border border-copilot bg-page p-3" data-pz-entity="copilot-draft" data-pz-entity-id={plan.action}>
       <p className="flex items-center gap-1.5 text-caption text-copilot-dark">
         <PointIcon size={14} />
-        Agent .0 draft: {plan.label}<span className="font-normal"> · {RISK[plan.risk]}{plan.reversible ? ' · can be undone' : ' · cannot be undone'}</span>
+        .0 draft: {plan.label}<span className="font-normal"> · {RISK[plan.risk]}{plan.reversible ? ' · can be undone' : ' · cannot be undone'}</span>
       </p>
       {p.kind === 'text' && (
         <>
           <p className="text-caption text-ink-soft">{p.label}{p.overwrites ? ' (replaces the current text)' : ''}</p>
           {editing ? (
-            <textarea
-              data-pz-id="copilot.draft.edit-text"
+            <TextArea
+              pzId="copilot.draft.edit-text"
               aria-label={`Edit the draft ${p.label}`}
               value={value}
               onChange={(e) => setValue(e.target.value)}
               rows={Math.min(14, Math.max(3, value.split('\n').length + 1))}
-              className="w-full rounded-md border border-ink-muted bg-page px-2 py-1 text-body text-ink"
+              dictate={false}
             />
           ) : (
             <p className="max-h-60 overflow-auto whitespace-pre-wrap rounded-sm pz-ai-wash p-2 text-body text-ink">{value}</p>
@@ -111,6 +111,13 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
       {isImage && images?.length > 0 && <ImageResults images={images} onOpen={onOpenImage} />}
       {status === 'applied' && plan.reversible && onUndo && <Button pzId="copilot.draft.undo" variant="tertiary" size="sm" icon={Undo2} onClick={onUndo} className="self-start">Undo</Button>}
       {status && status !== 'proposed' && status !== 'running' && <p className="text-caption text-ink-soft">{{ applied: isImage ? 'Generated.' : 'Applied.', discarded: 'Discarded.', undone: 'Undone.', failed: isImage ? 'Not generated.' : 'Not applied.', cancelled: 'Cancelled.' }[status]}</p>}
+      {/* A failed apply keeps its way forward: the same draft can be applied again, or dropped. */}
+      {status === 'failed' && (
+        <div className="flex flex-wrap gap-2">
+          <Button pzId="copilot.draft.retry" data-pz-entity-id={plan.action} variant="secondary" size="sm" icon={RotateCcw} onClick={applyNow}>Try again</Button>
+          <Button pzId="copilot.draft.discard" variant="tertiary" size="sm" icon={X} onClick={onDiscard}>Discard</Button>
+        </div>
+      )}
     </div>
   )
 }

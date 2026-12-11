@@ -1,5 +1,5 @@
 // src/pointzero/views/sprint/draftSprintPersonas.js — "Draft personas" in
-// Define: one call to the model on this computer, every persona Pending
+// Problem definition: one call to the model on this computer, every persona Pending
 // review, and the raw answer kept even when nothing was usable (as the
 // client drafts do, views/client/draftSection.js).
 

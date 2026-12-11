@@ -24,13 +24,13 @@ const editPath = () => fireEvent.click(screen.getByRole('button', { name: /Edit 
 
 beforeEach(() => localStorage.removeItem(TEMPLATES_KEY))
 
-describe('Ask Agent .0 to recommend (CP-4)', () => {
-  it('fills the picker with what Agent .0 proposes, says why, and Undo puts back what you had', async () => {
+describe('Ask .0 to recommend (CP-4)', () => {
+  it('fills the picker with what .0 proposes, says why, and Undo puts back what you had', async () => {
     const ask = vi.fn(async () => ({ by: 'copilot', outputs: ['personas', 'journey'], why: 'It is about how people use it.' }))
     render(<Harness context={{ statement: 'Shoppers abandon carts', answers: {} }} ask={ask} />)
     editPath()
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Agent .0 to recommend' }))
-    expect(await screen.findByText(/Agent .0 suggests: Personas \(hypothesis\), Journey map\. Why: It is about how people use it\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask .0 to recommend' }))
+    expect(await screen.findByText(/.0 suggests: Personas \(hypothesis\), Journey map\. Why: It is about how people use it\./)).toBeTruthy()
     expect(ask).toHaveBeenCalledWith({ statement: 'Shoppers abandon carts', answers: {} }, expect.objectContaining({ signal: expect.anything() }))
     expect(screen.getByTestId('sel').textContent).toBe('personas,journey')
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -38,17 +38,17 @@ describe('Ask Agent .0 to recommend (CP-4)', () => {
   })
 
   it('says when PointZero used its own rules instead', async () => {
-    const ask = async () => ({ by: 'rules', outputs: ['tracker'], why: 'From your answers: Client discovery.', note: 'Agent .0 is not available. PointZero used its own rules instead.' })
+    const ask = async () => ({ by: 'rules', outputs: ['tracker'], why: 'From your answers: Client discovery.', note: '.0 is not available. PointZero used its own rules instead.' })
     render(<Harness context={{ statement: 's', answers: {} }} ask={ask} />)
     editPath()
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Agent .0 to recommend' }))
-    expect(await screen.findByText(/Agent .0 is not available\. PointZero used its own rules instead\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask .0 to recommend' }))
+    expect(await screen.findByText(/.0 is not available\. PointZero used its own rules instead\./)).toBeTruthy()
   })
 
   it('is not offered without something to read', () => {
     render(<Harness />)
     editPath()
-    expect(screen.queryByRole('button', { name: 'Ask Agent .0 to recommend' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ask .0 to recommend' })).toBeNull()
   })
 })
 
@@ -95,6 +95,6 @@ describe('Your path says each thing once (P6, PZ-UX-020)', () => {
     expect(screen.queryByText(/a first pass to react to/i)).toBeNull()           // nothing to explain while folded (F10)
     fireEvent.click(screen.getAllByRole('button', { name: /^Change: / })[0])   // in a modal (user, 2026-12-03)
     expect(screen.getAllByText(/A first pass to react to|a first pass to react to/)).toHaveLength(1)
-    expect(screen.getAllByRole('radiogroup', { name: /^Depth: / })).toHaveLength(1)
+    expect(screen.getAllByRole('group', { name: /^Depth: / })).toHaveLength(1)   // a fieldset since the library RadioCards (2026-12-09)
   })
 })

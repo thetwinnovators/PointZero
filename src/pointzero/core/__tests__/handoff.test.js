@@ -36,14 +36,14 @@ describe('implementationPrompts', () => {
 
   it('with no recorded v1 scope, the tool proposes one and waits, then builds one capability at a time', () => {
     const r = implementationPrompts(item({ stage3: [{ title: 'X', pitch: 'Does a thing.' }] }))
-    expect(r.prompts.map((p) => p.id)).toEqual(['brief', 'scope', 'setup', 'capability-next', 'measure', 'review', 'first-users'])
+    expect(r.prompts.map((p) => p.id)).toEqual(['brief', 'scope', 'setup', 'capability-next', 'measure', 'review', 'deploy', 'first-users'])
     expect(r.brief).toMatch(/Not recorded yet\. It is agreed in the next step/)
     expect(r.prompts[1].text).toMatch(/at most three capabilities[\s\S]*Wait for my yes/)
   })
 
   it('orders brief, setup, one prompt per capability, measure, review, first users', () => {
     const r = implementationPrompts(item())
-    expect(r.prompts.map((p) => p.id)).toEqual(['brief', 'setup', 'capability-1', 'capability-2', 'capability-3', 'measure', 'review', 'first-users'])
+    expect(r.prompts.map((p) => p.id)).toEqual(['brief', 'setup', 'capability-1', 'capability-2', 'capability-3', 'measure', 'review', 'deploy', 'first-users'])
     expect(r.prompts[3].title).toBe('Build capability 2 of 3: Push it to two systems')
     expect(r.prompts[3].text).toMatch(/Show me both and wait for my yes/)
   })
@@ -77,10 +77,39 @@ describe('implementationPrompts', () => {
     expect(r.brief).toMatch(/verdict is Validate, not Build/)
   })
 
+  it('every task has a purpose and subtasks, and the file lists them before its AI prompt', () => {
+    const r = implementationPrompts(item())
+    for (const p of r.prompts) { expect(p.why.length).toBeGreaterThan(20); expect(p.subtasks.length).toBeGreaterThan(0) }
+    const md = promptsMarkdown(r)
+    expect(md).toMatch(/## 1\. Save the project brief as CLAUDE\.md[\s\S]*\*\*Purpose:\*\*[\s\S]*\*\*Subtasks:\*\*\n\n- \[ \] Create CLAUDE\.md[\s\S]*\*\*AI prompt:\*\*/)
+  })
+
   it('downloads as one Markdown file with every prompt fenced', () => {
     const md = promptsMarkdown(implementationPrompts(item()))
-    expect(md).toMatch(/^# Shift Handover: implementation prompts for Claude Code/)
-    expect(md.match(/^````text$/gm)).toHaveLength(8)
+    expect(md).toMatch(/^# Shift Handover: launch readiness tasks and AI prompts for Claude Code/)
+    expect(md.match(/^````text$/gm)).toHaveLength(9)
     expect(promptsMarkdown({ ok: false })).toBe('')
+  })
+})
+
+// A prototype to show the client (user, 2026-12-10): screens with labelled sample
+// data, no back end or hosting, and the assumptions as questions for the client.
+describe('implementationPrompts, prototype for the client', () => {
+  it('builds one screen per scope item, from a brief that rules out real data and hosting', () => {
+    const r = implementationPrompts(item(), { target: 'prototype' })
+    expect(r.ok).toBe(true)
+    expect(r.prompts.map((p) => p.id)).toEqual(['brief', 'story', 'setup', 'screen-1', 'screen-2', 'screen-3', 'walkthrough', 'review', 'share'])
+    expect(r.prompts[0].title).toBe('Save the prototype brief as CLAUDE.md')
+    expect(r.brief).toMatch(/no back end, no sign-in, no real integrations and no real data/)
+    expect(r.brief).toMatch(/labelled "Sample data" on screen/)
+    expect(r.brief).toMatch(/## Still assumed[\s\S]*Managers will type the note once/)
+    expect(r.prompts.find((p) => p.id === 'share').text).toMatch(/Do not put it online/)
+    expect(promptsMarkdown(r)).toMatch(/^# .*: prototype for the client and AI prompts for Claude Code/)
+  })
+
+  it('with no recorded scope, agrees the screens first and builds them one at a time', () => {
+    const r = implementationPrompts(item({ stage3: [{ title: 'Handover capture', pitch: 'One note.' }] }), { target: 'prototype' })
+    expect(r.prompts.map((p) => p.id)).toEqual(['brief', 'story', 'setup', 'screen-next', 'walkthrough', 'review', 'share'])
+    expect(r.prompts[1].text).toMatch(/Propose three to five screens/)
   })
 })

@@ -5,7 +5,8 @@
 // permission, change it, or remove them.
 
 import { useRef, useState } from 'react'
-import { UserPlus, X, Eye, Info, Camera } from 'lucide-react'
+import { UserPlus, X, Eye, Info, Camera, ChevronDown, SlidersHorizontal, Users } from 'lucide-react'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { TextField, SelectField } from '../../design/components/Field.jsx'
@@ -16,7 +17,7 @@ import { showToast } from '../../ui/toastStore.js'
 import { squarePhoto } from '../../ui/squarePhoto.js'
 import { recordTeam } from '../../core/teamActivity.js'
 import { useSession } from '../../core/session.js'
-import { CONNECTOR, toolsFor, configFor, connectedNote, setClaude } from '../../core/claudeConnector.js'
+import { CONNECTOR, toolsFor, toolsOff, claudeTools, configFor, connectedNote, setClaude, claudeRole, claudeRoleOptions, setClaudeRole } from '../../core/claudeConnector.js'
 import ClaudeMark from '../../ui/ClaudeMark.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 
@@ -25,13 +26,14 @@ import CopyButton from '../../ui/CopyButton.jsx'
  * should see which project tab the invited user is on"). Inside the tab's
  * button, so plain marks, not buttons; the tab's name says who for screen readers.
  */
-export function PhaseTeam({ members, phase }) {
+export function PhaseTeam({ members, phase, tab = null, firstTab = null }) {
   const presence = usePresence()
-  const on = members.filter((m) => presence.people[m.id]?.here && presence.people[m.id]?.phase === phase)
+  // With `tab`: only those on that tab of the phase (they start on `firstTab`).
+  const on = members.filter((m) => { const p = presence.people[m.id]; return p?.here && p.phase === phase && (tab == null || (p.tab ?? firstTab) === tab) })
   if (!on.length) return null
   const shown = on.slice(0, 4)
   return (
-    <span data-pz-id="team.phase.avatars" className="flex shrink-0 items-center -space-x-1.5" title={`On this phase: ${on.map((m) => m.name).join(', ')}`}>
+    <span data-pz-id="team.phase.avatars" className="flex shrink-0 items-center -space-x-1.5" title={`On this ${tab ? 'tab' : 'phase'}: ${on.map((m) => m.name).join(', ')}`}>
       {shown.map((m) => {
         const c = colourOf(m)
         const followed = presence.following === m.id
@@ -42,7 +44,7 @@ export function PhaseTeam({ members, phase }) {
         )
       })}
       {on.length > shown.length && <span aria-hidden="true" className="pl-2 text-caption text-ink-soft">+{on.length - shown.length}</span>}
-      <span className="sr-only">On this phase: {on.map((m) => m.name).join(', ')}</span>
+      <span className="sr-only">On this {tab ? 'tab' : 'phase'}: {on.map((m) => m.name).join(', ')}</span>
     </span>
   )
 }
@@ -65,9 +67,9 @@ function PhotoPicker({ member, onPhoto }) {
           <Camera size={16} strokeWidth={2} />
         </span>
       </button>
-      <input ref={input} type="file" accept="image/*" className="hidden" onChange={chosen} tabIndex={-1} aria-hidden="true" />
+      <input ref={input} data-pz-id="team.member.photo-input" type="file" accept="image/*" className="hidden" onChange={chosen} tabIndex={-1} aria-hidden="true" />
       {member.photo && (
-        <button type="button" data-pz-id="team.member.photo.remove" onClick={() => onPhoto(null)} className="text-caption text-primary hover:underline">Remove</button>
+        <Button pzId="team.member.photo.remove" variant="inline" onClick={() => onPhoto(null)}>Remove</Button>
       )}
     </div>
   )
@@ -76,10 +78,14 @@ function PhotoPicker({ member, onPhoto }) {
 const ROLE_OPTIONS = ROLES.map((r) => ({ value: r.id, label: r.label }))
 
 /** A square avatar with the person's initials, outlined in their colour. */
-export function Avatar({ member, size = 'md', filled = false }) {
+// `solid` (user, 2026-12-09: "I liked the solid color and smaller avatar"): everyone,
+// the owner too, in their own colour with white initials and a white ring, so a
+// stack of them overlaps cleanly. Size "xs" is 28 px.
+export function Avatar({ member, size = 'md', filled = false, solid = false }) {
   const c = colourOf(member)
-  const box = size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
-  const tone = member.role === 'owner' ? 'border-ink bg-subtle text-heading' : filled ? `${c.border} ${c.bg} text-page` : `${c.border} bg-page text-heading`
+  const box = size === 'xs' ? 'h-7 w-7' : size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
+  const tone = solid ? `border-page ${c.bg} text-page`
+    : member.role === 'owner' ? 'border-ink bg-subtle text-heading' : filled ? `${c.border} ${c.bg} text-page` : `${c.border} bg-page text-heading`
   return (
     <span aria-hidden="true" className="relative inline-flex shrink-0">
       <span data-av="" className={`inline-flex ${box} shrink-0 items-center justify-center overflow-hidden rounded-pill border-2 text-caption font-semibold ${tone}`}>
@@ -138,7 +144,7 @@ export default function TeamBar({ projectId, members, onSave, myPhase }) {
           })}
         </ul>
       )}
-      <Button pzId="team.share.open" variant="secondary" size="sm" icon={UserPlus} onClick={() => setOpen(true)}>
+      <Button pzId="team.share.open" variant="secondary" size="sm" icon={UserPlus} className="border-transparent! bg-bar! text-page! hover:bg-bar/85!" onClick={() => setOpen(true)}>
         Share{members.length ? ` (${members.length})` : ''}
       </Button>
       <TeamPanel open={open} onClose={() => setOpen(false)} projectId={projectId} members={members} onSave={onSave} presence={presence} />
@@ -174,43 +180,69 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
   const pickedId = free.some((m) => m.id === account) ? account : free[0]?.id ?? ''
   const picked = members.find((m) => m.id === pickedId)
   const connected = members.filter((m) => m.claude)
+  // Claude can (user, 2026-12-08): the person's own permission or lower, chosen before connecting.
+  const [cap, setCap] = useState('')
+  const pickedCap = picked && claudeRoleOptions(picked).some((r) => r.id === cap) ? cap : picked?.role ?? 'view'
+  const capOptions = (m) => claudeRoleOptions(m).map((r) => ({ value: r.id, label: r.label }))
 
   // Claude, through an invited person's account (user, 2026-12-04). Simulated.
-  function claude(m, on) {
-    onSave(setClaude(members, m.id, on))
+  function claude(m, on, role = null) {
+    const next = setClaude(members, m.id, on, role)
+    onSave(next)
+    const after = next.find((x) => x.id === m.id)
     const c = { actor: 'team', who: m.name, colour: m.colour, photo: m.photo, via: 'claude', where: 'Share' }
-    if (on) recordTeam(projectId, { ...c, title: 'Claude connected', body: connectedNote(m), tool: 'list_projects' })
+    if (on) recordTeam(projectId, { ...c, title: 'Claude connected', body: connectedNote(after), tool: 'list_projects' })
     else recordTeam(projectId, { ...c, title: 'Claude disconnected', body: `Claude can no longer use ${m.name}'s account.` })
-    showToast({ severity: 'success', title: on ? `Claude connected via ${m.name}` : `Claude disconnected from ${m.name}`, body: on ? `${roleLabel(m.role)}. Simulated MCP connector.` : 'Their own access is unchanged.', durationMs: 4000 })
+    showToast({ severity: 'success', title: on ? `Claude connected via ${m.name}` : `Claude disconnected from ${m.name}`, body: on ? `Claude ${roleLabel(claudeRole(after)).toLowerCase()}. Simulated MCP connector.` : 'Their own access is unchanged.', durationMs: 4000 })
+  }
+  function limitClaude(m, role) {
+    const next = setClaudeRole(members, m.id, role)
+    onSave(next)
+    recordTeam(projectId, { actor: 'you', title: `Changed what Claude can do via ${m.name}`, body: connectedNote(next.find((x) => x.id === m.id)), where: 'Share' })
+  }
+
+  // The empty lists' way on: the invite field at the top, ready to type in.
+  const focusInvite = () => {
+    const el = document.querySelector('[data-pz-id="team.invite.who"]')
+    el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    el?.focus({ preventScroll: true })
   }
 
   return (
-    <Dialog open={open} onClose={onClose} pzId="team.panel" width="max-w-[640px]" title="Share this project"
-      close={<Button pzId="team.panel.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}>
-      <p className="flex items-start gap-2 rounded-md bg-primary-tint px-4 py-3 text-caption font-normal text-ink">
-        <Info size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-        <span>A simulation. Nobody is emailed and nothing leaves this computer. People you invite join a moment later; watch their cursors, or click their avatar to follow them. They never change anything.</span>
-      </p>
+    <Dialog open={open} onClose={onClose} pzId="team.panel" width="max-w-[880px]" title="Share this project"
+      close={<Button pzId="team.panel.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}
+      // Invite is the footer's main action, for the form at the top (user, 2026-12-10).
+      footer={<>
+        <Button pzId="team.panel.done" variant="tertiary" onClick={onClose}>Close</Button>
+        <Button pzId="team.invite.send" variant="primary" type="submit" form="team-invite-form" icon={UserPlus} disabled={!who.trim()}>Invite</Button>
+      </>}>
+      {/* Collapsed (user, 2026-12-06): one line until opened. */}
+      <details className="group rounded-md bg-primary-tint px-4 py-2 text-caption font-normal text-ink">
+        <summary data-pz-id="team.panel.note" className="flex cursor-pointer list-none items-center gap-2 font-semibold text-heading [&::-webkit-details-marker]:hidden">
+          <Info size={16} strokeWidth={1.5} className="shrink-0 text-primary" aria-hidden="true" />
+          A simulation: nobody is emailed
+          <ChevronDown size={14} strokeWidth={1.5} className="ml-auto transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <p className="pb-1 pl-6 pt-1.5">Nothing leaves this computer. People you invite join a moment later; watch their cursors, or click their avatar to follow them. They never change anything.</p>
+      </details>
 
-      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); add(who) }}>
-        <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+      <form id="team-invite-form" className="flex flex-col gap-4 [&_label]:text-caption" onSubmit={(e) => { e.preventDefault(); add(who) }}>
+        {/* One row: who and permission; Invite is in the footer (user, 2026-12-10). */}
+        <div className="grid items-end gap-3 sm:grid-cols-[1fr_11rem]">
           <TextField pzId="team.invite.who" label="Name or email" placeholder="kel.a@example.com" value={who} error={error || undefined}
             onChange={(e) => { setWho(e.target.value); setError('') }} autoComplete="off" />
           <SelectField pzId="team.invite.role" label="Permission" options={ROLE_OPTIONS} value={role} onChange={(e) => setRoleChoice(e.target.value)} />
         </div>
-        <p className="text-caption font-normal text-ink-soft">{ROLES.find((r) => r.id === role)?.note}.</p>
-        <div className="flex justify-end">
-          <Button pzId="team.invite.send" variant="primary" type="submit" icon={UserPlus} disabled={!who.trim()}>Invite</Button>
-        </div>
+        <p className="-mt-2 text-caption font-normal text-ink-soft">{ROLES.find((r) => r.id === role)?.note}.</p>
       </form>
 
       {untried.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="text-body font-semibold text-heading">People to test with</h3>
+          <h3 className="text-caption font-semibold text-heading">People to test with</h3>
           <div className="flex flex-wrap gap-2">
             {untried.map((p) => (
               <button key={p.email} type="button" data-pz-id="team.invite.test" onClick={() => add(p.email)}
-                className="inline-flex items-center gap-1.5 rounded-pill border border-primary px-3 py-1 text-caption text-primary transition-colors duration-150 hover:bg-primary-tint">
+                className="inline-flex h-7 items-center gap-1.5 rounded-pill border border-primary px-2.5 text-caption text-primary transition-colors duration-150 hover:bg-primary-tint">
                 <UserPlus size={14} strokeWidth={1.5} aria-hidden="true" />{p.name}
               </button>
             ))}
@@ -219,12 +251,12 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
       )}
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-body font-semibold text-heading">People on this project</h3>
-        <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
-          <li className="flex items-center gap-3 px-4 py-3">
+        <h3 className="text-caption font-semibold text-heading">People on this project</h3>
+        <ul className="flex flex-col divide-y divide-line rounded-xs border border-line">
+          <li className="flex items-center gap-3 px-3 py-2">
             <Avatar member={{ ...OWNER, photo: session?.photo }} />
             <div className="min-w-0 flex-1">
-              <p className="text-body font-semibold text-heading">{OWNER.name} <span className="font-normal text-ink-soft">(you)</span></p>
+              <p className="text-caption font-semibold text-heading">{OWNER.name} <span className="font-normal text-ink-soft">(you)</span></p>
               <p className="text-caption font-normal text-ink-soft">Project author</p>
             </div>
             <span className="text-caption text-ink">Owner</span>
@@ -233,10 +265,10 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
             const p = presence.people[m.id]
             const status = p?.here ? `Here now, on ${PHASE_LABELS[p.phase] ?? 'the project'}` : 'Invited, joining…'
             return (
-              <li key={m.id} data-pz-id="team.member" className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <li key={m.id} data-pz-id="team.member" className="flex flex-wrap items-center gap-3 px-3 py-2">
                 <PhotoPicker member={m} onPhoto={(url) => onSave(setPhoto(members, m.id, url))} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-body font-semibold text-heading"><MemberName member={m} /></p>
+                  <p className="text-caption font-semibold text-heading"><MemberName member={m} /></p>
                   <p className="truncate text-caption font-normal text-ink-soft">{[m.email, status].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className="w-40">
@@ -251,39 +283,72 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
             )
           })}
         </ul>
-        {!members.length && <p className="text-caption font-normal text-ink-soft">Nobody yet. Invite someone above.</p>}
+        {!members.length && (
+          <EmptyState icon={Users} title="Nobody else on this project yet"
+            action={<Button pzId="team.empty.invite" variant="secondary" size="sm" icon={UserPlus} onClick={focusInvite}>Invite someone</Button>}>
+            Invite someone by name or email. In this simulation they join a moment later and never change anything.
+          </EmptyState>
+        )}
       </div>
 
-      <section data-pz-id="team.claude" aria-labelledby="team-claude-title" className="flex flex-col gap-3 border-t border-line pt-6">
-        <h3 id="team-claude-title" className="flex items-center gap-2 text-body font-semibold text-heading"><ClaudeMark size={18} />Connect Claude</h3>
-        <p className="text-caption font-normal text-ink-soft">A simulated MCP connector. Claude signs in through an invited person&apos;s account and can do only what their permission allows. Nothing is served or sent.</p>
+      <section data-pz-id="team.claude" aria-labelledby="team-claude-title" className="flex flex-col gap-2 border-t border-line pt-4 [&_label]:text-caption">
+        <h3 id="team-claude-title" className="flex items-center gap-2 text-caption font-semibold text-heading"><ClaudeMark size={16} />Connect Claude</h3>
+        <p className="text-caption font-normal text-ink-soft">A simulated MCP connector. Claude signs in through an invited person&apos;s account and can do what their permission allows, or less if you choose. Nothing is served or sent.</p>
         {free.length > 0 ? (
           <div className="flex flex-col gap-3">
-            <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto]">
-              <SelectField pzId="team.claude.account" label="Account Claude uses" value={pickedId} onChange={(e) => setAccount(e.target.value)}
+            <div className="grid items-end gap-4 sm:grid-cols-[1fr_11rem_auto]">
+              <SelectField pzId="team.claude.account" label="Account Claude uses" value={pickedId} onChange={(e) => { setAccount(e.target.value); setCap('') }}
                 options={free.map((m) => ({ value: m.id, label: `${m.name} · ${roleLabel(m.role)}` }))} />
-              <Button pzId="team.claude.connect" variant="primary" onClick={() => picked && claude(picked, true)}>Connect Claude</Button>
+              <SelectField pzId="team.claude.role" label="Claude can" value={pickedCap} onChange={(e) => setCap(e.target.value)}
+                options={picked ? capOptions(picked) : []} />
+              <Button pzId="team.claude.connect" variant="primary" className="h-9!" onClick={() => picked && claude(picked, true, pickedCap)}>Connect Claude</Button>
             </div>
             {picked && (
               <>
-                <p className="text-caption font-normal text-ink">Tools for {roleLabel(picked.role).toLowerCase()}: {toolsFor(picked.role).map((t) => t.name).join(', ')}.</p>
-                <div className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2">
-                  <pre className="min-w-0 flex-1 overflow-x-auto font-data text-caption text-ink">{configFor(picked)}</pre>
-                  <CopyButton pzId="team.claude.config.copy" text={configFor(picked)} label="Copy connector settings" />
-                </div>
+                {(() => {
+                  // The tools for this permission, minus any turned off by hand in Settings.
+                  const off = toolsOff()
+                  const all = toolsFor(pickedCap)
+                  const on = all.filter((t) => !off.includes(t.name))
+                  const removed = all.filter((t) => off.includes(t.name))
+                  return (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <p className="text-caption font-normal text-ink">Tools for {roleLabel(pickedCap).toLowerCase()}: {on.length ? on.map((t) => t.name).join(', ') : 'none'}.{removed.length ? ` Turned off in Settings: ${removed.map((t) => t.name).join(', ')}.` : ''} Never more than {picked.name}&apos;s own permission; their own access is unchanged.</p>
+                      <Button pzId="team.claude.tools" variant="tertiary" size="sm" icon={SlidersHorizontal} to="/settings#settings-mcp">Choose tools</Button>
+                    </div>
+                  )
+                })()}
+                <details className="group rounded-xs border border-line bg-subtle">
+                  <summary data-pz-id="team.claude.settings" className="cursor-pointer list-none px-3 py-2 text-caption font-semibold text-primary [&::-webkit-details-marker]:hidden">
+                    <span className="group-open:hidden">Show connector settings</span><span className="hidden group-open:inline">Hide connector settings</span>
+                  </summary>
+                  <div className="flex items-start gap-2 border-t border-line px-3 py-2">
+                    <pre className="min-w-0 flex-1 overflow-x-auto font-data text-caption text-ink">{configFor(picked)}</pre>
+                    <CopyButton pzId="team.claude.config.copy" text={configFor(picked)} label="Copy connector settings" />
+                  </div>
+                </details>
                 <p className="text-caption font-normal text-ink-soft">{CONNECTOR.transport} at {CONNECTOR.url} (simulated).</p>
               </>
             )}
           </div>
-        ) : !members.length && <p className="text-caption font-normal text-ink-soft">Invite someone first. Claude connects through their account.</p>}
+        ) : !members.length && (
+          <EmptyState icon={UserPlus} title="Invite someone first"
+            action={<Button pzId="team.claude.empty.invite" variant="tertiary" size="sm" icon={UserPlus} onClick={focusInvite}>Go to the invite</Button>}>
+            Claude connects through an invited person&apos;s account.
+          </EmptyState>
+        )}
         {connected.length > 0 && (
           <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
             {connected.map((m) => (
               <li key={m.id} data-pz-id="team.claude.connected" className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar member={m} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-body font-semibold text-heading"><MemberName member={m} /></p>
-                  <p className="text-caption font-normal text-ink-soft">{roleLabel(m.role)} · {toolsFor(m.role).length} tools</p>
+                  <p className="text-caption font-semibold text-heading"><MemberName member={m} /></p>
+                  <p className="text-caption font-normal text-ink-soft">{claudeTools(m).length} tools · {m.name} {roleLabel(m.role).toLowerCase()}</p>
+                </div>
+                <div className="w-40">
+                  <SelectField pzId="team.claude.connected.role" aria-label={`What Claude can do via ${m.name}`} options={capOptions(m)} value={claudeRole(m)}
+                    onChange={(e) => limitClaude(m, e.target.value)} />
                 </div>
                 <Button pzId="team.claude.disconnect" variant="tertiary" size="sm" icon={X} onClick={() => claude(m, false)}>Disconnect</Button>
               </li>

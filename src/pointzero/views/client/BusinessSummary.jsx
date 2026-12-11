@@ -1,23 +1,33 @@
 // src/pointzero/views/client/BusinessSummary.jsx — "What you have so far" in
-// Understand the business. Collapsible, and the choice is remembered in this
+// Business & users. Collapsible, and the choice is remembered in this
 // browser (user, 2026-12-02). The three counts sit in the header, so they stay
 // in view when it is closed; the details below are three columns, with the
 // empty Canvas blocks as chips so they read at a glance.
 
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Plus } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { Card } from '../../design/components/Misc.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
+import { Tag } from '../../design/components/Tag.jsx'
 
 const OPEN_KEY = 'pz_business_summary_open'
 const readOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== '0' } catch { return true } }
 const writeOpen = (v) => { try { localStorage.setItem(OPEN_KEY, v ? '1' : '0') } catch { /* private window: not remembered */ } }
 
-export default function BusinessSummary({ sum }) {
+/**
+ * Each empty item offers its fix (user, 2026-12-08: no dead ends):
+ * `onBlock(key)` starts a card in that Canvas block, `onAdd(section)` returns
+ * the handler that starts adding to operations or stakeholders (or null),
+ * `onSteps()` opens Operations, where a step's bottleneck is marked.
+ */
+export default function BusinessSummary({ sum, onBlock = null, onAdd = () => null, onSteps = null }) {
   const [open, setOpen] = useState(readOpen)
   const toggle = () => setOpen((o) => { writeOpen(!o); return !o })
   const counts = [['Cards', sum.cards], ['Steps', sum.steps], ['People', sum.stakeholders]]
 
   return (
-    <section aria-labelledby="bsum-h" data-pz-id="business.summary" className="rounded-md border border-line bg-page shadow-card">
+    <Card as="section" radius="md" aria-labelledby="bsum-h" data-pz-id="business.summary">
       <h3 id="bsum-h" className="text-h3 text-heading">
         <button
           type="button"
@@ -53,23 +63,50 @@ export default function BusinessSummary({ sum }) {
           <Column title="Canvas blocks with nothing yet" n={sum.emptyBlocks.length}>
             {sum.emptyBlocks.length ? (
               <ul className="flex flex-wrap gap-1.5">
-                {sum.emptyBlocks.map((b) => <li key={b.key ?? b.label} className="rounded-pill border border-line px-2.5 py-0.5 text-caption font-normal text-ink-soft">{b.label}</li>)}
+                {sum.emptyBlocks.map((b) => (
+                  <li key={b.key ?? b.label}>
+                    {onBlock ? (
+                      <button type="button" data-pz-id="business.summary.block" data-pz-entity-id={b.key} onClick={() => onBlock(b.key)}
+                        aria-label={`Add a card to ${b.label}`} title={`Add a card to ${b.label}`}
+                        className="inline-flex items-center gap-1 rounded-pill border border-line px-2.5 py-0.5 text-caption font-normal text-primary transition-colors duration-150 hover:border-primary hover:bg-primary-tint">
+                        <Plus size={14} strokeWidth={1.5} aria-hidden="true" />{b.label}
+                      </button>
+                    ) : <Tag>{b.label}</Tag>}
+                  </li>
+                ))}
               </ul>
             ) : <p className="text-body text-ink">None: every block has a card.</p>}
           </Column>
           <Column title="Who you have not heard from" n={sum.notHeard.length}>
             {sum.notHeard.length
               ? <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{sum.notHeard.map((p) => <li key={p.id}>{p.text}</li>)}</ul>
-              : <p className="text-body text-ink">{sum.stakeholders ? 'You have heard from everyone listed.' : 'No stakeholders yet.'}</p>}
+              : sum.stakeholders ? <p className="text-body text-ink">You have heard from everyone listed.</p> : (
+                <Empty text="No stakeholders yet." start={onAdd('stakeholders')} label="Add a stakeholder" entity="stakeholders" />
+              )}
           </Column>
           <Column title="Likely bottlenecks" n={sum.bottlenecks.length}>
             {sum.bottlenecks.length
               ? <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{sum.bottlenecks.map((p) => <li key={p.id}>{p.text}: {p.bottleneck}</li>)}</ul>
-              : <p className="text-body text-ink">None marked.</p>}
+              : sum.steps ? (
+                <div className="flex flex-col items-start gap-1">
+                  <p className="text-body text-ink">None marked. Edit a step to mark one.</p>
+                  {onSteps && <Button pzId="business.summary.steps" variant="tertiary" size="sm" onClick={onSteps}>Go to Operations</Button>}
+                </div>
+              ) : <Empty text="No steps yet." start={onAdd('operations')} label="Add a step" entity="operations" />}
           </Column>
         </div>
       )}
-    </section>
+    </Card>
+  )
+}
+
+/** An empty column: the words, and the button that starts filling it. */
+function Empty({ text, start, label, entity }) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <p className="text-body text-ink">{text}</p>
+      {start && <Button pzId="business.summary.add" data-pz-entity-id={entity} variant="tertiary" size="sm" icon={Plus} onClick={start}>{label}</Button>}
+    </div>
   )
 }
 
@@ -78,7 +115,7 @@ function Column({ title, n, children }) {
     <div className="flex flex-col gap-2">
       <h4 className="flex items-center gap-2 text-body font-semibold text-ink">
         {title}
-        <span className="rounded-pill bg-subtle px-2 font-data text-caption font-normal text-ink-soft">{n}</span>
+        <Chip className="font-data font-normal">{n}</Chip>
       </h4>
       {children}
     </div>

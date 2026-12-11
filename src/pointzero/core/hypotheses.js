@@ -51,7 +51,7 @@ export const BASIS_KINDS = [
   { value: 'public', label: 'A public source' },
   { value: 'attachment', label: 'A file you attached' },
 ]
-const BASIS_LABEL = { you: 'your inference', client: 'the client', public: 'a public source', attachment: 'a file', model: "the model's inference from Frame" }
+const BASIS_LABEL = { you: 'your inference', client: 'the client', public: 'a public source', attachment: 'a file', model: "the model's inference from Define" }
 
 export const RISKS = [
   { value: 'low', label: 'Low' },
@@ -70,12 +70,24 @@ export const statusForBasis = (kind) => (kind === 'client' ? 'client-reported' :
 // ── Computed by code ──────────────────────────────────────────────────────────
 
 /**
+ * The hypotheses a client document disputes, by id: their open conflicts
+ * (core/conflicts.js, read here without importing it, which would be a cycle).
+ */
+export const disputedIds = (item) => new Set((item?.conflicts ?? []).filter((c) => c?.state === 'open' && c?.kind === 'hypothesis').map((c) => c.key))
+
+/**
  * Confidence that the hypothesis is true, as Low, Medium or High with the
  * reason (§3.5: from evidence status and source freshness, never the model's).
- * `n` is 1 to 3; a pending draft and an invalidated one count as 1.
+ * `n` is 1 to 3; a pending draft and an invalidated one count as 1. One a
+ * client document disputes counts as Low until you settle the conflict
+ * (user, 2026-12-09); its status is kept.
  */
-export function confidenceOf(h, now = new Date()) {
+export function confidenceOf(h, now = new Date(), disputed = false) {
   if (isPending(h)) return { n: 1, level: 'Low', counted: false, reason: 'Pending review: a model draft adds no confidence until you accept it.' }
+  if (disputed && h?.status !== 'invalidated') {
+    const was = confidenceOf(h, now).level
+    return { n: 1, level: 'Low', counted: true, disputed: true, reason: `Disputed: a client document says otherwise, so it counts as Low until you settle the conflict${was === 'Low' ? '' : ` (${was} without it)`}.` }
+  }
   switch (h?.status) {
     case 'validated': return { n: 3, level: 'High', counted: true, reason: 'You validated it with the client or real users.' }
     case 'invalidated': return { n: 1, level: 'Low', counted: true, reason: 'You found it to be false.' }
@@ -95,43 +107,78 @@ export function confidenceOf(h, now = new Date()) {
 /**
  * Priority (§3.5): high risk and low confidence first. score = risk × (4 −
  * confidence), 1 to 9; High from 6, Medium from 3. A risk you have not set
- * counts as Medium, and says so. A validated or invalidated one is done.
+ * counts as Medium, and says so. A validated or invalidated one is done,
+ * unless a client document disputes it: then it is open again.
  */
-export function priorityOf(h, now = new Date()) {
-  if (isResolved(h) && !isPending(h)) return { score: 0, level: 'Done', riskSet: !!RISK_N[h?.risk], note: 'Checked: nothing left to validate.' }
+export function priorityOf(h, now = new Date(), disputed = false) {
+  if (isResolved(h) && !isPending(h) && !disputed) return { score: 0, level: 'Done', riskSet: !!RISK_N[h?.risk], note: 'Checked: nothing left to validate.' }
   const riskSet = !!RISK_N[h?.risk]
   const r = RISK_N[h?.risk] ?? 2
-  const score = r * (4 - confidenceOf(h, now).n)
+  const score = r * (4 - confidenceOf(h, now, disputed).n)
   return { score, level: score >= 6 ? 'High' : score >= 3 ? 'Medium' : 'Low', riskSet, note: riskSet ? null : 'Risk not set; counted as Medium.' }
 }
 
 /** The register in the order to work through it: drafts to review first, then by priority, then newest. */
 export function sortedRegister(item, now = new Date()) {
+  const disputed = disputedIds(item)
+  const score = (h) => priorityOf(h, now, disputed.has(h.id)).score
   return [...register(item)].sort((a, b) =>
     (isPending(b) - isPending(a))
-    || priorityOf(b, now).score - priorityOf(a, now).score
+    || score(b) - score(a)
     || String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
 }
 
 /**
  * Readiness to validate (§3.5), computed by code; not a go/no-go verdict.
- * Counts accepted hypotheses only; drafts are counted apart.
+ * Counts accepted hypotheses only; drafts are counted apart. One a client
+ * document disputes is open again and counted apart, not under its status.
  */
 export function readiness(item, now = new Date()) {
   const all = register(item)
   const accepted = all.filter((h) => !isPending(h))
-  const open = accepted.filter((h) => !isResolved(h))
-  const high = open.filter((h) => priorityOf(h, now).level === 'High').length
+  const ids = disputedIds(item)
+  const isDisputed = (h) => ids.has(h.id)
+  const open = accepted.filter((h) => !isResolved(h) || isDisputed(h))
+  const high = open.filter((h) => priorityOf(h, now, isDisputed(h)).level === 'High').length
   const gaps = TYPES.filter((t) => !accepted.some((h) => h.type === t.value))
-  const byStatus = Object.fromEntries(STATUS_ORDER.map((s) => [s, accepted.filter((h) => h.status === s).length]))
+  const byStatus = Object.fromEntries(STATUS_ORDER.map((s) => [s, accepted.filter((h) => h.status === s && !isDisputed(h)).length]))
+  const disputed = accepted.filter(isDisputed).length
   const n = accepted.length
-  const text = `Readiness to validate: ${n} ${n === 1 ? 'hypothesis' : 'hypotheses'}, ${high} high priority, ${gaps.length} ${gaps.length === 1 ? 'area' : 'areas'} with no information`
-  return { total: n, open: open.length, high, pending: all.length - n, resolved: n - open.length, gaps, byStatus, text }
+  const text = `Readiness to validate: ${n} ${n === 1 ? 'hypothesis' : 'hypotheses'}, ${high} high priority, ${gaps.length} ${gaps.length === 1 ? 'area' : 'areas'} with no information${disputed ? `, ${disputed} disputed by a client document` : ''}`
+  return { total: n, open: open.length, high, pending: all.length - n, resolved: n - open.length, disputed, gaps, byStatus, text }
+}
+
+// ── Short labels: H-01, H-02… (Questions to ask, approved 2026-12-08) ────────
+
+const REF_RE = /^H-(\d+)$/
+export const refLabel = (n) => `H-${String(n).padStart(2, '0')}`
+
+/**
+ * Every hypothesis's short label, by id. A label once given is kept; the rest
+ * are numbered after the highest in the order they were added, so a label
+ * never moves to another hypothesis. Drafts get one too.
+ */
+export function hypothesisRefs(item) {
+  const list = register(item)
+  const used = list.map((h) => Number(REF_RE.exec(h?.ref ?? '')?.[1])).filter((n) => n > 0)
+  let next = used.length ? Math.max(...used) + 1 : 1
+  const out = new Map()
+  const order = list.map((h, i) => [h, i]).sort(([a, i], [b, j]) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')) || i - j)
+  for (const [h] of order) out.set(h.id, REF_RE.test(h.ref ?? '') ? h.ref : refLabel(next++))
+  return out
+}
+export const refOf = (item, id) => hypothesisRefs(item).get(id) ?? null
+
+/** The item with every label stored, so they stay put when one is removed. Unchanged when all are stored. */
+export function withRefs(item) {
+  const refs = hypothesisRefs(item)
+  if (register(item).every((h) => h.ref === refs.get(h.id))) return item
+  return { ...item, hypotheses: register(item).map((h) => (h.ref === refs.get(h.id) ? h : { ...h, ref: refs.get(h.id) })) }
 }
 
 // ── Changes (all return a new item) ───────────────────────────────────────────
 
-function withRegister(item, list) { return { ...item, hypotheses: list, updatedAt: iso() } }
+function withRegister(item, list) { return withRefs({ ...item, hypotheses: list, updatedAt: iso() }) }
 
 /** A hypothesis you wrote. */
 export function addHypothesis(item, fields, { at = iso() } = {}) {
@@ -150,7 +197,8 @@ export function addHypothesis(item, fields, { at = iso() } = {}) {
     origin: 'you', model: null, review: null,
     createdAt: at, updatedAt: at, history: [{ at, by: 'you', change: 'added' }],
   }
-  return { item: withRegister(item, [...register(item), h]), hypothesis: h }
+  const next = withRegister(item, [...register(item), h])
+  return { item: next, hypothesis: register(next).find((x) => x.id === h.id) }
 }
 
 const EDITABLE = ['statement', 'type', 'basis', 'risk', 'method', 'changeIf', 'owner', 'due', 'outcome']
@@ -174,11 +222,14 @@ export function updateHypothesis(item, id, patch, { at = iso() } = {}) {
  */
 export function setStatus(item, id, status, { by, note = '', at = iso() } = {}) {
   if (by !== 'you' || !STATUS[status]) return item
-  return withRegister(item, register(item).map((h) => {
+  const before = register(item)
+  const list = before.map((h) => {
     if (h.id !== id || isPending(h) || h.status === status) return h
     const outcome = STATUS[status].resolved ? String(note).trim() : h.outcome
     return { ...h, status, outcome, updatedAt: at, history: [...(h.history ?? []), { at, by: 'you', change: 'status', from: h.status, to: status, note: String(note).trim() || null }] }
-  }))
+  })
+  // Nothing changed (a pending draft, or the same status): the same item, not a new save.
+  return list.every((h, i) => h === before[i]) ? item : withRegister(item, list)
 }
 
 /** Remove a hypothesis; a pending draft is rejected in the review queue too. */
@@ -212,16 +263,25 @@ export function acceptDraft(item, id, { text = null, at = iso() } = {}) {
 /** Discard a draft. */
 export const discardDraft = (item, id, opts) => removeHypothesis(item, id, opts)
 
-/** What PointZero asks the model for when you draft from Frame. Facts are masked by the caller. */
-export function draftMessages({ facts, files = [], existing = [] }) {
-  const system = [
+/** What PointZero asks the model for when you draft from Define. Facts are masked by the caller. */
+export function draftMessages({ facts, files = [], existing = [], idea = false }) {
+  // An idea project has no client: the same register, checked with users and the market (user, 2026-12-08).
+  const system = (idea ? [
+    'You help someone test an idea before they build it. From the facts below, write 6 to 10 hypotheses to check with real users and the market.',
+    'Each is a testable statement in the form "We believe that ... because ...". Use only the facts given.',
+    'Where a fact is not known, the hypothesis is a guess and the reason must say what it is based on. Never invent names, numbers, quotes or events.',
+    `Each has a type: ${TYPE_KEYS.join(', ')}. Cover several types.`,
+    'Answer with JSON only, in this shape: {"hypotheses":[{"statement":"...","type":"...","basedOn":[],"files":[],"howToCheck":"...","wouldChangeIf":"..."}]}',
+    'howToCheck: the one question you would ask a user, or the one thing you would look up, to check it. wouldChangeIf: the answer or fact that would show it is wrong.',
+    'basedOn is empty. files lists the FILE numbers it uses, or is empty.',
+  ] : [
     'You help a consultant prepare to meet a client. From the facts below, write 6 to 10 hypotheses to check with the client.',
     'Each is a testable statement in the form "We believe that ... because ...". Use only the facts given. Where a fact is not known, the hypothesis is a guess and the reason must say what it is based on. Never invent names, numbers, quotes or events about the client.',
     `Each has a type: ${TYPE_KEYS.join(', ')}. Cover several types.`,
     'Answer with JSON only, in this shape: {"hypotheses":[{"statement":"...","type":"...","basedOn":["..."],"files":[],"howToCheck":"...","wouldChangeIf":"..."}]}',
     'howToCheck: the one question you would ask the client to check it, written for this hypothesis. wouldChangeIf: the answer or fact that would show it is wrong.',
     `basedOn lists the fact keys it rests on, from: ${INTAKE_FIELDS.map((f) => f.key).join(', ')}. files lists the FILE numbers it uses, or is empty.`,
-  ].join('\n')
+  ]).join('\n')
   const parts = [`FACTS:\n${facts}`]
   if (files.length) parts.push(`FILES:\n${files.map((f, i) => `[F${i + 1}] ${f.name}: ${String(f.text).slice(0, 700)}`).join('\n')}`)
   if (existing.length) parts.push(`ALREADY IN THE REGISTER (do not repeat):\n${existing.slice(0, 12).map((s) => `- ${String(s).slice(0, 160)}`).join('\n')}`)
@@ -267,7 +327,9 @@ export function parseDrafts(text, { files = [], existing = [] } = {}) {
       statement,
       type: TYPE_KEYS.includes(type) ? type : type === 'uiux' || type === 'ui' ? 'ux' : 'business',
       fields: (Array.isArray(x?.basedOn) ? x.basedOn : []).map(String).filter((k) => intakeField(k)).slice(0, 6),
-      files: (Array.isArray(x?.files) ? x.files : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= files.length).map((n) => ({ id: files[n - 1].attachmentId, name: files[n - 1].name, n: files[n - 1].n })),
+      // "F3" and 3 both name the third file sent (user, 2026-12-10: notes are numbered after the passages).
+      files: [...new Set((Array.isArray(x?.files) ? x.files : []).map((v) => Number(String(v).replace(/^\[?F/i, '').replace(/\]$/, ''))))]
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= files.length).map((n) => ({ id: files[n - 1].attachmentId ?? null, name: files[n - 1].name, n: files[n - 1].n ?? null })),
       method: own(x?.howToCheck),
       changeIf: own(x?.wouldChangeIf),
     })
@@ -292,11 +354,13 @@ export function addDrafts(item, drafts, { raw = '', model = null, at = iso(), pr
   const reviews = hs.map((h) => newReviewItem({
     group: 'content', kind: 'hypothesis', entity: h.id, anchor: 'validate.hypothesis', text: h.statement,
     title: `Drafted hypothesis (${typeLabel(h.type)})`,
-    what: 'The model drafted this from Frame. It is a hypothesis, and it adds no confidence until you accept it.',
+    what: 'The model drafted this from Define. It is a hypothesis, and it adds no confidence until you accept it.',
     why: 'It goes into the register you will check with the client.', alternatives: 'Accept it, edit it, or reject it.', risk: 'medium',
   }))
   const runs = [{ at, model, count: hs.length, problem, raw: String(raw).slice(0, 12000) }, ...(Array.isArray(item?.hypothesisRuns) ? item.hypothesisRuns : [])].slice(0, 5)
-  return { item: addReviewItems({ ...withRegister(item, [...register(item), ...hs]), hypothesisRuns: runs }, reviews), added: hs }
+  const next = addReviewItems({ ...withRegister(item, [...register(item), ...hs]), hypothesisRuns: runs }, reviews)
+  const ids = new Set(hs.map((h) => h.id))
+  return { item: next, added: register(next).filter((h) => ids.has(h.id)) }
 }
 
 // ── Words, for the screen and for Copilot ─────────────────────────────────────
@@ -318,9 +382,12 @@ export function registerFacts(item, { limit = 8, now = new Date() } = {}) {
   const list = sortedRegister(item, now).slice(0, limit)
   if (!list.length) return 'Hypothesis register: empty.'
   const r = readiness(item, now)
+  const refs = hypothesisRefs(item)
+  // Disputed by a client document: said, so it is not relied on.
+  const disputed = disputedIds(item)
   return [
     `Hypothesis register (labels and numbers computed by PointZero): ${r.text}.`,
-    ...list.map((h) => `- [${isPending(h) ? 'Pending review' : STATUS[h.status]?.label}; ${typeLabel(h.type)}; confidence ${confidenceOf(h, now).level}; priority ${priorityOf(h, now).level}] ${maskClient(h.statement, item).slice(0, 220)}`),
+    ...list.map((h) => `- ${refs.get(h.id)} [${isPending(h) ? 'Pending review' : STATUS[h.status]?.label}${disputed.has(h.id) ? ', disputed by a client document: do not rely on it' : ''}; ${typeLabel(h.type)}; confidence ${confidenceOf(h, now, disputed.has(h.id)).level}; priority ${priorityOf(h, now, disputed.has(h.id)).level}] ${maskClient(h.statement, item).slice(0, 220)}`),
   ].join('\n')
 }
 

@@ -448,6 +448,43 @@ export async function loadDeckFonts() {
 }
 
 /** `fonts` defaults to loadDeckFonts(); tests pass the bytes. */
+/**
+ * A deck from markdown with its own cover (the client proposal, user 2026-12-10).
+ * The pages are the report deck's: a section per "## " heading, paginated the
+ * same way. `cover` is { kicker, title, lead, facts: [{ label, value }] };
+ * `accent` colours the cover and each page's spine.
+ */
+export async function buildDeckPptx({ cover, markdown, accent = C.teal, eyebrow = '', footL = '', title = 'Presentation', author = 'PointZero', fonts } = {}) {
+  let nextId = 100
+  const id = () => ++nextId
+  const c = []
+  c.push(shape(id(), { x: 0, y: 0, w: SLIDE_W, h: SLIDE_H, fill: accent }))
+  if (cover?.kicker) c.push(textBox(id(), { x: 80, y: 120, w: SLIDE_W - 160, h: 26, paras: [para([{ t: String(cover.kicker).toUpperCase(), color: C.white }], { size: 12, lh: 1.2, after: 0 })] }))
+  c.push(textBox(id(), { x: 80, y: 156, w: SLIDE_W - 240, h: 170, paras: [para([{ t: clip(cover?.title ?? title, 140), color: C.white }], { size: 36, lh: 1.12, after: 0, heading: true })] }))
+  if (cover?.lead) c.push(textBox(id(), { x: 80, y: 340, w: 820, h: 110, paras: [para([{ t: clip(stripMd(cover.lead), 320), color: C.white }], { size: 15, lh: 1.5, after: 0 })] }))
+  let x = 80
+  for (const f of (cover?.facts ?? []).filter((f) => f?.value)) {
+    const w = Math.max(170, 28 + String(f.value).length * 9)
+    if (x + w > SLIDE_W - 60) break
+    c.push(shape(id(), { x, y: 500, w, h: 66, fill: C.card, stroke: C.line }))
+    c.push(textBox(id(), { x: x + 14, y: 508, w: w - 24, h: 52, paras: [
+      para([{ t: String(f.label).toUpperCase(), color: C.ink }], { size: 9, lh: 1.2, after: 3 }),
+      para([{ t: String(f.value), color: C.ink }], { size: 14, lh: 1.2, after: 0, heading: true }),
+    ] }))
+    x += w + 14
+  }
+  const slides = [slideXml(c)]
+  for (const sec of sectionsOf(markdown)) {
+    const pages = paginate(sec.blocks)
+    pages.forEach((page, i) => {
+      const { shapes, used } = renderBlocks(id, page, accent)
+      const fr = chrome(id, { eyebrow, title: pages.length > 1 ? `${sec.title}  (${i + 1}/${pages.length})` : sec.title, accent, footL, footR: String(slides.length + 1), cardH: used + 52 })
+      slides.push(slideXml([...fr, ...shapes]))
+    })
+  }
+  return packPptx(slides, { title, author, fonts: fonts ?? await loadDeckFonts() })
+}
+
 export async function buildSprintPptx(item, markdown, generatedAt = new Date(), { fonts } = {}) {
   const title = item?.conceptTitle || item?.title || 'Untitled idea'
   const stamp = generatedAt.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })

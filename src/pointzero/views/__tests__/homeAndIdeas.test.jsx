@@ -51,20 +51,25 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(go.disabled).toBe(false)
   })
 
-  it('the ways to start only start the sentence; Other leaves the box to you', () => {
+  it('the intents can be picked together, start the sentence, and show their outcomes (user, 2026-12-06)', () => {
     at('/', <HomeView />)
     const box = screen.getByLabelText(/In your own words/)
-    fireEvent.click(screen.getByRole('button', { name: 'Other (enter your own text)' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Other (enter your own text)' }))
     expect(box.value).toBe('')
     expect(document.activeElement).toBe(box)
-    fireEvent.click(screen.getByRole('button', { name: "I need to understand my client's and their users' needs" }))
+    fireEvent.click(screen.getByRole('checkbox', { name: "I need to understand my client's and their users' needs" }))
     expect(box.value).toBe("I need to understand my client's needs and their users' needs: ")
-    fireEvent.click(screen.getByRole('button', { name: 'I want to validate an idea or a concept' }))
-    expect(box.value).toMatch(/^I need to understand/)                     // never overwrites what is there
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I want to validate an idea or a concept' }))
+    expect(box.value).toMatch(/^I need to understand/)                     // with several, the box is left alone
+    for (const name of ['Other (enter your own text)', "I need to understand my client's and their users' needs", 'I want to validate an idea or a concept']) {
+      expect(screen.getByRole('checkbox', { name }).getAttribute('aria-checked')).toBe('true')
+    }
+    expect(screen.getByText(/A verdict \(Build, Validate, Park or Drop\)/)).toBeTruthy()
+    expect(screen.getByText(/Hypotheses with a validation plan/)).toBeTruthy()
     expect(readStart(box.value).situation.value).toBe('client')
     expect(readStart('I want to validate an idea or a concept: a gym app').situation.value).toBe('idea')
     expect(readStart('I have a problem I want to solve: x').situation).toBeUndefined()   // asked, not guessed
-    expect(screen.getByRole('heading', { level: 1, name: 'What problem are you working on?' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'What problem are we solving today?' })).toBeTruthy()
     expect(screen.queryByRole('radio')).toBeNull()
   })
 
@@ -84,8 +89,8 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(screen.getByRole('radio', { name: /^I want to validate my own idea.*Selected/ }).checked).toBe(true)   // selected: mark and word, not colour alone
     expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }))
-    fireEvent.click(screen.getByRole('button', { name: /^Let Agent .0 decide: How much time/ }))
-    expect(screen.getByText(/Assumed by Agent .0: About an hour/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Let .0 decide: How much time/ }))
+    expect(screen.getByText(/Assumed by .0: About an hour/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Skip: Who will see/ }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue to your path' }))
@@ -108,9 +113,9 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(saved.pathPlan.steps.find((s) => s.key === 'feasibility')).toMatchObject({ autoAdded: true })
   })
 
-  it('a client start: the situation is not asked again, Improve with Agent .0 fills the box, Save as draft keeps it', async () => {
+  it('a client start: the situation is not asked again, Improve with .0 fills the box, Save as draft keeps it', async () => {
     at('/', <HomeView />)
-    const improve = screen.getByRole('button', { name: 'Improve with Agent .0' })
+    const improve = screen.getByRole('button', { name: 'Improve with .0' })
     expect(improve.disabled).toBe(true)
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'My client: patients ring the pharmacy' } })
     expect(improve.disabled).toBe(false)
@@ -152,16 +157,16 @@ describe('IdeasView', () => {
     const card = (await screen.findByRole('link', { name: 'Alpha' })).closest('article')
     expect(within(card).getByText('80')).toBeTruthy()
     expect(within(card).getByLabelText('5 of 5 pillars scored')).toBeTruthy()
-    expect(within(card).getByRole('meter', { name: 'Evidence coverage' }).getAttribute('aria-valuetext')).toBe('0 of 5 pillars backed')
+    expect(within(card).getByLabelText('0 of 5 pillars backed')).toBeTruthy()   // the number only, no bar (user, 2026-12-05)
     expect(within(card).getByText('Validate')).toBeTruthy()     // capped: no evidence
-    expect(screen.queryByText(/Suggested by Agent .0/)).toBeNull()                // Scout's ideas wait on Review (user, 2026-12-04)
+    expect(screen.queryByText(/Suggested by .0/)).toBeNull()                // Scout's ideas wait on Review (user, 2026-12-04)
     expect(screen.getAllByRole('article').filter((a) => a.dataset.pzEntity === 'sprint')).toHaveLength(2)
   })
 
   it('puts the Scout suggestions in the Review modal, labelled AI and Hypothesis', async () => {
     openReview()
     at('/', <ReviewRepository />)
-    const section = (await screen.findByRole('heading', { name: /Suggested by Agent \.0 \(1\)/ })).closest('section')
+    const section = (await screen.findByRole('heading', { name: /Suggested by \.0 \(1\)/ })).closest('section')
     const card = within(section).getByRole('article')
     expect(within(card).getByText('Hypothesis')).toBeTruthy()
     expect(within(card).getByText('AI')).toBeTruthy()
@@ -180,20 +185,20 @@ describe('IdeasView', () => {
     closeReview()
   })
 
-  it('lists ideas and client projects under their own headings, and a client table without scores', async () => {
+  it('lists every project in one list, narrowed by what each is for (user, 2026-12-06)', async () => {
     store.items.push({ id: 'c', title: 'Clinic intake', status: 'draft', projectMode: 'client_discovery', updatedAt: '2026-12-01T00:00:00Z' })
     at('/ideas', <IdeasView />)
-    const ideas = (await screen.findByRole('heading', { name: /Evaluate an idea/ })).closest('section')
-    const clients = screen.getByRole('heading', { name: /Understand a client/ }).closest('section')
-    expect(within(ideas).getByRole('link', { name: 'Alpha' })).toBeTruthy()
-    expect(within(ideas).queryByRole('link', { name: 'Clinic intake' })).toBeNull()
+    const list = (await screen.findByRole('heading', { name: /Your projects/ })).closest('section')
+    expect(within(list).getByRole('link', { name: 'Alpha' })).toBeTruthy()
+    expect(within(list).getByRole('link', { name: 'Clinic intake' })).toBeTruthy()
+    const pills = screen.getByRole('radiogroup', { name: 'Show projects for' })
+    fireEvent.click(within(pills).getByRole('radio', { name: /^Understand a client's needs/ }))
+    const clients = screen.getByRole('heading', { name: /Understand a client's needs/ }).closest('section')
     expect(within(clients).getByRole('link', { name: 'Clinic intake' })).toBeTruthy()
-    expect(within(clients).getByText("Learn about a client's business and users, then form hypotheses to validate with them.")).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: 'Table' }))
-    const clientTable = within(screen.getByRole('heading', { name: /Understand a client/ }).closest('section')).getByRole('table')
-    expect(within(clientTable).getByText('What you know')).toBeTruthy()
-    expect(within(clientTable).queryByText('Score')).toBeNull()
-    fireEvent.click(screen.getByRole('radio', { name: 'Cards' }))   // the view is remembered; leave it as found
+    expect(within(clients).queryByRole('link', { name: 'Alpha' })).toBeNull()     // older idea projects count as Validate an idea
+    fireEvent.click(within(pills).getByRole('radio', { name: /^Validate an idea/ }))
+    expect(screen.getByRole('link', { name: 'Alpha' })).toBeTruthy()
+    fireEvent.click(within(pills).getByRole('radio', { name: /^All/ }))
   })
 
   it('explains a scoring term from the manifest on keyboard focus, and Escape closes it', async () => {

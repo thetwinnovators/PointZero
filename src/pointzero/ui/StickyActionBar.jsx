@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 const footerHeight = () =>
   parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pz-footer-h')) || 45
 
-export default function StickyActionBar({ children }) {
+export default function StickyActionBar({ children, full = false }) {
   const bar = useRef(null)
   const end = useRef(null)
   const [stuck, setStuck] = useState(false)
@@ -32,24 +32,30 @@ export default function StickyActionBar({ children }) {
 
   // How far the page column (main) reaches past the form on each side, so
   // the floating bar can span it while its buttons stay lined up with the form.
+  // In a project the column is the work area beside the phase rail
+  // (`data-pz-bar-span`), so the bar does not run under the rail.
+  const span = () => (full ? null : bar.current?.closest('[data-pz-bar-span]')) ?? document.getElementById('main')
   useEffect(() => {
     const measure = () => {
       const col = bar.current?.parentElement
-      const main = document.getElementById('main')
+      const main = span()
       if (!col || !main) return
-      const c = col.getBoundingClientRect(), m = main.getBoundingClientRect()
-      setEdge({ l: Math.max(0, Math.round(c.left - m.left)), r: Math.max(0, Math.round(m.right - c.right)) })
+      // The column's content box: the bar sits inside its padding.
+      const c = col.getBoundingClientRect(), m = main.getBoundingClientRect(), cs = getComputedStyle(col)
+      const left = c.left + (parseFloat(cs.paddingLeft) || 0), right = c.right - (parseFloat(cs.paddingRight) || 0)
+      setEdge({ l: Math.max(0, Math.round(left - m.left)), r: Math.max(0, Math.round(m.right - right)) })
     }
     measure()
     window.addEventListener('resize', measure)
-    const main = document.getElementById('main')
+    const main = span()
     const ro = typeof ResizeObserver === 'function' && main ? new ResizeObserver(measure) : null
     ro?.observe(main)
     return () => { window.removeEventListener('resize', measure); ro?.disconnect() }
-  }, [])
+  }, [full]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Both states set the same properties, so the change morphs (user, 2026-12-03).
-  const l = stuck ? edge.l : 0, r = stuck ? edge.r : 0
+  const solid = stuck || full
+  const l = solid ? edge.l : 0, r = solid ? edge.r : 0
   const wide = {
     marginLeft: -l, marginRight: -r,
     paddingLeft: `calc(${l}px + var(--bar-x))`, paddingRight: `calc(${r}px + var(--bar-x))`,
@@ -59,10 +65,10 @@ export default function StickyActionBar({ children }) {
     <>
       <div
         ref={bar}
-        data-stuck={stuck || undefined}
+        data-stuck={solid || undefined}
         style={wide}
-        className={`sticky bottom-[var(--pz-footer-h,45px)] z-10 flex flex-col gap-1 py-2 [--bar-x:1.25rem] md:[--bar-x:1.75rem] transition-[margin,padding,background-color,box-shadow,border-color,backdrop-filter] duration-300 ease-out-soft motion-reduce:transition-none ${
-          stuck ? 'border border-transparent border-t-line bg-page shadow-bar' : 'pz-glass rounded-none'}`}
+        className={`sticky bottom-[var(--pz-footer-h,45px)] z-10 ${full ? 'mt-auto' : ''} flex flex-col gap-1 py-2 [--bar-x:1.25rem] md:[--bar-x:1.75rem] transition-[margin,padding,background-color,box-shadow,border-color,backdrop-filter] duration-300 ease-out-soft motion-reduce:transition-none ${
+          solid ? 'border border-transparent border-t-line bg-page shadow-bar' : 'pz-glass rounded-none'}`}
       >
         {children}
       </div>

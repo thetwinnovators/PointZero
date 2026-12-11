@@ -4,6 +4,7 @@
 //   GET    /sprints/:id             one sprint, 404 when absent
 //   GET    /sprints/:id/export-pdf  the sprint as a PDF
 //   POST   /export/html-pdf         one output's HTML (made in the browser) as a PDF
+//   POST   /export/slides-pdf       a slide deck (the client proposal) as a 16:9 PDF
 //   PUT    /sprints/:id             upsert; fields outside FIELDS are dropped with a warning
 //   DELETE /sprints/:id
 //   POST   /sprints/import          bulk upsert of items the browser held while the server was down
@@ -71,6 +72,21 @@ export function registerSprintRoutes(
       const skipRaw = String((req.query as any)?.skip ?? '')
       const skip = new Set(skipRaw.split(',').map((k) => k.trim()).filter((k) => /^[a-z]{2,20}$/.test(k)))
       let bytes: Buffer, file: string
+      // The client report as HTML or Markdown too, same structure (user, 2026-12-07).
+      const format = String((req.query as any)?.format ?? 'pdf')
+      if (item['projectMode'] === 'client_discovery' && (format === 'html' || format === 'md')) {
+        const { renderClientHtml, clientFileName } = await import('../report/clientPdf.js')
+        const stamp = new Date(String(item['updatedAt'] || item['createdAt'] || 0))
+        const at = Number.isNaN(stamp.getTime()) ? '' : stamp.toISOString().slice(0, 10)
+        const base = clientFileName(item as never).replace(/\.pdf$/, '')
+        if (format === 'md') {
+          const { renderClientMarkdown } = await import('../report/clientMarkdown.js')
+          return reply.header('content-type', 'text/markdown; charset=utf-8')
+            .header('content-disposition', `attachment; filename="${base}.md"`).send(renderClientMarkdown(item as never, at))
+        }
+        return reply.header('content-type', 'text/html; charset=utf-8')
+          .header('content-disposition', `attachment; filename="${base}.html"`).send(renderClientHtml(item as never, at, { attachments, skip }))
+      }
       if (item['projectMode'] === 'client_discovery') {
         const { renderClientPdf, clientFileName } = await import('../report/clientPdf.js')
         bytes = await renderClientPdf(item as never, { attachments, skip })
@@ -119,6 +135,43 @@ export function registerSprintRoutes(
       return reply.header('content-type', 'application/pdf').send(bytes)
     } catch (err: any) {
       req.log.error({ err }, 'artifact pdf export failed')
+      return reply.code(500).send({ error: String(err?.message ?? err) })
+    }
+  })
+
+  // A slide deck (the client proposal, user, 2026-12-07) as a PDF: one 16:9
+  // landscape page per slide, each slide drawing its own footer, the brand
+  // faces embedded so the text stays selectable, and bookmarks from each
+  // slide's title. Printed like html-pdf: no script, no network. Only events
+  // are logged, never the proposal's text.
+  app.post('/export/slides-pdf', { bodyLimit: 8 * 1024 * 1024 }, async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const html = typeof body['html'] === 'string' ? body['html'] : ''
+    if (!html.trim()) return reply.code(400).send({ error: 'html required' })
+    const title = String(body['title'] ?? 'Proposal').replace(/[\r\n]+/g, ' ').slice(0, 200)
+    const author = typeof body['author'] === 'string' ? body['author'].replace(/[\r\n]+/g, ' ').slice(0, 120) : ''
+    const outline = Array.isArray(body['outline']) && body['outline'].length <= 40
+      ? body['outline'].map((t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 200))
+      : undefined
+    try {
+      const { htmlToPdf } = await import('../report/htmlPdf.js')
+      const { fontFace } = await import('../report/brand.js')
+      const faces = `<style>${fontFace().css}</style>`
+      const withFonts = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${faces}</head>`) : faces + html
+      const bytes = await htmlToPdf(withFonts, {
+        title,
+        subject: 'Client proposal',
+        stamp: new Date(0),
+        page: { widthMm: 338.67, heightMm: 190.5 },
+        outline: true,
+        author: author || undefined,
+        outlineTitles: outline,
+      })
+      req.log.info({ bytes: bytes.length }, 'proposal pdf exported')
+      return reply.header('content-type', 'application/pdf').send(bytes)
+    } catch (err: any) {
+      req.log.error({ err }, 'proposal pdf export failed')
       return reply.code(500).send({ error: String(err?.message ?? err) })
     }
   })

@@ -71,6 +71,28 @@ function tryParseArray(rawBlock) {
 const VALID_SEVERITIES = new Set(['critical', 'significant', 'minor'])
 const VALID_CATEGORIES = new Set(['financial', 'emotional', 'time', 'risk', 'social', 'productivity'])
 
+// Near synonyms a local model writes for the six categories, mostly on business
+// problems (a HamCom run wrote "communication", "quality" and "reputation").
+// The answer is complete, so the stage is not failed for the word: it is mapped
+// to the category it belongs to, and the word written is kept beside it.
+const CATEGORY_ALIASES = {
+  communication: 'productivity', coordination: 'productivity', operational: 'productivity', operations: 'productivity',
+  process: 'productivity', efficiency: 'productivity', workflow: 'productivity', visibility: 'productivity',
+  quality: 'risk', compliance: 'risk', regulatory: 'risk', safety: 'risk', security: 'risk',
+  reputation: 'social', trust: 'social', relationship: 'social', customer: 'social',
+  cost: 'financial', revenue: 'financial', money: 'financial',
+  delay: 'time', delays: 'time', speed: 'time', schedule: 'time', scheduling: 'time',
+  stress: 'emotional', frustration: 'emotional',
+}
+
+function normaliseCategory(pp) {
+  if (!pp || typeof pp !== 'object' || typeof pp.category !== 'string') return pp
+  const word = pp.category.trim().toLowerCase()
+  if (VALID_CATEGORIES.has(word)) return word === pp.category ? pp : { ...pp, category: word }
+  const mapped = CATEGORY_ALIASES[word]
+  return mapped ? { ...pp, category: mapped, categoryAsWritten: pp.category } : pp
+}
+
 /**
  * Validate a single pain point entry.
  * @param {any} pp
@@ -100,7 +122,7 @@ export function extractStage2(rawBlock) {
   const result = tryParseArray(rawBlock)
   if (!result) return { data: null, status: 'parse-failed' }
 
-  const { parsed } = result
+  const parsed = Array.isArray(result.parsed) ? result.parsed.map(normaliseCategory) : result.parsed
 
   // Must be an array with 6–10 items
   if (!Array.isArray(parsed) || parsed.length < 6 || parsed.length > 10) {

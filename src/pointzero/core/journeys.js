@@ -9,7 +9,7 @@
 // point without one is counted as not rated, never guessed.
 
 import { isPending } from './hypotheses.js'
-import { entries, LANES, EMOTIONS, SEVERITIES, accepted } from './discovery.js'
+import { entries, LANES, EMOTIONS, SEVERITIES, accepted, customLaneKey } from './discovery.js'
 
 const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3 }
 
@@ -20,8 +20,12 @@ export function journeyFor(item, personaId, { all = true } = {}) {
   const stages = list.filter((e) => e.kind === 'stage' && e.personaId === personaId && keep(e))
   const ids = new Set(stages.map((s) => s.id))
   const cells = list.filter((e) => e.kind === 'cell' && ids.has(e.stageId) && keep(e))
-  const grid = LANES.map((lane) => ({ lane, cells: stages.map((s) => cells.filter((c) => c.stageId === s.id && c.lane === lane.key)) }))
-  return { stages, cells, grid }
+  // The standard lanes, then the ones you added to this persona's journey (user, 2026-12-06).
+  const custom = list.filter((e) => e.kind === 'lane' && e.personaId === personaId)
+    .map((e) => ({ key: customLaneKey(e.text), label: e.text, ask: e.ask || 'A lane you added.', type: 'user', entryId: e.id }))
+  const lanes = [...LANES, ...custom]
+  const grid = lanes.map((lane) => ({ lane, cells: stages.map((s) => cells.filter((c) => c.stageId === s.id && c.lane === lane.key)) }))
+  return { stages, cells, grid, lanes: custom }
 }
 
 /** The personas that have at least one stage. */

@@ -10,12 +10,12 @@ import { pathStagesOf, STAGE_KEYS } from '../stageMeta.js'
 import { buildStageMessages } from '../prompts.js'
 
 vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn() }))
-vi.mock('../storage.js', () => ({ saveItem: vi.fn(async () => {}) }))
+vi.mock('../storage.js', () => ({ saveItem: vi.fn(async () => {}), loadItem: vi.fn(async () => null) }))
 
 const here = dirname(fileURLToPath(import.meta.url))
 const raw = (n) => readFileSync(join(here, 'fixtures', 'stage-raw', `stage${n}.txt`), 'utf8')
 const { streamChat } = await import('../../lib/llm/ollama.js')
-const { saveItem } = await import('../storage.js')
+const { saveItem, loadItem } = await import('../storage.js')
 const { runSprint } = await import('../runner.js')
 
 // Each stage's system prompt, to tell from a call which stage it is.
@@ -57,7 +57,10 @@ describe('the path decides which stages run (§7 test 6)', () => {
     expect([...asked]).toEqual([1, 2])
     expect(asked.repairs).toEqual([2])
     const final = saveItem.mock.calls.at(-1)[0]
-    expect(final.status).toBe('complete')                 // complete: everything the path needs is there
+    // Partial: the repaired stage 2 still has 5 pain points (6 to 10 asked).
+    // It is kept and shown, but an incomplete stage is not done (agent-quality F3).
+    expect(final.status).toBe('partial')
+    expect(final.stageErrors.stage2).toBe('model-incomplete')
     expect(final.stage1).toBeTruthy()
     expect(final.stage2).toBeTruthy()
     for (const k of ['stage3', 'stage4', 'stage5', 'stage6']) {
@@ -71,7 +74,61 @@ describe('the path decides which stages run (§7 test 6)', () => {
     const asked = replyPerStage()
     await runSprint(item)
     expect([...asked]).toEqual([1, 2, 3, 4, 5, 6])
-    expect(saveItem.mock.calls.at(-1)[0].status).toBe('complete')
+    expect(saveItem.mock.calls.at(-1)[0].status).toBe('partial')   // stage 2 incomplete, as above
+  })
+
+  it('later stages are not given an incomplete stage (agent-quality F3)', async () => {
+    const item = { ...base, pathPlan: planFor(['framing', 'painMap', 'concepts']) }
+    const seen = []
+    replyPerStage()
+    const impl = streamChat.getMockImplementation()
+    streamChat.mockImplementation(async function* (messages) { seen.push(messages.map((m) => m.content).join('\n')); yield* impl(messages) })
+    await runSprint(item)
+    const stage3Prompt = seen.find((t) => t.startsWith(SYSTEMS[2].slice(0, 200)))
+    expect(stage3Prompt).toBeTruthy()
+    // Stage 2's pain point ids (pp_1...) would appear in stage 3's prompt if it were passed on.
+    expect(stage3Prompt).not.toMatch(/pp_1/)
+  })
+
+  it('never replaces a stage you wrote, on a full run or its own retry (user, 2026-12-09)', async () => {
+    const mine = { what: 'Written by hand', who: { primary: 'Riders' } }
+    const item = { ...base, stage1: mine, provenance: { stage1: { by: 'you', at: '2026-12-08T00:00:00Z' } } }
+    const asked = replyPerStage()
+    await runSprint(item)
+    expect([...asked]).toEqual([2, 3, 4, 5, 6])
+    const last = saveItem.mock.calls.at(-1)[0]
+    expect(last.stage1).toEqual(mine)
+    expect(last.provenance.stage1.by).toBe('you')
+    saveItem.mockClear()
+    const again = replyPerStage()
+    await expect(runSprint(item, null, null, { only: ['stage1'] })).rejects.toThrow(/Problem framing has your writing or edits, so PointZero kept it/)
+    expect([...again]).toEqual([])
+    expect(saveItem).not.toHaveBeenCalled()
+  })
+
+  it('never replaces an AI stage you edited, and a retry of several runs only the others', async () => {
+    const edited = { what: 'AI framing, then my changes', who: { primary: 'Riders' } }
+    const item = { ...base, stage1: edited, provenance: { stage1: { by: 'ai-edited', at: '2026-12-08T00:00:00Z', editedAt: '2026-12-09T00:00:00Z' } } }
+    const asked = replyPerStage()
+    await runSprint(item, null, null, { only: ['stage1', 'stage2'] })
+    expect([...asked]).toEqual([2])
+    const last = saveItem.mock.calls.at(-1)[0]
+    expect(last.stage1).toEqual(edited)
+    expect(last.provenance.stage1.by).toBe('ai-edited')
+    expect(last.provenance.stage2.by).toBe('ai')
+  })
+
+  it('saves onto the latest copy: what you change during a run is kept', async () => {
+    const latest = { ...base, stage4: { mine: 'my feasibility scores' }, provenance: { stage4: { by: 'ai-edited', at: '2026-12-09T00:00:00Z' } }, disposition: { value: 'Parked' } }
+    loadItem.mockImplementation(async () => latest)
+    const asked = replyPerStage()
+    await runSprint(base)
+    // Stage 4 became yours during the run: the model's stage 4 is not written over it.
+    const last = saveItem.mock.calls.at(-1)[0]
+    expect(asked).toContain(4)
+    expect(last.stage4).toEqual({ mine: 'my feasibility scores' })
+    expect(last.disposition).toEqual({ value: 'Parked' })
+    loadItem.mockReset()
   })
 
   it('a project with no saved path (made before paths) still runs all six', async () => {
@@ -114,7 +171,7 @@ describe('stage states and the next step follow the path', () => {
 
   it('Retry counts only the path\'s stages', () => {
     const broken = { ...ran, stage2: null, status: 'partial', stageErrors: { ...ran.stageErrors, stage2: 'empty-response' } }
-    expect(nextBestAction(broken)).toMatchObject({ id: 'retry-failed', label: 'Retry Pain point map', reason: '1 of 2 stages produced nothing usable.' })
+    expect(nextBestAction(broken)).toMatchObject({ id: 'retry-failed', label: 'Retry Pain points', reason: '1 of 2 stages produced nothing usable.' })
   })
 
   it('a stage added to the path after a run is Run, not Retry', () => {

@@ -33,7 +33,7 @@ describe('output status (CP-13)', () => {
   it('lists the path in order with a status for each', () => {
     const rows = outputRows(ran())
     expect(rows.map((r) => [r.key, r.status])).toEqual([['framing', 'done'], ['painMap', 'done'], ['concepts', 'done']])
-    expect(outputCounts(ran())).toEqual({ total: 3, done: 3, stale: 0, review: 0 })
+    expect(outputCounts(ran())).toEqual({ total: 3, done: 3, stale: 0, notStarted: 0, review: 0 })
   })
 
   it('not started, in progress and needs review', () => {
@@ -60,7 +60,7 @@ describe('stale outputs (CP-14; §7 test 7, second half)', () => {
   it('changing an input marks what was made from it stale, and what was made from that', () => {
     const it = withOutputStatus({ ...ran(), stage1: stage(1, { text: 'a different framing' }) }, { at: AT })
     expect(staleBecause(it, 'painMap')).toEqual({ key: 'painMap', by: 'framing', upstream: false })
-    expect(statusOf(it, 'painMap')).toMatchObject({ status: 'stale', note: 'Problem statement and framing changed after this was made. Regenerate?' })
+    expect(statusOf(it, 'painMap')).toMatchObject({ status: 'stale', note: 'Problem framing changed after this was made. Regenerate?' })
     expect(statusOf(it, 'concepts').status).toBe('stale')     // reads framing directly too
     expect(statusOf(it, 'framing').status).toBe('done')
     expect(outputCounts(it).stale).toBe(2)
@@ -144,21 +144,27 @@ describe('older projects (§7 test 12)', () => {
 })
 
 describe('where an output is shown', () => {
-  it('in an idea project, stages, the scorecard and documents have a phase; most client sections do not yet; personas are in Define', () => {
+  it('in an idea project, stages, the scorecard and documents have a phase; most client sections do not yet; personas and the interview are in Research', () => {
     const idea = { projectMode: 'idea' }
-    expect(homeOf(idea, 'painMap')).toBe('analyse')
+    expect(homeOf(idea, 'painMap')).toBe('define')
+    expect(homeOf(idea, 'concepts')).toBe('ideate')
+    expect(homeOf(idea, 'competitive')).toBe('research')
     expect(homeOf(idea, 'scorecard')).toBe('decide')
     expect(homeOf(idea, 'prd')).toBe('build')
     expect(homeOf(idea, 'stakeholders')).toBeNull()
-    expect(homeOf(idea, 'personas')).toBe('define')
+    expect(homeOf(idea, 'personas')).toBe('research')
+    expect(homeOf(idea, 'interviewGuide')).toBe('research')
   })
 
-  it('in a client project, sections have their phase; analysis stages do not yet', () => {
+  it('in a client project, sections have their phase, the framing is in Define and the analysis in its own phases', () => {
     const client = { projectMode: 'client_discovery' }
     expect(homeOf(client, 'tracker')).toBe('frame')
-    expect(homeOf(client, 'journey')).toBe('research')
+    expect(homeOf(client, 'journey')).toBe('define')
+    expect(homeOf(client, 'intents')).toBe('research')
+    expect(homeOf(client, 'researchPlan')).toBe('validate')
     expect(homeOf(client, 'register')).toBe('validate')
-    expect(homeOf(client, 'painMap')).toBeNull()
+    expect(homeOf(client, 'framing')).toBe('define')
+    expect(homeOf(client, 'painMap')).toBe('define')
   })
 
   it('the content an output is made of', () => {

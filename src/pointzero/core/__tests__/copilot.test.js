@@ -71,7 +71,7 @@ describe('the action registry', () => {
     expect(h.current.prdNotes).toBe('')
   })
 
-  it('an Agent .0 evidence draft is llm, has no link, cannot be confirmed and never counts; undo marks it rejected', async () => {
+  it('a .0 evidence draft is llm, has no link, cannot be confirmed and never counts; undo marks it rejected', async () => {
     const h = host(sprint())
     const { plan } = planAction(h.item, { action: 'addEvidenceDraft', args: { pillar: 'Viability', claim: 'Owners would pay 30/month', howToCheck: 'Ask 10 owners' } })
     const r = await applyAction(h, plan)
@@ -107,7 +107,7 @@ describe('the engine', () => {
     expect(chat).not.toHaveBeenCalled()
     expect(r.source).toBe('code')
     expect(r.text).toContain(sprint().verdictRationale)
-    expect(r.text).toMatch(/No outside evidence yet for any of the 5 pillars\. BUILD needs it on 60%/)
+    expect(r.text).toMatch(/No outside evidence yet for any of the 5 pillars\. Build also needs outside evidence on at least 3 of the 5 pillars/)
     expect(explainVerdict({}).text).toMatch(/no scorecard yet/)
   })
 
@@ -148,6 +148,16 @@ describe('the engine', () => {
     expect(r.source).toBe('model')
     expect(r.proposals).toHaveLength(2)
     expect(r.proposals.every((p) => p.action === 'addEvidenceDraft' && p.args.pillar === 'Viability')).toBe(true)
+  })
+
+  it('/about explains one item from the project facts, with the item as data', async () => {
+    const chat = chatReplying('This hypothesis tests whether reminders cut no-shows.')
+    const r = await respond({ text: '/about Hypothesis: We believe reminders cut no-shows. (in Hypotheses, in Intent map)', item: sprint(), manifest, chat })
+    expect(r).toMatchObject({ source: 'model', text: 'This hypothesis tests whether reminders cut no-shows.' })
+    const [messages] = chat.mock.calls[0]
+    expect(messages[0].content).toMatch(/context behind it/)
+    expect(messages[1].content).toMatch(/<data>[\s\S]*We believe reminders cut no-shows[\s\S]*PROJECT FACTS[\s\S]*<\/data>/)
+    expect((await respond({ text: '/about', item: sprint(), manifest, chat: chatReplying('') })).text).toMatch(/Point at something/)
   })
 
   it('the prompt stays inside the context budget (window minus 1500)', () => {

@@ -4,18 +4,20 @@
 // in its own card below.
 
 import { useEffect, useState } from 'react'
-import { ShieldCheck, AlertTriangle } from 'lucide-react'
+import { ShieldCheck, AlertTriangle, RefreshCw } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
 import { Section } from '../sprint/parts.jsx'
 import { getOutsideServices } from '../../core/api.js'
-
-const CHIP = 'inline-flex h-6 items-center whitespace-nowrap rounded-pill border px-2 text-caption'
 
 export default function OutsideServices() {
   const [services, setServices] = useState(null)
   const [error, setError] = useState(null)
-  useEffect(() => {
-    getOutsideServices().then((r) => setServices(r.services ?? [])).catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
-  }, [])
+  const [loading, setLoading] = useState(false)
+  const load = () => getOutsideServices().then((r) => { setError(null); setServices(r.services ?? []) })
+    .catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  useEffect(() => { load() }, [])
+  const retry = () => { setLoading(true); load().finally(() => setLoading(false)) }
 
   const on = services?.filter((s) => s.on).length ?? 0
   return (
@@ -27,13 +29,16 @@ export default function OutsideServices() {
         </p>
       )}
       {error && <p role="alert" className="flex items-start gap-1.5 text-body text-ink"><AlertTriangle size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
+      {error && !services && (
+        <Button pzId="settings.outside.retry" variant="secondary" size="sm" icon={RefreshCw} loading={loading} disabled={loading} onClick={retry} className="self-start">Try again</Button>
+      )}
       {services && (
         <ul className="flex flex-col divide-y divide-line border-y border-line" aria-label="Services that can leave this computer">
           {services.map((s) => (
             <li key={s.id} className="flex flex-col gap-1 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-body font-semibold text-ink">{s.name}</span>
-                <span className={`${CHIP} ${s.on ? 'border-primary bg-primary-tint text-ink' : 'border-line bg-page text-ink'}`}>{s.on ? 'On' : 'Off'}</span>
+                <Chip tone={s.on ? 'primary' : 'neutral'}>{s.on ? 'On' : 'Off'}</Chip>
               </div>
               <p className="text-body text-ink">{s.state}</p>
               <p className="text-body text-ink"><span className="font-semibold">Sends: </span>{s.sends}</p>

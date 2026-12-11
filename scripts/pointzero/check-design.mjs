@@ -6,7 +6,7 @@
 //
 //   colour     no literal colours (hex, rgb(), hsl()) and no Tailwind default
 //              palette classes (text-white, bg-slate-100 …) outside tokens.css;
-//   radius     only 0, 2, 3 or 4 px (user rule), in classes, inline styles,
+//   radius     on the scale 0–24 px (user, 2026-12-05; was 0–4 px), in classes, inline styles,
 //              CSS, and every --radius-* token; the one exception is the
 //              named token --radius-pill (rounded-pill), for chips, badges and
 //              radio marks (user, 2026-12-03);
@@ -23,7 +23,8 @@
 //   contrast   every text/background pair the components use, computed from
 //              the tokens: 4.5:1 for text, 3:1 for large text and UI parts;
 //   font       Public Sans and Hanken Grotesk only, falling back to the generic
-//              sans-serif (typeface correction, 2026-12-02): any other family,
+//              sans-serif (typeface correction, 2026-12-02), with Aptos first
+//              where the computer has it (user, 2026-12-11; never bundled): any other family,
 //              generic monospace and system-ui included, fails, in the UI
 //              files, the exports and the built bundle (dist-pointzero); and
 //              each role keeps its face (headings, brand and score in Public
@@ -48,7 +49,12 @@ const SCAN_FILES = ['src/pointzero/PointZeroApp.jsx', 'src/pointzero/NotFound.js
 
 const PALETTE = 'white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
 const UTIL = 'text|bg|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|accent|caret|decoration|shadow'
-const ALLOWED_RADIUS_PX = new Set([0, 2, 3, 4])
+// The app's radius scale (user, 2026-12-05: softer corners for polish; was 0–4 px).
+// Exports (PDF, PPTX, print) keep 0–4 px below.
+// 8 px is the card radius (user, 2026-12-06: "Card radius 8px").
+// 12 px: modal dialogs (user, 2026-12-09: "modal curve radius = 12px").
+const ALLOWED_RADIUS_PX = new Set([0, 2, 3, 4, 6, 8, 10, 12, 14, 18, 22, 24])
+const RADIUS_MSG = 'radius is on the scale: 0, 2, 3, 4, 6, 8, 10, 12, 14, 18, 22 or 24 px'
 
 // ── Exports (PDF, PPTX, HTML, SVG, print views) ─────────────────────────────
 // Files that write documents outside the app's stylesheet, so they may hold
@@ -88,7 +94,7 @@ export const PRD_PALETTE = new Set([
 
 // ── Typefaces (typeface correction, 2026-12-02) ────────────────────────────
 /** The only families a font list may name. */
-const ALLOWED_FAMILY = /^(?:public sans(?: variable)?|hanken grotesk(?: variable)?|sans-serif|inherit|initial|unset)$/i
+const ALLOWED_FAMILY = /^(?:aptos(?: display)?|public sans(?: variable)?|hanken grotesk(?: variable)?|sans-serif|inherit|initial|unset)$/i
 
 /** Drop comments so prose about fonts is not read as a font list. */
 function stripComments(text) {
@@ -130,7 +136,7 @@ export function checkFonts(file, text) {
         if (/^--font-\*/.test(m[0]) && /initial/.test(list)) continue
         for (const f of families(list.replace(/\\"/g, '"'))) {
           if (/^\d|^normal$|^bold$|^italic$/i.test(f)) continue
-          if (!ALLOWED_FAMILY.test(f)) out.push({ file, line: i + 1, rule: 'font', msg: `"${f}": only Public Sans and Hanken Grotesk, falling back to sans-serif` })
+          if (!ALLOWED_FAMILY.test(f)) out.push({ file, line: i + 1, rule: 'font', msg: `"${f}": only Aptos, Public Sans and Hanken Grotesk, falling back to sans-serif` })
         }
       }
     }
@@ -145,10 +151,12 @@ export function checkFontRoles(read) {
   const out = []
   const want = (file, ok, msg) => { if (!ok) out.push({ file, line: 0, rule: 'font-role', msg }) }
   const first = (css, token) => (css.match(new RegExp(`--font-${token}\\s*:\\s*["']?([^"',;]+)`)) ?? [])[1]
+  // The whole list: Aptos where installed (user, 2026-12-11), then the self-hosted face.
+  const stack = (css, token) => ((css.match(new RegExp(`--font-${token}\\s*:\\s*([^;]+);`)) ?? [])[1] ?? '').split(',').map((f) => f.trim().replace(/^["']|["']$/g, '')).join(', ')
   const tokens = read(TOKENS)
-  want(TOKENS, first(tokens, 'sans') === 'Hanken Grotesk Variable', '--font-sans (body, UI, labels) is Hanken Grotesk')
-  want(TOKENS, first(tokens, 'data') === 'Hanken Grotesk Variable', '--font-data (numbers, IDs, code) is Hanken Grotesk')
-  want(TOKENS, first(tokens, 'heading') === 'Public Sans Variable', '--font-heading is Public Sans')
+  want(TOKENS, stack(tokens, 'sans') === 'Aptos, Hanken Grotesk Variable, sans-serif', '--font-sans (body, UI, labels) is Aptos where installed, else Hanken Grotesk')
+  want(TOKENS, stack(tokens, 'data') === 'Aptos, Hanken Grotesk Variable, sans-serif', '--font-data (numbers, IDs, code) is Aptos where installed, else Hanken Grotesk')
+  want(TOKENS, stack(tokens, 'heading') === 'Aptos Display, Aptos, Public Sans Variable, sans-serif', '--font-heading is Aptos Display where installed, else Public Sans')
   want(TOKENS, first(tokens, 'brand') === 'Public Sans Variable', '--font-brand (brand lines) is Public Sans')
   want(TOKENS, /--default-mono-font-family\s*:\s*var\(--font-data\)/.test(tokens), 'code, kbd, samp and pre take --font-data, not a monospace face')
   want(TOKENS, /--font-\*\s*:\s*initial/.test(tokens), "Tailwind's own mono and serif families are cleared (--font-*: initial)")
@@ -249,8 +257,12 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
     for (const m of line.matchAll(/font-size\s*:\s*(\d+(?:\.\d+)?)px/g)) {
       if (Number(m[1]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
     }
-    for (const m of line.matchAll(/--text-([a-z0-9]+)\s*:\s*(\d+(?:\.\d+)?)px/g)) {
-      if (m[1] === 'chip' ? Number(m[2]) !== 13 : Number(m[2]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
+    for (const m of line.matchAll(/--text-([a-z0-9-]+?)\s*:\s*(\d+(?:\.\d+)?)px/g)) {
+      // Named exceptions: starter chips 13 px (the 10 px eyebrow was retired
+      // 2026-12-09); the project cards' metric labels 12 px (user, 2026-12-09);
+      // the source-file link 11 px bold (user, 2026-12-10).
+      const fixed = { chip: 13, 'card-label': 12, 'source-link': 11 }[m[1]]
+      if (fixed != null ? Number(m[2]) !== fixed : Number(m[2]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
     }
 
     // No thick or coloured left border (user rule, 2026-12-02: "AI slop").
@@ -262,20 +274,20 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
     for (const m of line.matchAll(/\brounded(?:-[trblse]{1,2})?-(full|\[[^\]]+\])/g)) {
       const v = m[1]
       const px = v === 'full' ? Infinity : parsePx(v.slice(1, -1))
-      if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0]}: radius is 0, 2, 3 or 4 px`)
+      if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0]}: ${RADIUS_MSG}`)
     }
     for (const m of line.matchAll(/border-?[a-z-]*radius\s*:\s*([^;}{]+)/gi)) {
       for (const part of m[1].trim().split(/\s+/)) {
         if (part.startsWith('var(') || part === '0') continue
         const px = parsePx(part.replace(/[,'"]/g, ''))
-        if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0].trim()}: radius is 0, 2, 3 or 4 px`)
+        if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0].trim()}: ${RADIUS_MSG}`)
       }
     }
     if (tokens) {
       for (const m of line.matchAll(/--radius-([\w-]+)\s*:\s*([^;]+);/g)) {
         // --radius-pill is the one named exception (user, 2026-12-02): chips and badges are round.
         if (m[1] === 'pill') continue
-        if (!ALLOWED_RADIUS_PX.has(parsePx(m[2].trim()))) hit('radius', i, `${m[0]}: radius is 0, 2, 3 or 4 px`)
+        if (!ALLOWED_RADIUS_PX.has(parsePx(m[2].trim()))) hit('radius', i, `${m[0]}: ${RADIUS_MSG}`)
       }
     }
 
@@ -323,26 +335,41 @@ export function contrast(a, b) {
 
 /** The pairs the components actually use: [foreground, background, minimum, where]. */
 export const PAIRS = [
-  ...['page', 'subtle', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
+  ...['page', 'subtle', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint', 'success-tint', 'warning-tint', 'error-tint', 'info-tint']
     .map((bg) => ['ink', bg, 4.5, 'body text']),
   ...['page', 'subtle', 'canvas', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
     .map((bg) => ['ink-soft', bg, 4.5, 'secondary text']),
   ...['primary', 'primary-hover', 'primary-pressed', 'copilot', 'build'].map((bg) => ['page', bg, 4.5, 'white text on a fill']),
-  // White on the filled-button colour (user, 2026-12-04): a known exception at 3:1, below AA's 4.5:1.
-  ...['action', 'action-hover'].map((bg) => ['page', bg, 3, 'white text on a filled button (known exception)']),
-  ['page', 'action-pressed', 4.5, 'white text on a pressed button'],
+  // White on the filled-button colour. #008AAF (user, 2026-12-09) is 4.0:1, a
+  // known exception the user chose; hover and pressed still meet 4.5:1.
+  ['page', 'action', 3.95, 'white text on a filled button (user exception)'],
+  ...['action-hover', 'action-pressed'].map((bg) => ['page', bg, 4.5, 'white text on a filled button']),
+  // The selected tab on the dark bar of a section's parts (user, 2026-12-09): same exception.
+  ['page', 'signal', 3.95, 'selected part tab and selected project filter (user exception)'],
   ['primary', 'page', 4.5, 'link text'],
+  ['open', 'page', 4.5, 'Open project link'],
   ['ink', 'canvas', 4.5, 'text on the page background'],
   ['primary', 'canvas', 4.5, 'links on the page background'],
+  // Section titles are 16 px semibold, not large text, so 4.5:1 (2026-12-09).
+  ...['page', 'canvas', 'tray'].map((bg) => ['title', bg, 4.5, 'teal section titles']),
+  ['ink-soft', 'page', 4.5, 'placeholder text'],
+  ['ink-faint', 'page', 4.5, 'project card labels (white cards only)'],
+  // Component library semantic colours (2026-12-09): text on its own tint and on white.
+  ...['success', 'warning', 'error', 'info'].flatMap((c) => [[c, 'page', 4.5, `${c} text`], [c, `${c}-tint`, 4.5, `${c} text on its tint`]]),
+  ['error-accent', 'page', 3, 'error icons and borders'],
+  // Chart series marks on white (3:1, graphics).
+  ...[1, 2, 3, 4].map((n) => [`data-${n}`, 'page', 3, `chart series ${n}`]),
+  ['data-other', 'page', 3, 'chart Other series'],
   ['primary', 'primary-tint', 4.5, 'selected-row text'],
   ['build', 'build-tint', 4.5, 'BUILD label'],
   ['validate', 'validate-tint', 4.5, 'VALIDATE label'],
   ['copilot', 'copilot-tint', 4.5, 'Copilot label'],
   ['copilot-dark', 'copilot-tint', 4.5, 'Copilot text on tint'],
-  ['focus', 'page', 3, 'focus ring'],
+  // The focus ring on every surface it can sit on (2026-12-09).
+  ...['page', 'canvas', 'tray', 'subtle', 'primary-tint', 'copilot-soft', 'copilot-tint', 'bar'].map((bg) => ['focus', bg, 3, 'focus ring']),
   ['page', 'ink', 4.5, 'navigation text on the dark bar'],
   ['page', 'copilot-dark', 4.5, 'Copilot button text, magenta end of its gradient'],
-  ['focus', 'ink', 3, 'active navigation marker and logo dot on the dark bar'],
+  ['signal', 'bar', 3, 'active navigation marker and logo dot on the dark bar'],
   ['ink-muted', 'ink', 3, 'navigation hover marker on the dark bar'],
   ['ink-muted', 'page', 3, 'control borders'],
   ['drop-accent', 'page', 3, 'error icon and border'],
@@ -414,7 +441,7 @@ function main() {
     console.error(`\nFAIL — ${findings.length} finding(s).`)
     process.exit(1)
   }
-  console.log(`PASS — tokens only, radius 0–4 px, weight 300–700, light only, contrast met, Public Sans and Hanken Grotesk only${existsSync(dist) ? ' (built app included)' : ' (no build to scan)'}.`)
+  console.log(`PASS — tokens only, radius on the scale, weight 300–700, light only, contrast met, Aptos where installed, else Public Sans and Hanken Grotesk${existsSync(dist) ? ' (built app included)' : ' (no build to scan)'}.`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

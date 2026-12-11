@@ -14,6 +14,9 @@
 import { SCORE_ANCHOR_PROMPT } from './shared.js'
 import { discoveryContextBlock } from './intentDiscovery.js'
 import { liveAnswersText } from './interviewAnswers.js'
+import { clientFacts, isClientProject, maskItem, maskClient } from './clientDiscovery.js'
+import { fileKnowledgeFacts } from './fileKnowledge.js'
+import { checkedFacts } from './clientIdea.js'
 
 // ── Shared ────────────────────────────────────────────────────────────────────
 
@@ -23,6 +26,11 @@ Your JSON must be valid and parseable. Think carefully before writing each value
 When a "Problem Discovery" section is provided, treat the target-user's answers as
 primary evidence: derive your output from the concrete specifics, numbers, and
 frustrations they describe — never from generic assumptions that ignore them.`
+
+// Which file each part came from (user, 2026-12-10): the notes are numbered
+// [F1], [F2] (fileKnowledgeFacts numbered), and sourceFiles keeps only numbers sent.
+const FILES_RULE = `"files": the bracketed numbers of the project's files this item draws on, for example ["F2"].
+Use [] when it does not come from a file. Never name a number that is not listed.`
 
 /** Compact summary of stage1 for use as context in later stages */
 function ctx1(s1) {
@@ -65,8 +73,14 @@ function ctx5(s5) {
  * wording, so the sprint scopes what discovery concluded rather than what was
  * first typed in. With no discovery on file this is unchanged.
  */
-function problemContext(item) {
-  const base = `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}`
+function problemContext(raw, notesChars = 2500) {
+  // A client project (user, 2026-12-06): the client's facts and what has been checked so far, masked.
+  const item = isClientProject(raw) ? maskItem(raw) : raw
+  const client = isClientProject(raw) ? `\n\n=== the client ===\n${clientFacts(raw)}\n\n${checkedFacts(raw)}\n=== end the client ===` : ''
+  // What the project's files say, from .0's notes (user, 2026-12-07): evidence, cut shorter in later stages.
+  const notes = fileKnowledgeFacts(raw?.id, { chars: notesChars, focus: raw?.problemStatement, numbered: true })
+  const files = notes ? `\n\n=== the project's files ===\n${isClientProject(raw) ? maskClient(notes, raw) : notes}\nTreat these notes as evidence the person supplied: use their specifics, and do not contradict them without saying so.\n=== end the project's files ===` : ''
+  const base = `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}${client}${files}`
   const discovery = discoveryContextBlock(item)
   if (!discovery) return base
   return `${base}\n\n${discovery}\n\nWhen the discovery block above conflicts with the original problem statement, follow the discovery. Never propose anything that breaches a listed anti-goal; if the strongest idea would, say so and name the guardrail it hits.\n=== end discovery ===`
@@ -113,8 +127,10 @@ Produce a JSON object with exactly this shape:
     "rootCause": "underlying structural reason this problem exists",
     "fiveWhys": ["Why #1 surface symptom","Why #2","Why #3","Why #4","Why #5 root cause"]
   },
-  "evidence": [{ "claim": "evidence at scale", "source": "optional community or study" }]
-}` },
+  "evidence": [{ "claim": "evidence at scale", "source": "optional community or study" }],
+  "files": ["F1"]
+}
+${FILES_RULE}` },
     { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 1500)}` },
   ]
 }
@@ -130,10 +146,12 @@ Produce a JSON array of 6-10 pain point objects. Each object:
   "description": "1-2 sentences",
   "severity": "critical | significant | minor",
   "category": "financial | emotional | time | risk | social | productivity",
-  "affectedPersona": "which part of the v1 segment"
+  "affectedPersona": "which part of the v1 segment",
+  "files": ["F1"]
 }
 
-Rules: 6-10 items. severity must be exactly one of the three values. category exactly one of the six values. No duplicates.` },
+Rules: 6-10 items. severity must be exactly one of the three values. category exactly one of the six values. No duplicates.
+${FILES_RULE}` },
     { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 1500)}${ctx1(prior.stage1)}` },
   ]
 }
@@ -153,10 +171,12 @@ Produce a JSON array of 3-5 solution concept objects. Each:
   "addressesPainIds": ["pp_1", "pp_2"],
   "mechanism": "2-3 sentences on core mechanic",
   "v1Scope": "3 or fewer capabilities for v1",
-  "successSignal": "specific measurable threshold proving it works"
+  "successSignal": "specific measurable threshold proving it works",
+  "files": ["F1"]
 }
 
-Valid pain IDs to reference: ${ppList}` },
+Valid pain IDs to reference: ${ppList}
+${FILES_RULE}` },
     { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 1500)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}` },
   ]
 }
@@ -182,7 +202,7 @@ Weights (must use exactly): Ease of build=15, Cost to build=10, Cost to maintain
 
 Score every factor against this anchored 1-10 scale:
 ${SCORE_ANCHOR_PROMPT}` },
-    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}` },
+    { role: 'user', content: `${problemContext(item, 1500)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}` },
   ]
 }
 
@@ -219,7 +239,7 @@ Produce a JSON scorecard object:
 Rules: all scores 1-10, varied within each pillar. Score every value against this anchored scale:
 ${SCORE_ANCHOR_PROMPT}
 The app recomputes compositeScore from your pillar scores and weights, so focus on honest pillar values. compositeScore must be a plain integer — never a formula.` },
-    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}` },
+    { role: 'user', content: `${problemContext(item, 1500)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}` },
   ]
 }
 
@@ -227,10 +247,15 @@ function stage6Messages(item, prior) {
   return [
     { role: 'system', content: `${BASE_SYSTEM}
 
-Produce a JSON report object:
+Produce a JSON report object for an executive leadership audience:
 {
   "conceptTitle": "product name or working title",
   "shortSummary": "1-2 sentence description — what it does for who, the core differentiator",
+  "executiveSummary": "2-3 sentences for a senior leader: the opportunity, who it serves, and why it matters to the business now",
+  "businessImpact": "1-2 sentences on the expected effect on cost, revenue, risk or customers; use only figures from the input",
+  "recommendation": "1-2 sentences: what you recommend (build, validate first, park or stop) and the main reason",
+  "decisionNeeded": "one sentence: what leadership is asked to approve or decide now",
+  "keyRisks": ["the main risk to the case, and its consequence", "risk 2"],
   "next30Days": [
     "Validate [specific assumption] by [specific action] — success = [measurable outcome]",
     "Build [specific capability] to test [specific hypothesis]",
@@ -243,8 +268,9 @@ Produce a JSON report object:
   "wedge": "ONE_ALL_CAPS_TAG from: PERSONAL_FINANCE, LOGISTICS_OPS, CREATOR_ECONOMY, B2B_SAAS, HEALTH_WELLNESS, LEGAL_COMPLIANCE, HR_PRODUCTIVITY, REAL_ESTATE, EDTECH, ECOMMERCE"
 }
 
-next30Days must have exactly 3 concrete measurable actions. wedge must be a single ALL_CAPS tag.` },
-    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}${ctx5(prior.stage5)}` },
+next30Days must have exactly 3 concrete measurable actions. wedge must be a single ALL_CAPS tag.
+Write for executives: lead with the business outcome, use plain business language, no technical jargon or tool names unless essential, short confident sentences. keyRisks has 2 or 3 items.` },
+    { role: 'user', content: `${problemContext(item, 1500)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}${ctx5(prior.stage5)}` },
   ]
 }
 

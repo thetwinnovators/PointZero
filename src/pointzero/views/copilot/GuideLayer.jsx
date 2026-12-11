@@ -11,54 +11,32 @@
 // selected text and on any text (to copy it, user 2026-12-04);
 // Shift+right-click and text fields keep the browser's menu.
 
+import { revealById } from '../sprint/reveal.js'
 import { openFlag } from '../review/flagStore.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { X, ChevronLeft, ChevronRight, Keyboard } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { ContextMenu } from '../../design/components/Menu.jsx'
 import { subscribeGuide, getGuide, showMe, startTour, tourStep, endGuide, openMenu, closeMenu, openSheet, closeSheet, setNotice, locate, locateNear, waitFor, reducedMotion } from './guideStore.js'
-import { getCopilotHost, askCopilot, postToCopilot, togglePanel } from '../../core/copilot/host.js'
-import { whereIs, unavailableReason, explainElement, menuGroups, PAGE_TARGETS, demoFor } from '../../core/copilot/guide.js'
+import { getCopilotHost, askCopilot, askCopilotAfter, postToCopilot, togglePanel } from '../../core/copilot/host.js'
+import { whereIs, unavailableReason, unavailableFix, explainElement, menuGroups, PAGE_TARGETS, demoFor } from '../../core/copilot/guide.js'
 import { matchShortcut, keyLabel, isMac } from '../../core/copilot/shortcuts.js'
+import { KeyCaps, SINGLE_KEY_NOTE } from '../../design/components/KeyCaps.jsx'
 import { Segmented } from '../../design/components/Misc.jsx'
 import { copyText, textOf } from '../../ui/copyText.js'
 
 /** What "Copy this text" takes: the paragraph, list item, heading or cell under the pointer. */
 const COPY_BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, blockquote, pre, figcaption'
 
-// The keys as Mac and Windows name them.
-const KEY_NAMES = {
-  mac: { Mod: '⌘ Cmd', Shift: '⇧ Shift', Alt: '⌥ Option' },
-  win: { Mod: 'Ctrl', Shift: 'Shift', Alt: 'Alt' },
-}
-
-/** "Mod+Shift+E" drawn as keys; "G D" as G, then D. The plain words are read out. */
-function KeyCaps({ keys, mac }) {
-  const names = KEY_NAMES[mac ? 'mac' : 'win']
-  const steps = keys.split(' ')
-  return (
-    <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-      <span className="sr-only">{keyLabel(keys, mac)}</span>
-      {steps.map((step, i) => (
-        <span key={i} aria-hidden="true" className="flex items-center gap-1">
-          {i > 0 && <span className="px-0.5 text-caption font-normal text-ink-soft">then</span>}
-          {step.split('+').map((k, j) => (
-            <span key={j} className="flex items-center gap-1">
-              {j > 0 && <span className="text-caption font-normal text-ink-soft">+</span>}
-              <kbd className="inline-flex h-7 min-w-7 items-center justify-center rounded-sm border border-b-2 border-ink-muted bg-page px-2 font-data text-caption font-semibold text-heading shadow-card">{names[k] ?? k}</kbd>
-            </span>
-          ))}
-        </span>
-      ))}
-    </span>
-  )
-}
 import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { manifest, lookup } from '../../manifest/index.js'
 import { auditCopilot } from '../../core/api.js'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import HumanCursor from './HumanCursor.jsx'
 import { studyBlocks } from '../../core/study.js'
+import { toggleCommentMode, openComposer } from '../comments/commentStore.js'
+import { describe as describeForComment } from '../comments/commentTarget.js'
 
 // Show me walks you there (user, 2026-12-02): the cursor glides to the link
 // that opens the right page, clicks it, then glides to the control, so you
@@ -68,13 +46,50 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 /** The header link, or sprint tab, that opens a page the guide names. */
 function wayTo(target) {
   if (target?.to?.phase) return locate('sprint.stepper.phase', target.to.phase)
-  const NAV = { '/': 'shell.nav.new', '/ideas': 'shell.nav.ideas', '/review': 'shell.nav.review', '/settings': 'shell.settings' }
+  const NAV = { '/': 'shell.nav.new', '/ideas': 'shell.nav.ideas', '/settings': 'shell.settings' }
   return NAV[target?.to?.route] ? locate(NAV[target.to.route]) : null
 }
 const pointOf = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + Math.min(28, r.width / 2)), y: Math.round(r.top + Math.min(18, r.height / 2)) } }
 
 const typing = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+/**
+ * What a control says and where it sits, read from the page, for Explain this
+ * (user, 2026-12-07): its accessible name when it has a fuller one than its
+ * text, and the headings of the sections around it, nearest first.
+ */
+function contextOf(el) {
+  if (!el) return { content: '', where: '' }
+  const text = ((typeof el.value === 'string' && el.value) || el.innerText || '').trim()
+  const named = (el.getAttribute?.('aria-label') ?? '').trim()
+  const content = named.length > text.length ? named : text
+  const heads = []
+  for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    if (!/^(SECTION|FIGURE|ASIDE|ARTICLE)$/.test(n.tagName)) continue
+    const by = n.getAttribute('aria-labelledby')
+    const h = (by && document.getElementById(by)?.textContent) || n.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > header h2, :scope > div > h2, :scope > div > h3')?.textContent || n.getAttribute('aria-label') || ''
+    const t = h.replace(/\s*\(\d+\)\s*$/, '').replace(/\s+/g, ' ').trim()
+    if (t && !heads.includes(t)) heads.push(t)
+  }
+  return { content, where: heads.slice(0, 3).join(', in ') }
+}
+
 const pageTitle = (id) => manifest.pages.find((p) => p.id === id)?.title ?? id
+
+/**
+ * What to offer when a control the guide describes is not on screen and no
+ * known reason stops it: another page it appears on, Projects when it lives
+ * inside a project and none is open, or else asking .0.
+ */
+/** An open project: an idea (sprint) or a client project; both have phases (fix, 2026-12-09: client projects were told "Open a project first"). */
+const inProject = (h) => h?.kind === 'sprint' || h?.kind === 'client'
+
+function driftFix(c, pathname, inSprint) {
+  const pages = c.appearsOn ?? []
+  const page = pages.find((p) => PAGE_TARGETS[p]?.route && PAGE_TARGETS[p].route !== pathname)
+  if (page) return { label: `Open ${pageTitle(page)}`, route: PAGE_TARGETS[page].route }
+  if (!inSprint && pages.some((p) => p.startsWith('page.sprint.') || p.startsWith('page.client.'))) return { label: 'Open Projects', route: '/ideas' }
+  return { label: 'Ask .0', ask: `Where do I find “${c.label}”?` }
+}
 
 function Spotlight({ rect, label, target, children }) {
   const cardRef = useRef(null)
@@ -107,6 +122,9 @@ function Spotlight({ rect, label, target, children }) {
   )
 }
 
+// The guide's own parts: the layer, and the menu it draws on document.body.
+const OURS = '[data-pz-guide], [data-pz-id^="guide.menu"]'
+
 export default function GuideLayer() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -117,9 +135,9 @@ export default function GuideLayer() {
   const [rect, setRect] = useState(null)
   const [found, setFound] = useState(null)   // { key, el }: the element found for a spot
   const [guide, setGuide] = useState(null)   // the guiding cursor: { x, y, caption, ripple }
+  const [fix, setFix] = useState(null)       // { key, label, route | showMe | ask }: the way on from a notice
   const hovered = useRef(null)
   const pendingG = useRef(false)
-  const menuRef = useRef(null)
   const sheetRef = useRef(null)
 
   useEffect(() => subscribeGuide(setG), [])
@@ -133,18 +151,26 @@ export default function GuideLayer() {
 
   const ctx = useCallback(() => {
     const h = getCopilotHost()
-    return { pathname: pathRef.current, phase: h?.kind === 'sprint' ? h.phase : null, item: h?.latest?.() ?? null, running: !!h?.env?.running }
+    return { pathname: pathRef.current, phase: inProject(h) ? h.phase : null, item: h?.latest?.() ?? null, running: !!h?.env?.running }
   }, [])
 
   const goTo = useCallback((to) => {
     const h = getCopilotHost()
     if (PAGE_TARGETS[`page.${to}`]?.route) { navigate(PAGE_TARGETS[`page.${to}`].route); return true }
     const phase = to === 'report' ? 'build' : to
-    if (!['define', 'analyse', 'decide', 'build'].includes(phase)) return false
-    if (h?.kind !== 'sprint') { showToast({ severity: 'info', title: 'Open a project first', body: 'Define, Analyse, Decide and Build belong to a project.' }); return false }
+    if (!['frame', 'research', 'define', 'ideate', 'validate', 'decide', 'build'].includes(phase)) return false
+    if (!inProject(h)) { showToast({ severity: 'info', title: 'Open a project first', body: 'Define, Research, Problem definition, Ideate, Decide and Build belong to a project.', actions: [{ label: 'Open Projects', onClick: (id) => { dismissToast(id); navigate('/ideas') } }] }); return false }
     h.navigate(phase)
-    if (to === 'report') setTimeout(() => document.getElementById('build-exports')?.scrollIntoView({ block: 'start' }), 200)
+    if (to === 'report') revealById('build-exports')
     return true
+  }, [navigate])
+
+  // The way on from a notice or an unavailable menu item: open a page, show the control that fixes it, or ask .0.
+  const runFix = useCallback((f) => {
+    endGuide(); closeMenu(); setFix(null)
+    if (f.route) navigate(f.route)
+    else if (f.showMe) showMe(f.showMe)
+    else if (f.ask) askCopilot(f.ask)
   }, [navigate])
 
   // ── The current spot: Show me, or a tour step ──
@@ -184,9 +210,9 @@ export default function GuideLayer() {
         const [path, query = ''] = spot.route.split('?')
         const phase = new URLSearchParams(query).get('phase')
         const here = getCopilotHost()
-        const onIt = pathRef.current === path && (!phase || (here?.kind === 'sprint' && here.phase === phase))
+        const onIt = pathRef.current === path && (!phase || (inProject(here) && here.phase === phase))
         if (!onIt) {
-          if (pathRef.current === path && phase && here?.kind === 'sprint') here.navigate(phase)
+          if (pathRef.current === path && phase && inProject(here)) here.navigate(phase)
           else navigate(spot.route)
           await waitFor(() => locate(spot.anchor, spot.entity), 4000)
         }
@@ -276,13 +302,19 @@ export default function GuideLayer() {
         }
       }
       if (!el) {
-        if (why) setNotice(`${c?.label ?? 'That'} cannot be shown right now. ${why}`)
-        else if (c) {
+        // Every notice carries the control that resolves it (never a dead end).
+        if (why) {
+          setNotice(`${c?.label ?? 'That'} cannot be shown right now. ${why}`)
+          const f = unavailableFix(spot.anchor, ctx())
+          setFix(f ? { key: spotKey, ...f } : null)
+        } else if (c) {
           setNotice(`“${c.label}” should be on ${c.appearsOn.map(pageTitle).join(' or ')}, but it is not on screen. ${c.does}`)
+          setFix({ key: spotKey, ...driftFix(c, pathRef.current, inProject(getCopilotHost())) })
           auditCopilot({ action: 'help.drift', outcome: 'failed', args: { anchor: spot.anchor, entity: spot.entity }, detail: `not found on ${pathRef.current}` })
           console.warn('[PointZero] help drift:', spot.anchor)
         } else {
           setNotice('That is not something the app guide describes.')
+          setFix({ key: spotKey, label: 'Ask .0', ask: `What does “${spot.label ?? spot.anchor}” do?` })
           auditCopilot({ action: 'help.gap', outcome: 'failed', args: { anchor: spot.anchor } })
         }
         return
@@ -317,9 +349,16 @@ export default function GuideLayer() {
     const item = getCopilotHost()?.latest?.() ?? null
     const toursFor = manifest.tours.filter((t) => t.steps.some((s) => s.anchor === m.anchor))
     if (id === 'explain') {
-      const r = explainElement(manifest, m.anchor, { entityId: m.entity, item, lookup })
+      const r = explainElement(manifest, m.anchor, { entityId: m.entity, item, lookup, content: m.context?.content, where: m.context?.where })
       if (r.gap) auditCopilot({ action: 'help.gap', outcome: 'failed', args: { anchor: m.anchor } })
-      postToCopilot({ role: 'copilot', text: r.text, source: r.source, refs: r.refs, showme: m.anchor && !r.gap ? [{ anchor: m.anchor, entity: m.entity }] : [] })
+      const lead = { role: 'copilot', text: r.text, source: r.source, refs: r.refs, showme: m.anchor && !r.gap ? [{ anchor: m.anchor, entity: m.entity }] : [] }
+      // The guide says what it is; .0 then explains the context behind
+      // this one from the project (user, 2026-12-07). Only for an item with
+      // content of its own, inside a project; computed answers stand alone.
+      const said = String(m.context?.content ?? '').replace(/s+/g, ' ').trim()
+      const own = said && said.toLowerCase() !== String(c?.label ?? '').toLowerCase()
+      if (own && item && r.source !== 'code') askCopilotAfter(lead, `/about ${c?.label ?? 'Item'}: ${said.slice(0, 1200)}${m.context?.where ? ` (in ${m.context.where})` : ''}`)
+      else postToCopilot(lead)
     } else if (id === 'show-how') {
       if (toursFor.length) startTour(toursFor[0].id, toursFor[0].steps.findIndex((s) => s.anchor === m.anchor))
       else showMe(m.anchor, { entity: m.entity })
@@ -336,25 +375,26 @@ export default function GuideLayer() {
     else if (id === 'copy-selection') {
       const where = getCopilotHost()?.latest?.()?.title ? `the project “${getCopilotHost().latest().title}”` : document.title
       navigator.clipboard?.writeText(`“${m.selection.trim()}”\n(from ${where}, PointZero)`).then(() => showToast({ severity: 'success', title: 'Copied with source', durationMs: 2000 }), () => {})
-    } else if (id === 'open-help') navigate(c ? `/help?q=${encodeURIComponent(c.label)}` : '/help')
+    } else if (id === 'add-comment') { const el = locate(m.anchor, m.entity); if (el) openComposer(describeForComment(el, getCopilotHost())) }
+    else if (id === 'open-help') navigate(c ? `/help?q=${encodeURIComponent(c.label)}` : '/help')
     else if (id.startsWith('go-')) goTo(id.slice(3))
     if (m.returnFocus && id !== 'explain' && id !== 'show-how') m.returnFocus.focus?.()
   }, [goTo, navigate])
 
   // ── Global listeners: hover, right-click, shortcuts ──
   useEffect(() => {
-    const onOver = (e) => { const el = e.target?.closest?.('[data-pz-id]'); if (el && !el.closest('[data-pz-guide]')) hovered.current = el }
+    const onOver = (e) => { const el = e.target?.closest?.('[data-pz-id]'); if (el && !el.closest(OURS)) hovered.current = el }
     const menuFor = (el, x, y, selection, flagTarget = null, copy = null) => {
       const item = getCopilotHost()?.latest?.() ?? null
       const anchor = el?.dataset.pzId ?? null
       const entity = el?.dataset.pzEntityId ?? null
-      const groups = menuGroups({ manifest, anchorId: anchor, entityId: entity, selection, item, inSprint: getCopilotHost()?.kind === 'sprint', toursFor: manifest.tours.filter((t) => t.steps.some((s) => s.anchor === anchor)), flagTarget, copy: copy && { text: !!copy.text, card: !!copy.card } })
-      openMenu({ x, y, anchor, entity, selection, flagTarget, groups, text: el?.value ?? el?.innerText ?? '', copy, returnFocus: document.activeElement })
+      const groups = menuGroups({ manifest, anchorId: anchor, entityId: entity, selection, item, inSprint: inProject(getCopilotHost()), toursFor: manifest.tours.filter((t) => t.steps.some((s) => s.anchor === anchor)), flagTarget, copy: copy && { text: !!copy.text, card: !!copy.card } })
+      openMenu({ x, y, anchor, entity, selection, flagTarget, groups, text: el?.value ?? el?.innerText ?? '', context: contextOf(el), copy, returnFocus: document.activeElement })
     }
     const onContext = (e) => {
       if (e.shiftKey) return                                  // Shift+right-click: the browser's own menu
       if (typing(e.target)) return                            // text fields keep the browser's menu
-      if (e.target?.closest?.('[data-pz-guide]')) return
+      if (e.target?.closest?.(OURS)) return
       const el = e.target?.closest?.('[data-pz-id]')
       const selection = window.getSelection?.()?.toString() ?? ''
       // Any text on the page can be copied (user, 2026-12-04): the block under
@@ -382,12 +422,24 @@ export default function GuideLayer() {
       e.preventDefault()
       const focusEl = document.activeElement?.closest?.('[data-pz-id]')
       const el = focusEl && focusEl !== document.body ? focusEl : hovered.current
+      if (id === 'shortcut.comment' || id === 'shortcut.comment-typing') {
+        // Comments belong to a project (user, 2026-12-09); elsewhere, say where to go instead of doing nothing.
+        if (!inProject(getCopilotHost())) {
+          showToast({ severity: 'info', title: 'Comments are on projects', body: 'Open a project, then press C to comment on anything in it.',
+            actions: [{ label: 'Go to Projects', onClick: (tid) => { dismissToast(tid); navigate('/ideas') } }] })
+          return
+        }
+        const field = id === 'shortcut.comment-typing' ? document.activeElement?.closest?.('main [data-pz-id], [role="dialog"] [data-pz-id]') : null
+        if (field) openComposer(describeForComment(field, getCopilotHost()))
+        else toggleCommentMode()
+        return
+      }
       if (id === 'shortcut.copilot') togglePanel()
       else if (id === 'shortcut.cheat-sheet') openSheet()
       else if (id === 'shortcut.explain') {
         const selection = window.getSelection?.()?.toString() ?? ''
         if (selection.trim()) askCopilot(`/passage ${selection}`)
-        else if (el) runMenu('explain', { anchor: el.dataset.pzId, entity: el.dataset.pzEntityId ?? null })
+        else if (el) runMenu('explain', { anchor: el.dataset.pzId, entity: el.dataset.pzEntityId ?? null, context: contextOf(el) })
         else showToast({ severity: 'info', title: 'Point at something first', body: 'Hover over or focus a control, then press the shortcut again.' })
       } else if (id === 'shortcut.show-me') { if (el) showMe(el.dataset.pzId, { entity: el.dataset.pzEntityId ?? null }) }
       else if (id === 'shortcut.menu') {
@@ -403,19 +455,35 @@ export default function GuideLayer() {
       document.removeEventListener('contextmenu', onContext)
       window.removeEventListener('keydown', onKey)
     }
-  }, [goTo, runMenu])
+  }, [goTo, runMenu, navigate])
 
-  // Focus the first menu item when the menu opens; the sheet when it opens.
-  useEffect(() => { if (g.menu) setTimeout(() => menuRef.current?.querySelector('[role="menuitem"]:not([aria-disabled="true"])')?.focus(), 0) }, [g.menu])
+  // Focus the sheet when it opens. The menu focuses its first item itself (Menu.jsx).
   useEffect(() => { if (g.sheet) setTimeout(() => sheetRef.current?.focus(), 0) }, [g.sheet])
 
-  const onMenuKey = (e) => {
-    const items = [...(menuRef.current?.querySelectorAll('[role="menuitem"]') ?? [])]
-    const i = items.indexOf(document.activeElement)
-    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length]?.focus() }
-    if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus() }
-    if (e.key === 'Home') { e.preventDefault(); items[0]?.focus() }
-    if (e.key === 'End') { e.preventDefault(); items.at(-1)?.focus() }
+  // The menu's items for Menu.jsx. A disabled item's reason is shown once,
+  // under the last of a run that shares it; a fix follows its item.
+  const menuItems = (m) => m.groups.map((grp) => ({
+    group: grp.group,
+    items: grp.items.flatMap((it, i) => {
+      const last = it.disabledReason && grp.items[i + 1]?.disabledReason !== it.disabledReason
+      return [
+        {
+          id: it.id, label: it.label, pzId: 'guide.menu.item', entityId: it.id,
+          disabled: it.disabledReason ? (last ? it.disabledReason : true) : undefined,
+          title: it.disabledReason ?? (it.shortcut ? keyLabel(it.shortcut) : undefined),
+          shortcut: !it.disabledReason && it.shortcut ? keyLabel(it.shortcut) : undefined,
+          onSelect: () => runMenu(it.id, m),
+        },
+        ...(it.fix ? [{ id: `${it.id}.fix`, label: it.fix.label, pzId: 'guide.menu.fix', entityId: it.id, onSelect: () => runFix(it.fix) }] : []),
+      ]
+    }),
+  }))
+  // Esc or Tab closes it and returns focus where it was; a choice moves focus
+  // itself (runMenu, runFix); a click elsewhere leaves focus alone.
+  const onMenuClose = (why) => {
+    const back = g.menu?.returnFocus
+    closeMenu()
+    if (why === 'escape' || why === 'tab') back?.focus?.()
   }
 
   return (
@@ -431,7 +499,12 @@ export default function GuideLayer() {
 
       {g.notice && !target && spot && (
         <div className="fixed bottom-4 left-1/2 z-[61] flex max-w-md -translate-x-1/2 items-start gap-2 rounded-md border border-copilot bg-page px-4 py-3 shadow-pop">
-          <p className="text-body text-ink">{g.notice}</p>
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-body text-ink">{g.notice}</p>
+            {fix && fix.key === spotKey && (
+              <Button pzId="guide.notice.fix" data-pz-entity-id={fix.route ?? fix.showMe ?? 'ask'} variant="secondary" size="sm" onClick={() => runFix(fix)}>{fix.label}</Button>
+            )}
+          </div>
           <Button pzId="guide.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={endGuide} />
         </div>
       )}
@@ -449,45 +522,21 @@ export default function GuideLayer() {
         </Spotlight>
       )}
 
-      {g.menu && (
-        <>
-          <div className="fixed inset-0 z-[70]" data-pz-id="guide.menu.backdrop" onMouseDown={() => closeMenu()} aria-hidden="true" />
-          <div
-            ref={menuRef}
-            role="menu"
-            aria-label="PointZero menu"
-            data-pz-id="guide.menu"
-            onKeyDown={onMenuKey}
-            className="fixed z-[71] w-72 rounded-md border border-line bg-page py-1 shadow-pop"
-            style={{ top: Math.min(g.menu.y, window.innerHeight - 380), left: Math.min(g.menu.x, window.innerWidth - 300) }}
-          >
-            {g.menu.groups.map((grp) => (
-              <div key={grp.group} role="group" aria-label={grp.group} className="border-b border-line py-1 last:border-0">
-                <p className="px-3 py-1 text-caption text-ink-soft">{grp.group}</p>
-                {grp.items.map((it) => (
-                  <button
-                    key={it.id}
-                    type="button"
-                    role="menuitem"
-                    data-pz-id="guide.menu.item"
-                    data-pz-entity-id={it.id}
-                    aria-disabled={it.disabledReason ? 'true' : undefined}
-                    title={it.disabledReason ?? (it.shortcut ? keyLabel(it.shortcut) : undefined)}
-                    onClick={() => { if (!it.disabledReason) runMenu(it.id, g.menu) }}
-                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-body text-ink focus:bg-primary-tint focus:outline-none ${it.disabledReason ? 'cursor-not-allowed text-ink-muted' : 'hover:bg-subtle'}`}
-                  >
-                    <span className="flex-1">{it.label}</span>
-                    {it.disabledReason ? <span className="text-caption font-normal">unavailable</span> : it.shortcut ? <kbd className="text-caption font-normal">{keyLabel(it.shortcut)}</kbd> : null}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+      {/* Dark, so it stands out from the page, like a native right-click menu (user, 2026-12-09). */}
+      <ContextMenu
+        pzId="guide.menu"
+        backdropPzId="guide.menu.backdrop"
+        look="dark"
+        label="PointZero menu"
+        open={!!g.menu}
+        x={g.menu?.x ?? 0}
+        y={g.menu?.y ?? 0}
+        items={g.menu ? menuItems(g.menu) : []}
+        onClose={onMenuClose}
+      />
 
       {g.sheet && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/30 p-4" data-pz-id="guide.sheet.backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSheet() }}>
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/60 p-4" data-pz-id="guide.sheet.backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSheet() }}>
           {/* Wider, with the keys drawn as keys and a Mac / Windows switch (user, 2026-12-03). */}
           <div ref={sheetRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sheet-title" className="max-h-[85vh] w-full max-w-3xl overflow-auto rounded-md border border-line bg-page p-6 shadow-pop">
             <div className="mb-5 flex flex-wrap items-center gap-3">
@@ -515,7 +564,7 @@ export default function GuideLayer() {
                 </ul>
               </section>
             ))}
-            <p className="mt-4 text-caption font-normal text-ink-soft">Single-key shortcuts do nothing while you are typing in a field. Shift+right-click opens the browser's own menu.</p>
+            <p className="mt-4 text-caption font-normal text-ink-soft">{SINGLE_KEY_NOTE} Shift+right-click opens the browser's own menu.</p>
           </div>
         </div>
       )}

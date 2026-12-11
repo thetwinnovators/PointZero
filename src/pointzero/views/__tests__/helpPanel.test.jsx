@@ -15,19 +15,19 @@ import { toggleHelp, togglePanel, setPanelOpen } from '../../core/copilot/host.j
 
 beforeEach(() => { act(() => setPanelOpen(false)) })
 
-describe('the Agent .0 window\'s Help tab', () => {
-  it('Help opens the window on Help; Agent .0 (Ctrl+K) opens it on Agent .0; Help again closes it', async () => {
+describe('the .0 window\'s Help tab', () => {
+  it('Help opens the window on Help; .0 (Ctrl+K) opens it on .0; Help again closes it', async () => {
     render(<MemoryRouter initialEntries={['/']}><CopilotPanel /></MemoryRouter>)
     act(() => toggleHelp())
-    const panel = await screen.findByRole('complementary', { name: 'Agent .0' })
+    const panel = await screen.findByRole('complementary', { name: '.0' })
     expect(within(panel).getByRole('tab', { name: 'Help' }).getAttribute('aria-selected')).toBe('true')
     expect(within(panel).getByLabelText('Search help')).toBeTruthy()
     act(() => togglePanel())
-    expect(within(panel).getByRole('tab', { name: 'Ask Agent .0' }).getAttribute('aria-selected')).toBe('true')
+    expect(within(panel).getByRole('tab', { name: 'Ask .0' }).getAttribute('aria-selected')).toBe('true')
     act(() => toggleHelp())
     expect(within(panel).getByRole('tab', { name: 'Help' }).getAttribute('aria-selected')).toBe('true')
     act(() => toggleHelp())                                                           // Help showing: closes
-    expect(screen.queryByRole('tablist', { name: 'Agent .0 window' })).toBeNull()
+    expect(screen.queryByRole('tablist', { name: '.0 window' })).toBeNull()
   })
 })
 
@@ -61,11 +61,11 @@ describe('HelpBrowser', () => {
     expect(container.querySelector('details')).toBeNull()
   })
 
-  it('searches the guide, and offers Agent .0 when nothing matches', () => {
+  it('searches the guide, and offers .0 when nothing matches', () => {
     at('/')
     fireEvent.change(screen.getByLabelText('Search help'), { target: { value: 'status filter' } })
     expect(screen.getByRole('region', { name: 'Search results' })).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Search help'), { target: { value: 'zzqqxx' } })
-    expect(screen.getByRole('button', { name: 'Ask Agent .0' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ask .0' })).toBeTruthy()
   })
 })

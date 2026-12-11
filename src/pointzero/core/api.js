@@ -137,6 +137,12 @@ export const researchSearch = (query, { timeRange = 'any', categories } = {}) =>
   call('/research/search', { method: 'POST', body: { query, timeRange, ...(categories ? { categories } : {}) } })
 // ── Web research for one sprint (daemon/src/pointzero/research/routes.ts) ──
 /** Web research settings: { searxngUrl, freshMonths, agingMonths, engines }. */
+// The person's preferences, kept by the server so they follow them to every browser (user, 2026-12-07).
+// Who a client proposal is from, and its rates (user, 2026-12-07); kept by this server.
+export const getProposalSettings  = ()      => call('/proposal/settings')
+export const saveProposalSettings = (patch) => call('/proposal/settings', { method: 'PUT', body: patch })
+export const getPreferences  = ()      => call('/preferences')
+export const savePreferences = (patch) => call('/preferences', { method: 'PUT', body: patch })
 export const getResearchSettings  = ()      => call('/research/settings')
 /** Save research settings; refused with the reason when invalid. */
 export const saveResearchSettings = (patch) => call('/research/settings', { method: 'PUT', body: patch })
@@ -162,12 +168,14 @@ export const scoutIdeas   = ()        => call('/sprints/scout',      { method: '
  * The sprint as a PDF, rendered by the server (Playwright). Not through
  * `call`, which parses JSON and would throw the bytes away.
  */
-export async function exportSprintPdf(id, { skip = [] } = {}) {
+export async function exportSprintPdf(id, { skip = [], format = 'pdf' } = {}) {
   const token = await getToken()
   const headers = {}
   if (token) headers['authorization'] = `Bearer ${token}`
-  // Sections left out in the report panel (user, 2026-12-03).
-  const q = skip.length ? `?skip=${encodeURIComponent(skip.join(','))}` : ''
+  // Sections left out in the report panel (user, 2026-12-03); a client report
+  // also comes as HTML or Markdown (user, 2026-12-07).
+  const params = [skip.length ? `skip=${encodeURIComponent(skip.join(','))}` : '', format !== 'pdf' ? `format=${format}` : ''].filter(Boolean)
+  const q = params.length ? `?${params.join('&')}` : ''
   let res = await fetch(`${BASE}/sprints/${id}/export-pdf${q}`, { headers })
   if (res.status === 401) {
     _tokenCache = null
@@ -192,11 +200,13 @@ export async function exportSprintPdf(id, { skip = [] } = {}) {
  * One output's HTML as a PDF, printed by the server (user, 2026-12-04). Throws
  * with `status` set, so a server without the route (404) can be told apart.
  */
-export async function exportHtmlPdf(html, title) {
-  const send = async (token) => fetch(`${BASE}/export/html-pdf`, {
+export async function exportHtmlPdf(html, title, { slides = false, author = '', outline = null } = {}) {
+  // `slides`: a 16:9 deck, one slide per page, with its own footers and bookmarks (the client proposal).
+  const send = async (token) => fetch(`${BASE}/export/${slides ? 'slides-pdf' : 'html-pdf'}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ html, title }),
+    // `author` and `outline` (bookmark titles, one per page) only for a slide deck.
+    body: JSON.stringify(slides ? { html, title, author, outline } : { html, title }),
   })
   let res = await send(await getToken())
   if (res.status === 401) { _tokenCache = null; res = await send(await getToken()) }
@@ -218,7 +228,11 @@ export const uploadAttachment = (id, { name, data, permission }) => call(`/sprin
 export const setAttachmentPermission = (id, aid, permission) => call(`/sprints/${id}/attachments/${aid}`, { method: 'PATCH', body: { permission } })
 export const deleteAttachment = (id, aid) => call(`/sprints/${id}/attachments/${aid}`, { method: 'DELETE' })
 export const attachmentText = (id, aid) => call(`/sprints/${id}/attachments/${aid}/text`)
-export const retrieveAttachments = (id, query, { k, allowOnce, only } = {}) => call(`/sprints/${id}/attachments/retrieve`, { method: 'POST', body: { query, k, allowOnce, only } })
+/** The file laid out as written: { kind: 'html', html } | { kind: 'text', ext, text } | { kind: 'passages' }. */
+export const attachmentLayout = (id, aid) => call(`/sprints/${id}/attachments/${aid}/layout`)
+export const retrieveAttachments = (id, query, { k, allowOnce, only, start } = {}) => call(`/sprints/${id}/attachments/retrieve`, { method: 'POST', body: { query, k, allowOnce, only, start } })
+// .0's notes on a file it may read (fileKnowledge.js); the server refuses them for a stored-only file.
+export const saveAttachmentNotes = (id, aid, notes) => call(`/sprints/${id}/attachments/${aid}/notes`, { method: 'PUT', body: { notes } })
 
 /** The attached file itself, as a Blob (for Download). */
 export async function attachmentFile(id, aid) {

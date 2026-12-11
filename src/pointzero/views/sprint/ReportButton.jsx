@@ -11,11 +11,13 @@
 // reason and the Markdown instead, which is made in the browser.
 
 import { useEffect, useRef, useState } from 'react'
-import { FileText, ChevronDown, Download, FileDown, Lock, Check } from 'lucide-react'
+import { ChevronDown, Download, FileDown, Lock, Check } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Checkbox } from '../../design/components/Field.jsx'
 import { reportSections, reportCompleteness, ALWAYS } from '../../core/reportOutline.js'
-import { downloadSprintPdf, downloadReportMarkdown } from './downloads.js'
+import { downloadSprintPdf, downloadReportMarkdown, downloadClientReport } from './downloads.js'
+import { isClientProject } from '../../core/clientDiscovery.js'
+import { PHASE_LABELS } from '../../core/sprintFlow.js'
 import { showToast } from '../../ui/toastStore.js'
 
 // The sections you left out, per project, kept in this browser (user, 2026-12-03:
@@ -24,7 +26,20 @@ const SKIP_KEY = 'pz_report_skip'
 const readSkip = (id) => { try { const v = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}')[id]; return Array.isArray(v) ? v : [] } catch { return [] } }
 const writeSkip = (id, list) => { try { const all = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}'); all[id] = list; localStorage.setItem(SKIP_KEY, JSON.stringify(all)) } catch { /* this visit only */ } }
 
-export default function ReportButton({ item, latest }) {
+// Where an idea project's section is shown, so a Not completed one can be reached
+// from here (user, 2026-12-08: never a dead end). Client sections, and the launch
+// kit (no screen makes it now), are not mapped.
+const SECTION_PHASE = {
+  recommendation: 'decide', problem: 'define', discovery: 'research', pains: 'define', preparation: 'build',
+  execution: 'build', scoring: 'decide', evidence: 'decide', decision: 'decide', documents: 'build',
+  interview: 'research', solution: 'ideate',
+}
+
+/**
+ * `onGo(phase)` and `openPhases` (the phases that can be opened now), when the
+ * project page passes them: each Not completed section then links to its phase.
+ */
+export default function ReportButton({ item, latest, onGo = null, openPhases = [] }) {
   const [open, setOpen] = useState(false)
   const [skip, setSkipState] = useState(() => readSkip(item?.id))
   const setSkip = (list) => { setSkipState(list); writeSkip(item?.id, list) }
@@ -56,9 +71,20 @@ export default function ReportButton({ item, latest }) {
       setOpen(true)
     } finally { setBusy(false) }
   }
-  function markdown() {
-    showToast({ severity: 'success', title: 'Markdown saved', body: downloadReportMarkdown(current()) })
+  // A client report comes from the server in the PDF's order (user, 2026-12-07).
+  const client = isClientProject(item)
+  async function markdown() {
+    showToast({ severity: 'success', title: 'Markdown saved', body: client ? await downloadClientReport(current(), 'md', { skip }) : downloadReportMarkdown(current()) })
     setOpen(false)
+  }
+  async function html() {
+    setBusy(true); setError(null)
+    try {
+      showToast({ severity: 'success', title: 'HTML saved', body: await downloadClientReport(current(), 'html', { skip }) })
+      setOpen(false)
+    } catch (e) {
+      setError(`${e?.message ?? e}`)
+    } finally { setBusy(false) }
   }
 
   const sections = reportSections(item)
@@ -72,9 +98,10 @@ export default function ReportButton({ item, latest }) {
 
   return (
     <div ref={wrap} className="relative flex">
-      <Button pzId="report.download" variant="secondary" size="sm" icon={FileText} loading={busy} onClick={pdf}
-        className="rounded-r-none" title={skip.length ? `The report, as a PDF, with the ${chosen} sections you chose.` : `The full report, as a PDF. ${c.text}.`}>
-        Download PDF
+      {/* Download icon and "PDF" (user, 2026-12-08); screen readers still hear "Download PDF". */}
+      <Button pzId="report.download" variant="secondary" size="sm" icon={Download} loading={busy} onClick={pdf}
+        className="rounded-r-none" title={skip.length ? `Download the report, as a PDF, with the ${chosen} sections you chose.` : `Download the full report, as a PDF. ${c.text}.`}>
+        <span className="sr-only">Download </span>PDF
         {/* How many sections are completed (user, 2026-12-04: "a number badge that shows the number of completed items"). */}
         <span aria-hidden="true" className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-primary px-1.5 text-caption leading-none font-semibold text-page tabular-nums">{c.done}</span>
         <span className="sr-only">({c.done} of {c.total} sections completed)</span>
@@ -105,6 +132,12 @@ export default function ReportButton({ item, latest }) {
                         onChange={(e) => toggle(s.key, e.target.checked)} label={s.title} />
                     </span>
                     {s.done && <span className="flex items-center gap-1 text-caption font-medium text-build"><Check size={16} aria-hidden="true" />Completed</span>}
+                    {!s.done && !client && onGo && openPhases.includes(SECTION_PHASE[s.key]) && (
+                      <Button pzId="report.section.go" data-pz-entity-id={s.key} variant="tertiary" size="sm" aria-label={`Go to ${PHASE_LABELS[SECTION_PHASE[s.key]]} to complete ${s.title}`}
+                        onClick={() => { setOpen(false); onGo(SECTION_PHASE[s.key]) }}>
+                        Go to {PHASE_LABELS[SECTION_PHASE[s.key]]}
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -113,7 +146,7 @@ export default function ReportButton({ item, latest }) {
           {skip.length > 0 && (
             <p className="text-caption text-ink-soft">
               {chosen} of {sections.length} sections chosen.{' '}
-              <button type="button" data-pz-id="report.sections.all" className="font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setSkip([])}>Include all</button>
+              <Button pzId="report.sections.all" variant="inline" onClick={() => setSkip([])}>Include all</Button>
               {' '}The Markdown always has everything.
             </p>
           )}
@@ -122,8 +155,10 @@ export default function ReportButton({ item, latest }) {
             <span>Always included: {ALWAYS.join(', ')}. The unreviewed-content label on the cover cannot be turned off.</span>
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button pzId="report.pdf" variant="primary" size="sm" icon={Download} loading={busy} onClick={pdf}>Download PDF</Button>
-            <Button pzId="report.markdown" variant="secondary" size="sm" icon={FileDown} onClick={markdown}>Download Markdown</Button>
+            {/* The format alone, beside a download icon (user, 2026-12-08); screen readers still hear "Download …". */}
+            <Button pzId="report.pdf" variant="primary" size="inner" icon={Download} loading={busy} onClick={pdf}><span className="sr-only">Download </span>PDF</Button>
+            {client && <Button pzId="report.html" variant="secondary" size="inner" icon={FileDown} loading={busy} onClick={html}><span className="sr-only">Download </span>HTML</Button>}
+            <Button pzId="report.markdown" variant="secondary" size="inner" icon={FileDown} onClick={markdown}><span className="sr-only">Download </span>Markdown</Button>
           </div>
         </div>
       )}

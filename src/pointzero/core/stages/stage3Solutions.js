@@ -65,6 +65,25 @@ function tryParseArray(rawBlock) {
 }
 
 /**
+ * A concept name the model ran together, such as "IntegratedHealthDashboard",
+ * with its spaces back (user, 2026-12-09: "add spaces in the titles"). Only a
+ * single capital-led word is split, and only into parts of 3 or more letters
+ * (an acronym such as "AI" stays whole), so "iPhone", "eTMF" and names that
+ * already have spaces are left as written.
+ */
+const SMALL = new Set(['And', 'Or', 'Of', 'For', 'The', 'To', 'With', 'In', 'On', 'At', 'By', 'A', 'An'])
+
+export function spaceTitle(title) {
+  const t = typeof title === 'string' ? title.trim() : title
+  if (typeof t !== 'string' || /\s/.test(t) || !/^[A-Z]/.test(t)) return title
+  const parts = t.match(/[A-Z]+(?![a-z])|[A-Z][a-z]+|[a-z]+|\d+/g)
+  if (!parts || parts.length < 2 || parts.join('') !== t) return title
+  if (parts.some((w) => /[a-z]/.test(w) && w.length < 3 && !SMALL.has(w))) return title
+  // Joining words read in sentence case: "Sync and Notifications", not "Sync And Notifications".
+  return parts.map((w, i) => (i > 0 && SMALL.has(w) ? w.toLowerCase() : w)).join(' ')
+}
+
+/**
  * Validate a single solution concept entry.
  * @param {any} sc
  * @returns {boolean}
@@ -103,5 +122,5 @@ export function extractStage3(rawBlock) {
     return { data: parsed, status: 'model-incomplete' }
   }
 
-  return { data: parsed, status: 'success' }
+  return { data: parsed.map((sc) => ({ ...sc, title: spaceTitle(sc.title) })), status: 'success' }
 }

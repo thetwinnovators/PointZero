@@ -14,7 +14,7 @@ import { colourOf, nextAction, nextPhase, roleLabel } from '../../core/team.js'
 import { PHASE_LABELS } from '../../core/sprintFlow.js'
 import { recordTeam, clipText } from '../../core/teamActivity.js'
 import { usePresence, getPresence, setPerson, stopFollowing, resetPresence } from './presence.js'
-import { TOOL_FOR } from '../../core/claudeConnector.js'
+import { TOOL_FOR, claudeRole, toolsOff } from '../../core/claudeConnector.js'
 import { propose, draftFor, waitingFor } from '../../core/claudeReview.js'
 
 const MAX_WAITING = 5
@@ -82,7 +82,8 @@ function Teammate({ member, myPhase, ctx, projectId }) {
   const presence = usePresence()
   const cursor = useRef(null)
   const at = useRef(null)
-  const role = useRef(member.role)
+  // Claude acts with what you allowed it, never more than the person's own permission.
+  const role = useRef(member.claude ? claudeRole(member) : member.role)
   const viaClaude = useRef(!!member.claude)
   const seq = useRef(0)
   const [marks, setMarks] = useState([])
@@ -91,7 +92,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
   const me = presence.people[member.id]
   const shown = !!me?.here && me.phase === myPhase
 
-  useEffect(() => { role.current = member.role; viaClaude.current = !!member.claude }, [member.role, member.claude])
+  useEffect(() => { role.current = member.claude ? claudeRole(member) : member.role; viaClaude.current = !!member.claude }, [member, member.role, member.claude, member.claudeRole])
 
   useEffect(() => {
     const ctl = new AbortController()
@@ -204,8 +205,25 @@ function Teammate({ member, myPhase, ctx, projectId }) {
     async function act() {
       const { region } = ctx.current
       const root = region ?? document.body
+      // Now and then, another of the analysis results (user, 2026-12-05).
+      const results = [...document.querySelectorAll('[data-pz-id="analyse.results.tab"]')]
+      if (results.length && rand() < 0.2) {
+        const t = results[Math.floor(rand() * results.length)]
+        const tid = t.getAttribute('data-pz-entity-id')
+        const was = getPresence().people[id]?.tab ?? results[0].getAttribute('data-pz-entity-id')
+        if (tid && tid !== was) {
+          await moveTo(middle(pageRect(t)))
+          click()
+          await wait(300, signal)
+          setPerson(id, { tab: tid })
+          note(`Opened ${t.textContent.trim()}`, '', undefined, 'navigate')
+          return
+        }
+      }
       const action = nextAction(rand, role.current)
       if (action === 'rest') { await idle(1200 + rand() * 2000); return }
+      // Through Claude, a tool turned off in Settings is never called: it rests instead.
+      if (viaClaude.current && toolsOff().includes(TOOL_FOR[action])) { await idle(1200 + rand() * 2000); return }
 
       if (action === 'navigate') {
         const np = nextPhase(rand, ctx.current.myPhase, ctx.current.open)
@@ -245,7 +263,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         click()
         note('Opened a card', heading(el), undefined, 'tap')
         // Through a Can comment or Can edit account, Claude sometimes leaves a comment, for review.
-        if (viaClaude.current && role.current !== 'view' && rand() < 0.5) suggest('comment', heading(el), el)
+        if (viaClaude.current && role.current !== 'view' && !toolsOff().includes('add_comment') && rand() < 0.5) suggest('comment', heading(el), el)
         await Promise.all([mark({ kind: 'tap', rect: r }, 1700), idle(1500)])
         return
       }
@@ -415,7 +433,7 @@ export default function PresenceLayer({ members, myPhase, openPhases, goTo, regi
       </div>
       {followed && (
         <div data-pz-id="team.follow.bar" role="status" className={`fixed bottom-24 left-1/2 z-[61] flex -translate-x-1/2 items-center gap-4 rounded-md px-4 py-2 text-caption font-semibold text-page shadow-raised ${fc.bg}`}>
-          <span>Following {followed.claude ? `Claude via ${followed.name}` : followed.name} · {roleLabel(followed.role)} · on {PHASE_LABELS[theirPhase] ?? 'the project'}</span>
+          <span>Following {followed.claude ? `Claude via ${followed.name}` : followed.name} · {roleLabel(followed.claude ? claudeRole(followed) : followed.role)} · on {PHASE_LABELS[theirPhase] ?? 'the project'}</span>
           <button type="button" data-pz-id="team.follow.stop" onClick={stopFollowing}
             className="rounded-xs border border-page px-2 py-0.5 text-caption font-semibold text-page hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-page">
             Stop following

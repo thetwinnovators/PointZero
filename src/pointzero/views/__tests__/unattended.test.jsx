@@ -39,7 +39,7 @@ vi.mock('../../core/api.js', () => ({
   auditCopilot: audit, researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })),
   planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
 }))
 // Saving the PDF clicks a temporary download link, as views/sprint/downloads.js does: that is
 // the app, not you, so it must neither pause Copilot nor be blocked.
@@ -68,14 +68,14 @@ function app() {
     </MemoryRouter>,
   )
 }
-const panel = () => screen.getByRole('complementary', { name: 'Agent .0' })
+const panel = () => screen.getByRole('complementary', { name: '.0' })
 const inPanel = () => within(panel())
 const T = { timeout: 8000 }
 
 async function askDoIt(statement = HEALTH) {
   fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: statement } })
   fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
-  await screen.findByRole('complementary', { name: 'Agent .0' })
+  await screen.findByRole('complementary', { name: '.0' })
 }
 async function answerHealthQuestions({ web = 'No' } = {}) {
   await inPanel().findByText('Who is the primary user?')
@@ -110,10 +110,10 @@ describe('an unattended run (unattended update test 15, Unattended mode)', () =>
     fireEvent.click(inPanel().getByRole('radio', { name: /Run unattended/ }))
     expect(inPanel().getByText(/Keep this window open and your computer awake/)).toBeTruthy()
     expect(inPanel().getByRole('checkbox', { name: /Run the analysis \(6 stages\) with qwen2.5:7b/ }).checked).toBe(true)
-    expect(inPanel().getByRole('checkbox', { name: /Use this path: Problem statement and framing, .*Executive summary/ }).checked).toBe(true)   // CP-15: shown, then pre-authorized
+    expect(inPanel().getByRole('checkbox', { name: /Use this path: Problem framing, .*Executive summary/ }).checked).toBe(true)   // CP-15: shown, then pre-authorized
     expect(inPanel().getByText(/Always waits for you: confirming sources, and making the report/)).toBeTruthy()
     fireEvent.click(inPanel().getByRole('button', { name: 'Start unattended run' }))
-    expect(screen.getByText(/Agent .0 is running unattended\. Keep this window open/)).toBeTruthy()
+    expect(screen.getByText(/.0 is running unattended\. Keep this window open/)).toBeTruthy()
 
     // No decision cards: it runs to the end on its own.
     await inPanel().findByText('Waiting for you', { selector: 'h3' }, { timeout: 20000 })
@@ -151,7 +151,7 @@ describe('an unattended run (unattended update test 15, Unattended mode)', () =>
     await answerHealthQuestions()
     fireEvent.click(inPanel().getByRole('radio', { name: /Run unattended/ }))
     expect(inPanel().getAllByText('Without it, the run stops before the project is created.')).toHaveLength(2)   // the statement and the path
-    fireEvent.click(inPanel().getByRole('checkbox', { name: /Use Agent .0's draft of the problem statement/ }))
+    fireEvent.click(inPanel().getByRole('checkbox', { name: /Use .0's draft of the problem statement/ }))
     fireEvent.click(inPanel().getByRole('button', { name: 'Start unattended run' }))
     await inPanel().findByText('Waiting for you', { selector: 'h3' }, { timeout: 20000 })
     expect(store.saved.filter((x) => x.id !== 'old')).toEqual([])

@@ -3,6 +3,7 @@
 //
 //   node scripts/pointzero/sandbox.mjs                  fresh data, with the one-time import of earlier sprints
 //   node scripts/pointzero/sandbox.mjs --empty          fresh data, no import
+//   node scripts/pointzero/sandbox.mjs --empty --keep   no import, and keep the data from the last run
 //   node scripts/pointzero/sandbox.mjs --reset-settings also forget the kept settings (below)
 //
 // Everything the server writes (its token, pointzero.db, the import's backup)
@@ -35,7 +36,8 @@ const KEPT = process.env.POINTZERO_SANDBOX_SETTINGS || join(homedir(), '.pointze
 /** The settings files the server writes into its home (research/service.ts, images/settings.ts, covers/unsplash.ts). */
 const SETTINGS = ['research.json', 'images.json', 'unsplash.json']
 
-rmSync(SANDBOX, { recursive: true, force: true })
+// --keep: keep the data from the last run (a restart wiped a test project, 2026-12-07).
+if (!process.argv.includes('--keep')) rmSync(SANDBOX, { recursive: true, force: true })
 mkdirSync(SANDBOX, { recursive: true })
 if (process.argv.includes('--reset-settings')) rmSync(KEPT, { recursive: true, force: true })
 mkdirSync(KEPT, { recursive: true })

@@ -1,5 +1,5 @@
 // Fill from the brief (user, 2026-12-04): facts the client's files state go
-// into Frame as Known (from client), with the file as the source; your own
+// into Define as Known (from client), with the file as the source; your own
 // entries stay; the problem in your words is offered, never replaced.
 import { describe, it, expect } from 'vitest'
 import { briefMessages, briefText, parseBrief, applyBrief, takeBriefProblem, MAX_BRIEF_CHARS } from '../briefFill.js'
@@ -31,7 +31,7 @@ describe('Fill from the brief', () => {
     expect(parseBrief('no json', FILES).error).toMatch(/expected shape/)
   })
 
-  it('fills empty fields and model guesses as From the client, keeps what you typed, and offers the problem', () => {
+  it('fills empty fields and model guesses as From client, keeps what you typed, and offers the problem', () => {
     const { item: next, filled, offer } = applyBrief(item(), { values: { industry: 'Home care', size: '1,150 clients', clientName: 'Brightwater' }, problem: 'Visits are missed and late.' }, ['brief.pdf'], { at: '2026-12-04T10:00:00Z' })
     expect(filled.sort()).toEqual(['clientName', 'industry'])
     expect(next.clientProfile.size).toBe('Mine: 3 branches')

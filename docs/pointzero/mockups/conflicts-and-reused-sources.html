@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: conflicting data flagged, and sources reused from other projects</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Mockup only. Colours copied from src/pointzero/design/tokens.css. Fake client, fake files. */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --line:#EBEBEB; --line-field:#D3D8DC;
+    --canvas:#F3F7F7; --tray:#F9FBFB; --bar:#171D2E; --primary:#006E74; --primary-soft:#B3DCDE; --title:#0193A9; --primary-tint:#E8F6F7;
+    --copilot:#881E87; --copilot-tint:#FBF7FB; --build:#007C3C; --build-tint:#E8F8F3; --warn:#9A5B00; --warn-tint:#FFF6E5;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 "Hanken Grotesk","Segoe UI",sans-serif; }
+  h1,h2,h3,h4 { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  p { margin:0; }
+  button { font-family:inherit; }
+  [hidden] { display:none !important; }
+
+  .note { background:var(--heading); color:#fff; padding:10px 32px; font-size:14px; display:flex; flex-wrap:wrap; gap:12px 24px; align-items:center; }
+  .note b { font-weight:600; }
+  .seg { display:inline-flex; flex-wrap:wrap; gap:2px; padding:2px; border-radius:4px; background:#3A4150; }
+  .seg button { border:0; background:transparent; color:#fff; height:32px; padding:0 12px; font-size:14px; cursor:pointer; border-radius:2px; }
+  .seg button[aria-checked="true"] { background:var(--page); color:var(--heading); font-weight:600; }
+
+  .head { position:sticky; top:0; z-index:20; background:var(--page); box-shadow:0 1px 3px rgba(23,29,46,.08); padding:16px 40px 12px; display:flex; flex-direction:column; gap:12px; }
+  .titlerow { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .titlerow h1 { font-size:20px; flex:1; min-width:200px; }
+  .btn { font-size:14px; font-weight:600; height:40px; padding:0 14px; border:1px solid var(--line-field); background:var(--page); color:var(--heading); cursor:pointer; display:inline-flex; align-items:center; gap:8px; border-radius:0; }
+  .btn.sm { height:32px; padding:0 12px; }
+  .btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+  .btn.dark { background:var(--bar); color:#fff; border-color:var(--bar); }
+  .btn.tertiary { border-color:transparent; background:transparent; color:var(--primary); padding:0 8px; }
+  .stepper { display:flex; flex-wrap:wrap; gap:4px; padding:4px; background:var(--primary-tint); border-radius:4px; margin:0; list-style:none; }
+  .stepper li { flex:1; display:flex; }
+  .stepper span { flex:1; height:40px; font-size:14px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0 12px; white-space:nowrap; border-radius:2px; }
+  .stepper span.on { background:var(--bar); color:#fff; }
+
+  main { padding:32px 40px 64px; display:flex; flex-direction:column; gap:24px; max-width:1240px; }
+  .phasehead { display:flex; flex-direction:column; gap:6px; }
+  .phasehead h2 { font-size:28px; }
+  .phasehead p { max-width:72ch; }
+  .subtabs { display:flex; flex-wrap:wrap; gap:4px; padding:4px; background:var(--bar); border-radius:4px; align-self:flex-start; max-width:100%; }
+  .subtabs span { height:40px; min-width:9.5rem; padding:0 24px; color:#fff; font-size:16px; display:inline-flex; align-items:center; justify-content:center; border-radius:2px; }
+  .subtabs span.on { background:var(--title); font-weight:600; }
+
+  .panel { background:var(--page); border-radius:10px; padding:24px; box-shadow:0 1px 3px rgba(23,29,46,.08); display:flex; flex-direction:column; gap:16px; }
+  .panel > header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .panel > header h3 { font-size:18px; color:var(--title); flex:1; }
+  .soft { color:var(--ink-soft); font-size:14px; }
+  .lead { font-size:18px; }
+
+  /* Pills: icon + word, never colour alone. 20 px corners. */
+  .pill { display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; padding:2px 10px; border-radius:20px; white-space:nowrap; }
+  .pill.conflict { background:var(--warn-tint); color:var(--warn); }
+  .pill.review { background:var(--copilot-tint); color:var(--copilot); }
+  .pill.client { background:var(--build-tint); color:var(--build); }
+  .pill.validated { background:var(--build-tint); color:var(--build); }
+  .pill.muted { background:var(--canvas); color:var(--ink); }
+  .ico { width:16px; height:16px; flex:0 0 16px; }
+
+  /* Facts list, as in Client intake */
+  .facts { display:flex; flex-direction:column; }
+  .fact { display:grid; grid-template-columns:minmax(160px,220px) minmax(0,1fr) auto; gap:8px 20px; padding:14px 0; border-top:1px solid var(--line); align-items:start; }
+  .fact:first-child { border-top:0; }
+  .fact .k { font-weight:600; color:var(--heading); }
+
+  /* The conflict: the two sides, side by side, then what it changes, then the choices */
+  .flagcard { border:1px solid var(--line-field); border-radius:10px; padding:20px; display:flex; flex-direction:column; gap:16px; background:var(--page); }
+  .flagcard h4 { font-size:16px; }
+  .sides { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+  .side { background:var(--tray); border:1px solid var(--line); border-radius:4px; padding:16px; display:flex; flex-direction:column; gap:8px; }
+  .side .val { font-size:18px; font-weight:600; color:var(--heading); }
+  .side blockquote { margin:0; padding:0; font-style:italic; }
+  .side .src { font-size:14px; color:var(--ink-soft); }
+  .side a, .link { color:var(--primary); font-weight:600; text-decoration:none; font-size:16px; cursor:pointer; }
+  .effect { display:flex; gap:10px; align-items:flex-start; background:var(--warn-tint); color:var(--ink); padding:12px 14px; border-radius:4px; }
+  .choices { display:flex; flex-wrap:wrap; gap:8px; }
+  .how { font-size:14px; color:var(--ink-soft); }
+
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:20px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+
+  /* Info registry dialog, as a faux overlay */
+  .overlay { background:rgba(23,29,46,.45); padding:40px 16px; display:flex; justify-content:center; border-radius:10px; }
+  .dialog { background:var(--page); width:min(640px,100%); border-radius:10px; padding:24px; display:flex; flex-direction:column; gap:16px; box-shadow:0 8px 24px rgba(23,29,46,.16); }
+  .dialog h3 { font-size:20px; }
+  .item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:12px 0; border-top:1px solid var(--line); }
+  .item:first-of-type { border-top:0; }
+
+  @media (max-width:900px) {
+    .head, main, .note { padding-left:16px; padding-right:16px; }
+    .fact { grid-template-columns:1fr; }
+    .stepper li { flex:0 0 auto; }
+    .subtabs span { min-width:0; padding:0 14px; font-size:14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="note" role="region" aria-label="Mockup controls">
+  <span><b>Mockup:</b> conflicting data is flagged, and sources from other projects wait for review. Fake client and files; nothing here is built.</span>
+  <span>Show <span class="seg" role="radiogroup" aria-label="View" id="views"></span></span>
+</div>
+
+<div class="head">
+  <div class="titlerow">
+    <span aria-hidden="true">&#9638;</span>
+    <h1>Northwind Pharmacy: refill calls</h1>
+    <button class="btn" id="registry-btn">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+      Info registry (14), 3 conflicts
+    </button>
+    <button class="btn">Analysis: 6 of 6</button>
+    <button class="btn dark">Share</button>
+  </div>
+  <ol class="stepper" aria-label="Project phases" id="stepper"></ol>
+</div>
+
+<main>
+
+<!-- 1. Two client documents disagree -->
+<section data-view="docs" aria-labelledby="v1">
+  <div class="phasehead">
+    <h2 id="v1">Define</h2>
+    <p>Two client documents give different figures for the same fact. PointZero flags it on the fact and keeps both, word for word, until you decide.</p>
+  </div>
+  <div class="subtabs" aria-hidden="true"><span class="on">Client intake</span><span>Files</span></div>
+  <div class="panel">
+    <header><h3>About the client</h3><span class="pill conflict">CONFLICT_ICON 1 conflict</span></header>
+    <div class="facts">
+      <div class="fact"><span class="k">Industry</span><span>Retail pharmacy, 14 stores</span><span class="pill client">From client</span></div>
+      <div class="fact">
+        <span class="k">Refill calls a week</span>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <span class="soft">Two documents disagree. Neither figure counts until you choose.</span>
+          <div class="flagcard" role="group" aria-labelledby="c1h">
+            <div class="row"><h4 id="c1h" style="flex:1">Refill calls a week: two figures</h4><span class="how">Found by PointZero: the numbers differ by 47%.</span></div>
+            <div class="sides">
+              <div class="side">
+                <span class="soft">Northwind-brief-2026.pdf, page 2</span>
+                <span class="val">About 1,900 calls a week</span>
+                <blockquote>"Stores take about 1,900 refill calls a week across the chain."</blockquote>
+                <span class="src">Added 3 December 2026</span>
+                <a class="link">Open the passage</a>
+              </div>
+              <div class="side">
+                <span class="soft">Store-operations-review.docx, section 4</span>
+                <span class="val">1,000 to 1,100 calls a week</span>
+                <blockquote>"Call logs for October show between 1,000 and 1,100 refill enquiries each week."</blockquote>
+                <span class="src">Added 5 December 2026</span>
+                <a class="link">Open the passage</a>
+              </div>
+            </div>
+            <div class="effect">INFO_ICON<span>Until you resolve this, the figure is left out of the analysis, the scorecard and the proposal, so neither number can quietly shape them.</span></div>
+            <div class="choices">
+              <button class="btn sm primary">Ask the client</button>
+              <button class="btn sm">Use the brief's figure</button>
+              <button class="btn sm">Use the review's figure</button>
+              <button class="btn sm">Both are right: different scope</button>
+            </div>
+            <p class="how">Ask the client adds a clarification to Questions to ask, with both quotes. Both are right asks you to say how they differ (for example, all calls against refill calls only), and keeps both, labelled.</p>
+          </div>
+        </div>
+        <span class="pill conflict">CONFLICT_ICON Conflict</span>
+      </div>
+      <div class="fact"><span class="k">Main channel</span><span>Phone, then the website's contact form</span><span class="pill client">From client</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Validated information against a client document -->
+<section data-view="validated" aria-labelledby="v2" hidden>
+  <div class="phasehead">
+    <h2 id="v2">Hypotheses &amp; validation plan</h2>
+    <p>A hypothesis was validated, then a client document said otherwise. It keeps its status, marked Disputed, and stops counting until someone reviews it.</p>
+  </div>
+  <div class="subtabs" aria-hidden="true"><span class="on">Hypotheses</span><span>Questions to ask</span><span>Research plan</span><span>Research sources</span></div>
+  <div class="panel">
+    <header><h3>Register (6)</h3></header>
+    <div class="flagcard" role="group" aria-labelledby="c2h">
+      <div class="row">
+        <span class="soft">H-04</span>
+        <h4 id="c2h" style="flex:1">We believe that most refill calls ask whether the prescription is ready.</h4>
+        <span class="pill validated">CHECK_ICON Validated</span>
+        <span class="pill conflict">CONFLICT_ICON Disputed</span>
+      </div>
+      <div class="sides">
+        <div class="side">
+          <span class="soft">Why it was validated, 28 November 2026</span>
+          <span class="val">7 of 9 interviewees</span>
+          <blockquote>"Interviews: 7 of 9 patients said they call to check if it is ready."</blockquote>
+          <span class="src">Research source: patient interviews, confirmed by you</span>
+          <a class="link">Open the source</a>
+        </div>
+        <div class="side">
+          <span class="soft">Store-operations-review.docx, section 4 (client document)</span>
+          <span class="val">Mostly stock questions</span>
+          <blockquote>"Most refill calls are about whether an item is in stock, not about timing."</blockquote>
+          <span class="src">Added 5 December 2026</span>
+          <a class="link">Open the passage</a>
+        </div>
+      </div>
+      <div class="effect">INFO_ICON<span>Disputed: H-04 no longer counts as evidence in the scorecard, the analysis or the proposal until it is reviewed. Its status is not changed for you.</span></div>
+      <div class="choices">
+        <button class="btn sm primary">Ask the client</button>
+        <button class="btn sm">Keep it validated</button>
+        <button class="btn sm">Change its status</button>
+      </div>
+      <p class="how">Found by Agent .0 when it read the new file: a possible conflict. Both quotes were checked word for word against their sources. Keep it validated asks you to say why, and records it in the hypothesis's history.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. A validated source from another project -->
+<section data-view="reused" aria-labelledby="v3" hidden>
+  <div class="phasehead">
+    <h2 id="v3">Hypotheses &amp; validation plan</h2>
+    <p>Sources you validated in other projects are offered here when they match. They count for nothing until someone reviews them here. The original stays as it is in its project.</p>
+  </div>
+  <div class="subtabs" aria-hidden="true"><span>Hypotheses</span><span>Questions to ask</span><span>Research plan</span><span class="on">Research sources</span></div>
+  <div class="grid2">
+    <div class="panel">
+      <header><h3>From your other projects (2)</h3><span class="pill review">REVIEW_ICON Needs review</span></header>
+      <p class="soft">Matched on keywords and tags. Accepting one copies it into this project; it never changes the original, and the original never updates the copy.</p>
+      <div class="flagcard" role="group" aria-labelledby="r1h">
+        <div class="row"><h4 id="r1h" style="flex:1">NHS repeat prescription survey, 2025</h4><span class="pill review">REVIEW_ICON Needs review</span></div>
+        <blockquote style="margin:0;font-style:italic">"41% of patients said not knowing when a prescription is ready is their main frustration."</blockquote>
+        <p class="soft">Validated in Bayview Physio: no-shows on 14 October 2026. Public source, 13 months old.</p>
+        <div class="choices"><button class="btn sm primary">Accept here</button><button class="btn sm">Not relevant here</button><button class="btn tertiary sm">Open it in its project</button></div>
+      </div>
+      <div class="flagcard" role="group" aria-labelledby="r2h">
+        <div class="row"><h4 id="r2h" style="flex:1">Pharmacy footfall study, 2023</h4><span class="pill review">REVIEW_ICON Needs review</span><span class="pill conflict">CONFLICT_ICON Conflict</span></div>
+        <blockquote style="margin:0;font-style:italic">"Independent pharmacies average 600 refill enquiries a week."</blockquote>
+        <p class="soft">Validated in Corner Chemist: delivery app on 2 March 2024. 33 months old, past your 24-month limit.</p>
+        <div class="effect">INFO_ICON<span>Differs from this client's Store-operations-review.docx (1,000 to 1,100 a week). Accepting it keeps the conflict flagged until you resolve it.</span></div>
+        <div class="choices"><button class="btn sm primary">Compare</button><button class="btn sm">Accept here</button><button class="btn sm">Not relevant here</button></div>
+      </div>
+      <p class="how">Client work: check your engagement terms before reusing anything learned for another client.</p>
+    </div>
+    <div class="panel">
+      <header><h3>Sources in this project (5)</h3></header>
+      <p class="soft">The project's own sources, as today. A source accepted from another project is labelled with where it came from.</p>
+      <div class="item"><span>Patient interviews, 9 people</span><span class="pill validated">CHECK_ICON Confirmed</span></div>
+      <div class="item"><span>NHS App usage figures, 2026</span><span class="pill validated">CHECK_ICON Confirmed</span></div>
+      <div class="item"><span>Store call logs, October</span><span class="pill client">From client</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. The Info registry lists conflicts first -->
+<section data-view="registry" aria-labelledby="v4" hidden>
+  <div class="phasehead">
+    <h2 id="v4">Info registry</h2>
+    <p>Opened from the header. Conflicts come first, each with a button to where it is resolved, so none is a dead end.</p>
+  </div>
+  <div class="overlay">
+    <div class="dialog" role="dialog" aria-labelledby="regh">
+      <div class="row"><h3 id="regh" style="flex:1">Info registry (14)</h3><button class="btn tertiary" aria-label="Close">Close</button></div>
+      <h4>Conflicts (3)</h4>
+      <p class="soft">Left out of the analysis, the scorecard and the proposal until resolved.</p>
+      <div class="item"><span>Refill calls a week: the brief and the operations review differ</span><button class="btn sm">Resolve in Define</button></div>
+      <div class="item"><span>H-04 is disputed by the operations review</span><button class="btn sm">Review H-04</button></div>
+      <div class="item"><span>Pharmacy footfall study differs from the call logs</span><button class="btn sm">Compare in Research sources</button></div>
+      <h4>Needs review (2)</h4>
+      <div class="item"><span>2 sources offered from your other projects</span><button class="btn sm">Review sources</button></div>
+      <h4>Hypotheses in the register (6)</h4>
+      <p class="soft">As today.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="rules">
+  <header><h3 id="rules">How conflicts are found</h3></header>
+  <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
+    <li><b>By code</b>, for facts with a value: the same fact with different numbers, dates, names or yes and no, from two files, or from a file and something validated.</li>
+    <li><b>By Agent .0</b>, the local model, for free text, when it reads a new file: a possible conflict, shown only if both quotes are found word for word in their sources.</li>
+    <li>A conflict never changes a status or picks a side for you. It stops the item counting, and offers Ask the client.</li>
+    <li>Nothing leaves this computer: the comparison runs here, on the files Agent .0 may read.</li>
+  </ul>
+</section>
+
+</main>
+
+<script>
+const ICONS = {
+  CONFLICT_ICON: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  INFO_ICON: '<svg class="ico" style="margin-top:4px;color:#9A5B00" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+  CHECK_ICON: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+  REVIEW_ICON: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+}
+document.querySelectorAll('main').forEach((m) => { m.innerHTML = m.innerHTML.replace(/[A-Z]+_ICON/g, (k) => ICONS[k] ?? k) })
+
+const VIEWS = [['docs', 'Two documents disagree', 'Define'], ['validated', 'Validated vs a document', 'Hypotheses & validation plan'], ['reused', 'Source from another project', 'Hypotheses & validation plan'], ['registry', 'Info registry', 'Define']]
+const TABS = ['Define', 'Business context', 'Research', 'Problem definition', 'Ideate', 'Hypotheses & validation plan', 'Decide', 'Build']
+const seg = document.getElementById('views')
+function show(id) {
+  const v = VIEWS.find((x) => x[0] === id)
+  seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === id)))
+  document.querySelectorAll('[data-view]').forEach((s) => { s.hidden = s.dataset.view !== id })
+  document.getElementById('stepper').innerHTML = TABS.map((t) => `<li><span class="${t === v[2] ? 'on' : ''}">${t}</span></li>`).join('')
+}
+seg.innerHTML = VIEWS.map(([id, label]) => `<button role="radio" data-v="${id}">${label}</button>`).join('')
+seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.v) })
+document.getElementById('registry-btn').addEventListener('click', () => show('registry'))
+show('docs')
+</script>
+</body>
+</html>

@@ -3,7 +3,10 @@
 // claims, then everything else the searches returned. Links open in a new tab;
 // only http(s) addresses become links (ui/safeUrl.js).
 
-import { ExternalLink, Link2 } from 'lucide-react'
+import { Link2, Search } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { TextLink } from '../../design/components/TextLink.jsx'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import { Section } from './parts.jsx'
 import { safeExternalUrl } from '../../ui/safeUrl.js'
 import { researchSources, SOURCE_STATUS_LABEL } from '../../core/researchSources.js'
@@ -18,24 +21,31 @@ function SourceLink({ url, title, domain, pzId }) {
   const href = safeExternalUrl(url)
   if (!href) return <span className="text-body text-ink">{title || domain}</span>
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" data-pz-id={pzId} data-pz-entity-id={href}
-      className="inline-flex items-start gap-1 text-body font-semibold text-primary underline underline-offset-2">
-      <span className="break-words">{title || domain}</span>
-      <ExternalLink size={14} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden="true" />
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
+    <TextLink pzId={pzId} href={href} data-pz-entity-id={href} className="text-body">{title || domain}</TextLink>
   )
 }
 
 export default function AllSources({ item }) {
   const { cited, searched, runs } = researchSources(item)
-  const description = cited.length || searched.length
-    ? `${cited.length} ${cited.length === 1 ? 'source' : 'sources'} behind the research claims${searched.length ? `, and ${searched.length} more the searches found but did not use` : ''}. Confirm or reject each claim inside its pillar.`
-    : runs
-      ? 'The research has not returned any sources yet.'
-      : 'No web research has run on this project yet. Turn it on in Web research below; every address it finds is listed here.'
+  const none = !cited.length && !searched.length
+  const description = none ? undefined
+    : `${cited.length} ${cited.length === 1 ? 'source' : 'sources'} behind the research claims${searched.length ? `, and ${searched.length} more the searches found but did not use` : ''}. Confirm or reject each claim inside its pillar.`
   return (
     <Section id="decide-sources" title="All sources" icon={Link2} description={description}>
+      {/* No sources yet: Web research is where they come from (user, 2026-12-08: never a dead end). */}
+      {none && (
+        <EmptyState icon={Link2} title="No sources yet"
+          action={(
+            <Button pzId="decide.sources.research" variant="secondary" size="sm" icon={Search}
+              onClick={() => document.getElementById('decide-research')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              Go to Web research
+            </Button>
+          )}>
+          {runs
+            ? 'The research has not returned any sources yet. Search again from Web research.'
+            : 'No web research has run on this project yet. Turn it on in Web research below; every address it finds is listed here.'}
+        </EmptyState>
+      )}
       {cited.length > 0 && (
         <ol className="flex flex-col" data-pz-id="decide.sources.list">
           {cited.map((s) => (
@@ -55,7 +65,7 @@ export default function AllSources({ item }) {
         </ol>
       )}
       {searched.length > 0 && (
-        <details className="rounded-md border border-line">
+        <details className="rounded-md border border-line bg-page">
           <summary data-pz-id="decide.sources.searched" className="cursor-pointer px-3 py-2 text-body font-semibold text-primary">
             Found by the searches but not used ({searched.length})
           </summary>

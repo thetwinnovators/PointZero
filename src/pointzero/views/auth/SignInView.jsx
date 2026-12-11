@@ -7,12 +7,13 @@
 
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Building2, Check, ChevronDown, Globe, KeyRound, Loader2, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, Building2, Check, ChevronDown, Globe, KeyRound, Lightbulb, Loader2, ShieldCheck, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { LogoLockup, LogoMark } from '../../design/components/Logo.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
-import { DEMO_USER, PROVIDERS, providerOf, providerForEmail, signIn } from '../../core/session.js'
+import { DEMO_USER, PROVIDERS, ROLES, providerOf, providerForEmail, signIn } from '../../core/session.js'
+import { ChoiceChips } from '../../design/components/Tag.jsx'
 import { initials } from '../../core/team.js'
 
 const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx'))
@@ -20,9 +21,9 @@ const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx
 const ICON = { okta: KeyRound, entra: Building2, google: Globe, saml: ShieldCheck }
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** The hand-off: the .0 mark, a line with a travelling pulse, the provider's shield. */
-function Handshake({ provider, active, done }) {
-  const Icon = ICON[provider?.id] ?? ShieldCheck
+/** The hand-off: the .0 mark, a line with a travelling pulse, a light bulb. */
+// The right end is a light bulb that glows teal once connected (user, 2026-12-07).
+function Handshake({ active, done }) {
   return (
     <div className="flex items-center gap-3" aria-hidden="true">
       <span className="inline-flex h-14 w-14 items-center justify-center rounded-md border border-page/30 bg-page/10">
@@ -30,10 +31,10 @@ function Handshake({ provider, active, done }) {
       </span>
       <span className="relative h-0.5 flex-1 overflow-hidden bg-page/25">
         {active && <span className="pz-sso-pulse absolute inset-y-0 left-0 w-1/3 bg-action" />}
-        {done && <span className="absolute inset-0 bg-build-accent" />}
+        {done && <span className="absolute inset-0 bg-signal" />}
       </span>
-      <span className={`inline-flex h-14 w-14 items-center justify-center rounded-md border transition-colors duration-300 ${done ? 'border-build-accent bg-build-accent text-page' : 'border-page/30 bg-page/10 text-page'}`}>
-        {done ? <Check size={26} strokeWidth={2.25} /> : <Icon size={26} strokeWidth={1.75} />}
+      <span className={`inline-flex h-14 w-14 items-center justify-center rounded-md border transition-colors duration-300 ${done ? 'border-signal bg-signal' : 'border-page/30 bg-page/10'}`}>
+        <Lightbulb size={26} strokeWidth={1.75} className={`pz-bulb ${done ? 'pz-bulb-on' : ''}`} />
       </span>
     </div>
   )
@@ -46,6 +47,7 @@ export default function SignInView() {
   const [provider, setProvider] = useState(null)   // chosen: the hand-off is running
   const [step, setStep] = useState(0)              // 0–3: steps done
   const [more, setMore] = useState(false)           // the provider list is folded away at first
+  const [role, setRole] = useState('member')         // demo: sign in as a member or an admin
   const found = providerForEmail(email)
   const STEPS = provider ? [`Redirecting to ${provider.host}`, `Verifying ${DEMO_USER.name}`, 'Starting your session'] : []
 
@@ -53,25 +55,25 @@ export default function SignInView() {
   useEffect(() => {
     if (!provider) return undefined
     const ms = reduced() ? 150 : 750
-    const t = step < 3 ? setTimeout(() => setStep((n) => n + 1), ms) : setTimeout(() => { navigate('/', { replace: true }); signIn(provider.id, email) }, reduced() ? 300 : 1300)
+    const t = step < 3 ? setTimeout(() => setStep((n) => n + 1), ms) : setTimeout(() => { navigate(role === 'admin' ? '/admin' : '/', { replace: true }); signIn(provider.id, email, role) }, reduced() ? 300 : 1300)
     return () => clearTimeout(t)
-  }, [provider, step, email, navigate])
+  }, [provider, step, email, role, navigate])
 
   const start = (p) => { setStep(0); setProvider(p) }
   const cancel = () => { setProvider(null); setStep(0) }
   const welcome = provider && step >= 3
 
   return (
-    <TechFrame wide backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
+    <TechFrame wide classic backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
       <main id="main" className="relative flex min-h-screen items-center justify-center px-4 py-10">
         <div className="grid w-full max-w-[980px] overflow-hidden rounded-md border border-line bg-page shadow-raised md:grid-cols-[1fr_1.1fr]">
           {/* The brand side: who you are signing in to, and the hand-off. */}
-          <section aria-label="PointZero" className="relative flex flex-col justify-between gap-10 bg-ink px-8 py-10 text-page">
+          <section aria-label="PointZero" className="relative flex flex-col justify-between gap-10 bg-bar px-8 py-10 text-page">
             <LogoLockup height={34} tone="light" />
             <div className="flex flex-col gap-4">
               <p className="text-h2 font-semibold text-page">Start from zero.<br />Leave with a plan.</p>
             </div>
-            <Handshake provider={provider ?? found} active={!!provider && !welcome} done={welcome} />
+            <Handshake active={!!provider && !welcome} done={welcome} />
             <p className="text-caption font-normal text-page/70">Demo single sign-on. No password and no real provider: nothing leaves this computer.</p>
           </section>
 
@@ -110,6 +112,14 @@ export default function SignInView() {
                 <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (found) start(found) }}>
                   <TextField pzId="auth.email" label="Work email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)}
                     hint={found ? `Your company signs in with ${found.label}.` : 'Enter your work email.'} />
+                  {/* Demo only: an admin lands on the draft of the admin portal (user, 2026-12-09). */}
+                  <div className="flex flex-col gap-1.5">
+                    <span aria-hidden="true" className="text-body font-semibold text-heading">Sign in as</span>
+                    <ChoiceChips pzId="auth.role" label="Sign in as" value={role} options={ROLES} onChange={setRole} />
+                    <span className="text-caption font-normal text-ink-soft">
+                      {role === 'admin' ? 'Opens the draft of the admin portal. A demo role: nothing is enforced yet.' : 'Works in projects as usual.'}
+                    </span>
+                  </div>
                   <Button pzId="auth.continue" variant="primary" type="submit" iconRight={ArrowRight} disabled={!found} className="w-full">
                     Continue with single sign-on
                   </Button>

@@ -8,42 +8,46 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { FileText, Square } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { FileText, Square, Building2, Target, Flag, Users } from 'lucide-react'
+
+// An icon on each Define group's header (user, 2026-12-09: "Add iconography").
+const GROUP_ICON = { client: Building2, problem: Target, goals: Flag, context: Users }
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../../design/components/Button.jsx'
+import { Card } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { guessableFields, isGuess } from '../../core/intakeGuess.js'
 import { guessIntake } from './guessIntake.js'
 import { fillFromBrief } from './fillFromBrief.js'
 import { takeBriefProblem } from '../../core/briefFill.js'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
-import { Segmented } from '../../design/components/Misc.jsx'
 import { Section } from '../sprint/parts.jsx'
-import AttachmentsPanel from '../sprint/AttachmentsPanel.jsx'
+import FilesPage from '../sprint/FilesPage.jsx'
+import { agentRun, undoFor } from '../sprint/agentUndoStore.js'
+import { showsFiles } from '../sprint/filesTab.js'
 import { attachmentInfo } from '../../core/api.js'
 import { markYou } from '../../core/provenance.js'
 import {
-  INTAKE_GROUPS, INTAKE_FIELDS, basisOf, clientProjectTitle, DEFAULT_ALIAS, maskClient,
+  INTAKE_GROUPS, INTAKE_FIELDS, basisOf, canBeUnavailable, clientProjectTitle, DEFAULT_ALIAS, maskClient, isNonAnswer,
 } from '../../core/clientDiscovery.js'
+import { SourcePicker, SourceLine } from './SourcePicker.jsx'
+import ConflictCard, { ConflictPill } from './ConflictCard.jsx'
+import { factConflict } from '../../core/conflicts.js'
 import KnownTracker from './KnownTracker.jsx'
 import ClientResearch from './ClientResearch.jsx'
 import BasisBadge from './BasisBadge.jsx'
 import { focusIntake } from './focusIntake.js'
-
-const BASIS_OPTIONS = [
-  { value: 'known-client', label: 'From the client' },
-  { value: 'known-public', label: 'Public source' },
-  { value: 'assumed', label: 'Assumed' },
-  { value: 'assumed-ai', label: 'Assumed by AI' },
-]
+import { SectionLook } from '../sprint/sectionLook.js'
+import PhaseHeader from '../sprint/PhaseHeader.jsx'
 
 const now = () => new Date().toISOString()
 
-/** A name you typed or chose from a suggestion: Frame does not replace it. */
+/** A name you typed or chose from a suggestion: Define does not replace it. */
 const ownName = (item) => item?.titleSource === 'user' || item?.titleSource === 'suggested'
 
 export default function FramePhase({ s }) {
+  const [params, setParams] = useSearchParams()
   const { item } = s
   const profile = item.clientProfile ?? {}
   const ku = item.knownUnknown ?? {}
@@ -57,7 +61,18 @@ export default function FramePhase({ s }) {
   useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => { attachmentInfo().then((i) => setRemote(!!i?.ollamaRemote)).catch(() => {}) }, [])
 
-  const setValue = (key, value) => s.editField('clientProfile', { ...(s.latest.current.clientProfile ?? {}), [key]: value })
+  const setValue = (key, value) => {
+    const cur = s.latest.current
+    const profile = { ...(cur.clientProfile ?? {}), [key]: value }
+    // Typing over the model's guess makes it yours: no later fill or guess replaces it (user, 2026-12-09).
+    if (cur.knownUnknown?.[key]?.by === 'model') {
+      const rest = { ...cur.knownUnknown[key] }
+      delete rest.by
+      delete rest.at
+      return s.save({ ...cur, clientProfile: profile, knownUnknown: { ...cur.knownUnknown, [key]: rest }, updatedAt: now() })
+    }
+    return s.editField('clientProfile', profile)
+  }
   const setState = (key, patch) => {
     const cur = s.latest.current.knownUnknown ?? {}
     // Choosing where it came from is the review: the model's mark goes.
@@ -66,7 +81,7 @@ export default function FramePhase({ s }) {
     delete rest.at
     s.save({ ...s.latest.current, knownUnknown: { ...cur, [key]: { ...rest, ...patch } }, updatedAt: now() })
   }
-  /** Assumed by AI (user, 2026-12-02) is Assumed with the model's mark; the other choices clear the mark. */
+  /** AI assumed (user, 2026-12-02) is Assumed with the model's mark; the other choices clear the mark. */
   const setBasis = (key, v) => (v === 'assumed-ai' ? setState(key, { state: 'assumed', by: 'model', at: now() }) : setState(key, { state: v }))
 
   /** Guess the rest (core/intakeGuess.js): the model fills the empty fields as Assumed, for you to check. */
@@ -75,10 +90,10 @@ export default function FramePhase({ s }) {
     abort.current = ctrl
     setGuessing(true)
     try {
-      const r = await guessIntake(s, { signal: ctrl.signal })
+      const { result: r, entry } = await agentRun(s, 'Fields guessed by .0', () => guessIntake(s, { signal: ctrl.signal }))
       if (r.stopped) showToast({ severity: 'info', title: 'Guessing stopped', body: 'Nothing was filled in.', durationMs: 4000 })
       else if (r.problem) showToast({ severity: 'error', title: 'Nothing guessed', body: r.problem, durationMs: 9000 })
-      else showToast({ severity: 'success', title: `${r.filled.length} fields guessed`, body: 'Each is marked Assumed. Check it, edit it, and say where it came from once the client confirms it.', durationMs: 8000 })
+      else showToast({ severity: 'success', title: `${r.filled.length} fields guessed`, body: 'Each is marked Assumed. Check it, edit it, and say where it came from once the client confirms it.', durationMs: 8000, actions: undoFor(s, entry) })
     } finally {
       setGuessing(false)
       abort.current = null
@@ -93,13 +108,19 @@ export default function FramePhase({ s }) {
     setFilling(true)
     setOffer(null)
     try {
-      const r = await fillFromBrief(s, { signal: ctrl.signal })
+      const { result: r, entry } = await agentRun(s, 'Filled from the brief by .0', () => fillFromBrief(s, { signal: ctrl.signal }))
       if (r.stopped) showToast({ severity: 'info', title: 'Reading stopped', body: 'Nothing was filled in.', durationMs: 4000 })
-      else if (r.problem) showToast({ severity: 'error', title: 'Nothing filled from the brief', body: r.problem, durationMs: 9000 })
+      else if (r.problem) showToast({ severity: 'error', title: 'Nothing filled from the brief', body: r.problem, durationMs: 9000,
+        // No readable file: the way forward is the uploader on this page; otherwise the read can be tried again.
+        actions: [r.noFile
+          ? { label: 'Go to Upload documents', onClick: (id) => { dismissToast(id); setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'frame'); n.set('part', 'files'); return n }) } }
+          : { label: 'Try again', onClick: (id) => { dismissToast(id); fillBrief() } }] })
       else {
         if (r.offer) setOffer({ text: r.offer, names: r.names })
-        showToast({ severity: 'success', title: r.filled.length ? `${r.filled.length} ${r.filled.length === 1 ? 'field' : 'fields'} filled from the brief` : 'The brief has a problem statement for you',
-          body: `Marked From the client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Frame.' : ''}`, durationMs: 8000 })
+        if (r.flagged?.length) showToast({ severity: 'warning', title: `${r.flagged.length} ${r.flagged.length === 1 ? 'fact is' : 'facts are'} in conflict`,
+          body: 'The files give different values. Each is flagged on its field with both quotes, and left out of the analysis until you resolve it.', durationMs: 10000 })
+        if (r.filled.length || r.offer) showToast({ severity: 'success', title: r.filled.length ? `${r.filled.length} ${r.filled.length === 1 ? 'field' : 'fields'} filled from the brief` : 'The brief has a problem statement for you',
+          body: `Marked From client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Define.' : ''}`, durationMs: 8000, actions: undoFor(s, entry) })
       }
       return r
     } finally {
@@ -154,18 +175,22 @@ export default function FramePhase({ s }) {
     s.save({ ...base, anonymize: a, title, updatedAt: now() })
   }
 
+  // Upload documents is its own sub-tab (user, 2026-12-09).
+  if (showsFiles(params)) return <FilesPage s={s} />
+
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="flex min-w-0 flex-col gap-8">
+      {/* The header spans both columns, so the .0 button is at the page's top right (user, 2026-12-09). */}
+      {/* .0's buttons on the right, as on every phase (user, 2026-12-08). */}
+      <PhaseHeader title="Define"
+        description="Say what you know about the client and the problem, and where each fact came from. Leave out what you don't know: the tracker shows what is most worth finding out."
+        note={`Fill from the brief reads the client's files in Upload documents that .0 may read, and copies only what they say. ${canGuess ? 'Guess the rest: the model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}`}
+        actions={<>
+          <Button pzId="frame.fill-brief" variant="agent" icon={FileText} onClick={fillBrief} disabled={filling || guessing}>Fill from the brief</Button>
+          <Button pzId="frame.guess" variant="agent" icon={PointIcon} onClick={guess} disabled={guessing || filling || !canGuess}>Guess the rest</Button>
+        </>} />
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
       <div className="flex min-w-0 flex-col gap-8 lg:order-1">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-h2 text-heading">Frame</h2>
-          <p className="text-body text-ink">Say what you know about the client and the problem, and where each fact came from. Leave out what you don&apos;t know: the tracker shows what is most worth finding out.</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button pzId="frame.fill-brief" variant="secondary" icon={FileText} onClick={fillBrief} disabled={filling || guessing}>Fill from the brief</Button>
-            <Button pzId="frame.guess" variant="secondary" icon={PointIcon} onClick={guess} disabled={guessing || filling || !canGuess}>Guess the rest</Button>
-            <p className="basis-full text-caption font-normal text-ink-soft">Fill from the brief reads the client&apos;s files in Files that Agent .0 may read, and copies only what they say. {canGuess ? 'Guess the rest: the model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}</p>
-          </div>
-        </div>
 
         {filling && (
           <Generating label="Reading the brief…"
@@ -173,15 +198,15 @@ export default function FramePhase({ s }) {
         )}
 
         {offer && (
-          <div data-pz-id="frame.brief-problem" role="region" aria-label="The problem, as the brief describes it" className="flex flex-col gap-3 rounded-md border border-line bg-page px-4 py-4 shadow-card">
+          <Card radius="md" data-pz-id="frame.brief-problem" role="region" aria-label="The problem, as the brief describes it" className="flex flex-col gap-3 px-4 py-4">
             <p className="text-body font-semibold text-heading">The problem, as the brief describes it</p>
             <p className="max-w-[80ch] text-body text-ink">{offer.text}</p>
             <p className="text-caption font-normal text-ink-soft">From {offer.names.join(', ')}. Use it as the problem in your words, or keep yours.</p>
             <div className="flex flex-wrap gap-2">
-              <Button pzId="frame.brief-problem.use" variant="primary" size="sm" onClick={() => { s.save(takeBriefProblem(s.latest.current, offer.text, offer.names)); setOffer(null) }}>Use it</Button>
-              <Button pzId="frame.brief-problem.keep" variant="tertiary" size="sm" onClick={() => setOffer(null)}>Keep mine</Button>
+              <Button pzId="frame.brief-problem.use" variant="primary" size="inner" onClick={() => { s.save(takeBriefProblem(s.latest.current, offer.text, offer.names)); setOffer(null) }}>Use it</Button>
+              <Button pzId="frame.brief-problem.keep" variant="tertiary" size="inner" onClick={() => setOffer(null)}>Keep mine</Button>
             </div>
-          </div>
+          </Card>
         )}
 
         {guessing && (
@@ -189,13 +214,17 @@ export default function FramePhase({ s }) {
             action={<Button pzId="frame.guess.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>} />
         )}
 
+        {/* Each section in its own container, the panel design (user, 2026-12-06). */}
+        <SectionLook.Provider value="panel">
         {INTAKE_GROUPS.map((g) => (
-          <Section key={g.key} id={`frame-${g.key}`} title={g.title}>
-            <div className="flex flex-col gap-5">
+          <Section key={g.key} id={`frame-${g.key}`} title={g.title} icon={GROUP_ICON[g.key]}>
+            {/* Two columns from medium screens up (user, 2026-12-07: "2 column design";
+                was three on wide), one on narrow; long answers and notes take the full row. */}
+            <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 md:grid-cols-2">
               {INTAKE_FIELDS.some((f) => f.group === g.key && isGuess(item, f.key)) && (
-                <p data-pz-id="frame.intake.guessed" role="note" className="flex items-start gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-body text-ink">
+                <p data-pz-id="frame.intake.guessed" role="note" className="col-span-full flex items-start gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-body text-ink">
                   <PointIcon size={16} className="mt-1 shrink-0 text-primary" />
-                  <span>Fields marked Assumed by AI were guessed by the model. Check each one with the client, then say where it came from.</span>
+                  <span>Fields marked AI assumed were guessed by the model. Check each one with the client, then say where it came from.</span>
                 </p>
               )}
               {INTAKE_FIELDS.filter((f) => f.group === g.key).map((f) => {
@@ -203,12 +232,26 @@ export default function FramePhase({ s }) {
                 const state = basisOf(item, f.key)
                 const Input = f.multiline ? TextArea : TextField
                 const empty = !value.trim()
+                const missing = !empty && isNonAnswer(value)
+                const stored = ku[f.key]?.state
+                const cannot = state === 'unavailable'
+                // Can't find out shows only while there is no answer (core/clientDiscovery.js basisOf).
+                const chosen = cannot ? 'unavailable' : isGuess(item, f.key) ? 'assumed-ai' : (stored && stored !== 'unknown' && stored !== 'unavailable' ? stored : 'assumed')
+                // Two sources disagree: flagged on the field, both sides shown, nothing chosen for you (core/conflicts.js).
+                const clash = factConflict(item, f.key)
                 return (
-                  <div key={f.key} className="flex flex-col gap-2">
+                  <div key={f.key} className={`flex min-w-0 flex-col gap-2 ${f.multiline || clash ? 'col-span-full' : ''}`}>
                     <Input
                       pzId="frame.intake.field"
                       data-pz-entity-id={f.key}
                       label={f.label}
+                      // Where it came from: one chip beside the label (UX review X1, user 2026-12-08).
+                      // An empty fact keeps a chip too, so it can be marked Can't find out (user, 2026-12-08).
+                      aside={clash
+                        ? <ConflictPill />
+                        : empty && f.required
+                        ? <BasisBadge state="unknown" short />
+                        : <SourcePicker pzId="frame.intake.basis" fieldLabel={f.label} value={chosen} unknown={(empty || missing) && !cannot} allowUnavailable={canBeUnavailable(f.key)} onChange={(v) => setBasis(f.key, v)} />}
                       required={!!f.required}
                       rows={f.multiline ? 3 : undefined}
                       value={value}
@@ -220,24 +263,15 @@ export default function FramePhase({ s }) {
                       onBlur={() => settle(f.key)}
                       className={f.multiline ? 'resize-y' : ''}
                     />
-                    <div className="flex flex-wrap items-center gap-2">
-                      {empty ? (
-                        <BasisBadge state="unknown" />
-                      ) : (
-                        <>
-                          <span className="text-caption font-normal text-ink-soft" id={`basis-${f.key}`}>Where it came from:</span>
-                          <Segmented
-                            pzId="frame.intake.basis"
-                            label={`Where "${f.label}" came from`}
-                            value={isGuess(item, f.key) ? 'assumed-ai' : state}
-                            options={BASIS_OPTIONS}
-                            onChange={(v) => setBasis(f.key, v)}
-                          />
-                        </>
-                      )}
-                    </div>
-                    {!empty && state === 'known-client' && ku[f.key]?.source && (
-                      <p data-pz-id="frame.intake.brief-source" data-pz-entity-id={f.key} className="text-caption font-normal text-ink-soft">Source: {ku[f.key].source}</p>
+                    {clash && <ConflictCard item={item} conflict={clash} save={(next) => s.save({ ...next, updatedAt: now() })} />}
+                    {cannot && (
+                      <p data-pz-id="frame.intake.unavailable" data-pz-entity-id={f.key} className="text-caption font-normal text-ink-soft">Marked Can&apos;t find out. PointZero leaves it out of what you know and stops suggesting it. If you learn it, write it here and say where it came from.</p>
+                    )}
+                    {missing && !cannot && (
+                      <p data-pz-id="frame.intake.missing" data-pz-entity-id={f.key} className="text-caption font-normal text-ink-soft">This only says the answer is missing, so it counts as Unknown. Ask the client.</p>
+                    )}
+                    {!empty && !missing && state === 'known-client' && ku[f.key]?.source && (
+                      <SourceLine pzId="frame.intake.brief-source" entityId={f.key} source={ku[f.key].source} />
                     )}
                     {!empty && state === 'known-public' && (
                       <TextField
@@ -255,7 +289,7 @@ export default function FramePhase({ s }) {
               })}
 
               {g.key === 'client' && (
-                <div className="flex flex-col gap-3 border-t border-line pt-4">
+                <div className="col-span-full flex flex-col gap-3 border-t border-line pt-4">
                   <Checkbox
                     pzId="frame.anonymize"
                     label="Anonymize client"
@@ -287,13 +321,13 @@ export default function FramePhase({ s }) {
         ))}
 
         <ClientResearch s={s} />
-
-        <AttachmentsPanel s={s} />
+        </SectionLook.Provider>
       </div>
 
       <aside aria-label="What you know" className="flex flex-col gap-4 lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2">
         <KnownTracker item={item} onFind={focusIntake} />
       </aside>
+    </div>
     </div>
   )
 }

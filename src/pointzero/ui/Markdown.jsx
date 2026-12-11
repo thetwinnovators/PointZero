@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Copy, Check, ExternalLink } from 'lucide-react'
 import { Highlight, themes } from 'prism-react-renderer'
 import { safeExternalUrl, isAppPath } from './safeUrl.js'
+import Button from '../design/components/Button.jsx'
 
 const lightTheme = themes.github
 
@@ -58,7 +59,7 @@ function parseBlocks(content) {
       // → treat as a section heading rather than a list item
       if (ordered && /^\*\*[^*]+\*\*:?\s*$/.test(itemText)) {
         const headingText = itemText.replace(/^\*\*/, '').replace(/\*\*:?\s*$/, '')
-        blocks.push({ type: 'heading', level: 3, text: headingText })
+        blocks.push({ type: 'heading', level: 3, text: headingText, fromList: true })
         i++
         continue
       }
@@ -70,6 +71,14 @@ function parseBlocks(content) {
         if (lineOrdered !== ordered) break
         items.push(lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, ''))
         i++
+        // A loose list (blank lines between items) is still one list, so it
+        // numbers 1, 2, 3 rather than 1, 1, 1 (user, 2026-12-07). Not across a
+        // numbered bold-only line, which is a heading (above).
+        let j = i
+        while (j < lines.length && !lines[j].trim()) j++
+        if (j > i && j < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[j])
+          && /^\s*\d+\./.test(lines[j]) === ordered
+          && !(ordered && /^\*\*[^*]+\*\*:?\s*$/.test(lines[j].replace(/^\s*\d+\.\s+/, '')))) i = j
       }
       blocks.push({ type: 'list', ordered, items })
       continue
@@ -249,25 +258,13 @@ function CodeBlock({ lang, code }) {
       <div className="flex items-center justify-between border-b border-line bg-page px-4 py-2">
         <span className="font-data text-caption font-normal text-ink-soft">{lang || 'code'}</span>
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleCopy}
-            data-pz-id="content.markdown.copy-code"
-            className="flex items-center gap-1 text-caption font-normal text-ink-soft hover:text-primary"
-          >
-            {copied ? <Check size={12} strokeWidth={1.5} /> : <Copy size={12} strokeWidth={1.5} />}
+          <Button pzId="content.markdown.copy-code" variant="quiet" size="xs" icon={copied ? Check : Copy} onClick={handleCopy}>
             {copied ? 'Copied' : 'Copy'}
-          </button>
+          </Button>
           {showPreview && (
-            <button
-              type="button"
-              onClick={handlePreview}
-              data-pz-id="content.markdown.preview-code"
-              className="flex items-center gap-1 text-caption font-normal text-ink-soft hover:text-primary"
-            >
-              <ExternalLink size={12} strokeWidth={1.5} />
+            <Button pzId="content.markdown.preview-code" variant="quiet" size="xs" icon={ExternalLink} onClick={handlePreview}>
               Preview
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -298,8 +295,71 @@ function CodeBlock({ lang, code }) {
 
 // ─── ChatMessage (default export) ────────────────────────────────────────────
 
-const ChatMessage = memo(function ChatMessage({ content }) {
+/**
+ * A generated document laid out like a presentation (user, 2026-12-06): the
+ * first heading is the title, the shallowest heading level after it the
+ * section headers (teal, large, each set apart by a rule), anything deeper a
+ * subheader (medium), and the body 16 px at 80%. Lone "---" lines are dropped:
+ * the section rules already part the text.
+ */
+function DocumentView({ blocks }) {
+  const heads = blocks.filter((b) => b.type === 'heading')
+  const titleAt = blocks.findIndex((b) => b.type === 'heading')
+  const rest = heads.slice(1).filter((b) => !b.fromList)
+  const top = rest.length ? Math.min(...rest.map((b) => b.level)) : 99
+  let sections = 0
+  const body = 'max-w-[90ch] text-body text-ink/80'
+  return (
+    <div className="flex flex-col gap-3 font-normal">
+      {blocks.map((block, idx) => {
+        if (block.type === 'paragraph' && /^[-*_]{3,}$/.test(block.text.trim())) return null
+        switch (block.type) {
+          case 'code':
+            return <CodeBlock key={idx} lang={block.lang} code={block.code} />
+          case 'heading': {
+            if (idx === titleAt) return <h2 key={idx} className="mb-2 text-h1 text-heading">{renderInlineText(block.text)}</h2>
+            if (!block.fromList && block.level <= top) {
+              const first = sections++ === 0
+              return <h3 key={idx} className={`text-h2 text-title ${first ? 'mt-2' : 'mt-6 border-t border-line pt-8'}`}>{renderInlineText(block.text)}</h3>
+            }
+            return <h4 key={idx} className="mt-3 text-lead text-heading">{renderInlineText(block.text)}</h4>
+          }
+          case 'list': {
+            const Tag = block.ordered ? 'ol' : 'ul'
+            return (
+              <Tag key={idx} className={`${body} ${block.ordered ? 'list-decimal' : 'list-disc'} space-y-2 pl-5 marker:text-ink-soft`}>
+                {block.items.map((item, i) => <li key={i}>{renderInlineText(item)}</li>)}
+              </Tag>
+            )
+          }
+          case 'table':
+            return (
+              <div key={idx} className="my-2 overflow-x-auto rounded-md border border-line">
+                <table className="w-full text-body text-ink/80">
+                  <thead className="bg-subtle">
+                    <tr>{block.headers.map((h, hi) => <th key={hi} className="px-3 py-2 text-left font-semibold text-heading">{h}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {block.rows.map((row, ri) => (
+                      <tr key={ri} className="border-t border-line">
+                        {row.map((cell, ci) => <td key={ci} className="px-3 py-2 font-normal">{renderInlineText(cell)}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          default:
+            return <p key={idx} className={body}>{renderInlineText(block.text)}</p>
+        }
+      })}
+    </div>
+  )
+}
+
+const ChatMessage = memo(function ChatMessage({ content, document = false }) {
   const blocks = useMemo(() => parseBlocks(content), [content])
+  if (document) return <DocumentView blocks={blocks} />
 
   return (
     <div className="text-body font-normal text-ink">
@@ -356,6 +416,6 @@ const ChatMessage = memo(function ChatMessage({ content }) {
       })}
     </div>
   )
-}, (prev, next) => prev.content === next.content)
+}, (prev, next) => prev.content === next.content && prev.document === next.document)
 
 export default ChatMessage

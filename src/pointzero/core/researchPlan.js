@@ -9,16 +9,39 @@
 // guide you can edit, never a measurement.
 
 import { register, isPending, OPEN_STATUSES, STATUS, sortedRegister } from './hypotheses.js'
-import { METHODS, METHOD_ORDER, TYPE_METHOD, effortFor } from './researchMethods.js'
+import { METHODS, METHOD_ORDER, TYPE_METHOD, AUDIENCES, guessAudience, effortFor } from './researchMethods.js'
 import { accepted, COVER_NOTE } from './discovery.js'
 import { maskItem, projectTitle } from './clientDiscovery.js'
 
-/** The method for a question, and where it came from: 'you', 'hypothesis' (its type) or 'default'. */
+/**
+ * The method for a question, and where it came from: 'you' (a method you
+ * chose), 'audience' (who it is for), 'wording' (who it is for, from its
+ * words), 'hypothesis' (its type) or 'default'.
+ */
 export function methodFor(item, q) {
   if (METHODS[q?.method]) return { method: q.method, from: 'you' }
+  if (AUDIENCES[q?.audience]) return { method: AUDIENCES[q.audience].method, from: 'audience' }
+  const guess = guessAudience(q?.text)
+  if (guess) return { method: AUDIENCES[guess].method, from: 'wording' }
   const types = (q?.hypothesisIds ?? []).map((id) => register(item).find((h) => h.id === id)?.type).filter(Boolean)
   const t = types.find((x) => TYPE_METHOD[x])
   return t ? { method: TYPE_METHOD[t], from: 'hypothesis' } : { method: 'stakeholder-interviews', from: 'default' }
+}
+
+const names = (list, n = 6) => list.map((e) => String(e.text ?? '').split(/[:.(]/)[0].trim()).filter(Boolean).slice(0, n)
+
+/** Who to ask for a method's questions: the stakeholder roles, the personas, or you. */
+export function whoFor(item, method) {
+  if (method === 'desk-research') return 'You, from public sources: no one to interview.'
+  if (method === 'stakeholder-interviews') {
+    // Only the client's own people: regulators, partners and others are not the team.
+    const roles = names(accepted(item, 'stakeholders').filter((e) => !e.group || e.group === 'decision' || e.group === 'operator'))
+    return `The client's team${roles.length ? `: ${roles.join(', ')}` : ''}.`
+  }
+  if (method === 'analytics') return "The client's data, through whoever owns it (ask the sponsor)."
+  // Personas can be staff as well as customers, so they are named as people like them.
+  const people = [...new Set(names(accepted(item, 'personas'), 8))].slice(0, 4)
+  return people.length ? `People like your personas: ${people.join(', ')}.` : "The client's customers."
 }
 
 /**
@@ -38,7 +61,7 @@ export function researchPlan(item, now = new Date()) {
     prevWeeks = t.weeks
     const samples = [...new Set(questions.map((q) => String(q.sample ?? '').trim()).filter(Boolean))]
     return {
-      method: m, label: t.label, questions,
+      method: m, label: t.label, questions, who: whoFor(item, m),
       sample: samples.length ? samples.join('; ') : t.sample, sampleFrom: samples.length ? 'you' : 'guidance',
       recruitment: t.recruitment, effortDays: effortFor(m, questions.length), weeks: t.weeks,
       startWeek: start, endWeek: start + t.weeks - 1,
@@ -63,7 +86,7 @@ export function planMarkdown(item, { at = new Date().toISOString() } = {}) {
   const L = [`# Research plan: ${projectTitle(item)}`, '', `> ${COVER_NOTE} Each question checks a hypothesis; samples, effort and weeks are guidance, not measurements.`, '',
     `Made by PointZero on ${at.slice(0, 10)}: ${plan.questions} ${plan.questions === 1 ? 'question' : 'questions'}, about ${plan.totalWeeks} weeks and ${plan.totalEffort} days of effort.`, '']
   for (const r of plan.rows) {
-    L.push(`## ${r.label} (weeks ${r.startWeek}–${r.endWeek}, about ${r.effortDays} days)`, '', `- Sample: ${r.sample}`, `- Recruitment: ${r.recruitment}`, '', '| What we need to learn | Checks |', '| --- | --- |')
+    L.push(`## ${r.label} (weeks ${r.startWeek}–${r.endWeek}, about ${r.effortDays} days)`, '', `- Who to ask: ${r.who}`, `- Sample: ${r.sample}`, `- Recruitment: ${r.recruitment}`, '', '| What we need to learn | Checks |', '| --- | --- |')
     for (const q of r.questions) {
       const hs = (q.hypothesisIds ?? []).map((id) => register(m).find((h) => h.id === id)).filter(Boolean)
       L.push(`| ${cell(q.text)} | ${cell(hs.map((h) => `${h.statement} (${STATUS[h.status]?.label})`).join('; '))} |`)

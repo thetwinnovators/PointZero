@@ -1,8 +1,8 @@
-// The project name Agent .0 proposes on the start (user, 2026-12-04).
+// The project name .0 proposes on the start (user, 2026-12-04).
 import { describe, it, expect } from 'vitest'
 import { titleMessages, parseTitle, fixCase, TITLE_MAX } from '../titleSuggest.js'
 
-describe('the name Agent .0 proposes', () => {
+describe('the name .0 proposes', () => {
   it('asks for "Organisation: topic" for a client, and never names the client when Anonymize is on', () => {
     const open = titleMessages({ statement: 'Brightwater Home Care misses care visits.', client: true })
     expect(open[0].content).toMatch(/Organisation: what the problem is about/)

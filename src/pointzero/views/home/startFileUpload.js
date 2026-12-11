@@ -7,7 +7,7 @@ import { toBase64 } from '../../ui/fileData.js'
 /** The most files the start screen takes at once; more go through the Files panel. */
 export const MAX_START_FILES = 5
 
-/** Attach the chosen files to a new project, readable by Agent .0. Resolves to the ones that failed, with why. */
+/** Attach the chosen files to a new project, readable by .0. Resolves to the ones that failed, with why. */
 export async function uploadStartFiles(sprintId, files) {
   const failed = []
   for (const f of files) {

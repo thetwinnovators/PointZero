@@ -75,6 +75,35 @@ describe('card photos', () => {
     expect(covers).toContain('health')
   })
 
+  it('a card keeps its banner when other cards come and go (user, 2026-12-06)', async () => {
+    api.getCoverSettings.mockResolvedValue({ configured: false })
+    const first = view()
+    const card = (await screen.findByRole('link', { name: 'Pharmacy phone calls' })).closest('article')
+    await waitFor(() => expect(card.querySelector('img').getAttribute('data-pz-cover')).toBe('health'))
+    first.unmount()
+    // Another pharmacy card arrives; the first one still has the health photo.
+    store.items = [{ id: '0', title: 'Pharmacy queues', problemStatement: 'Patients wait at the pharmacy counter.', status: 'draft', updatedAt: '2026-12-02T00:00:00Z' }, ...store.items]
+    view()
+    const again = (await screen.findByRole('link', { name: 'Pharmacy phone calls' })).closest('article')
+    await waitFor(() => expect(api.getCoverSettings).toHaveBeenCalled())
+    expect(again.querySelector('img').getAttribute('data-pz-cover')).toBe('health')
+  })
+
+  it('a card keeps its Unsplash photo even when the server no longer has it, and never asks again', async () => {
+    api.getCoverSettings.mockResolvedValue({ configured: true })
+    api.chooseCover.mockResolvedValueOnce({ cover: photo('p1') })
+    const first = view()
+    const card = (await screen.findByRole('link', { name: 'Pharmacy phone calls' })).closest('article')
+    await waitFor(() => expect(card.querySelector('img').getAttribute('src')).toContain('photo-p1'))
+    first.unmount()
+    resetCovers()                                   // e.g. the server started on fresh data
+    api.chooseCover.mockResolvedValue({ cover: photo('p9') })
+    view()
+    const again = (await screen.findByRole('link', { name: 'Pharmacy phone calls' })).closest('article')
+    await waitFor(() => expect(again.querySelector('img').getAttribute('src')).toContain('photo-p1'))
+    expect(api.chooseCover).toHaveBeenCalledTimes(1)
+  })
+
   it('a card left with no photo is never given one that does not fit its title (user, 2026-12-02)', async () => {
     api.getCoverSettings.mockResolvedValue({ configured: false })
     store.items = ['b', 'c'].reduce((all, id) => [...all, { id, title: `Pharmacy ${id}`, problemStatement: 'Patients ring the pharmacy about prescriptions.', status: 'draft', updatedAt: '2026-12-01T00:00:00Z' }], store.items)

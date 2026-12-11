@@ -1,6 +1,6 @@
 // Understand a client, D1 (Client Discovery update §2.4, §3.1; tests 1, 2,
 // 3 and 7 of §8): choosing the kind on New project, starting a client
-// project, the Frame workspace with its tracker, and Anonymize in titles, the
+// project, the Define workspace with its tracker, and Anonymize in titles, the
 // Projects list and what Copilot is told.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -23,7 +23,7 @@ vi.mock('../../core/api.js', () => ({
   researchHealth: vi.fn(async () => ({ health: { ok: true } })), researchSearch: vi.fn(), planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(),
   attachmentInfo: vi.fn(async () => ({ maxBytes: 1024, types: ['txt'], ollamaRemote: true })),
   listAttachments: vi.fn(async () => ({ attachments: [] })), uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(),
-  retrieveAttachments: vi.fn(), attachmentText: vi.fn(), attachmentFile: vi.fn(),
+  retrieveAttachments: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(), attachmentFile: vi.fn(),
 }))
 
 import HomeView from '../home/HomeView.jsx'
@@ -57,7 +57,7 @@ beforeEach(() => { store.items = []; store.saved = [] })
 describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 §7 test 2)', () => {
   it('has no mode to choose; the type follows the answers and can be changed', async () => {
     at('/')
-    expect(screen.getByRole('heading', { level: 1, name: 'What problem are you working on?' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'What problem are we solving today?' })).toBeTruthy()
     expect(screen.queryByRole('radio')).toBeNull()
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: PROBLEM } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -71,7 +71,7 @@ describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 
     expect(screen.getByText(/You chose Idea and users\./)).toBeTruthy()
   })
 
-  it('starting a client project saves its kind, intake and Anonymize, and opens Frame', async () => {
+  it('starting a client project saves its kind, intake and Anonymize, and opens Define', async () => {
     at('/')
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: PROBLEM } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -114,7 +114,7 @@ describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 
   })
 })
 
-describe('Frame (CD tests 2 and 3)', () => {
+describe('Define (CD tests 2 and 3)', () => {
   it('shows the intake, the tracker computed from it, and one next step', async () => {
     store.items = [client()]
     at('/sprints/c1?phase=frame')
@@ -131,7 +131,7 @@ describe('Frame (CD tests 2 and 3)', () => {
     const next = document.querySelector('[data-pz-id="client.next-step"]')
     expect(next.textContent).toMatch(/Draft the business model/)   // the problem is set, so the business model is next
     expect(document.querySelectorAll('[data-pz-id="client.next-step"]')).toHaveLength(1)
-    // Every phase is built now (D4 added CX and UX research): none is locked.
+    // Every phase is built now (D4 added CX & UX research): none is locked.
     expect(screen.queryAllByText('In a later update')).toHaveLength(0)
   })
 
@@ -139,15 +139,17 @@ describe('Frame (CD tests 2 and 3)', () => {
     store.items = [client()]
     at('/sprints/c1?phase=frame')
     await screen.findByRole('heading', { level: 1 })
-    const group = screen.getByRole('radiogroup', { name: 'Where "Industry" came from' })
-    fireEvent.click(within(group).getByRole('radio', { name: 'Public source' }))
+    // One chip beside the label opens the choices (UX review X1, user 2026-12-08).
+    fireEvent.click(screen.getByRole('button', { name: /^Where "Industry" came from/ }))
+    const menu = screen.getByRole('menu', { name: 'Where "Industry" came from' })
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: /^Public source/ }))
     await waitFor(() => expect(store.items[0].knownUnknown.industry).toEqual({ state: 'known-public' }))
     expect(await screen.findByLabelText('Source')).toBeTruthy()
     const tracker = document.querySelector('[data-pz-id="frame.tracker"]')
     await waitFor(() => expect(within(tracker).getByLabelText('1 Known (public source)')).toBeTruthy())
   })
 
-  it('Agent .0 gets a masked project and cannot run idea actions on it', async () => {
+  it('.0 gets a masked project and cannot run idea actions on it', async () => {
     store.items = [client({ anonymize: { enabled: true, alias: 'a pharmacy chain' }, title: 'Northwind: Repeat prescriptions are slow' })]
     at('/sprints/c1?phase=frame')
     expect(await screen.findByRole('heading', { level: 1, name: /^A pharmacy chain: Repeat/ })).toBeTruthy()
@@ -165,13 +167,13 @@ describe('Anonymize everywhere it shows (CD test 7)', () => {
     at('/ideas')
     const link = await screen.findByRole('link', { name: /^The client: Repeat/ })
     const card = link.closest('article')
-    expect(within(card).getByText('Understand a client')).toBeTruthy()
+    expect(within(card).getByText("Understand a client's needs")).toBeTruthy()   // its intent (user, 2026-12-06)
     expect(within(card).getByRole('meter', { name: /intake is known/ }).getAttribute('aria-valuenow')).toBe('18')
     expect(within(card).queryByText('Score')).toBeNull()
     expect(document.body.textContent).not.toMatch(/Northwind/)
   })
 
-  it('file names and Agent .0 facts never carry the real name', () => {
+  it('file names and .0 facts never carry the real name', () => {
     const item = client({ anonymize: { enabled: true, alias: 'a pharmacy chain' }, clientProfile: { ...client().clientProfile, success: "Northwind's calls halve" } })
     expect(fileName(item)).toBe('a-pharmacy-chain-repeat-prescriptions-are-slow')
     const facts = clientFacts(item, { phase: 'frame' })

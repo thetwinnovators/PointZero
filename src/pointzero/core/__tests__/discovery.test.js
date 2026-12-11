@@ -91,7 +91,7 @@ describe('model drafts (CD-20)', () => {
 
   it('parses each section, dropping placeholders, repeats and unknown links', () => {
     const canvas = parseSection('canvas', '{"cards":[{"block":"Customer Segments","text":"Patients on repeat medication","basedOn":["industry","nope"]},{"block":"value","text":"..."},{"block":"x","text":"Something"}]}', { existing: [] })
-    expect(canvas.drafts).toEqual([{ kind: 'canvas', block: 'segments', text: 'Patients on repeat medication', fields: ['industry'] }])
+    expect(canvas.drafts).toEqual([{ kind: 'canvas', block: 'segments', text: 'Patients on repeat medication', fields: ['industry'], files: [] }])
     const ops = parseSection('operations', '{"steps":[{"step":"Request comes in","who":"the role that does it","bottleneck":""},{"step":"Request comes in"}]}', {})
     expect(ops.drafts).toHaveLength(1)
     expect(ops.drafts[0].who).toBe('')
@@ -170,6 +170,16 @@ describe('the intent map (CD-7, test 9)', () => {
     expect(connectedTo(m, s)).toEqual(new Set([s, h.hypothesis.id, m.user[0].id, m.business[0].id]))
   })
 
+  it('a card traces its own line, not the screens beside it', () => {
+    let { it1, b, u, s } = chain()
+    it1 = add(it1, 'intents', { kind: 'ui', screen: 'Reminders', text: 'get a text when it is ready', serves: [u] })
+    const s2 = last(it1, 'intents').id
+    const m = intentMap(it1)
+    expect(connectedTo(m, s)).toEqual(new Set([s, u, b]))
+    expect(connectedTo(m, u)).toEqual(new Set([u, b, s, s2]))
+    expect(connectedTo(m, b)).toEqual(new Set([b, u, s, s2]))
+  })
+
   it('a pending hypothesis does not count as testing an intent', () => {
     let { it1, s } = chain()
     it1 = { ...it1, hypotheses: [{ id: 'hp', statement: 'Draft', type: 'ux', status: 'assumed', review: 'pending' }] }
@@ -211,6 +221,23 @@ describe('the screen inventory (Q6)', () => {
     expect(row).toMatchObject({ screen: 'Status page', userIntents: ['Patients: know when it is ready'], businessIntents: ['Cut Northwind refill calls'], label: 'Hypothesis' })
   })
 
+  it('shows one row per screen and job when two draft runs gave the same UI intent (user, 2026-12-06)', () => {
+    let it1 = project()
+    it1 = add(it1, 'intents', { kind: 'user', text: 'see the history', segment: 'Care agents' })
+    const u2 = last(it1, 'intents').id
+    it1 = add(it1, 'intents', { kind: 'ui', screen: 'status page', text: 'See "ready", item by item.', serves: [u2] })
+    const rows = screenInventory(it1)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].userIntents).toEqual(['Patients: know when it is ready', 'Care agents: see the history'])
+  })
+
+  it('a second draft run does not repeat an intent worded with different punctuation or case', () => {
+    const text = JSON.stringify({ ui: [{ screen: 'Status page', mustLet: 'See "ready", item by item.' }] })
+    expect(parseSection('intents', text, { existing: [] }).drafts).toHaveLength(1)        // new: kept
+    const { drafts } = parseSection('intents', text, { existing: ['Status page: see "ready", item by item'] })
+    expect(drafts).toHaveLength(0)                                                       // a repeat: dropped
+  })
+
   it('exports carry the cover note, mask the client and keep a spreadsheet from running formulas', () => {
     const it1 = project({ anonymize: { enabled: true, alias: 'the client' } })
     const md = inventoryMarkdown(it1)
@@ -225,12 +252,12 @@ describe('the screen inventory (Q6)', () => {
   })
 })
 
-describe('the next step and Agent .0 (CD-2, CD-18)', () => {
+describe('the next step and .0 (CD-2, CD-18)', () => {
   it('walks the phases: business model, intents, hypotheses, then gaps', () => {
     let it1 = base()
     expect(nextClientAction(it1)).toMatchObject({ id: 'draft-business', phase: 'business', onScreen: 'business' })
     it1 = add(it1, 'canvas', { block: 'value', text: 'Patients value speed.' })
-    expect(nextClientAction(it1)).toMatchObject({ id: 'draft-intents', phase: 'users' })
+    expect(nextClientAction(it1)).toMatchObject({ id: 'draft-intents', phase: 'research', part: 'intents' })
     it1 = add(it1, 'intents', { kind: 'business', text: 'Cut refill calls' })
     expect(nextClientAction(it1)).toMatchObject({ id: 'draft', phase: 'validate' })
     it1 = addHypothesis(it1, { statement: 'We believe that patients phone because they cannot see the status.' }).item
@@ -242,7 +269,7 @@ describe('the next step and Agent .0 (CD-2, CD-18)', () => {
     expect(nextClientAction(it1)).toMatchObject({ id: 'review-business', label: 'Review 1 draft' })
   })
 
-  it('Agent .0 reads phases 2 and 3 labelled and masked', () => {
+  it('.0 reads phases 2 and 3 labelled and masked', () => {
     let it1 = base({ anonymize: { enabled: true, alias: 'the client' } })
     it1 = add(it1, 'canvas', { block: 'revenue', text: 'Northwind earns most from fees.' })
     it1 = add(it1, 'stakeholders', { text: 'Store managers', influence: 'high' })
@@ -289,7 +316,7 @@ describe('the 9-block Canvas and the Value Proposition Canvas (user, 2026-12-02)
     ] }))
     expect(drafts.map((d) => d.block)).toEqual(['wants', 'substitutes'])
     let it1 = addSectionDrafts(base(), 'valueProp', drafts).item
-    expect(pendingByPhase(it1).users).toBe(2)
+    expect(pendingByPhase(it1).ideate).toBe(2)
     expect(valueSummary(it1).cards).toBe(0)
     it1 = addEntry(it1, 'valueProp', { block: 'benefits', text: 'Fewer wasted trips' }).item
     const s = valueSummary(it1)

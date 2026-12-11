@@ -44,8 +44,10 @@ export interface FieldSpec {
 // 16: pathPlan (One Start, P3).
 // 17: outputStatus (One Start, P4).
 // 18: clientResearch (Research the client).
+// 19: proposal (the client proposal deck, its versions and its approval).
+// 20: questionsToAsk, questionRuns (Questions to ask, validation plan).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 18
+export const SCHEMA_VERSION = 20
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -146,7 +148,8 @@ export const FIELDS: readonly FieldSpec[] = [
   // src/pointzero/core/clientDiscovery.js (client name, industry, the problem…).
   { key: 'clientProfile',       column: 'client_profile_json',   kind: 'json', empty: null },
   // Where each intake fact came from: { [field]: { state, source } }, state
-  // 'known-client' | 'known-public' | 'assumed' | 'unknown'. Completeness is
+  // 'known-client' | 'known-public' | 'assumed' | 'unknown' | 'unavailable'
+  // (Can't find out: left out while the field has no answer). Completeness is
   // computed from it by code, never stored.
   { key: 'knownUnknown',        column: 'known_unknown_json',    kind: 'json', empty: {}, sqlDefault: "'{}'" },
   // { enabled, alias }: whether the client's name is masked in prompts, the
@@ -158,7 +161,7 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'hypotheses',          column: 'hypotheses_json',       kind: 'json', empty: [], sqlDefault: "'[]'" },
   // Each "Draft from Frame" run with the model's raw output, kept (newest 5).
   { key: 'hypothesisRuns',      column: 'hypothesis_runs_json',  kind: 'json', empty: [], sqlDefault: "'[]'" },
-  // Understand the business and intents (D3): Canvas cards, operations steps,
+  // Business Understanding and intents (D3): Canvas cards, operations steps,
   // stakeholders and business/user/UI intents (with links and conflicts), each
   // labelled with where it came from; model drafts stay Pending review.
   { key: 'businessModel',       column: 'business_model_json',   kind: 'json', empty: [], sqlDefault: "'[]'" },
@@ -169,7 +172,7 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'valueProposition',    column: 'value_proposition_json', kind: 'json', empty: [], sqlDefault: "'[]'" },
   // The model's raw answers when drafting those sections (newest 8).
   { key: 'discoveryRuns',       column: 'discovery_runs_json',   kind: 'json', empty: [], sqlDefault: "'[]'" },
-  // Personas and CX and UX research (D4): hypothesis personas, journey maps
+  // Personas and CX & UX research (D4): hypothesis personas, journey maps
   // with a label on every cell, heuristic review findings and the research
   // questions behind the research plan; and the description of the current UI
   // that the heuristic review reads.
@@ -201,6 +204,14 @@ export const FIELDS: readonly FieldSpec[] = [
   // ── Schema 18 ── Research the client (src/pointzero/core/clientResearch.js):
   // { ranAt, queries, results, suggestions, problem } from the last search.
   { key: 'clientResearch',      column: 'client_research_json',  kind: 'json', empty: null },
+  // ── Schema 19 ── The client proposal (src/pointzero/core/proposal.js): the
+  // draft deck, its last versions, and who approved which version when.
+  { key: 'proposal',            column: 'proposal_json',         kind: 'json', empty: null },
+  // ── Schema 20 ── Questions to ask (src/pointzero/core/questions.js): the
+  // questions for the client meeting with their answers, and Agent .0's last
+  // drafting runs (raw answer and what was refused).
+  { key: 'questionsToAsk',      column: 'questions_to_ask_json', kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'questionRuns',        column: 'question_runs_json',    kind: 'json', empty: [], sqlDefault: "'[]'" },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

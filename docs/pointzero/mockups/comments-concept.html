@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: comments anywhere, and the Comments tab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Mockup only. Colours from src/pointzero/design/tokens.css. Fake project and people. */
+  :root { --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --line:#EBEBEB; --line-field:#D3D8DC;
+    --canvas:#F3F7F7; --tray:#F7F9F9; --subtle:#EEF2F2; --primary:#006E74; --action:#008AAF; --primary-tint:#E8F6F7; --primary-soft:#BFDBDC;
+    --focus:#0097AC; --copilot:#881E87; --copilot-tint:#FBF7FB; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 "Hanken Grotesk", "Segoe UI", sans-serif; }
+  h1,h2,h3,h4 { font-family:"Public Sans", "Segoe UI", sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  .note { background:var(--heading); color:#fff; padding:10px 32px; font-size:14px; }
+  main { padding:32px; display:flex; flex-direction:column; gap:32px; max-width:1320px; }
+  .option { background:var(--page); border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.08); padding:24px; display:flex; flex-direction:column; gap:20px; }
+  .option > header { display:flex; flex-direction:column; gap:4px; border-bottom:1px solid var(--line); padding-bottom:16px; }
+  .option > header h2 { font-size:19px; }
+  .soft { color:var(--ink-soft); font-size:14px; margin:0; max-width:95ch; }
+  .row { display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; min-height:560px; }
+  .canvas { background:var(--canvas); padding:24px; display:flex; flex-direction:column; gap:16px; position:relative; }
+  .panel { background:var(--page); border-left:1px solid var(--line); display:flex; flex-direction:column; }
+  .banner { display:flex; align-items:center; gap:12px; background:var(--heading); color:#fff; padding:8px 16px; font-size:14px; border-radius:4px; }
+  .banner b { font-weight:600; }
+  .banner .sp { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  kbd { display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:26px; padding:0 6px; border:1px solid var(--line-field); border-bottom-width:3px; border-radius:6px; background:var(--tray); color:var(--heading); font:500 14px "Hanken Grotesk", sans-serif; }
+  .banner kbd { background:#fff; }
+  .sec { background:var(--page); border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.08); padding:20px; position:relative; }
+  .sec h3 { font-size:16px; margin-bottom:8px; }
+  .sec p { margin:0; }
+  .target { outline:2px dashed var(--action); outline-offset:4px; cursor:crosshair; }
+  .hovertag { position:absolute; top:-14px; left:16px; background:var(--action); color:#fff; font-size:14px; padding:0 8px; border-radius:20px; }
+  .field { border:1px solid var(--line-field); padding:8px 12px; background:#fff; }
+  .pin { position:absolute; top:-10px; right:-10px; width:28px; height:28px; border-radius:50% 50% 50% 0; background:var(--heading); color:#fff; font:600 14px/28px sans-serif; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,.2); }
+  .composer { position:absolute; width:340px; background:#fff; border:1px solid var(--line); border-radius:4px; box-shadow:0 8px 20px -6px rgba(35,31,32,.14), 0 2px 6px rgba(35,31,32,.06); padding:16px; display:flex; flex-direction:column; gap:10px; z-index:2; }
+  .composer .on { font-size:14px; color:var(--ink-soft); }
+  .composer textarea { font:16px/1.5 inherit; font-family:inherit; border:1px solid var(--line-field); padding:8px 12px; min-height:84px; resize:none; color:var(--ink); }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .btn { font:600 14px/1 "Hanken Grotesk", sans-serif; height:32px; padding:0 12px; border:1px solid var(--line-field); background:#fff; color:var(--heading); display:inline-flex; align-items:center; gap:6px; }
+  .btn.primary { background:var(--action); border-color:var(--action); color:#fff; }
+  .btn.ghost { border-color:transparent; color:var(--primary); }
+  .tabs { display:flex; align-items:flex-end; gap:4px; padding:12px 16px 0; border-bottom:1px solid var(--line); }
+  .tab { height:40px; padding:0 14px; display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:6px 6px 0 0; margin-bottom:-1px; background:var(--tray); color:var(--ink); font-size:16px; white-space:nowrap; }
+  .tab.on { background:#fff; border-bottom-color:#fff; color:var(--heading); font-weight:600; }
+  .count { background:var(--subtle); border-radius:20px; padding:0 8px; font-size:14px; font-weight:600; }
+  .pbody { padding:12px 16px; display:flex; flex-direction:column; gap:12px; overflow:auto; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { height:32px; padding:0 12px; border-radius:20px; border:1px solid var(--line-field); font-size:14px; font-weight:600; display:inline-flex; align-items:center; gap:6px; }
+  .chip.on { background:var(--action); border-color:var(--action); color:#fff; }
+  .thread { border:1px solid var(--line); border-radius:4px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .where { font-size:14px; color:var(--ink-soft); display:flex; gap:6px; align-items:center; }
+  .where b { color:var(--heading); font-weight:600; }
+  .quote { font-size:14px; color:var(--ink-soft); background:var(--tray); padding:6px 10px; }
+  .msg { display:flex; gap:8px; }
+  .av { width:28px; height:28px; border-radius:50%; background:var(--primary-soft); color:var(--heading); font:600 14px/28px sans-serif; text-align:center; flex:none; }
+  .msg .who { font-size:14px; color:var(--ink-soft); }
+  .msg .who b { color:var(--heading); }
+  .msg p { margin:0; font-size:16px; }
+  .resolved { opacity:.7; }
+  .tagline { font-size:14px; color:var(--ink-soft); }
+  ol.rules { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; max-width:100ch; }
+  .q { background:var(--primary-tint); border-radius:4px; padding:12px 16px; }
+  .q ol { margin:6px 0 0; padding-left:20px; }
+  .empty { display:flex; flex-direction:column; gap:8px; padding:16px 0; }
+</style>
+</head>
+<body>
+<div class="note"><b>Concept for approval.</b> Comments anywhere on a project: press a key, point at a section, a piece of information or a field, write. Every comment is listed in a new Comments tab beside Project audit. Fake project and people.</div>
+<main>
+
+  <section class="option">
+    <header><h2>The shortcut: not Ctrl+C</h2>
+      <p class="soft">Ctrl+C is Copy in every app and browser. Taking it over would stop people copying text in PointZero, and the browser often keeps it anyway. Proposed instead:</p></header>
+    <div class="btns" style="gap:16px">
+      <span><kbd>C</kbd> &nbsp;Comment mode (recommended): one key, like design tools; does nothing while you are typing in a field.</span>
+    </div>
+    <div class="btns" style="gap:16px">
+      <span><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd> &nbsp;Also works, the shortcut Word and Google Docs use for a comment, so it works while typing too.</span>
+    </div>
+    <p class="soft">Also reachable without a keyboard: Add a comment in the right-click PointZero menu, and in the Comments tab.</p>
+  </section>
+
+  <section class="option">
+    <header><h2>1. Comment mode: point at what you mean</h2>
+      <p class="soft">After C, a dark bar says you are commenting. Whatever is under the pointer (a section, a card, a fact in the Info registry, a field) gets a dashed outline and its name. Click to open the box beside it. Esc leaves comment mode. Comments stick to the thing, not to a spot on the screen, so they survive layout changes and show in the Comments tab by name.</p></header>
+    <div class="row">
+      <div class="canvas">
+        <div class="banner"><b>Commenting.</b> Select a section, a fact or a field to comment on it. <span class="sp"><kbd>Esc</kbd> to stop</span></div>
+        <div class="sec"><span class="pin">2</span><h3>Problem statement</h3><p>Small clinics lose a day of income each week to missed appointments, and reminder texts are not reducing it.</p></div>
+        <div class="sec target"><span class="hovertag">Business context: Size</span><h3>Business context</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px">
+            <div><div class="tagline">Size</div><div class="field">4 clinics, 38 staff</div></div>
+            <div><div class="tagline">Where they operate</div><div class="field">Leeds and Bradford</div></div>
+          </div>
+        </div>
+        <div class="composer" style="top:236px; left:46%;">
+          <span class="on">On <b style="color:var(--heading)">Business context: Size</b></span>
+          <textarea>Check with Maya: the brief says 5 clinics, this says 4.</textarea>
+          <span class="tagline">Type @ to mention a teammate. Comments never change the project.</span>
+          <div class="btns"><span class="btn primary">Post comment</span><span class="btn ghost">Cancel</span></div>
+        </div>
+        <div class="sec" style="margin-top:96px"><h3>Known stakeholders</h3><p>Practice manager (owner of the booking system), two receptionists, the clinical lead.</p></div>
+      </div>
+      <div class="panel">
+        <div class="tabs"><span class="tab">Ask Agent .0</span><span class="tab">Help</span><span class="tab">Project audit</span><span class="tab on">Comments <span class="count">3</span></span></div>
+        <div class="pbody"><p class="tagline" style="margin:0">The panel can stay open while you comment; a new comment appears at the top.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="option">
+    <header><h2>2. The Comments tab, beside Project audit</h2>
+      <p class="soft">Folder tabs, each with its own edge, so they read as tabs (this part is built now). Comments shows open threads first, grouped by where they are. Each thread names its place, quotes what it said when the comment was made, and has Show me, Reply and Resolve. Resolved threads stay, under Resolved. The audit's Comments filter reads the same list.</p></header>
+    <div class="row" style="grid-template-columns:400px minmax(0,1fr)">
+      <div class="panel" style="border-left:0;border-right:1px solid var(--line)">
+        <div class="tabs"><span class="tab">Ask Agent .0</span><span class="tab">Help</span><span class="tab">Project audit</span><span class="tab on">Comments <span class="count">3</span></span></div>
+        <div class="pbody">
+          <div class="chips"><span class="chip on">Open 2</span><span class="chip">Resolved 1</span><span class="chip">Mentions you 1</span></div>
+          <div class="btns"><span class="btn">+ Add a comment</span><span class="tagline">or press <kbd>C</kbd></span></div>
+          <h4 style="font-size:14px;color:var(--ink-soft);font-weight:600">Define</h4>
+          <div class="thread">
+            <span class="where">Business context: <b>Size</b></span>
+            <span class="quote">When commented: "4 clinics, 38 staff"</span>
+            <div class="msg"><span class="av">JD</span><div><span class="who"><b>You</b>, 10:42</span><p>Check with Maya: the brief says 5 clinics, this says 4.</p></div></div>
+            <div class="msg"><span class="av">MO</span><div><span class="who"><b>Maya O.</b>, 11:05</span><p>5 since March. I'll update the intake.</p></div></div>
+            <div class="btns"><span class="btn">Show me</span><span class="btn ghost">Reply</span><span class="btn ghost">Resolve</span></div>
+          </div>
+          <div class="thread">
+            <span class="where">Problem definition: <b>Problem statement</b></span>
+            <div class="msg"><span class="av">RK</span><div><span class="who"><b>Raj K.</b>, yesterday</span><p>"A day of income" needs a source before it goes in the proposal.</p></div></div>
+            <div class="btns"><span class="btn">Show me</span><span class="btn ghost">Reply</span><span class="btn ghost">Resolve</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="canvas">
+        <h3 style="font-size:16px">When there are none (no dead end)</h3>
+        <div class="sec">
+          <div class="empty">
+            <h3 style="font-size:19px">No comments on this project yet</h3>
+            <p class="soft" style="font-size:16px;color:var(--ink)">Comments are notes for you and your team about any section, fact or field. They never change the project or count as evidence.</p>
+            <div class="btns"><span class="btn primary">Add a comment</span><span class="tagline">or press <kbd>C</kbd> anywhere on the project</span></div>
+          </div>
+        </div>
+        <h3 style="font-size:16px;margin-top:8px">On the page</h3>
+        <div class="sec"><span class="pin">2</span><h3>Business context</h3><p class="soft">A pin with the number of open threads sits on the corner of anything with comments. Select it to open the thread in the Comments tab.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="option">
+    <header><h2>Rules</h2></header>
+    <ol class="rules">
+      <li>A comment never edits, overwrites or regenerates anything; it is a note beside the content. It is never shown as validated, client-reported or a source.</li>
+      <li>Comments are stored on the project, on this computer, like the rest of the project. Nothing is sent anywhere.</li>
+      <li>Each comment is tied to a control's id (and the entity it is about), plus a quote of what the thing said at the time, so a later change is visible.</li>
+      <li>Teammates with Can comment or Can edit can comment; View only can read them.</li>
+      <li>Every comment, reply and resolve is listed in Project audit under Comments.</li>
+      <li>Agent .0 does not post comments on its own.</li>
+    </ol>
+  </section>
+
+  <section class="option q">
+    <h2 style="font-size:19px">Questions before building</h2>
+    <ol>
+      <li>Shortcut: C alone (recommended), Ctrl+Alt+M, or both?</li>
+      <li>Should resolved comments be kept forever, or for a time?</li>
+      <li>Should comments go into exports (the report and proposal), or stay inside PointZero only? Recommended: inside only.</li>
+      <li>Outside a project (Projects list, Settings): no comments, recommended, since they belong to a project.</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>

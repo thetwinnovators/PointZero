@@ -13,7 +13,7 @@
 // does not control and are dropped).
 
 import { canonicalPillar } from './pillars.js'
-import { INTAKE_FIELDS } from './clientDiscovery.js'
+import { INTAKE_FIELDS, isClientProject } from './clientDiscovery.js'
 
 const RANK = { confirmed: 3, 'to-review': 2, rejected: 1 }
 export const SOURCE_STATUS_LABEL = { confirmed: 'Confirmed', 'to-review': 'To review', rejected: 'Rejected' }
@@ -113,7 +113,7 @@ export function clientSources(item) {
     seen.add(k); out.push(s)
   }
   for (const m of String(item?.clientProfile?.links ?? '').matchAll(URL_RE)) {
-    if (sourceKey(m[0])) add({ url: m[0], title: hostOf(m[0]) || m[0], date: null, fact: 'Links, in Frame' })
+    if (sourceKey(m[0])) add({ url: m[0], title: hostOf(m[0]) || m[0], date: null, fact: 'Links, in Define' })
   }
   for (const list of Object.values(item ?? {})) {
     if (!Array.isArray(list)) continue
@@ -143,4 +143,54 @@ export function clientSources(item) {
     if (sourceKey(r?.url)) add({ url: r.url, title: r.title || hostOf(r.url), date: r.publishedDate ? String(r.publishedDate).slice(0, 10) : null, fact: 'Found by Research the client' })
   }
   return out
+}
+
+/**
+ * The project's pages for the Research sources tab (user, 2026-12-08), in two
+ * lists: behind a fact, hypothesis or pillar, and everything else the searches
+ * returned. Only http(s) addresses.
+ */
+export function projectPages(item) {
+  const { behind, other } = ownPages(item)
+  // What .0's web search on Research sources returned (core/sourceSearch.js), after the rest.
+  const seen = new Set([...behind, ...other].map((p) => sourceKey(p.url)))
+  for (const r of Array.isArray(item?.sourceSearch?.results) ? item.sourceSearch.results : []) {
+    const k = sourceKey(r?.url)
+    if (!k || seen.has(k)) continue
+    seen.add(k)
+    other.push({ url: r.url, title: String(r.title ?? '').trim() || hostOf(r.url), domain: r.domain || hostOf(r.url) })
+  }
+  return { behind, other }
+}
+
+function ownPages(item) {
+  if (isClientProject(item)) {
+    // clientSources also lists every search result; those go under "Everything else".
+    const behind = clientSources(item).filter((s) => sourceKey(s.url) && s.fact !== 'Found by Research the client')
+      .map((s) => ({ url: s.url, title: s.title || hostOf(s.url), domain: hostOf(s.url), backs: s.fact, date: s.date }))
+    const seen = new Set(behind.map((s) => sourceKey(s.url)))
+    const other = (Array.isArray(item?.clientResearch?.results) ? item.clientResearch.results : [])
+      .filter((r) => sourceKey(r?.url) && !seen.has(sourceKey(r.url)))
+      .map((r) => ({ url: r.url, title: String(r.title ?? '').trim() || hostOf(r.url), domain: r.domain || hostOf(r.url) }))
+    return { behind, other }
+  }
+  const { cited, searched } = researchSources(item)
+  return {
+    behind: cited.map((c) => ({ url: c.url, title: c.title || c.domain, domain: c.domain, backs: `${c.pillars.join(', ')} (${SOURCE_STATUS_LABEL[c.status]})`, date: c.publishedDate })),
+    other: searched.map((s) => ({ url: s.url, title: s.title || s.domain, domain: s.domain })),
+  }
+}
+
+/** What went wrong in the project's last web search, in words, or null. */
+export function lastSearchProblem(item) {
+  if (isClientProject(item)) {
+    const cr = item?.clientResearch
+    if (!cr) return null
+    const qs = Array.isArray(cr.queries) ? cr.queries : []
+    if (qs.length && qs.every((q) => q?.error)) return String(qs[0].error)
+    return cr.problem && !(Array.isArray(cr.results) && cr.results.length) ? String(cr.problem) : null
+  }
+  const run = Array.isArray(item?.researchRuns) ? item.researchRuns.at(-1) : null
+  if (run && ['failed', 'partial'].includes(run.status) && run.health && !run.health.ok) return run.health.message ?? run.message ?? 'The search service did not answer.'
+  return null
 }

@@ -53,15 +53,26 @@ describe('Explain this (EX-1 to EX-6)', () => {
     expect(brief).toMatchObject({ source: 'manifest', refs: ['ideas.search'], gap: false })
     expect(detailed.text.length).toBeGreaterThan(brief.text.length)
   })
+  it('says what the one you pointed at says, and where it sits', () => {
+    const content = 'Business intent: Cut missed appointments. Served by 2 intents. Untested: no hypothesis tests it yet.'
+    const r = explainElement(manifest, 'users.map.node', { content, where: 'Business intents, in Intent map, in Intent discovery' })
+    expect(r.text).toMatch(/^Intent on the map: One card on the intent map/)
+    expect(r.text).toContain(`This one: ${content}`)
+    expect(r.text).toContain('Where it sits: Business intents, in Intent map, in Intent discovery.')
+    expect(r.text).toMatch(/serves a business intent/)
+    // A control whose text is just its own name adds nothing.
+    expect(explainElement(manifest, 'users.map.node', { content: 'Intent on the map' }).text).not.toContain('This one:')
+  })
   it('an element the guide does not describe is reported as a gap (EX-6)', () => {
     expect(explainElement(manifest, 'nope.unknown', {})).toMatchObject({ gap: true, source: 'none' })
   })
 })
 
 describe('the right-click menu (§5.1)', () => {
-  it('has Agent .0 items, the control\'s own quick actions, and Go to', () => {
+  it('has .0 items, the control\'s own quick actions, and Go to', () => {
     const g = menuGroups({ manifest, anchorId: 'decide.pillar.toggle', entityId: 'Viability', item: sprint(), inSprint: true })
-    expect(g.map((x) => x.group)).toEqual(['Agent .0', 'Quick actions', 'Go to'])
+    expect(g.map((x) => x.group)).toEqual(['.0', 'Quick actions', 'Comment', 'Go to'])
+    expect(g[2].items[0]).toMatchObject({ id: 'add-comment', shortcut: 'C' })
     const quick = g[1].items
     expect(quick.map((i) => i.id)).toEqual(['draft-evidence', 'research-pillar'])
     expect(quick[1].disabledReason).toMatch(/Web research is off/)          // shown, with why
@@ -88,7 +99,10 @@ describe('shortcuts (§5.2)', () => {
     const g = matchShortcut(key('g'))
     expect(g).toEqual({ id: null, pendingG: true })
     expect(matchShortcut(key('c'), { pendingG: true }).id).toBe('shortcut.go-decide')
-    expect(matchShortcut(key('c')).id).toBeNull()                      // c alone does nothing
+    // C alone comments (user, 2026-12-09); Ctrl+C stays Copy; Ctrl+Alt+M comments while typing.
+    expect(matchShortcut(key('c')).id).toBe('shortcut.comment')
+    expect(matchShortcut(key('c', { ctrlKey: true })).id).toBeNull()
+    expect(matchShortcut(key('m', { ctrlKey: true, altKey: true, target: { tagName: 'TEXTAREA' } })).id).toBe('shortcut.comment-typing')
   })
   it('single keys do nothing while typing in a field (test 13); modifiers still work', () => {
     const inField = { target: { tagName: 'TEXTAREA' } }

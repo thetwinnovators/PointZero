@@ -12,7 +12,7 @@
     {
       "id": "home.composer.statement",
       "label": "In your own words",
-      "description": "The one box on the start screen, under \"What problem are you working on?\".",
+      "description": "The one box on the start screen, under \"What problem are we solving today?\".",
       "does": "Holds what the whole project is about: an idea, a client's problem, or your users. The project name is proposed from its first sentence, and the quick questions skip what it already says.",
       "affects": "Every stage of the analysis reads it.",
       "appearsOn": [
@@ -39,13 +39,13 @@
       "id": "home.composer.start",
       "label": "Start with step 1",
       "description": "The primary button under Your path.",
-      "does": "Creates the project with your answers, its type and Your path, and opens it: Frame for client discovery, the discovery questions otherwise.",
+      "does": "Creates the project with your answers, its type and Your path, and opens it: Define for client discovery, the discovery questions otherwise.",
       "affects": "Creates a new project.",
       "appearsOn": [
         "page.home"
       ],
       "help": "Start is available once there is at least one output in the path. Questions you did not answer count as skipped.",
-      "explain": "Start saves the project, your answers (marked as yours, assumed by Agent .0, or skipped) and the path you approved, then opens it.",
+      "explain": "Start saves the project, your answers (marked as yours, assumed by .0, or skipped) and the path you approved, then opens it.",
       "demoRoute": "/?sample=path"
     },
     {
@@ -133,12 +133,12 @@
       "id": "home.client.do-it",
       "label": "Do it for me",
       "description": "Secondary button beside Start with step 1, for client discovery.",
-      "does": "Creates the client project, opens Frame and asks the model on this computer to fill the empty intake fields with its best guess, each marked Assumed by AI.",
+      "does": "Creates the client project, opens Define and asks the model on this computer to fill the empty intake fields with its best guess, each marked AI assumed.",
       "affects": "Creates a new project and fills its intake with guesses for you to check.",
       "appearsOn": [
         "page.home"
       ],
-      "help": "Describe the problem first (at least 40 characters), then select Do it for me. Check each guess in Frame and say where it came from once the client confirms it.",
+      "help": "Describe the problem first (at least 40 characters), then select Do it for me. Check each guess in Define and say where it came from once the client confirms it.",
       "explain": "It is Start followed by Guess the rest. Guesses never count as known: the tracker keeps them as things to find out.",
       "demoRoute": "/?sample=client-path"
     },
@@ -168,6 +168,17 @@
       "appearsOn": [
         "page.home"
       ],
+      "id": "home.start.outcome",
+      "label": "What you will walk away with",
+      "description": "Under the intents on the start: the outcome of each one you picked.",
+      "does": "Shows what each chosen intent ends in; it changes as you pick.",
+      "help": "Pick one or more intents above to see their outcomes.",
+      "explain": "The outcomes come from the intents' curated paths; you can change the path before anything runs."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
       "id": "home.start.continue",
       "label": "Continue",
       "description": "The primary button under the start box.",
@@ -183,8 +194,8 @@
       "label": "Quick questions",
       "description": "The questions after the start box: the situation, what you know, what you want to walk away with, who will see it, your time, and web research.",
       "does": "Records your answers, which decide the project type and the outputs PointZero proposes.",
-      "help": "Answer, Skip, or Let Agent .0 decide. Each question says why it is asked.",
-      "explain": "Answers are stored with who gave them: you, Agent .0 (assumed), or skipped. Nothing is asked that what you wrote already says.",
+      "help": "Answer, Skip, or Let .0 decide. Each question says why it is asked.",
+      "explain": "Answers are stored with who gave them: you, .0 (assumed), or skipped. Nothing is asked that what you wrote already says.",
       "demoRoute": "/?sample=questions"
     },
     {
@@ -195,7 +206,7 @@
       "label": "Question",
       "description": "One quick question, with why it is asked.",
       "does": "Takes one answer.",
-      "help": "Pick an answer, or use Skip or Let Agent .0 decide.",
+      "help": "Pick an answer, or use Skip or Let .0 decide.",
       "explain": "Every question can be skipped; a skipped question is recorded as skipped, not guessed.",
       "demoRoute": "/?sample=questions"
     },
@@ -240,11 +251,11 @@
         "page.home"
       ],
       "id": "home.questions.decide",
-      "label": "Let Agent .0 decide",
+      "label": "Let .0 decide",
       "description": "Under each quick question: Let Agent, the .0 mark, decide.",
-      "does": "Fills in a reasonable answer from your other answers, marked \"Assumed by Agent .0\".",
-      "help": "Let Agent .0 decide when you are not sure; pick an answer later to replace it.",
-      "explain": "In this version the answer comes from fixed rules (for example, web research stays off), so it works with Agent .0 turned off. It is always marked as assumed.",
+      "does": "Fills in a reasonable answer from your other answers, marked \"Assumed by .0\".",
+      "help": "Let .0 decide when you are not sure; pick an answer later to replace it.",
+      "explain": "In this version the answer comes from fixed rules (for example, web research stays off), so it works with .0 turned off. It is always marked as assumed.",
       "demoRoute": "/?sample=questions"
     },
     {
@@ -331,7 +342,18 @@
         "page.home"
       ],
       "help": "Select Upload files and choose PDF, DOCX, TXT, Markdown or CSV files. They are listed above the buttons until the project is created.",
-      "explain": "The files are uploaded as \"Upload and read file\", so Agent .0 can read them. Change that, or add more files, in Files in the project."
+      "explain": "The files are uploaded as \"Upload and read file\", so .0 can read them. Change that, or add more files, in Files in the project."
+    },
+    {
+      "id": "home.composer.file-input",
+      "label": "File picker",
+      "description": "The hidden picker behind Attach files on Home.",
+      "does": "Receives the files you choose for the new project.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use Attach files.",
+      "explain": "Files stay on this computer, in PointZero's own folder."
     },
     {
       "id": "home.composer.file",
@@ -354,6 +376,17 @@
       ],
       "help": "Select Remove to leave that file out.",
       "explain": "The file on your computer is not touched."
+    },
+    {
+      "id": "home.how.switch",
+      "label": "Change it",
+      "description": "Link under How it runs.",
+      "does": "Takes you to What do you want to do, where your picks set the path shown.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Pick one or more; How it runs shows the steps they make.",
+      "explain": "With nothing picked, How it runs shows the usual steps."
     }
   ]
 }

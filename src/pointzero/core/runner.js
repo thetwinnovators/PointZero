@@ -9,12 +9,16 @@
 
 import { callStage }           from './stageCall.js'
 import { OLLAMA_CONFIG }        from '../lib/llm/ollamaConfig.js'
-import { saveItem }            from './storage.js'
+import { saveItem, loadItem }  from './storage.js'
 import { buildStageMessages }  from './prompts.js'
 import { contextPressure }     from '../lib/llm/context.js'
 import { recompute }           from './evidenceOps.js'
 import { markAI }              from './provenance.js'
 import { pathStagesOf }        from './stageMeta.js'
+import { loadFileKnowledge }   from './fileKnowledge.js'
+import { withSourceFiles, noteRefs } from './sourceFiles.js'
+import { ITEM_STAGES, keptItems, mergeKept } from './keepMine.js'
+import { protectedField, keptText } from './protect.js'
 
 // Stage problems are recorded on the item (stageErrors) for the UI; this is
 // the developer-facing trace of the same event.
@@ -62,6 +66,42 @@ function warnIfContextTight(messages, num_ctx = 4096, stageLabel = '') {
 // Main runner
 // ---------------------------------------------------------------------------
 
+const STAGE_NAMES = { stage1: 'Problem framing', stage2: 'The pain point map', stage3: 'The solution concepts', stage4: 'The feasibility matrix', stage5: 'The scorecard', stage6: 'The report' }
+
+/**
+ * The project as it is now. A run takes minutes and you may change other parts
+ * meanwhile, so every save goes onto the latest copy, never the one the run
+ * started from (user, 2026-12-09: never override what a person entered).
+ */
+async function latestOf(item) {
+  try { return (await loadItem(item.id)) ?? item } catch { return item }
+}
+
+/**
+ * Save `patch` onto the latest copy. Stage keys in it are dropped when that
+ * stage is now yours (you wrote or edited it during the run); `ai` are the
+ * stages the model wrote, marked as AI content.
+ */
+async function saveOnto(item, patch, ai = [], fresh = {}) {
+  const cur = await latestOf(item)
+  const next = { ...patch }
+  // A regenerate that keeps your items (keepMine.js): merged onto what is
+  // stored now, so an item you added or edited during the run is kept too.
+  const mergedOver = new Set()
+  for (const [k, items] of Object.entries(fresh)) {
+    if (!(k in next) || !Array.isArray(items)) continue
+    const kept = keptItems(cur[k], protectedField(cur, k))
+    next[k] = mergeKept(k, kept, items)
+    if (kept.length) mergedOver.add(k)
+  }
+  for (const { key } of STAGES) if (key in next && !(key in fresh) && protectedField(cur, key)) delete next[key]
+  // With your items in it, the stage stays yours; the fresh items are AI by having no mark.
+  const written = ai.filter((k) => k in next && !mergedOver.has(k))
+  const provenance = written.length ? markAI(cur, written, { model: OLLAMA_CONFIG.model, via: 'analysis' }).provenance : cur.provenance
+  await saveItem({ ...cur, ...next, ...(provenance ? { provenance } : {}) })
+  return { ...cur, ...next }
+}
+
 /**
  * A re-generated scorecard rebuilds the pillars; the evidence on them (the
  * user's discovery records, confirmed or rejected sources, drafts) belongs to
@@ -101,7 +141,7 @@ export function carryEvidence(next, prev) {
  *        sprint's status as it was and records the error; it never marks a
  *        sprint failed that had output before.
  */
-export async function runSprint(item, onProgress, signal, { only } = {}) {
+export async function runSprint(item, onProgress, signal, { only, keepMine = false } = {}) {
   if (!item?.title || !item?.problemStatement) {
     throw new Error(
       'SprintItem is missing required fields: title and problemStatement must be set.',
@@ -113,15 +153,29 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
   // the others keep what they have. A project without a path needs all six.
   const needed = pathStagesOf(item)
   if (!retry && needed.length === 0) throw new Error('Your path has no analysis stages to run. Add one with Edit path.')
-  const selected = retry
+  // A stage you wrote or edited is never replaced, on a full run or a retry
+  // (user, 2026-12-09: PointZero NEVER overrides what a person entered). It
+  // stays and feeds the later stages.
+  // keepMine (user, 2026-12-10: regenerate the concepts): a list stage being
+  // regenerated keeps your items and replaces only .0's (keepMine.js).
+  const merging = new Set(retry && keepMine ? only.filter((k) => ITEM_STAGES.includes(k)) : [])
+  const yours = STAGES.map((s) => s.key).filter((k) => protectedField(item, k) && !merging.has(k))
+  let selected = retry
     ? new Set(STAGES.map((s) => s.key).filter((k) => only.includes(k)))
     : needed.length < STAGES.length ? new Set(needed) : null
   if (retry && selected.size === 0) throw new Error(`Unknown stage: ${only.join(', ')}`)
+  if (yours.length) {
+    selected = new Set([...(selected ?? STAGES.map((s) => s.key))].filter((k) => !yours.includes(k)))
+    if (selected.size === 0) {
+      throw new Error(yours.length === 1 ? keptText(STAGE_NAMES[yours[0]]) : 'Every stage this run would replace has your writing or edits, so PointZero kept them as they are. Change them yourself, or clear one to run it again.')
+    }
+  }
   const statusBefore = item.status
+  // The notes on this project's files, fresh, for every stage (a run can start before the project page loads them).
+  await loadFileKnowledge(item.id)
 
   // ── Initial save — mark as running ────────────────────────────────────────
-  await saveItem({
-    ...item,
+  await saveOnto(item, {
     status:    'running',
     updatedAt: new Date().toISOString(),
     runLogs:   ['Starting analysis…'],
@@ -135,13 +189,20 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
   const stageRaw    = {}
   // Stages the model wrote on this run: they are AI content (provenance.js).
   const aiDone      = []
-  const aiOrigin    = () => markAI(item, aiDone, { model: OLLAMA_CONFIG.model, via: 'analysis' }).provenance
+  // The model's new items for a stage that keeps yours, merged at each save.
+  const fresh       = {}
+  // The stages this run asked the model for: only these are written back.
+  const ran         = new Set()
+  // Stages whose answer did not pass their check: shown, never built on (agent-quality F3).
+  const incomplete  = new Set()
+  const usable      = () => Object.fromEntries(Object.entries(stageData).filter(([k]) => !incomplete.has(k)))
   if (selected) {
     // Stages not being retried keep what they have, and feed the ones that are.
     for (const { key } of STAGES) {
       if (selected.has(key)) continue
       stageData[key]   = item[key] ?? null
       stageErrors[key] = item.stageErrors?.[key] ?? null
+      if (stageErrors[key]) incomplete.add(key)
       if (item.stageRaw?.[key] != null) stageRaw[key] = item.stageRaw[key]
     }
   }
@@ -153,9 +214,10 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       if (signal?.aborted) throw new DOMException('Cancelled by user', 'AbortError')
 
       onProgress?.(`Stage ${n}: ${label}…`)
+      ran.add(key)
 
       // Build messages for this stage, passing all prior parsed data as context
-      const messages = buildStageMessages(n, item, stageData)
+      const messages = buildStageMessages(n, item, usable())
 
       // §3 — warn if the prompt is approaching the context window limit
       const pressure = warnIfContextTight(messages, OLLAMA_CONFIG.numCtx, `stage${n}`)
@@ -165,7 +227,19 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       // Ask through the model-call layer (F-2): structured output where the
       // stage has a schema, the stage's parser as the check, one repair.
       const meta = {}
-      const { rawText } = await callStage({ n, key, label, extract, messages, signal, meta })
+      let rawText
+      try {
+        ;({ rawText } = await callStage({ n, key, label, extract, messages, signal, meta }))
+      } catch (err) {
+        if (err?.name !== 'PromptCutError') throw err
+        // Ollama cut the prompt (agent-quality F1): the answer lost its
+        // instructions, so the stage failed. Later stages run without it.
+        stageErrors[key] = 'prompt-cut'
+        stageRaw[key]    = ''
+        stageData[key]   = null
+        captureError({ type: 'sprint.stage-prompt-cut', message: `${key}: ${err.message}`, source: 'runner.js' })
+        continue
+      }
 
       if (signal?.aborted) throw new DOMException('Cancelled by user', 'AbortError')
 
@@ -185,13 +259,21 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       }
 
       const { data, status } = extract(rawText)
-      stageData[key]   = key === 'stage5' ? carryEvidence(data, item.stage5) : data
+      // The file each part names (user, 2026-12-10), as the notes were numbered in this prompt.
+      stageData[key]   = key === 'stage5' ? carryEvidence(data, item.stage5) : withSourceFiles(key, data, noteRefs(item.id))
+      if (merging.has(key) && Array.isArray(stageData[key])) {
+        fresh[key] = stageData[key]
+        stageData[key] = mergeKept(key, keptItems(item[key], protectedField(item, key)), fresh[key])
+      }
       stageErrors[key] = status === 'success' ? null : status
       // The complete response (PRD FR-19): a parser bug can be diagnosed, and
       // the parsers re-tested, from what the model actually wrote. A stage is
       // 1–3 KB at the 4096-token context ceiling.
       stageRaw[key]    = rawText
       if (stageData[key] != null) aiDone.push(key)
+      // An incomplete answer is kept and shown as failed, but it is not done
+      // and later stages do not build on it (agent-quality F3).
+      if (status !== 'success') incomplete.add(key)
 
       if (status !== 'success') {
         captureError({
@@ -207,15 +289,14 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       // (pairs with C1's "keep prior data visible" rerun strategy).
       const processedStages = {}
       for (const { key: k } of STAGES) {
-        if (k in stageData) processedStages[k] = stageData[k]
+        if (ran.has(k) && k in stageData) processedStages[k] = stageData[k]
       }
       // §4.3 — Normalize stageErrors to be exhaustive so the UI never sees
       // undefined and falls through to the empty-state branch.
       const normalizedStageErrors = Object.fromEntries(
         STAGES.map(({ key: k }) => [k, stageErrors[k] ?? (stageData[k] == null && needed.includes(k) ? 'not-run' : null)])
       )
-      await saveItem({
-        ...item,
+      await saveOnto(item, {
         status:    'running',
         updatedAt: new Date().toISOString(),
         runLogs:   [`Stage ${n}: ${label} complete`],
@@ -223,8 +304,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
         stageErrors: normalizedStageErrors,
         stageRaw:    { ...stageRaw },
         contextWarnings: { ...contextWarnings },
-        provenance:  aiOrigin(),
-      })
+      }, aiDone, fresh)
     }
 
     // ── Guard: all stages empty → treat as Ollama failure ────────────────
@@ -238,7 +318,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
 
     // §4.2 — Reflect completeness honestly: partial run if any stage the
     // path needs failed. Stages outside the path do not count (CP-8).
-    const neededDone = needed.filter((k) => stageData[k] != null).length
+    const neededDone = needed.filter((k) => stageData[k] != null && !incomplete.has(k)).length
     const finalStatus = neededDone === needed.length ? 'complete' : 'partial'
 
     // ── Extract top-level convenience fields ──────────────────────────────
@@ -254,11 +334,14 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       : null
 
     // Deterministic verdict (spec §3.2) — stored on the item so cards and the
-    // Compare view don't have to recompute it on every render.
+    // views don't have to recompute it on every render.
     // Score, verdict, rationale and pillar coverage, by code, with the
     // sprint's evidence and freshness settings (so a re-run does not forget
     // confirmed evidence); a changed verdict is recorded with why (FR-10).
-    const derived = recompute(item, { ...item, stage5: s5data, compositeScore }, new Date(), 'analysis').item
+    const now = await latestOf(item)
+    const s5written = ran.has('stage5') && !protectedField(now, 'stage5')
+    const s5 = s5written ? s5data : now.stage5
+    const derived = recompute(now, { ...now, stage5: s5, compositeScore: s5written ? compositeScore : now.compositeScore }, new Date(), 'analysis').item
 
     const conceptTitle = typeof s6data?.conceptTitle === 'string' && s6data.conceptTitle
       ? s6data.conceptTitle
@@ -283,33 +366,25 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       ? 'Analysis complete'
       : `Partial run: ${neededDone}/${needed.length} stages completed. Re-run to retry.`
 
-    await saveItem({
-      ...item,
+    const s6written = ran.has('stage6') && !protectedField(now, 'stage6')
+    await saveOnto(item, {
       status:       finalStatus,
-      stage1:       stageData.stage1,
-      stage2:       stageData.stage2,
-      stage3:       stageData.stage3,
-      stage4:       stageData.stage4,
-      stage5:       stageData.stage5,
-      stage6:       stageData.stage6,
+      ...Object.fromEntries([...ran].map((k) => [k, stageData[k]])),
       stageErrors:  finalStageErrors,
       stageRaw,
-      provenance:   aiOrigin(),
-      compositeScore:   s5data ? derived.compositeScore : compositeScore,
+      compositeScore:   s5 ? derived.compositeScore : compositeScore,
       verdict:          derived.verdict,
       verdictRationale: derived.verdictRationale,
       pillarCoverage:   derived.pillarCoverage,
       verdictHistory:   derived.verdictHistory ?? item.verdictHistory ?? [],
       contextWarnings,
-      conceptTitle,
-      shortSummary,
-      wedge,
-      assumptions,
+      // The report's fields come with the report: kept when stage 6 was not rewritten.
+      ...(s6written ? { conceptTitle, shortSummary, wedge, assumptions } : {}),
       toolsUsed:    ['ollama'],
       updatedAt:    new Date().toISOString(),
       runLogs:      [finalRunLog],
       error:        null,
-    })
+    }, aiDone, fresh)
 
   } catch (err) {
     const isAbort = err?.name === 'AbortError'
@@ -320,8 +395,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
     const status = retry && hadOutput
       ? (statusBefore === 'running' ? 'partial' : statusBefore)
       : (isAbort ? 'draft' : 'failed')
-    await saveItem({
-      ...item,
+    await saveOnto(item, {
       ...(retry ? { stageErrors: { ...(item.stageErrors ?? {}) } } : {}),
       status,
       error:     msg,

@@ -14,3 +14,9 @@ if (typeof window !== 'undefined') window.scrollTo = () => {}
 afterEach(() => {
   cleanup()
 })
+// jsdom has no ResizeObserver; charts that size themselves (Recharts'
+// ResponsiveContainer) need one to render in tests. A no-op stand-in.
+if (typeof window !== 'undefined' && !('ResizeObserver' in window)) {
+  window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+  globalThis.ResizeObserver = window.ResizeObserver
+}

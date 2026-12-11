@@ -1,5 +1,5 @@
 // src/pointzero/core/answerBlocks.js — splits interview answers into one
-// block per question, for the two-column Answers in Define (user, 2026-12-03).
+// block per question, for the two-column Answers in Problem definition (user, 2026-12-03).
 
 /** One block per question ("Q1: …", "**Q2.** …", "Question 3:" at a line start); one block if there are no such lines. */
 export function questionBlocks(text) {

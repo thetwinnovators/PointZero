@@ -6,15 +6,20 @@
 // freshness thresholds, a connection test, and the privacy notice
 // (research update §3.7).
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { toTop, focusQuietly } from '../../ui/arrival.js'
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon, ShieldCheck, Wand2, Archive } from 'lucide-react'
+import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon, ShieldCheck, Wand2, Archive, Building2, Plug, Copy } from 'lucide-react'
 import { TRUST_LEVELS } from '../../core/copilot/doit.js'
 import { getTrustSetting, setTrustSetting } from '../../core/copilot/trustSetting.js'
 import Button from '../../design/components/Button.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
-import { TextField } from '../../design/components/Field.jsx'
+import { TextField, SelectField } from '../../design/components/Field.jsx'
+import { RadioCards } from '../../design/components/RadioGroup.jsx'
 import { Section } from '../sprint/parts.jsx'
+import { EmptyState } from '../../design/components/Misc.jsx'
+import { SectionLook } from '../sprint/sectionLook.js'
 import { OLLAMA_CONFIG, setOllamaModel, setOllamaNumCtx, setOllamaVisionModel, isVisionModel, MAX_NUM_CTX } from '../../lib/llm/ollamaConfig.js'
 import { listModels, isThinkingModel, subscribeHealth, refreshHealth } from '../../lib/llm/health.js'
 import { thinksUnlessTold } from '../../lib/llm/thinking.js'
@@ -22,12 +27,16 @@ import { getResearchSettings, saveResearchSettings, testResearch, getCoverSettin
 import { resetCovers } from '../../core/coverStore.js'
 import { shareModelChoice } from '../../core/modelSetting.js'
 import { showToast } from '../../ui/toastStore.js'
+import { copyText } from '../../ui/copyText.js'
 import ImageGenerationSettings from './ImageGenerationSettings.jsx'
+import CompanySettings from './CompanySettings.jsx'
 import BackupSettings from './BackupSettings.jsx'
 import OutsideServices from './OutsideServices.jsx'
+import McpSettings from './McpSettings.jsx'
 
 const CONTEXT_OPTIONS = [2048, 3072, 4096]
 const RECOMMENDED = 'qwen2.5:7b'
+const VISION_EXAMPLE = 'qwen2.5vl:3b'
 
 function HealthLine({ health, checking }) {
   if (checking && !health) return <p className="text-body text-ink" role="status">Checking the model…</p>
@@ -42,15 +51,46 @@ function HealthLine({ health, checking }) {
   )
 }
 
+/** A model's size and notes, the line under its name; null when there are none. */
+function modelDetails(m) {
+  const parts = [
+    m.size ? <span key="size" className="tabular-nums">{(m.size / 1e9).toFixed(1)} GB</span> : null,
+    m.name.startsWith(RECOMMENDED) ? <span key="rec">Recommended</span> : null,
+    isThinkingModel(m.name) ? (
+      <span key="think" className="inline-flex items-center gap-1">
+        <AlertTriangle size={12} strokeWidth={1.5} className="text-park-accent" aria-hidden="true" />Thinking model: stages may come back empty
+      </span>
+    ) : null,
+    // qwen3 and deepseek-r1: PointZero asks them not to think (user, 2026-12-04).
+    thinksUnlessTold(m.name) ? <span key="off">Thinking turned off</span> : null,
+  ].filter(Boolean)
+  return parts.length ? <span className="flex flex-wrap items-center gap-x-2">{parts}</span> : null
+}
+
 function ModelSettings() {
   const [models, setModels] = useState(null)
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
   const [ctx, setCtx] = useState(OLLAMA_CONFIG.numCtx)
   const [vision, setVision] = useState(OLLAMA_CONFIG.visionModel)
+  const ctxHint = useId()
+  const visionHint = useId()
   const [h, setH] = useState({ health: null, checking: false })
+  const [listing, setListing] = useState(false)
 
   useEffect(() => subscribeHealth((health, checking) => setH({ health, checking })), [])
   useEffect(() => { listModels().then(setModels) }, [])
+
+  // After starting Ollama or installing a model: list the models again and re-test.
+  function checkAgain() {
+    setListing(true)
+    listModels().then(setModels).finally(() => setListing(false))
+    refreshHealth()
+  }
+  // Only when the models were listed: the cases above already offer Check again.
+  const noVision = models?.length > 0 && !models.some((m) => isVisionModel(m.name))
+  const checkAgainButton = (
+    <Button pzId="settings.model.recheck" variant="secondary" size="sm" icon={RefreshCw} loading={listing} disabled={listing} onClick={checkAgain}>Check again</Button>
+  )
 
   function choose(name) {
     setModel(name)
@@ -60,59 +100,70 @@ function ModelSettings() {
   }
 
   return (
-    <Section id="settings-model" title="Model" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis. The analysis, web research summaries, cover photo searches and Agent .0's idea suggestions all use the model you choose here.">
+    <Section id="settings-model" title="AI models" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis. The analysis, web research summaries, cover photo searches and .0's idea suggestions all use the model you choose here.">
       <HealthLine health={h.health} checking={h.checking} />
       <Button pzId="settings.model.test" variant="secondary" size="sm" icon={RefreshCw} loading={h.checking} onClick={() => refreshHealth()} className="self-start">Test the model</Button>
 
       {models === null ? (
-        <p className="text-body text-ink">Ollama could not be reached, so the installed models cannot be listed. Start Ollama, then reload this page.</p>
+        <EmptyState icon={Cpu} title="Ollama could not be reached" action={checkAgainButton}>
+          The installed models cannot be listed. Start Ollama, then check again.
+        </EmptyState>
       ) : models.length === 0 ? (
-        <p className="text-body text-ink">No models are installed. In a terminal: <code className="rounded-xs bg-subtle px-1">ollama pull {RECOMMENDED}</code></p>
+        <EmptyState icon={Cpu} title="No models are installed"
+          action={(
+            <div className="flex flex-wrap gap-2">
+              <Button pzId="settings.model.copy-command" variant="secondary" size="sm" icon={Copy} onClick={() => copyText(`ollama pull ${RECOMMENDED}`, { title: 'Command copied' })}>Copy the command</Button>
+              {checkAgainButton}
+            </div>
+          )}>
+          In a terminal, run <code className="rounded-xs bg-subtle px-1">ollama pull {RECOMMENDED}</code>, then check again.
+        </EmptyState>
       ) : (
-        <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 text-caption text-ink-soft">Installed models</legend>
-          {models.map((m) => (
-            <label key={m.name} className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-body text-ink ${model === m.name ? 'border-primary bg-primary-tint' : 'border-line'}`}>
-              <input type="radio" name="model" data-pz-id="settings.model.choice" data-pz-entity-id={m.name} checked={model === m.name} onChange={() => choose(m.name)} className="accent-primary" />
-              <span className="font-medium">{m.name}</span>
-              {m.size ? <span className="text-caption font-normal tabular-nums">{(m.size / 1e9).toFixed(1)} GB</span> : null}
-              {m.name.startsWith(RECOMMENDED) && <span className="text-caption font-normal">Recommended</span>}
-              {isThinkingModel(m.name) && (
-                <span className="inline-flex items-center gap-1 text-caption font-normal">
-                  <AlertTriangle size={12} strokeWidth={1.5} className="text-park-accent" aria-hidden="true" />Thinking model: stages may come back empty
-                </span>
-              )}
-              {/* qwen3 and deepseek-r1: PointZero asks them not to think (user, 2026-12-04). */}
-              {thinksUnlessTold(m.name) && <span className="text-caption font-normal text-ink-soft">Thinking turned off</span>}
-            </label>
-          ))}
-        </fieldset>
+        // One bordered row per model (library RadioCards, one column): the
+        // box is the click target, the details its line underneath.
+        <RadioCards pzId="settings.model.choice" legend="Installed models" columns={1}
+          value={model} onChange={choose}
+          options={models.map((m) => ({ value: m.name, label: m.name, description: modelDetails(m) }))} />
       )}
 
-      <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
-        Context window (tokens)
-        <select
-          data-pz-id="settings.model.context"
-          value={ctx}
-          onChange={(e) => { const v = Number(e.target.value); setOllamaNumCtx(v); setCtx(OLLAMA_CONFIG.numCtx) }}
-          className="h-9 w-40 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink"
-        >
-          {CONTEXT_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-        <span className="font-normal">At most {MAX_NUM_CTX}. Larger windows do not fit this computer's GPU and make requests hang instead of fail. A smaller window is faster but leaves less room; PointZero warns when a prompt is close to the limit.</span>
-      </label>
+      <div className="flex flex-col gap-1.5">
+        {/* The box is 160 px; its label may run past it on one line. */}
+        <div className="w-40 [&_label]:whitespace-nowrap">
+          <SelectField
+            pzId="settings.model.context"
+            label="Context window (tokens)"
+            value={ctx}
+            onChange={(e) => { const v = Number(e.target.value); setOllamaNumCtx(v); setCtx(OLLAMA_CONFIG.numCtx) }}
+            aria-describedby={ctxHint}
+            options={CONTEXT_OPTIONS.map((n) => ({ value: n, label: n }))}
+          />
+        </div>
+        <p id={ctxHint} className="text-caption font-normal text-ink-soft">At most {MAX_NUM_CTX}. Larger windows do not fit this computer's GPU and make requests hang instead of fail. A smaller window is faster but leaves less room; PointZero warns when a prompt is close to the limit.</p>
+      </div>
 
       {/* Screenshots in the heuristic review (D4): off until a vision model is chosen here. */}
-      <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
-        Model for screenshots
-        <select data-pz-id="settings.model.vision" value={vision}
-          onChange={(e) => { setOllamaVisionModel(e.target.value); setVision(OLLAMA_CONFIG.visionModel) }}
-          className="h-9 w-72 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink">
-          <option value="">None: screenshots off</option>
-          {(models ?? []).filter((m) => isVisionModel(m.name) || m.name === vision).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-        </select>
-        <span className="font-normal">Used only when you add screenshots to a heuristic review in an Understand a client project. The screenshots go to this model on this computer and are not stored. {models && !models.some((m) => isVisionModel(m.name)) ? 'No vision model is installed; for example: ollama pull qwen2.5vl:3b' : ''}</span>
-      </label>
+      <div className="flex flex-col gap-1.5">
+        <div className="w-72">
+          <SelectField
+            pzId="settings.model.vision"
+            label="Model for screenshots"
+            value={vision}
+            onChange={(e) => { setOllamaVisionModel(e.target.value); setVision(OLLAMA_CONFIG.visionModel) }}
+            aria-describedby={visionHint}
+            options={[
+              { value: '', label: 'None: screenshots off' },
+              ...(models ?? []).filter((m) => isVisionModel(m.name) || m.name === vision).map((m) => ({ value: m.name, label: m.name })),
+            ]}
+          />
+        </div>
+        <p id={visionHint} className="text-caption font-normal text-ink-soft">Used only when you add screenshots to a heuristic review in an Understand a client project. The screenshots go to this model on this computer and are not stored. {noVision ? `No vision model is installed; for example: ollama pull ${VISION_EXAMPLE}` : ''}</p>
+      </div>
+      {noVision && (
+        <div className="flex flex-wrap gap-2">
+          <Button pzId="settings.model.copy-vision-command" variant="secondary" size="sm" icon={Copy} onClick={() => copyText(`ollama pull ${VISION_EXAMPLE}`, { title: 'Command copied' })}>Copy the command</Button>
+          {checkAgainButton}
+        </div>
+      )}
     </Section>
   )
 }
@@ -124,12 +175,13 @@ function ResearchSettings() {
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [report, setReport] = useState(null)
+  const [loading, setLoading] = useState(false)
 
-  useEffect(() => {
-    getResearchSettings()
-      .then((r) => { setS(r); setForm({ searxngUrl: r.searxngUrl ?? '', engines: (r.engines ?? []).join(', '), freshMonths: String(r.freshMonths ?? 24), agingMonths: String(r.agingMonths ?? 60) }) })
-      .catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
-  }, [])
+  const load = () => getResearchSettings()
+    .then((r) => { setError(null); setS(r); setForm({ searxngUrl: r.searxngUrl ?? '', engines: (r.engines ?? []).join(', '), freshMonths: String(r.freshMonths ?? 24), agingMonths: String(r.agingMonths ?? 60) }) })
+    .catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  useEffect(() => { load() }, [])
+  const retry = () => { setLoading(true); load().finally(() => setLoading(false)) }
 
   async function save() {
     setSaving(true); setError(null)
@@ -157,6 +209,9 @@ function ResearchSettings() {
         <span><span className="font-medium">Privacy: </span>Web research sends your search queries to the search engines your SearXNG instance uses. Your project content is not sent unless it appears in a query.</span>
       </p>
       {error && <p role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{error}</p>}
+      {error && !form && (
+        <Button pzId="settings.research.retry" variant="secondary" size="sm" icon={RefreshCw} loading={loading} disabled={loading} onClick={retry} className="self-start">Try again</Button>
+      )}
       {form && (
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save() }}>
           <TextField pzId="settings.research.url" label="Search service address" value={form.searxngUrl} onChange={set('searxngUrl')} hint="Your SearXNG instance, for example http://127.0.0.1:8888. JSON output must be enabled in its settings." />
@@ -195,9 +250,11 @@ function CoverSettings() {
   const [key, setKey] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
-  useEffect(() => {
-    getCoverSettings().then((r) => setConfigured(!!r.configured)).catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
-  }, [])
+  const [loading, setLoading] = useState(false)
+  const load = () => getCoverSettings().then((r) => { setError(null); setConfigured(!!r.configured) })
+    .catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  useEffect(() => { load() }, [])
+  const retry = () => { setLoading(true); load().finally(() => setLoading(false)) }
   async function save(value) {
     setSaving(true); setError(null)
     try {
@@ -227,6 +284,9 @@ function CoverSettings() {
         </div>
       </form>
       {error && <p role="alert" className="flex items-start gap-1.5 text-caption text-ink-soft"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
+      {error && configured == null && (
+        <Button pzId="settings.covers.retry" variant="secondary" size="sm" icon={RefreshCw} loading={loading} disabled={loading} onClick={retry} className="self-start">Try again</Button>
+      )}
     </Section>
   )
 }
@@ -236,91 +296,71 @@ function CopilotSettings() {
   const [trust, setTrust] = useState(getTrustSetting)
   const choose = (v) => {
     setTrust(setTrustSetting(v))
-    showToast({ severity: 'success', title: 'Agent .0 will use this from its next plan', body: TRUST_LEVELS.find((t) => t.id === v)?.label, durationMs: 3000 })
+    showToast({ severity: 'success', title: '.0 will use this from its next plan', body: TRUST_LEVELS.find((t) => t.id === v)?.label, durationMs: 3000 })
   }
   return (
-    <Section id="settings-copilot" title="Agent .0" icon={PointIcon} description="How often Do it for me stops to ask you before it acts. It applies to the next plan Agent .0 makes.">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-caption text-ink-soft">Ask before acting</legend>
-        {TRUST_LEVELS.map((t) => (
-          <label key={t.id} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-colors duration-150 ${trust === t.id ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary-soft'}`}>
-            <input type="radio" name="copilot-trust" value={t.id} checked={trust === t.id} onChange={() => choose(t.id)}
-              data-pz-id="settings.copilot.trust" data-pz-entity-id={t.id} className="mt-1 accent-primary" />
-            <span className="flex flex-col">
-              <span className="text-body font-medium text-ink">{t.label}{t.id === 'auto' && <span className="font-normal"> (default)</span>}</span>
-              <span className="text-caption font-normal text-ink-soft">{t.hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+    <Section id="settings-copilot" title=".0 preferences" icon={PointIcon} description="How often Do it for me stops to ask you before it acts. It applies to the next pla .0 makes.">
+      <RadioCards pzId="settings.copilot.trust" legend="Ask before acting" columns={1}
+        value={trust} onChange={choose}
+        options={TRUST_LEVELS.map((t) => ({
+          value: t.id,
+          label: <>{t.label}{t.id === 'auto' && <span className="font-normal"> (default)</span>}</>,
+          description: t.hint,
+        }))} />
       <p className="flex items-start gap-2 text-caption font-normal text-ink-soft">
         <Lock size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />
-        Whatever you choose, Agent .0 always asks before running the model, searching the web and making the report, and only you can confirm evidence or record your decision.
+        Whatever you choose, .0 always asks before running the model, searching the web and making the report, and only you can confirm evidence or record your decision.
       </p>
     </Section>
   )
 }
 
-/** The sections, in page order, for the side navigation. */
+/** The Settings pages, in order, for the list at the left. */
 const SETTINGS_NAV = [
-  { id: 'settings-outside', label: 'Leaves this computer', icon: ShieldCheck },
-  { id: 'settings-model', label: 'Model', icon: Cpu },
-  { id: 'settings-research', label: 'Web research', icon: Globe },
-  { id: 'settings-covers', label: 'Card photos', icon: ImageIcon },
-  { id: 'settings-images', label: 'Image generation', icon: Wand2 },
-  { id: 'settings-copilot', label: 'Agent .0', icon: PointIcon },
-  { id: 'settings-backups', label: 'Backups', icon: Archive },
+  { id: 'settings-outside', label: 'Leaves this computer', icon: ShieldCheck, Page: OutsideServices },
+  { id: 'settings-model', label: 'AI models', icon: Cpu, Page: ModelSettings },
+  { id: 'settings-research', label: 'Web research', icon: Globe, Page: ResearchSettings },
+  { id: 'settings-covers', label: 'Card photos', icon: ImageIcon, Page: CoverSettings },
+  { id: 'settings-images', label: 'Image generation', icon: Wand2, Page: ImageGenerationSettings },
+  { id: 'settings-copilot', label: '.0 preferences', icon: PointIcon, Page: CopilotSettings },
+  { id: 'settings-mcp', label: 'MCP connector', icon: Plug, Page: McpSettings },
+  { id: 'settings-company', label: 'Your company', icon: Building2, Page: CompanySettings },
+  { id: 'settings-backups', label: 'Backups', icon: Archive, Page: BackupSettings },
 ]
 
+/** The page the address names (/settings#settings-model), or the first one. */
+const pageFrom = (hash) => SETTINGS_NAV.find((s) => `#${s.id}` === hash) ?? SETTINGS_NAV[0]
+
 /**
- * A fixed list of the sections at the left (user, 2026-12-04: "a fixed left
- * side navigation to quickly anchor the user to the sections on this page").
- * The section in view is marked; selecting one scrolls to it and moves focus
- * to its heading.
+ * Each section is its own page (user, 2026-12-11: "make each section have
+ * it's own page"). The address keeps the section's id as before
+ * (/settings#settings-model), so every "Open Settings" link elsewhere still
+ * lands on the right page. The list at the left (user, 2026-12-04) moves
+ * between them; below 1024 px it is a row above the page.
  */
-function SettingsNav() {
-  const [current, setCurrent] = useState(SETTINGS_NAV[0].id)
-  // After a click the chosen section stays marked while the page scrolls to it.
-  const chosenUntil = useRef(0)
+function SettingsNav({ current }) {
+  // In the row on a narrow screen, keep the current page in view.
+  const list = useRef(null)
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return undefined
-    const seen = new Map()
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null)
-      if (performance.now() < chosenUntil.current) return
-      // At the very bottom the last section is the one in view, even if it is short.
-      const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
-      const first = end ? SETTINGS_NAV.at(-1) : SETTINGS_NAV.find((s) => seen.get(s.id) != null)
-      if (first) setCurrent(first.id)
-    }, { rootMargin: '-15% 0px -55% 0px' })
-    for (const s of SETTINGS_NAV) { const el = document.getElementById(s.id); if (el) io.observe(el) }
-    return () => io.disconnect()
-  }, [])
-  const go = (e, id) => {
-    e.preventDefault()
-    chosenUntil.current = e.timeStamp + 1200 // same clock as performance.now()
-    const el = document.getElementById(id)
-    if (!el) return
-    el.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-    const h = document.getElementById(`${id}-h`)
-    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) }
-    setCurrent(id)
-  }
+    const ul = list.current, on = ul?.querySelector('[aria-current="page"]')
+    if (!ul || !on || ul.scrollWidth <= ul.clientWidth) return
+    const li = on.parentElement
+    ul.scrollLeft = Math.max(0, li.offsetLeft - (ul.clientWidth - li.offsetWidth) / 2)
+  }, [current])
   return (
-    <nav aria-label="Settings sections" className="sticky top-24 hidden w-60 shrink-0 self-start lg:block">
-      <p className="px-3 pb-2 text-caption text-ink-soft">On this page</p>
-      {/* The current section is a tint and a teal icon, not a left rule (design rule). */}
-      <ul className="flex flex-col gap-1">
+    <nav aria-label="Settings pages" className="w-full shrink-0 self-start lg:sticky lg:top-24 lg:w-60">
+      <p className="px-3 pb-2 text-caption text-ink-soft">Settings pages</p>
+      {/* The current page is filled, not a left rule (design rule). */}
+      <ul ref={list} className="relative flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin] lg:flex-col lg:overflow-visible lg:pb-0">
         {SETTINGS_NAV.map(({ id, label, icon: Icon }) => {
           const on = id === current
           return (
-            <li key={id}>
-              <a href={`#${id}`} data-pz-id="settings.nav.link" data-pz-entity-id={id} aria-current={on ? 'location' : undefined}
-                onClick={(e) => go(e, id)}
-                className={`flex items-center gap-2 rounded-sm px-3 py-2 text-body transition-[background-color,color] duration-150 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading' : 'text-ink hover:bg-canvas hover:text-heading'}`}>
-                <Icon size={16} strokeWidth={1.5} className={on ? 'text-primary' : 'text-ink-soft'} aria-hidden="true" />
+            <li key={id} className="shrink-0">
+              <Link to={{ hash: id }} data-pz-id="settings.nav.link" data-pz-entity-id={id} aria-current={on ? 'page' : undefined}
+                className={`flex items-center gap-2 whitespace-nowrap rounded-sm px-3 py-2 text-body transition-[background-color,color] duration-150 ease-out-soft ${on ? 'bg-title font-semibold text-page' : 'text-ink hover:bg-canvas hover:text-heading'}`}>
+                <Icon size={16} strokeWidth={1.5} className={on ? 'text-page' : 'text-ink-soft'} aria-hidden="true" />
                 {label}
-              </a>
+              </Link>
             </li>
           )
         })}
@@ -330,24 +370,27 @@ function SettingsNav() {
 }
 
 export default function SettingsView() {
+  const { hash } = useLocation()
+  const page = pageFrom(hash)
+  const first = useRef(true)
+  // Moving to another Settings page starts at its top, with focus on its heading.
+  useEffect(() => {
+    if (first.current) { first.current = false; if (!hash) return undefined }
+    toTop()
+    const t = setTimeout(() => focusQuietly(document.getElementById(`${page.id}-h`)), 0)
+    return () => clearTimeout(t)
+  }, [page.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { Page } = page
   return (
-    <TechFrame wide>
-      {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
-      <div className="mx-auto flex max-w-[1200px] items-start gap-10 px-6 py-8">
-        <SettingsNav />
-        <div className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-5">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-h1 text-heading">Settings</h1>
-            <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, and backups of your projects.</p>
-          </div>
-          <OutsideServices />
-          <ModelSettings />
-          <ResearchSettings />
-          <CoverSettings />
-          <ImageGenerationSettings />
-          <CopilotSettings />
-          <BackupSettings />
+    <TechFrame wide grid>
+      <div className="mx-auto flex max-w-[1200px] flex-col items-start gap-6 px-6 py-8 lg:flex-row lg:gap-10">
+        <SettingsNav current={page.id} />
+        <SectionLook.Provider value="panel">
+        <div className="flex w-full min-w-0 max-w-[880px] flex-1 flex-col gap-4">
+          <h1 className="text-h1 text-heading">Settings</h1>
+          <Page key={page.id} />
         </div>
+        </SectionLook.Provider>
       </div>
     </TechFrame>
   )

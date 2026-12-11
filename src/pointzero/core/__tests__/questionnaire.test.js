@@ -55,13 +55,13 @@ describe('the questions', () => {
     expect(questionsToAsk({ situation: you('client') }, 3)).toEqual([])
   })
 
-  it('lets you skip, and records "Let Agent .0 decide" as assumed, not as yours', () => {
+  it('lets you skip, and records "Let .0 decide" as assumed, not as yours', () => {
     expect(answered({ value: 'x', by: 'skipped' })).toBe(false)
     expect(answered({ value: '1h', by: 'copilot' })).toBe(true)
     expect(decideFor('audience', { situation: you('client') })).toBe('client')
     expect(decideFor('research', {})).toBe('no')
     const lines = answersSummary({ time: { value: decideFor('time'), by: 'copilot' }, audience: you('team') })
-    expect(lines).toEqual(['Who will see the result? My team', 'How much time do you have now? About an hour (assumed by Agent .0)'])
+    expect(lines).toEqual(['Who will see the result? My team', 'How much time do you have now? About an hour (assumed by .0)'])
   })
 })
 

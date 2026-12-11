@@ -55,7 +55,7 @@ function Elapsed({ since }) {
 }
 
 /**
- * `label` says what is happening ("Drafting hypotheses from Frame…");
+ * `label` says what is happening ("Drafting hypotheses from Define…");
  * `follow` is anything that changes as content arrives; `lines` the number of
  * placeholder lines (0 when the content itself is already streaming in);
  * `action` an optional Stop button; `since` when it started, if before this showed.

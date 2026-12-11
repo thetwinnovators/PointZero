@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { importLegacySprints, LEGACY_TABLE } from '../legacyImport.js'
 import { SprintService } from '../../sprints/service.js'
 import { FIELDS, SCHEMA_VERSION } from '../../sprints/fields.js'
-import { FIXTURE, ROWS } from './makeLegacyFixture.js'
+import { FIXTURE, ROWS } from './legacyFixture.js'
 
 const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex')
 

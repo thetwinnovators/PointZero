@@ -36,6 +36,84 @@ export function placeFactors(factors) {
   })
 }
 
+/**
+ * Where each note's box goes on a board of w × h px (user, 2026-12-10: "make
+ * sure placement are realistic and has a logic behind it"). The factor's exact
+ * point (its dot) comes from its weight and score; its note stays wholly inside
+ * the dot's quadrant, never across a middle line, and as near the dot as it can
+ * get without covering another note. Heavier factors are placed first, so they
+ * sit nearest their dots. Returns, per note, { dotX, dotY, left, top, fits }:
+ * fits is false only when the quadrant is too full, and the note then sits on
+ * its nearest spot, overlapping.
+ */
+export function arrangeNotes(notes, { w, h, noteW, noteH, edge = 12, labelRoom = 28, gap = 8, step = 4 }) {
+  const midX = w / 2, midY = h / 2
+  const DOT_IN = 6   // keeps a dot at 1/10 or 10/10 visible inside the border
+  const rectFor = (q) => {
+    const left = q === 'easy' || q === 'watch'
+    const top = q === 'easy' || q === 'strength'
+    return {
+      x0: left ? edge : midX + gap, x1: (left ? midX - gap : w - edge) - noteW,
+      // The quadrant names sit in the outer corners: top ones at the top, bottom ones at the bottom.
+      y0: top ? labelRoom : midY + gap, y1: (top ? midY - gap : h - labelRoom) - noteH,
+    }
+  }
+  const order = notes.map((n, i) => i).sort((a, b) => (notes[b].f.weightPct ?? 0) - (notes[a].f.weightPct ?? 0) || a - b)
+  const placed = []
+  const out = new Array(notes.length)
+  const clash = (l, t) => placed.some((p) => l < p.left + noteW + gap && l + noteW + gap > p.left && t < p.top + noteH + gap && t + noteH + gap > p.top)
+  for (const i of order) {
+    const n = notes[i]
+    const dotX = Math.max(DOT_IN, Math.min(w - DOT_IN, n.x * w))
+    const dotY = Math.max(DOT_IN, Math.min(h - DOT_IN, (1 - n.ny) * h))
+    const r = rectFor(n.quadrant)
+    const fitX = (v) => Math.max(r.x0, Math.min(Math.max(r.x0, r.x1), v))
+    const fitY = (v) => Math.max(r.y0, Math.min(Math.max(r.y0, r.y1), v))
+    // Ideal: the note centred on its dot, pulled inside its quadrant.
+    const ix = fitX(dotX - noteW / 2), iy = fitY(dotY - noteH / 2)
+    let best = clash(ix, iy) ? null : { left: ix, top: iy, d: 0 }
+    if (!best) {
+      for (let t = r.y0; t <= Math.max(r.y0, r.y1); t += step) {
+        for (let l = r.x0; l <= Math.max(r.x0, r.x1); l += step) {
+          if (clash(l, t)) continue
+          const d = Math.hypot(l - ix, t - iy)
+          if (!best || d < best.d) best = { left: l, top: t, d }
+        }
+      }
+    }
+    const spot = best ?? { left: ix, top: iy }
+    placed.push(spot)
+    out[i] = { dotX, dotY, left: spot.left, top: spot.top, fits: !!best }
+  }
+  return out
+}
+
+/**
+ * The board in figures (user, 2026-12-05): the weighted score, how many
+ * factors and how much weight sit in each quadrant, and the factors that
+ * help and hurt the total most. Only reads the notes; changes nothing.
+ */
+export function boardReading(notes) {
+  const n = Math.max(1, notes.length)
+  const fair = 100 / n
+  const byQuadrant = Object.fromEntries(Object.keys(QUADRANTS).map((q) => [q, { count: 0, weight: 0 }]))
+  let total = 0, weightSum = 0
+  for (const note of notes) {
+    const w = note.f.weightPct ?? 0
+    byQuadrant[note.quadrant].count += 1
+    byQuadrant[note.quadrant].weight += w
+    total += note.score * w
+    weightSum += w
+  }
+  const weighted = weightSum > 0 ? total / weightSum : 0
+  const feasibleShare = weightSum > 0 ? ((byQuadrant.strength.weight + byQuadrant.easy.weight) / weightSum) * 100 : 0
+  // Most help: the highest score × weight; most drag: the most weight lost below a 10.
+  const by = (fn) => notes.reduce((best, x) => (best == null || fn(x) > fn(best) ? x : best), null)
+  const strongest = by((x) => x.score * (x.f.weightPct ?? 0))
+  const riskiest = by((x) => (10 - x.score) * (x.f.weightPct ?? 0))
+  return { n: notes.length, fair, mid: 5.5, weighted, feasibleShare, byQuadrant, strongest, riskiest: riskiest === strongest && notes.length > 1 ? null : riskiest }
+}
+
 /** What a note dropped at (x, y) on the board means: a score of 1–10 and a weight in whole percent. */
 export function valuesAt(factors, x, y) {
   const n = Math.max(1, factors.length)

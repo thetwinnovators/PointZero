@@ -16,7 +16,7 @@ vi.mock('../../core/api.js', () => ({
   auditCopilot: audit, researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })),
   planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
 }))
 
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
@@ -61,6 +61,8 @@ describe('the right-click menu', () => {
     const research = screen.getByRole('menuitem', { name: /Search the web for this pillar/ })
     expect(research.getAttribute('aria-disabled')).toBe('true')
     expect(research.getAttribute('title')).toMatch(/Web research is off/)
+    expect(within(menu).getByText('Web research is off for this project.')).toBeTruthy()   // shown, not only on hover
+    expect(screen.getByRole('menuitem', { name: 'Show me where to turn on web research' })).toBeTruthy()
     fireEvent.keyDown(window, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     expect(menu).toBeTruthy()
@@ -70,12 +72,12 @@ describe('the right-click menu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('Explain this answers in Agent .0 from code, with a Show me button', async () => {
+  it('Explain this answers in .0 from code, with a Show me button', async () => {
     open('/sprints/s1?phase=decide')
     await screen.findByText('Gym churn', { selector: 'h1' })
     fireEvent.contextMenu(anchor('decide.verdict'), { clientX: 5, clientY: 5 })
     fireEvent.click(await screen.findByRole('menuitem', { name: /Explain this: Verdict/ }))
-    const panel = await screen.findByRole('complementary', { name: 'Agent .0' })
+    const panel = await screen.findByRole('complementary', { name: '.0' })
     expect(await within(panel).findByText(new RegExp(computeVerdict(sprint()).rationale.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeTruthy()
     expect(panel.querySelector('[data-pz-id="copilot.show-me"]')).toBeTruthy()
   })
@@ -100,6 +102,9 @@ describe('Show me and tours', () => {
     act(() => showMe('decide.research.run'))
     expect(await screen.findByText(/Web research is off for this project/, { selector: 'p.text-body' }, { timeout: 4000 })).toBeTruthy()
     expect(document.querySelector('.pz-spotlight-pulse')).toBeNull()
+    // Never a dead end: the notice offers the control that lifts the reason.
+    const fix = await screen.findByRole('button', { name: 'Show me where to turn it on' })
+    expect(fix.getAttribute('data-pz-id')).toBe('guide.notice.fix')
   })
 
   it('a tour steps through real controls with Next and Back (SM-3)', async () => {
@@ -109,7 +114,7 @@ describe('Show me and tours', () => {
     await waitFor(() => expect(chip()).toBe('1 of 6: Score'), { timeout: 4000 })
     fireEvent.click(screen.getByRole('button', { name: /Next/ }))
     await waitFor(() => expect(chip()).toBe('2 of 6: Coverage'), { timeout: 4000 })
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Back$/ }))
     await waitFor(() => expect(chip()).toBe('1 of 6: Score'), { timeout: 4000 })
   }, 15_000)
 })

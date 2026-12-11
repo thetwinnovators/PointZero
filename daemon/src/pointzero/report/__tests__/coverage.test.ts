@@ -92,6 +92,7 @@ const CLIENT: Record<string, [unknown, string?]> = {
   uxSource: [{ text: m('uxSource') }, m('uxSource')],
   researchPlan: [[{ id: 'q1', text: m('researchPlan'), method: 'interview' }], m('researchPlan')],
   hypotheses: [[{ id: 'h1', statement: m('hypotheses'), type: 'user', status: 'sourced', risk: 'high', method: 'Ask five', basis: { kind: 'public' } }], m('hypotheses')],
+  questionsToAsk: [[{ id: 'qa1', text: m('questionsToAsk'), status: 'open', audience: 'business', type: 'clarification', review: null }], `To ask: ${m('questionsToAsk')}`],
   copilotAssumptions: IDEA['copilotAssumptions']!,
   projectContext: IDEA['projectContext']!,
   reviewItems: IDEA['reviewItems']!,
@@ -143,6 +144,13 @@ describe('what the reports print', () => {
     if (c.idea) it(`the idea report prints ${k} (${c.idea})`, () => expect(ideaHtml).toContain(IDEA[k]![1] ?? m(k)))
     if (c.client) it(`the client report prints ${k} (${c.client})`, () => expect(clientHtml).toContain(CLIENT[k]![1] ?? m(k)))
   }
+
+  it('leaves the review status out of both PDFs, but keeps the unreviewed label on the cover (user, 2026-12-09)', () => {
+    for (const html of [ideaHtml, clientHtml]) {
+      expect(html).not.toContain('Review status')
+      expect(html).not.toContain(m('reviewItems'))
+    }
+  })
 
   it('prints the attachment list, and says when there is none', () => {
     expect(ideaHtml).toContain('interviews.pdf')

@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { X, Info, CheckCircle2, AlertTriangle, AlertOctagon } from 'lucide-react'
 import { subscribeToasts, dismissToast } from './toastStore.js'
+import Button from '../design/components/Button.jsx'
 
 const SEVERITY = {
   info: { icon: Info, tone: 'text-focus', label: 'Information' },
@@ -41,28 +42,16 @@ export default function ToastContainer() {
               {t.actions?.length > 0 && (
                 <div className="mt-1.5 flex items-center gap-3">
                   {t.actions.map((a) => (
-                    <button
-                      key={a.label}
-                      type="button"
-                      data-pz-id="toast.action"
-                      onClick={() => a.onClick(t.id)}
-                      className="text-caption text-primary underline underline-offset-2"
-                    >
+                    <Button key={a.label} pzId="toast.action" variant="inline" onClick={() => a.onClick(t.id)}>
                       {a.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
             </div>
-            <button
-              type="button"
-              data-pz-id="toast.dismiss"
-              onClick={() => dismissToast(t.id)}
-              aria-label="Dismiss"
-              className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-sm text-ink hover:bg-subtle"
-            >
-              <X size={14} strokeWidth={1.5} />
-            </button>
+            <Button pzId="toast.dismiss" variant="quiet" size="icon-xs" onClick={() => dismissToast(t.id)} aria-label="Dismiss" className="mt-0.5 flex-shrink-0">
+              <X size={14} strokeWidth={1.5} aria-hidden="true" />
+            </Button>
           </div>
         )
       })}

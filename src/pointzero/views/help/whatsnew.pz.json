@@ -9,14 +9,13 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
         "page.help",
         "page.review",
-        "page.sprint.review",
-        "page.compare"
+        "page.sprint.review"
       ],
       "help": "The banner shows once per update.",
       "explain": "The list is generated from the app guide."
@@ -30,14 +29,13 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
         "page.help",
         "page.review",
-        "page.sprint.review",
-        "page.compare"
+        "page.sprint.review"
       ],
       "help": "What's new stays in Help.",
       "explain": "Remembered in this browser only."
@@ -52,6 +50,17 @@
       ],
       "help": "Try it out.",
       "explain": "Nothing changes."
+    },
+    {
+      "id": "whatsnew.empty.topics",
+      "label": "Back to the topics",
+      "description": "In What's new, when nothing is new since the last release.",
+      "does": "Goes back to the help topics.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Select it to browse the help.",
+      "explain": "What's new fills when PointZero is updated."
     },
     {
       "id": "whatsnew.group",
@@ -76,22 +85,41 @@
       "explain": "Esc ends the highlight."
     },
     {
-      "id": "copilot.feedback",
-      "label": "Was this right?",
-      "description": "Helpful, Not helpful, or Doesn't match what I see, under an Agent .0 answer.",
-      "does": "Records your feedback on the answer.",
+      "id": "copilot.answer.copy",
+      "label": "Copy",
+      "description": "Copy, beside the feedback under a .0 answer.",
+      "does": "Copies the answer's text to the clipboard.",
       "appearsOn": [
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
         "page.help",
         "page.review",
-        "page.sprint.review",
-        "page.compare"
+        "page.sprint.review"
+      ],
+      "help": "Select Copy; it says Copied for a moment.",
+      "explain": "Only the answer's text is copied, nothing is sent anywhere."
+    },
+    {
+      "id": "copilot.feedback",
+      "label": "Was this right?",
+      "description": "Helpful, Not helpful, or Doesn't match what I see, under a .0 answer.",
+      "does": "Records your feedback on the answer.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
       ],
       "help": "“Doesn't match what I see” tells PointZero its guide is out of date there.",
       "explain": "Feedback stays on this computer and is added up in Help, Guide health."
@@ -104,8 +132,8 @@
       "appearsOn": [
         "page.help"
       ],
-      "help": "Try every phase and Agent .0 on it; delete it from Projects when you are done.",
-      "explain": "Its analysis is real model output, read by the same parsers as a live run; it is labelled Practice everywhere and left out of the ideas Agent .0 suggests."
+      "help": "Try every phase and .0 on it; delete it from Projects when you are done.",
+      "explain": "Its analysis is real model output, read by the same parsers as a live run; it is labelled Practice everywhere and left out of the ideas .0 suggests."
     }
   ],
   "concepts": [
@@ -117,7 +145,7 @@
     {
       "id": "concept.practice-sprint",
       "term": "Practice project",
-      "definition": "A finished project with sample data, started from Help, for trying PointZero and Agent .0 without touching your own work. It is labelled Practice wherever it appears and left out of the ideas Agent .0 suggests."
+      "definition": "A finished project with sample data, started from Help, for trying PointZero and .0 without touching your own work. It is labelled Practice wherever it appears and left out of the ideas .0 suggests."
     }
   ]
 }

@@ -1,5 +1,5 @@
 // The hypothesis register on screen, D2 (Client Discovery update §3.5; tests
-// 2, 3, 4, 5, 6 and 12 of §7): adding one, drafting from Frame with the model
+// 2, 3, 4, 5, 6 and 12 of §7): adding one, drafting from Define with the model
 // mocked, drafts pending review in the register and in Review, only you set
 // the status, and readiness computed by code.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -26,15 +26,16 @@ vi.mock('../../core/api.js', () => ({
   researchHealth: vi.fn(async () => ({ health: { ok: true } })), researchSearch: vi.fn(), planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(),
   attachmentInfo: vi.fn(async () => ({ maxBytes: 1024, types: ['txt'], ollamaRemote: false })),
   listAttachments: vi.fn(async () => ({ attachments: [] })), uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(),
-  retrieveAttachments: api.retrieve, attachmentText: vi.fn(), attachmentFile: vi.fn(),
+  retrieveAttachments: api.retrieve, attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(), attachmentFile: vi.fn(),
 }))
 
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
+import ReviewRepository from '../review/ReviewRepository.jsx'
 
 function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output> }
 const open = (path) => render(
   <MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><Where /></>} /></Routes>
+    <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><Where /><ReviewRepository /></>} /></Routes>
   </MemoryRouter>,
 )
 
@@ -72,35 +73,27 @@ beforeEach(() => {
 const card = (statement) => screen.getByText(statement).closest('[data-pz-id="validate.hypothesis"]')
 
 describe('the register (CD-4)', () => {
-  it('opens on phase 5 with an empty state, and Draft from Frame is the one primary', async () => {
+  it('opens on phase 5 with an empty state, and Draft from Define is the one primary', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Hypotheses and validation plan' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Hypotheses' })).toBeTruthy()
     expect(screen.getByText('No hypotheses yet')).toBeTruthy()
     // The header gives only the reason; the screen's own button is the primary (PZ-UX-011).
     expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()
     const draft = document.querySelector('[data-pz-id="validate.draft"]')
-    expect(draft.className).toMatch(/\bbg-action\b/)
-    expect([...document.querySelectorAll('button')].filter((b) => /\bbg-action\b/.test(b.className) && /\btext-page\b/.test(b.className))).toHaveLength(1)
-    // Readiness is a small button with the headline numbers; the details open in a dialog.
-    const readyBtn = document.querySelector('[data-pz-id="validate.readiness.open"]')
-    expect(readyBtn.textContent).toMatch(/Readiness: 0 hypotheses, 0 high priority/)
-    expect(document.querySelector('[data-pz-id="validate.readiness"]')).toBeNull()
-    readyBtn.focus()
-    fireEvent.click(readyBtn)
-    const dialog = screen.getByRole('dialog', { name: 'Readiness to validate' })
-    expect(within(dialog).getByText(/6 areas with no information/)).toBeTruthy()
-    expect(document.activeElement).toBe(dialog)
-    fireEvent.keyDown(dialog, { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(document.activeElement).toBe(readyBtn)
+    expect(draft.className).toMatch(/\bpz-agent-button\b/)
+    // Questions to ask, further down, keeps its own Draft button (every Draft button is the gradient, 2026-12-07).
+    expect([...document.querySelectorAll('button')].filter((b) => !b.closest('[data-pz-id="validate.questions"]') && /\bpz-agent-button\b/.test(b.className) && /\btext-page\b/.test(b.className))).toHaveLength(1)
+    // No Readiness button: the areas with no hypothesis are in the Info registry (2026-12-10).
+    expect(document.querySelector('[data-pz-id="validate.readiness.open"]')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Readiness/ })).toBeNull()
   })
 
   it('adds a hypothesis you write; its status follows where it came from, and confidence is computed', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Add hypothesis' }))
-    expect(screen.getAllByRole('button', { name: /^Add/ }).map((b) => b.textContent)).toEqual(['Add hypothesis', 'Add to the register'])
+    fireEvent.click(await screen.findByRole('button', { name: 'Add the first hypothesis' }))
+    expect(screen.getAllByRole('button', { name: /^Add/ }).map((b) => b.textContent)).toEqual(['Add to the register'])   // Questions to ask is its own tab now (2026-12-08)
     fireEvent.change(screen.getByLabelText(/Statement/), { target: { value: 'short' } })
     fireEvent.click(document.querySelector('[data-pz-id="validate.form.save"]'))
     expect(screen.getByText(/at least 20 characters/)).toBeTruthy()
@@ -112,17 +105,17 @@ describe('the register (CD-4)', () => {
     await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(1))
     expect(store.items[0].hypotheses[0]).toMatchObject({ status: 'client-reported', type: 'operations', risk: 'high', origin: 'you' })
     const c = await waitFor(() => card('We believe that pharmacists lose an hour a day to calls because there is no status page.'))
-    expect(within(c).getByText('Client-reported', { selector: 'span' })).toBeTruthy()
+    expect(within(c).getByRole('button', { name: /Evidence status: Client-reported/ })).toBeTruthy()
     expect(within(c).getByText(/The client said so; not yet checked/)).toBeTruthy()
     expect(within(c).getByText('High', { selector: 'span.font-data' })).toBeTruthy()   // priority: high risk × medium confidence = 6
   })
 })
 
-describe('drafting from Frame (CD-20, tests 4, 5 and 6)', () => {
+describe('drafting from Define (CD-20, tests 4, 5 and 6)', () => {
   it('sends masked facts and only readable files, asks for JSON, and adds drafts pending review', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(2))
     const sent = llm.calls[0].messages.map((m) => m.content).join('\n')
     expect(sent).not.toMatch(/Northwind/)                                   // masked, files included
@@ -138,33 +131,30 @@ describe('drafting from Frame (CD-20, tests 4, 5 and 6)', () => {
     expect(within(first).getByText('Hypothesis')).toBeTruthy()
     expect(within(first).getByText(/Pending review: a model draft adds no confidence/)).toBeTruthy()
     expect(within(first).getByText(/file: The client brief\.txt/)).toBeTruthy()
-    fireEvent.click(document.querySelector('[data-pz-id="validate.readiness.open"]'))
-    const panel = document.querySelector('[data-pz-id="validate.readiness"]')
-    expect(within(panel).getByText(/2 drafts wait for review and are not counted/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Review (2)' })).toBeTruthy()
   })
 
   it('accept counts a draft, reject removes it; the Review queue agrees', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     await screen.findByRole('heading', { name: 'Drafts to review (2)' })
     fireEvent.click(within(card('We believe that older patients prefer the phone because they distrust apps.')).getByRole('button', { name: 'Reject' }))
     await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(1))
     fireEvent.click(within(card('We believe that the client loses staff hours to refill calls because patients cannot see refill status.')).getByRole('button', { name: 'Accept' }))
     await waitFor(() => expect(store.items[0].hypotheses[0].review).toBe('accepted'))
     expect(store.items[0].reviewItems.map((r) => r.state).sort()).toEqual(['approved', 'rejected'])
-    expect(await screen.findByRole('heading', { name: 'Register (1)' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Hypotheses (1)' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Review \(/ })).toBeNull()
   })
 
   it('a draft accepted from the Review queue joins the register', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Review (2)' }))
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/view=review/))
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Approve' }))[0])
+    const hub = await screen.findByRole('dialog', { name: /^Review \(/ })
+    fireEvent.click((await within(hub).findAllByRole('button', { name: 'Approve' }))[0])
     await waitFor(() => expect(store.items[0].hypotheses.filter((h) => h.review === 'accepted')).toHaveLength(1))
   })
 
@@ -172,7 +162,7 @@ describe('drafting from Frame (CD-20, tests 4, 5 and 6)', () => {
     llm.answer = 'Sorry, I cannot help.'
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     await waitFor(() => expect(store.items[0].hypothesisRuns).toHaveLength(1))
     expect(store.items[0].hypothesisRuns[0]).toMatchObject({ count: 0, raw: 'Sorry, I cannot help.', problem: expect.stringMatching(/expected form/) })
     expect(store.items[0].hypotheses).toHaveLength(0)
@@ -187,7 +177,8 @@ describe('only you settle a hypothesis (invariant 2)', () => {
     expect(within(c).getByText('Risk not set; counted as Medium.')).toBeTruthy()
     fireEvent.click(within(c).getByRole('radio', { name: 'High' }))
     await waitFor(() => expect(store.items[0].hypotheses[0].risk).toBe('high'))
-    fireEvent.change(within(card(hyp().statement)).getByLabelText(/Evidence status/), { target: { value: 'validated' } })
+    fireEvent.click(within(card(hyp().statement)).getByRole('button', { name: /Evidence status: Hypothesis/ }))   // the status chip opens its menu (2026-12-10)
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Validated/ }))
     await waitFor(() => expect(store.items[0].hypotheses[0].status).toBe('validated'))
     expect(store.items[0].hypotheses[0].history.at(-1)).toMatchObject({ by: 'you', from: 'assumed', to: 'validated' })
     const learned = await within(card(hyp().statement)).findByLabelText('What you learned')

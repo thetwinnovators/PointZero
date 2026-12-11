@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Decide with each pillar shown once</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Mockup only. Colours copied from src/pointzero/design/tokens.css. Fake data. */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --line:#EBEBEB; --line-field:#D3D8DC;
+    --canvas:#F3F7F7; --tray:#F9FBFB; --bar:#171D2E; --primary:#006E74; --primary-soft:#B3DCDE; --title:#0193A9; --primary-tint:#E8F6F7;
+    --copilot:#881E87; --copilot-tint:#FBF7FB;
+    --build:#007C3C; --build-tint:#E8F8F3; --build-accent:#01B27C;
+    --validate:#005974; --validate-tint:#E8F6F7; --validate-accent:#0097AC;
+    --park-tint:#EDE9DF; --park-accent:#BCAF8C; --drop-tint:#FFF2F0; --drop-accent:#F92C1F;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 "Hanken Grotesk","Segoe UI",sans-serif; }
+  h2,h3,h4 { font-family:"Public Sans","Segoe UI",sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  .note { position:sticky; top:0; z-index:30; background:var(--heading); color:#fff; padding:10px 32px; font-size:14px; }
+  .steps { display:flex; gap:4px; padding:12px 32px; background:var(--page); border-bottom:1px solid var(--line); font-size:14px; }
+  .steps span { flex:1; text-align:center; padding:8px 14px; color:var(--ink-soft); }
+  .steps .on { background:var(--bar); color:#fff; font-weight:600; }
+  main { padding:32px; display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:24px; align-items:start; max-width:1600px; }
+  .panel { background:var(--page); border-radius:4px; padding:20px; box-shadow:0 1px 3px rgba(23,29,46,.08); display:flex; flex-direction:column; gap:16px; }
+  .panel > header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .panel > header h2 { font-size:16px; color:var(--title); }
+  .tray { background:var(--tray); padding:12px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--page); border:1px solid var(--line); border-radius:4px; padding:24px 28px; display:flex; flex-direction:column; gap:16px; }
+  aside .card { padding:20px 16px; }
+  .soft { color:var(--ink-soft); font-size:14px; }
+  .btn { font-family:inherit; font-size:14px; font-weight:600; line-height:1; height:32px; padding:0 12px; border:1px solid var(--line-field); background:var(--page); color:var(--heading); cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .btn.tertiary { border-color:transparent; background:transparent; color:var(--primary); }
+  .btn[aria-pressed="true"] { background:var(--copilot); border-color:var(--copilot); color:#fff; }
+  .seg { display:inline-flex; gap:2px; padding:2px; background:var(--canvas); }
+  .seg button { border:0; background:transparent; height:28px; padding:0 10px; font-family:inherit; font-size:14px; color:var(--ink); cursor:pointer; }
+  .seg button[aria-checked="true"] { background:var(--page); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .split { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; }
+  .split figure { width:100%; max-width:380px; justify-self:center; }
+  @media (max-width:1100px) { main { grid-template-columns:1fr; } aside.panel { position:static !important; } }
+  .pillars-card { container:pillars / inline-size; }
+  @container pillars (min-width:760px) {
+    .split { grid-template-columns:300px minmax(0,1fr); gap:32px; }
+    .split figure { justify-self:start; position:sticky; top:56px; }
+  }
+  /* Pillar rows: each pillar is one block whose parts wrap instead of squeezing. */
+  .plist { list-style:none; margin:0; padding:0; container:plist / inline-size; }
+  .prow { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"head score" "evid evid" "pick pick"; gap:8px 16px; padding:14px 0; border-top:1px solid var(--line); align-items:center; }
+  .prow:first-child { border-top:0; padding-top:0; }
+  @container plist (min-width:560px) {
+    .prow { grid-template-columns:minmax(140px,1fr) 150px minmax(200px,1.3fr); grid-template-areas:"head score evid" "pick pick pick"; }
+  }
+  @container plist (max-width:399px) {
+    .plist .prow { grid-template-columns:minmax(0,1fr); grid-template-areas:"head" "score" "evid" "pick"; gap:6px; }
+    .plist .pscore { flex-direction:row; align-items:baseline; gap:10px; }
+  }
+  .phead .soft { white-space:nowrap; }
+  @media (max-width:600px) {
+    main { padding:12px; } .panel { padding:12px; } .tray { padding:8px; } .card { padding:16px; }
+    .panel > header { gap:8px; } .steps { overflow-x:auto; } .steps span { flex:0 0 auto; }
+  }
+  .phead { grid-area:head; display:flex; flex-direction:column; min-width:0; }
+  .pname { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; border:0; background:none; padding:0; font:inherit; font-weight:600; color:var(--heading); cursor:pointer; text-align:left; }
+  .pscore { grid-area:score; display:flex; flex-direction:column; align-items:flex-end; }
+  @container plist (min-width:560px) { .pscore { align-items:flex-start; } }
+  .pevid { grid-area:evid; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; }
+  .ppick { grid-area:pick; display:none; }
+  .trying .ppick { display:block; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:14px; color:var(--ink-soft); }
+  .key { display:inline-flex; align-items:center; gap:6px; }
+  .key i { display:inline-block; width:18px; height:0; border-top:2px solid var(--primary); }
+  .key i.bench { border-top:2px dashed var(--ink-soft); }
+  .key i.try { border-top:2px dashed var(--copilot); }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:14px; font-weight:400; color:var(--ink-soft); padding:0 8px 8px; border-bottom:1px solid var(--line); }
+  td { padding:12px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:last-child td { border-bottom:0; }
+  .pname { font-weight:600; color:var(--heading); }
+  .score { font-family:"Public Sans","Segoe UI",sans-serif; font-size:24px; font-weight:600; color:var(--heading); font-variant-numeric:tabular-nums; }
+  .score small { font-size:14px; font-weight:400; color:var(--ink-soft); }
+  .delta { font-size:14px; white-space:nowrap; }
+  .delta.up { color:var(--build); } .delta.down { color:var(--ink); }
+  .chip { display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 8px; border-radius:20px; font-size:14px; white-space:nowrap; }
+  .chip.no { background:var(--drop-tint); color:var(--ink); }
+  .stepper { display:flex; align-items:center; gap:2px; min-width:0; }
+  .stepper button { flex:1 1 0; min-width:0; max-width:44px; height:32px; padding:0; border:0; background:var(--canvas); color:var(--ink); cursor:pointer; font-family:inherit; font-size:14px; }
+  .stepper button:hover { background:var(--copilot-tint); color:var(--copilot); }
+  .stepper button.real { box-shadow:inset 0 -3px 0 var(--primary); }
+  .stepper button[aria-checked="true"] { background:var(--copilot); color:#fff; font-weight:600; }
+  .handle { cursor:grab; } .handle:active { cursor:grabbing; }
+  .handle:focus { outline:none; } .handle:focus-visible { stroke:#231F20; stroke-width:3; }
+  .gauge-num { display:flex; align-items:baseline; justify-content:center; gap:4px; margin-top:-36px; }
+  .gauge-num b { font:600 48px/1 "Public Sans","Segoe UI",sans-serif; color:var(--heading); }
+  .band { text-align:center; font-size:14px; }
+  .tried { display:none; text-align:center; background:var(--copilot-tint); color:var(--ink); padding:8px; font-size:14px; }
+  .trying-on .tried { display:block; }
+  .verdict { background:var(--validate-tint); border:0; }
+  .verdict .word { display:flex; align-items:center; gap:8px; font:600 28px "Public Sans","Segoe UI",sans-serif; color:var(--validate); }
+  .callout { border:1px dashed var(--copilot); background:var(--copilot-tint); padding:10px 14px; font-size:14px; }
+  .gone { font-size:14px; color:var(--ink-soft); border-left:0; background:var(--subtle,#F3F2F4); padding:10px 14px; }
+  .gone s { color:var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="note"><b>Mockup:</b> Decide with each pillar score shown once. Fake data. Try the "Try other scores" button and the "Compare with" switch.</div>
+<nav class="steps"><span>Problem definition</span><span>Analyze</span><span>Hypotheses &amp; validation plan</span><span class="on">Decide</span><span>Build</span></nav>
+
+<main id="page">
+  <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+    <section class="panel">
+      <header>
+        <h2>Pillars and evidence</h2>
+        <span style="margin-left:auto" class="soft">Compare with</span>
+        <div class="seg" role="radiogroup" aria-label="Compare with">
+          <button role="radio" aria-checked="true" data-bench="build">The Build line</button>
+          <button role="radio" aria-checked="false" data-bench="avg">Your other projects</button>
+        </div>
+        <button class="btn" id="try" aria-pressed="false">Try other scores</button>
+      </header>
+      <div class="tray">
+        <div class="card pillars-card">
+          <p style="margin:0;max-width:90ch">Each pillar once: its shape against the benchmark on the left, its score and evidence on the right. Open a pillar for its sources and sub-factors. Only evidence that is not the model's own counts.</p>
+          <div class="split">
+            <figure style="margin:0;display:flex;flex-direction:column;gap:8px">
+              <svg id="radar" viewBox="0 0 340 300" width="100%" role="img" aria-label="Pillar scores against the benchmark"></svg>
+              <figcaption class="legend">
+                <span class="key"><i></i>This project</span>
+                <span class="key"><i class="bench"></i><span id="benchName">The Build line: 7 on every pillar, a score of 70</span></span>
+                <span class="key" id="tryKey" style="display:none"><i class="try"></i>Your try (not saved)</span>
+              </figcaption>
+            </figure>
+            <ul class="plist" id="rows" aria-label="Pillars"></ul>
+          </div>
+          <p class="callout" id="tryNote" style="display:none;margin:0">Drag a purple point on the radar, or select a number in the list. Trying other scores: nothing is saved, and evidence is not simulated. Build still needs outside evidence on at least 3 of the 5 pillars. <button class="btn tertiary" id="reset">Reset</button></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header><h2>Scorecard detail</h2></header>
+      <div class="tray"><div class="card">
+        <p class="gone" style="margin:0">Removed here: <s>the radar</s> and <s>the five pillar bars</s> (now in Pillars and evidence), and the <s>8/10</s> beside each sub-factor heading. Kept: what drives the score, what pulls it down, and the sub-factor scores, which appear nowhere else.</p>
+      </div></div>
+    </section>
+
+    <section class="panel">
+      <header><h2>What if</h2></header>
+      <div class="tray"><div class="card">
+        <p class="gone" style="margin:0">Removed as a section: its five sliders repeated the pillar scores. It is now <b>Try other scores</b> on Pillars and evidence, and the result shows in the score gauge on the right.</p>
+      </div></div>
+    </section>
+  </div>
+
+  <aside class="panel" style="position:sticky;top:56px">
+    <header><h2>Score and verdict</h2></header>
+    <div class="tray">
+      <div class="card" style="gap:8px">
+        <span class="soft">Score, computed by PointZero from the five pillars</span>
+        <svg id="gauge" viewBox="0 0 300 175" width="100%" role="img"></svg>
+        <div class="gauge-num"><b id="num">69</b><span class="soft">out of 100</span></div>
+        <p class="band" id="bandText" style="margin:4px 0 0">In the <b>Validate</b> band, 1 below Build</p>
+        <p class="tried" id="triedText"></p>
+      </div>
+      <div class="card verdict" style="gap:10px">
+        <span class="soft">Verdict</span>
+        <span class="word">&#9879; Validate</span>
+        <b style="color:var(--heading)">Promising, not proven: test the riskiest assumptions before you build.</b>
+      </div>
+      <div class="card" style="gap:8px">
+        <span>0 of 5 pillars backed by outside evidence (Build needs 3)</span>
+        <span class="soft">Web sources: no dated web sources</span>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+  const P = [
+    { name: 'Desirability', w: 25, s: 8 }, { name: 'Feasibility', w: 25, s: 6 }, { name: 'Viability', w: 20, s: 7 },
+    { name: 'Defensibility', w: 15, s: 6 }, { name: 'Responsibility', w: 15, s: 7 },
+  ]
+  // Fake averages for "Your other projects" (the real one would be computed from scored projects on this computer).
+  const BENCH = { build: [7, 7, 7, 7, 7], avg: [6, 7, 6, 5, 7] }
+  let bench = 'build', trying = false, tried = P.map((p) => p.s)
+  const composite = (arr) => Math.round(arr.reduce((t, s, i) => t + s * P[i].w, 0) / 10)
+  const bandOf = (n) => n >= 70 ? ['Build', 'var(--build-accent)'] : n >= 55 ? ['Validate', 'var(--validate-accent)'] : n >= 45 ? ['Park', 'var(--park-accent)'] : ['Drop', 'var(--drop-accent)']
+
+  function radar() {
+    const cx = 170, cy = 150, R = 105, ang = (i) => -Math.PI / 2 + i * 2 * Math.PI / 5
+    const pt = (i, v) => [cx + Math.cos(ang(i)) * R * v / 10, cy + Math.sin(ang(i)) * R * v / 10]
+    const poly = (vals) => vals.map((v, i) => pt(i, v).join(',')).join(' ')
+    let g = ''
+    for (const r of [2.5, 5, 7.5, 10]) g += `<polygon points="${poly([r, r, r, r, r])}" fill="none" stroke="#EBEBEB"/>`
+    P.forEach((p, i) => { const [x, y] = pt(i, 10); g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#EBEBEB"/>`
+      const [lx, ly] = pt(i, 12.2); g += `<text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="14" fill="#333E48">${p.name}</text>` })
+    g += `<polygon points="${poly(BENCH[bench])}" fill="none" stroke="#5C6670" stroke-width="2" stroke-dasharray="5 4"/>`
+    g += `<polygon points="${poly(P.map((p) => p.s))}" fill="#B3DCDE" fill-opacity=".55" stroke="#006E74" stroke-width="2"/>`
+    P.forEach((p, i) => { const [x, y] = pt(i, p.s); g += `<circle cx="${x}" cy="${y}" r="4" fill="#006E74" stroke="#fff" stroke-width="2"/>` })
+    if (trying) {
+      g += `<polygon points="${poly(tried)}" fill="none" stroke="#881E87" stroke-width="2" stroke-dasharray="3 3"/>`
+      tried.forEach((v, i) => { const [x, y] = pt(i, v); g += `<circle class="handle" tabindex="0" role="slider" aria-label="${P[i].name}, try a score" aria-valuemin="0" aria-valuemax="10" aria-valuenow="${v}" data-h="${i}" cx="${x}" cy="${y}" r="8" fill="#881E87" stroke="#fff" stroke-width="2"/>` })
+    }
+    document.getElementById('radar').innerHTML = g
+  }
+
+  function rows() {
+    const b = BENCH[bench]
+    document.getElementById('rows').innerHTML = P.map((p, i) => {
+      const d = p.s - b[i]
+      const line = bench === 'build' ? 'the Build line' : 'your average'
+      const delta = d > 0 ? `<span class="delta up">&#9650; ${d} above ${line}</span>` : d < 0 ? `<span class="delta down">&#9660; ${-d} below ${line}</span>` : `<span class="delta">On ${line}</span>`
+      return `<li class="prow">
+        <div class="phead"><button class="pname" aria-expanded="false">&#8250; ${p.name}</button><span class="soft">Weight ${p.w}</span></div>
+        <div class="pscore"><span class="score">${p.s}<small>/10</small></span>${delta}</div>
+        <div class="pevid"><span class="chip no">Not backed</span><span class="soft">0 yours, 0 web, 0 to review</span></div>
+        <div class="ppick"><span class="stepper" role="radiogroup" aria-label="Try a score for ${p.name}">${Array.from({ length: 11 }, (_, v) => `<button role="radio" aria-checked="${tried[i] === v}" class="${v === p.s ? 'real' : ''}" title="${v === p.s ? 'The real score' : ''}" data-i="${i}" data-v="${v}">${v}</button>`).join('')}</span></div>
+      </li>`
+    }).join('')
+  }
+
+  function gauge() {
+    const real = composite(P.map((p) => p.s)), n = trying ? composite(tried) : real
+    const cx = 150, cy = 150, R = 115, at = (v) => Math.PI - Math.PI * v / 100
+    const xy = (v, r = R) => [cx + Math.cos(at(v)) * r, cy - Math.sin(at(v)) * r]
+    const arc = (a, b, col) => { const [x1, y1] = xy(a), [x2, y2] = xy(b); return `<path d="M${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2}" stroke="${col}" stroke-width="20" fill="none"/>` }
+    // One arc in the brand gradient (Agent .0 purple to primary teal, as the score bar today),
+    // with page-coloured cuts at the band edges 45, 55 and 70.
+    let g = `<defs><linearGradient id="brand" gradientUnits="userSpaceOnUse" x1="25" y1="0" x2="275" y2="0"><stop offset="0" stop-color="#881E87"/><stop offset="1" stop-color="#006E74"/></linearGradient></defs>`
+    g += arc(0, 100, 'url(#brand)')
+    for (const v of [45, 55, 70]) { const [x1, y1] = xy(v, R - 12), [x2, y2] = xy(v, R + 12); g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#FFFFFF" stroke-width="3"/>` }
+    for (const [v, t] of [[0, '0'], [45, '45'], [55, '55'], [70, '70'], [100, '100']]) { const [x, y] = xy(v, R + 22); g += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="13" fill="#5C6670">${t}</text>` }
+    const [nx, ny] = xy(real, R - 6)
+    g += `<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#231F20" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="#231F20"/>`
+    if (trying && n !== real) { const [tx, ty] = xy(n, R - 6); g += `<line x1="${cx}" y1="${cy}" x2="${tx}" y2="${ty}" stroke="#881E87" stroke-width="3" stroke-dasharray="4 3" stroke-linecap="round"/>` }
+    const el = document.getElementById('gauge'); el.innerHTML = g
+    el.setAttribute('aria-label', `Score ${real} of 100. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.`)
+    document.getElementById('num').textContent = real
+    document.getElementById('triedText').innerHTML = trying ? `Your try: <b>${n}</b>, the ${bandOf(n)[0]} band${n >= 70 ? '. Build would still need outside evidence on 3 pillars.' : '.'}` : ''
+  }
+
+  function render() {
+    document.getElementById('page').classList.toggle('trying', trying)
+    document.getElementById('page').classList.toggle('trying-on', trying)
+    document.getElementById('tryKey').style.display = trying ? '' : 'none'
+    document.getElementById('tryNote').style.display = trying ? '' : 'none'
+    document.getElementById('try').setAttribute('aria-pressed', String(trying))
+    document.getElementById('benchName').textContent = bench === 'build' ? 'The Build line: 7 on every pillar, a score of 70' : 'Your other projects, average of 4 scored (fake numbers here)'
+    rows(); radar(); gauge()
+  }
+  // Drag a point on the radar along its axis: one gesture, no clicking.
+  let dragging = null
+  const svg = () => document.getElementById('radar')
+  function valueAt(i, ev) {
+    const m = svg().getScreenCTM().inverse(), q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m)
+    const a = -Math.PI / 2 + i * 2 * Math.PI / 5, along = (q.x - 170) * Math.cos(a) + (q.y - 150) * Math.sin(a)
+    return Math.max(0, Math.min(10, Math.round(along / 105 * 10)))
+  }
+  document.addEventListener('pointerdown', (e) => { const h = e.target.closest('.handle'); if (!h) return; dragging = +h.dataset.h; e.preventDefault() })
+  document.addEventListener('pointermove', (e) => { if (dragging === null) return; const v = valueAt(dragging, e); if (v !== tried[dragging]) { tried[dragging] = v; render(); document.querySelector(`.handle[data-h="${dragging}"]`) } })
+  document.addEventListener('pointerup', () => { dragging = null })
+  document.addEventListener('keydown', (e) => {
+    const h = e.target.closest?.('.handle'); if (!h) return
+    const i = +h.dataset.h, d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d) return
+    e.preventDefault(); tried[i] = Math.max(0, Math.min(10, tried[i] + d)); render(); document.querySelector(`.handle[data-h="${i}"]`)?.focus()
+  })
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    if (b.id === 'try') { trying = !trying; if (!trying) tried = P.map((p) => p.s) }
+    else if (b.id === 'reset') tried = P.map((p) => p.s)
+    else if (b.dataset.bench) { bench = b.dataset.bench; document.querySelectorAll('[data-bench]').forEach((x) => x.setAttribute('aria-checked', String(x === b))) }
+    else if (b.dataset.i) { tried[+b.dataset.i] = +b.dataset.v }
+    else return
+    render()
+  })
+  render()
+</script>
+</body>
+</html>

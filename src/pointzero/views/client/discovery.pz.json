@@ -2,32 +2,22 @@
   "pages": [
     {
       "id": "page.client.business",
-      "title": "Understand the business",
+      "title": "Business context",
       "route": "/sprints/:id?phase=business",
-      "purpose": "Phase 2 of Understand a client: the business model as Business Model Canvas cards, how work flows from request to delivery, and who has a say. Each entry is a labelled hypothesis; you add them or have the model draft them from Frame, and turn the ones that matter into hypotheses to check.",
-      "phase": "Frame",
+      "purpose": "How the client most likely works: the business model as Business Model Canvas cards, how work flows, and who has a say. Each entry is a labelled hypothesis.",
+      "phase": "Define",
       "prerequisites": [
-        "A client project with the problem described in Frame"
-      ]
-    },
-    {
-      "id": "page.client.users",
-      "title": "Understand users and intents",
-      "route": "/sprints/:id?phase=users",
-      "purpose": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark; the Value Proposition Canvas; personas linked to user intents; and a screen inventory built from the UI intents.",
-      "phase": "Frame",
-      "prerequisites": [
-        "A client project with the problem described in Frame"
+        "A client project with the problem described in Define"
       ]
     },
     {
       "id": "page.client.research",
-      "title": "CX and UX research",
+      "title": "Research",
       "route": "/sprints/:id?phase=research",
-      "purpose": "Phase 4 of Understand a client: a journey map per persona (stages by lanes, each cell labelled, with an emotion line), the pain point map with the severity you set, a heuristic review of the interface you describe, and a research plan built by code from the questions you accept. All of it is hypotheses until checked with real users.",
-      "phase": "Frame",
+      "purpose": "The people behind a client's problem, in sub-tabs: the user interview, personas with their empathy maps, the intent map with its gaps and the screen inventory, an experience review of the interface, and competitors. All of it is hypotheses until checked.",
+      "phase": "Define",
       "prerequisites": [
-        "A client project with the problem described in Frame",
+        "A client project with the problem described in Define",
         "Accepted personas, for journey maps"
       ]
     }
@@ -35,9 +25,9 @@
   "components": [
     {
       "id": "business.section",
-      "label": "Business model, Operations, Stakeholders",
-      "description": "The switch at the top of Understand the business.",
-      "does": "Shows the Canvas, the operations steps or the stakeholder map.",
+      "label": "Business canvas, Operations, Stakeholders, Personas",
+      "description": "The switch at the top of Business & users.",
+      "does": "Shows the Canvas, the operations steps, the stakeholder map or the personas.",
       "appearsOn": [
         "page.client.business"
       ],
@@ -46,9 +36,9 @@
     },
     {
       "id": "business.draft",
-      "label": "Draft from Frame",
-      "description": "The button at the top of Understand the business.",
-      "does": "Has the local model draft the part you are looking at (Canvas cards, operations steps or stakeholders) from Frame and the files you let it read. Each draft is Pending review.",
+      "label": "Draft from Define",
+      "description": "The button at the top of Business & users.",
+      "does": "Has the local model draft the part you are looking at (Canvas cards, operations steps or stakeholders) from Define and the files you let it read. Each draft is Pending review.",
       "affects": "The drafts list and the Review queue.",
       "appearsOn": [
         "page.client.business"
@@ -56,7 +46,7 @@
       "terms": [
         "hypothesis"
       ],
-      "help": "Select Draft from Frame, then accept, edit or reject each draft.",
+      "help": "Select Draft from Define, then accept, edit or reject each draft.",
       "explain": "The model only proposes. Drafts count for nothing until you accept them, and the client's name is masked first when Anonymize is on."
     },
     {
@@ -72,14 +62,58 @@
     },
     {
       "id": "business.add",
-      "label": "Add a step or Add a stakeholder",
-      "description": "The button beside Draft from Frame on Operations and Stakeholders.",
-      "does": "Opens a form to add an operations step or a stakeholder yourself.",
+      "label": "Add a step, Add a stakeholder or Add persona",
+      "description": "The button beside the Draft button on Operations, Stakeholders and Personas.",
+      "does": "Opens a form to add an operations step, a stakeholder or a persona yourself.",
       "appearsOn": [
         "page.client.business"
       ],
       "help": "Select it, fill in what you know, and say where it came from.",
       "explain": "What you add counts straight away; its label follows where it came from."
+    },
+    {
+      "id": "business.empty.add",
+      "label": "Add the first step, stakeholder or persona",
+      "description": "In the empty Operations, Stakeholders or Personas list.",
+      "does": "Opens the form to add the first operations step, stakeholder or persona yourself.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Add one yourself, or use Draft from Define above.",
+      "explain": "What you add counts straight away; its label follows where it came from."
+    },
+    {
+      "id": "users.empty.add",
+      "label": "Add the first intent or Add the first persona",
+      "description": "In the empty intent map or the empty Personas list.",
+      "does": "Opens the form to add the first intent (a business intent) or the first persona yourself.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Start with what the business wants to achieve, then what its users want to do.",
+      "explain": "You can change the kind of intent in the form."
+    },
+    {
+      "id": "users.inventory.add",
+      "label": "Add a UI intent",
+      "description": "In the empty screen inventory.",
+      "does": "Opens the intent map with the form set to a UI intent.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Say what a screen or step must let the user do. Each UI intent becomes a row of the inventory.",
+      "explain": "The inventory is built from the UI intents on the map."
+    },
+    {
+      "id": "research.empty.add",
+      "label": "Add the first stage, finding or research question",
+      "description": "In the empty journey map, the empty Findings list or the empty Research questions list.",
+      "does": "Opens the form to add the first journey stage, usability finding or research question yourself.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add one yourself, or draft them with .0 above.",
+      "explain": "What you add counts straight away; drafts count only once you accept them."
     },
     {
       "id": "business.canvas.block",
@@ -95,7 +129,7 @@
     {
       "id": "business.canvas.add",
       "label": "Add to a block",
-      "description": "The plus button on a Canvas block.",
+      "description": "The plus button on a Canvas block, or Add the first card in an empty block.",
       "does": "Opens a form to add a card to that block.",
       "appearsOn": [
         "page.client.business"
@@ -106,7 +140,7 @@
     {
       "id": "business.summary",
       "label": "What you have so far",
-      "description": "The panel above the Canvas in Understand the business.",
+      "description": "The panel above the Canvas in Business & users.",
       "does": "Counts the accepted cards, steps and stakeholders, and lists empty Canvas blocks, the stakeholders you have not heard from and the likely bottlenecks.",
       "appearsOn": [
         "page.client.business"
@@ -132,7 +166,6 @@
       "does": "Shows its label (Hypothesis, Client-reported, Sourced, or the label of the hypothesis it became), what it says and its details.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users",
         "page.client.research"
       ],
       "terms": [
@@ -148,7 +181,7 @@
       "does": "Accepts the draft as it is: it counts from now on.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Accept a draft only if you think it is worth checking with the client.",
       "explain": "Accepting does not make it true; it stays a hypothesis."
@@ -160,7 +193,7 @@
       "does": "Opens the entry in the form. On a draft, saving also accepts it.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select Edit to change what it says, its links or where it came from.",
       "explain": "A draft you edit is marked \"AI, edited by you\"."
@@ -169,10 +202,34 @@
       "id": "discovery.entry.status",
       "label": "Status",
       "description": "The status badge on an accepted entry, which is also a picker.",
-      "does": "Changes the entry's status, for example from Hypothesis to Validated. The change is recorded in the Project audit.",
+      "does": "Changes the entry's status, for example from Hypothesis to Validated. The change is recorded in the Project activities.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
+      ],
+      "help": "Select the badge and choose a status. Choose Validated once the client or research has confirmed it.",
+      "explain": "When the entry was turned into a hypothesis that has been checked, the register sets its status instead, and the badge is not a picker."
+    },
+    {
+      "id": "discovery.entry.status-menu",
+      "label": "Evidence status menu",
+      "description": "The menu the status chip opens: Hypothesis, Client-reported, Sourced, Validated or Invalidated, each with a line on what it means.",
+      "does": "Lists the statuses to choose from; the chosen one has a tick.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Open it from the status chip; arrow keys move, Enter chooses, Esc closes.",
+      "explain": "The same menu as where a fact came from, so both read the same way."
+    },
+    {
+      "id": "discovery.entry.status-option",
+      "label": "Evidence status option",
+      "description": "One status in the evidence status menu, with its icon and a one-line hint.",
+      "does": "Changes the entry's status, for example from Hypothesis to Validated. The change is recorded in the Project activities.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
       ],
       "help": "Select the badge and choose a status. Choose Validated once the client or research has confirmed it.",
       "explain": "When the entry was turned into a hypothesis that has been checked, the register sets its status instead, and the badge is not a picker."
@@ -184,7 +241,7 @@
       "does": "Removes the draft and marks it rejected in Review.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Reject drafts that are wrong, vague or not worth checking.",
       "explain": "The model's raw answer is still kept with the project."
@@ -212,14 +269,62 @@
       "explain": "The order is the flow from request to delivery."
     },
     {
+      "id": "discovery.entry.edit-dialog",
+      "label": "Edit this entry",
+      "description": "The dialog the Edit button opens, with the entry's form.",
+      "does": "Saves your changes to the entry, or accepts a draft with your changes.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Change what you need and save. Close or press Escape to leave it unchanged.",
+      "explain": "Editing in a dialog keeps the card list still while you work."
+    },
+    {
+      "id": "discovery.entry.edit-dialog.close",
+      "label": "Close",
+      "description": "The close button of the Edit this entry dialog.",
+      "does": "Closes the dialog without saving.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Escape does the same.",
+      "explain": "Nothing changes until you save."
+    },
+    {
+      "id": "discovery.entry.register-dialog",
+      "label": "Add to the register",
+      "description": "The dialog Add to the register opens: the entry, then the hypothesis form with a first wording.",
+      "does": "Adds the hypothesis to the register, linked to the entry.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Edit the wording so the client can say yes or no, set the risk, and add it.",
+      "explain": "The entry's Status is what you know about it now; the register is where you plan to check it."
+    },
+    {
+      "id": "discovery.entry.register-dialog.close",
+      "label": "Close",
+      "description": "The close button of the Add to the register dialog.",
+      "does": "Closes the dialog without adding anything.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Escape does the same.",
+      "explain": "Nothing is added until you press Add to the register in the dialog."
+    },
+    {
       "id": "discovery.entry.to-register",
-      "label": "Make a hypothesis",
+      "label": "Add to the register",
       "description": "The button on an accepted entry.",
       "does": "Opens the hypothesis form with a first wording from the entry; adding it puts it in the register, linked to the entry.",
       "affects": "The hypothesis register and the entry's label.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Edit the wording so the client can say yes or no, set the risk, and add it. A message then says it was added, with Show me to see it in the register; the button reads Added for a moment so it is not added twice.",
       "explain": "The register is where confidence and priority are computed; the entry then carries the hypothesis's label."
@@ -228,14 +333,25 @@
       "id": "discovery.entry.show-hypothesis",
       "label": "Show in the register",
       "description": "The link on an entry that has a hypothesis in the register.",
-      "does": "Opens Hypotheses and validation plan with the entry's latest hypothesis in view, focused and highlighted for two seconds.",
+      "does": "Opens Hypotheses & validation plan with the entry's latest hypothesis in view, focused and highlighted for two seconds.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users",
         "page.client.research"
       ],
       "help": "Use it to find the hypothesis you made from this entry.",
       "explain": "The entry and its hypothesis stay linked; the register is where its status and priority live."
+    },
+    {
+      "id": "discovery.entry.copy",
+      "label": "Copy this card",
+      "description": "The copy icon on an entry card, beside the bin.",
+      "does": "Copies the card's text to the clipboard, as it reads on the page, without its buttons.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Select the copy icon, then paste where you capture your notes.",
+      "explain": "The copy leaves out the card's buttons, so what you paste reads like the card."
     },
     {
       "id": "discovery.entry.delete",
@@ -244,7 +360,7 @@
       "does": "Asks whether to delete the entry.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select the bin, then Delete to confirm.",
       "explain": "Deleting an intent also removes its links and any conflict marked on it."
@@ -256,7 +372,7 @@
       "does": "Deletes the entry.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select Delete to remove it for good.",
       "explain": "Counts and gaps are recomputed without it."
@@ -268,7 +384,7 @@
       "does": "Keeps the entry.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select Keep if you selected the bin by mistake.",
       "explain": "Nothing changes."
@@ -279,7 +395,7 @@
       "description": "The first list in the intent form.",
       "does": "Picks Business, User or UI intent; the fields below follow it.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Business: what the organisation wants. User: what someone wants to do. UI: what a screen or step must let them do.",
       "explain": "Each kind serves the one before it: UI intents serve user intents, which serve business intents."
@@ -291,7 +407,6 @@
       "does": "Records one part of the entry, such as the step, who does it, or what the user wants.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users",
         "page.client.research"
       ],
       "help": "Fill in what you know; fields with a star are needed.",
@@ -304,7 +419,7 @@
       "does": "Links the intent to the intents it serves.",
       "affects": "The intent map and its gaps.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Tick each business or user intent this one helps achieve.",
       "explain": "An intent with no link shows as a gap in the intent map."
@@ -316,7 +431,7 @@
       "does": "Links the persona to the user intents it has.",
       "affects": "The persona card and its journey.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Tick each user intent this kind of person has.",
       "explain": "A persona is a hypothesis built from the user intents until it is checked with real users."
@@ -329,7 +444,6 @@
       "affects": "The intent map and the entry's label.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users",
         "page.client.research"
       ],
       "help": "Tick the hypotheses whose answer would confirm or refute this entry.",
@@ -342,7 +456,6 @@
       "does": "Records what the entry rests on: your inference, the client, or a public source. It sets the label.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users",
         "page.client.research"
       ],
       "terms": [
@@ -358,7 +471,7 @@
       "does": "Names the public source, so it can be checked.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Name the report, page or article.",
       "explain": "A named source can be checked later."
@@ -370,7 +483,7 @@
       "does": "Records when the source was published.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Enter the date, or leave it empty if it has none.",
       "explain": "The date tells you how fresh the source is."
@@ -382,7 +495,7 @@
       "does": "Records who said it, or where you saw it.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "For example: mentioned by the operations director.",
       "explain": "The note stays with the entry."
@@ -394,7 +507,7 @@
       "does": "Adds the entry, saves your changes, or accepts a draft with your changes.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select it when the required fields are filled in.",
       "explain": "Saving records the change in the entry's history."
@@ -406,32 +519,32 @@
       "does": "Closes the form without saving.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select Cancel to leave things as they were.",
       "explain": "Nothing you typed in the form is kept."
     },
     {
       "id": "users.view",
-      "label": "Intent map, Value proposition, Personas, Screen inventory",
-      "description": "The switch at the top of Understand users and intents.",
-      "does": "Shows the intent map, the Value Proposition Canvas, the personas or the screen inventory.",
+      "label": "Intent map, Screen inventory",
+      "description": "The switch at the top of Intent discovery.",
+      "does": "Shows the intent map or the screen inventory.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Use the map to see what links to what, the canvas for what customers want and what the client offers in answer, and the inventory for the list of screens.",
       "explain": "The map and the inventory come from the same intents; the canvas has its own cards."
     },
     {
       "id": "users.draft",
-      "label": "Draft from Frame",
-      "description": "The button at the top of Understand users and intents.",
-      "does": "Has the local model draft what you are looking at from Frame: business, user and UI intents, linked to each other, with any conflicts it sees; the Value Proposition Canvas cards; or personas from the user intents and the value proposition. Each draft is Pending review.",
+      "label": "Draft from Define",
+      "description": "The button at the top of Intent discovery.",
+      "does": "Has the local model draft what you are looking at from Define: business, user and UI intents, linked to each other, with any conflicts it sees; the Value Proposition Canvas cards; or personas from the user intents and the value proposition. Each draft is Pending review.",
       "affects": "The drafts list and the Review queue.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
-      "help": "Select Draft from Frame, then accept, edit or reject each draft.",
+      "help": "Select Draft from Define, then accept, edit or reject each draft.",
       "explain": "Drafts are not on the map or the canvas and count for nothing until you accept them."
     },
     {
@@ -440,18 +553,40 @@
       "description": "The button shown while drafting intents.",
       "does": "Stops the draft. Nothing is added.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select Stop if drafting takes too long.",
       "explain": "A stopped draft adds nothing."
     },
     {
+      "id": "users.inventory.add-screen",
+      "label": "Add a screen",
+      "description": "The button at the top of Screen inventory.",
+      "does": "Opens the intent map with the form to add a UI intent: a screen or step, what it must let the user do and the user intents it serves. It becomes a row of the inventory.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Name the screen, say what it must let the user do, and tick what it serves.",
+      "explain": "The inventory lists the UI intents on the intent map, so a screen is added there."
+    },
+    {
+      "id": "users.inventory.draft",
+      "label": "Draft intents from Define",
+      "description": "The .0 button at the top of Screen inventory.",
+      "does": "Opens the intent map and has the local model draft business, user and UI intents from Define. Each draft is Pending review; accepted UI intents become rows of the inventory.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it, then accept, edit or reject each draft on the intent map.",
+      "explain": "Drafts count for nothing until you accept them."
+    },
+    {
       "id": "users.add",
       "label": "Add intent",
-      "description": "The button beside Draft from Frame.",
+      "description": "The button beside Draft from Define.",
       "does": "Opens a form to add a business, user or UI intent yourself.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Pick the kind, say what it is, and tick what it serves.",
       "explain": "What you add is on the map straight away."
@@ -462,7 +597,7 @@
       "description": "The four columns: business, user and UI intents, and the hypotheses that test them.",
       "does": "Shows how the intents link, with lines between linked ones and a mark on each gap, untested intent and conflict.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select an intent to highlight everything linked to it.",
       "explain": "Gaps are found by PointZero from the links: an intent with nothing serving it, or serving nothing, is a question for the client."
@@ -470,23 +605,23 @@
     {
       "id": "users.map.node",
       "label": "Intent on the map",
-      "description": "One intent or hypothesis in the intent map.",
+      "description": "One card on the intent map: a business intent, a user intent, a UI intent or a hypothesis.",
       "does": "Selects it: everything linked to it is highlighted and its details open below the map.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select it again to clear the highlight.",
-      "explain": "Its name lists what it serves, what serves it and any gap, so the map reads the same with a keyboard or a screen reader."
+      "explain": "The map reads from right to left: each UI intent (what a screen must let people do) serves a user intent (what people are trying to get done), which serves a business intent (what the organisation wants to achieve). Hypotheses are the bets that test them. A gap means nothing serves an intent yet; untested means no hypothesis tests it."
     },
     {
       "id": "users.map.clear",
-      "label": "Clear the selection",
-      "description": "The cross beside the selected intent.",
-      "does": "Clears the selection and the highlight.",
+      "label": "Close",
+      "description": "The X at the top of the intent's window.",
+      "does": "Closes the window and clears the highlight.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
-      "help": "Select it to see the whole map again.",
+      "help": "Press Escape to close it too.",
       "explain": "Nothing changes in the project."
     },
     {
@@ -495,7 +630,7 @@
       "description": "The button beside the selected intent.",
       "does": "Opens a form to mark the selected intent as pulling against another.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Choose the other intent and say why they conflict.",
       "explain": "PointZero cannot judge meaning, so you mark conflicts; the model may suggest one, Pending review."
@@ -506,7 +641,7 @@
       "description": "The list in the conflict form.",
       "does": "Picks the other intent.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Choose the intent that pulls the other way.",
       "explain": "Each pair is marked once."
@@ -517,7 +652,7 @@
       "description": "The box in the conflict form.",
       "does": "Records why the two intents pull against each other.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Say what each side wants, in a sentence.",
       "explain": "The note is the question to raise with the client."
@@ -528,7 +663,7 @@
       "description": "The button in the conflict form.",
       "does": "Marks the two intents as conflicting.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select it once you have said why.",
       "explain": "Both intents show Conflict on the map."
@@ -539,7 +674,7 @@
       "description": "The button beside Mark the conflict.",
       "does": "Closes the form without marking anything.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select Cancel to leave things as they were.",
       "explain": "Nothing changes."
@@ -547,10 +682,10 @@
     {
       "id": "users.gaps",
       "label": "Gaps and conflicts",
-      "description": "The column on the right of Understand users and intents.",
+      "description": "The column on the right of Intent discovery.",
       "does": "Counts the intents, gaps and conflicts, and lists each gap.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select a gap to find its intent on the map.",
       "explain": "Found by PointZero from the links between accepted intents."
@@ -558,13 +693,46 @@
     {
       "id": "users.gap",
       "label": "Gap",
-      "description": "One gap in the list on the right.",
+      "description": "One row in Gaps to review: what is missing, the intent it is about, and Show on map.",
       "does": "Shows its intent on the map, selected.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select it, then link the intent or note the question for the client.",
       "explain": "A gap is a missing link, not a mistake: it is something you do not know yet."
+    },
+    {
+      "id": "users.gaps.more",
+      "label": "Show all gaps",
+      "description": "Under Gaps to review when there are more than six.",
+      "does": "Shows every gap, or only the first six again.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "The first six are shown so the panel stays short.",
+      "explain": "Nothing is hidden for good: the count beside the heading is the full number."
+    },
+    {
+      "id": "users.conflict",
+      "label": "Conflict",
+      "description": "One row in Conflicts you marked: the two intents that pull against each other and your note.",
+      "does": "Shows the first of the two intents on the map, selected.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Use it to find the pair on the map and decide which one the client puts first.",
+      "explain": "Conflicts are only the ones you marked; PointZero does not guess them."
+    },
+    {
+      "id": "users.untested",
+      "label": "Untested intents",
+      "description": "The note under Conflicts you marked when some intents have nothing in the register testing them.",
+      "does": "Says how many accepted intents have no hypothesis yet.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Use Add to the register on an intent to write a check for it.",
+      "explain": "An untested intent is a belief you have not planned to check with the client."
     },
     {
       "id": "users.inventory",
@@ -572,7 +740,7 @@
       "description": "The table of screens and steps.",
       "does": "Lists each UI intent: what the screen must let the user do and tell them, what it serves, what tests it and its label.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "terms": [
         "hypothesis"
@@ -590,7 +758,7 @@
       "description": "The first export button above the screen inventory.",
       "does": "Saves the screen inventory as a Markdown file.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select it to save the inventory for a document or a designer.",
       "explain": "The file starts with the note that it contains hypotheses to validate, and the client's name is masked when Anonymize is on.",
@@ -605,7 +773,7 @@
       "description": "The second export button above the screen inventory.",
       "does": "Saves the screen inventory as a CSV file for a spreadsheet.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select it to open the inventory in a spreadsheet.",
       "explain": "The first line says it contains hypotheses to validate; the client's name is masked when Anonymize is on.",
@@ -637,107 +805,74 @@
       "explain": "You can edit any figure later with Edit on the card."
     },
     {
-      "id": "users.value.summary",
+      "id": "research.value.summary",
       "label": "What the canvas holds",
       "description": "The panel above the Value Proposition Canvas.",
       "does": "Counts the accepted cards on each side and lists the blocks with nothing yet.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Read it to see which blocks still need a card.",
       "explain": "Counted by PointZero; drafts are not counted until you accept them.",
       "reveal": {
-        "click": "users.view",
+        "click": "research.view",
         "entity": "value"
       }
     },
     {
-      "id": "users.value.block",
+      "id": "research.value.block",
       "label": "Value Proposition Canvas block",
       "description": "One block of the Value Proposition Canvas.",
       "does": "Holds the cards for that block: benefits, features, experience, the product, the ideal customer, wants, needs, fears or substitutes.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "terms": [
         "hypothesis"
       ],
-      "help": "Add a card with the plus, or draft the canvas from Frame.",
+      "help": "Add a card with the plus, or draft the canvas from Define.",
       "explain": "The customer side is what customers want, need and fear and what they use today; the product side is what the client offers in answer.",
       "reveal": {
-        "click": "users.view",
+        "click": "research.view",
         "entity": "value"
       }
     },
     {
-      "id": "users.value.add",
+      "id": "research.value.add",
       "label": "Add to a block",
-      "description": "The plus button on a Value Proposition Canvas block.",
+      "description": "The plus button on a Value Proposition Canvas block, or Add the first card in an empty block.",
       "does": "Opens a form to add a card to that block.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select the plus on the block you want to add to.",
       "explain": "The card starts with the block filled in; you can change it.",
       "reveal": {
-        "click": "users.view",
+        "click": "research.view",
         "entity": "value"
       }
     },
     {
-      "id": "users.persona.add",
-      "label": "Add persona",
-      "description": "The button beside Draft from Frame when Personas is showing.",
-      "does": "Opens a form to add a persona yourself.",
-      "appearsOn": [
-        "page.client.users"
-      ],
-      "help": "Say who they are, what they are trying to do and what gets in their way, then tick their user intents.",
-      "explain": "Every persona is labelled as a hypothesis, not based on research, until you validate it.",
-      "reveal": {
-        "click": "users.view",
-        "entity": "personas"
-      }
-    },
-    {
-      "id": "users.personas",
-      "label": "Personas",
-      "description": "The persona cards in Understand users and intents.",
-      "does": "Lists the accepted personas, each with its user intents and its label.",
-      "appearsOn": [
-        "page.client.users"
-      ],
-      "terms": [
-        "hypothesis"
-      ],
-      "help": "Read the cards; edit one, or make a hypothesis from it to check with real users.",
-      "explain": "Their journeys are drawn in CX and UX research.",
-      "reveal": {
-        "click": "users.view",
-        "entity": "personas"
-      }
-    },
-    {
-      "id": "users.persona.empathy",
+      "id": "business.persona.empathy",
       "label": "Empathy map",
       "description": "The map on each persona card: Says, Thinks, Does and Feels, with Pains and Gains below.",
       "does": "Shows what the persona might say, think, do and feel, and what gets in their way and what they want. Does, Pains and Gains are the persona's What they do today, What gets in their way and What they are trying to do. An empty quadrant says it is not known yet.",
       "affects": "Nothing is counted from it; Thinks and Feels go to the model when it drafts the persona's journey map.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.business"
       ],
       "help": "Select Edit on the persona to fill or change a quadrant. Drafted personas come with the map filled in.",
       "explain": "Everything on the map is a hypothesis until research backs it; Says is the kind of thing they might say, not a quote from a real person.",
       "reveal": {
-        "click": "users.view",
+        "click": "business.section",
         "entity": "personas"
       }
     },
     {
       "id": "research.view",
-      "label": "Journey maps, Pain points, Heuristic review, Research plan",
-      "description": "The switch at the top of CX and UX research.",
-      "does": "Shows a persona's journey map, the pain point map, the heuristic review or the research plan.",
+      "label": "Journey maps, Pain points, Value proposition, Heuristic review, Research plan, User interview",
+      "description": "The switch at the top of CX & UX research.",
+      "does": "Shows a persona's journey map, the pain point map, the Value Proposition Canvas, the heuristic review, the research plan or the user interview.",
       "appearsOn": [
         "page.client.research"
       ],
@@ -758,7 +893,7 @@
     {
       "id": "research.draft",
       "label": "Draft the journey, Draft findings, Draft questions",
-      "description": "The draft button at the top of CX and UX research.",
+      "description": "The draft button at the top of CX & UX research.",
       "does": "Has the local model draft the journey for the persona, usability findings from your description of the interface, or research questions from the open hypotheses. Each draft is Pending review.",
       "affects": "The journey map, the findings, the questions and the Review queue.",
       "appearsOn": [
@@ -790,6 +925,39 @@
       "explain": "Move stages earlier or later with the arrows on each stage."
     },
     {
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "id": "research.lane.add",
+      "label": "Add a lane",
+      "description": "Add a lane, beside Add a stage on a journey map.",
+      "does": "Adds your own row to this persona's journey, such as Systems they use, under the standard lanes.",
+      "help": "Name the lane and, if you like, say what goes in it; then add cells to it like any other lane.",
+      "explain": "Cells in your lane are hypotheses like the rest of the map."
+    },
+    {
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "id": "research.lane.remove",
+      "label": "Remove lane",
+      "description": "Remove, under the name of a lane you added on a journey map.",
+      "does": "Removes the lane and the cells in it.",
+      "help": "Only lanes you added can be removed; the standard lanes stay.",
+      "explain": "The cells in the lane go with it."
+    },
+    {
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "id": "research.journey.accept-all",
+      "label": "Accept all",
+      "description": "Accept all, at the top of a journey map, with how many drafts wait.",
+      "does": "Accepts every draft stage and cell on this persona's map, stages first.",
+      "help": "Review the drafts first; each stays a hypothesis after you accept it.",
+      "explain": "Accepting makes a draft count; it is still a hypothesis until real users confirm it."
+    },
+    {
       "id": "research.journey",
       "label": "Journey map",
       "description": "The table of stages and lanes.",
@@ -812,15 +980,70 @@
       "explain": "A draft in a cell counts for nothing until you accept it."
     },
     {
+      "id": "users.map.lock",
+      "label": "Lock the connection view",
+      "description": "The lock at the top right of an intent map card, shown when you point at it.",
+      "does": "Keeps that card's links outlined and the rest faded while you scroll the map; press it again to unlock.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Point at a card, press the lock, then scroll to follow every line.",
+      "explain": "Escape also unlocks it."
+    },
+    {
+      "id": "users.map.locked",
+      "label": "Locked on",
+      "description": "The dark bar at the bottom of the screen while the connection view is locked.",
+      "does": "Names the card the view is locked on.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Unlock or Escape ends it.",
+      "explain": "It stays in view while you scroll."
+    },
+    {
+      "id": "users.map.unlock",
+      "label": "Unlock (Esc)",
+      "description": "The button in the Locked on bar.",
+      "does": "Ends the locked connection view.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Escape does the same.",
+      "explain": "The map goes back to showing links for the card you point at."
+    },
+    {
       "id": "research.cell.add",
       "label": "Add",
       "description": "The button at the bottom of each journey map cell.",
-      "does": "Opens a form to add to that lane at that stage.",
+      "does": "Opens a dialog to add to that lane at that stage.",
       "appearsOn": [
         "page.client.research"
       ],
       "help": "Write what you believe; for Emotions, say how it feels; for Pain points, set the severity.",
       "explain": "The stage must be accepted first."
+    },
+    {
+      "id": "research.cell.dialog",
+      "label": "Add to the journey map",
+      "description": "The dialog that opens from Add in a journey map cell.",
+      "does": "Holds the form for one lane at one stage; Add to the map saves it into that cell.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Write what you believe, link the hypotheses it tests, and say where it came from.",
+      "explain": "Escape, Close or Cancel closes it without adding anything."
+    },
+    {
+      "id": "research.cell.close",
+      "label": "Close",
+      "description": "The X at the top right of the Add to the journey map dialog.",
+      "does": "Closes the dialog without adding anything.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Nothing you typed is kept.",
+      "explain": "Escape does the same."
     },
     {
       "id": "research.emotion",
@@ -999,6 +1222,28 @@
       }
     },
     {
+      "id": "research.plan.copy",
+      "label": "Copy the plan",
+      "description": "The copy icon beside Markdown on the research plan.",
+      "does": "Copies the research plan as Markdown, masked when Anonymize is on, to the clipboard.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select the copy icon, then paste where you capture your notes.",
+      "explain": "The copy is the same Markdown the download saves, so client names stay masked when Anonymize is on."
+    },
+    {
+      "id": "research.plan.uncovered.copy",
+      "label": "Copy the open hypotheses",
+      "description": "The copy icon on the Open hypotheses no question checks yet panel.",
+      "does": "Copies the open hypotheses that no question checks yet, one per line, masked when Anonymize is on.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select the copy icon, then paste where you write the next questions.",
+      "explain": "Client names stay masked when Anonymize is on, the same as the plan's copy."
+    },
+    {
       "id": "research.plan.uncovered",
       "label": "Open hypotheses no question checks yet",
       "description": "The list under the plan.",
@@ -1012,6 +1257,448 @@
         "click": "research.view",
         "entity": "plan"
       }
+    },
+    {
+      "id": "users.map.dialog",
+      "label": "Intent window",
+      "description": "The window that opens when you select an intent or hypothesis on the intent map.",
+      "does": "Shows the intent with its gaps, lets you edit it or mark a conflict.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "The map behind it keeps everything linked to it highlighted.",
+      "explain": "Closing it clears the highlight."
+    },
+    {
+      "id": "users.map.done",
+      "label": "Close",
+      "description": "Close, at the bottom of the intent window.",
+      "does": "Closes the window and clears the highlight.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Press Escape to close it too.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "users.map.hypothesis.show",
+      "label": "Show in the register",
+      "description": "Show in the register, in the window for a hypothesis on the intent map.",
+      "does": "Opens the hypothesis in the register.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Change its evidence status there.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "users.map.doit",
+      "label": "Do it for me",
+      "description": "Do it for me, at the bottom of the intent window.",
+      "does": ".0 suggests how to close the intent’s gaps: a link to an intent that exists, a new intent, or a hypothesis to test it.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "You choose which suggestions to apply.",
+      "explain": "It uses the model on this computer. Nothing changes until you press Apply."
+    },
+    {
+      "id": "users.map.doit.stop",
+      "label": "Stop",
+      "description": "Stop, while .0 is looking for ways to close the gaps.",
+      "does": "Stops .0.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Nothing is changed.",
+      "explain": "You can start it again."
+    },
+    {
+      "id": "users.map.doit.pick",
+      "label": "Suggestion",
+      "description": "The tick box beside each suggestion from .0.",
+      "does": "Chooses whether Apply uses that suggestion.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "All are ticked to start with.",
+      "explain": "Untick anything you do not want."
+    },
+    {
+      "id": "users.map.doit.apply",
+      "label": "Apply",
+      "description": "Apply, under the suggestions from .0.",
+      "does": "Applies the ticked suggestions to the intent.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "New intents are drafts until you accept them.",
+      "explain": "Links and hypotheses count at once; you can edit or remove them."
+    },
+    {
+      "id": "users.map.doit.dismiss",
+      "label": "Dismiss",
+      "description": "Dismiss, under the suggestions from .0.",
+      "does": "Closes the suggestions without applying any.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Nothing is changed.",
+      "explain": "Run Do it for me again for new ones."
+    },
+    {
+      "id": "users.accept-all",
+      "label": "Accept all",
+      "description": "Accept all, beside Drafts to review, with how many drafts wait.",
+      "does": "Accepts every draft shown at once, so they count.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Read the drafts first; each stays a hypothesis until it is checked.",
+      "explain": "Accepting makes a draft count; it is still a hypothesis until it is checked."
+    },
+    {
+      "id": "business.accept-all",
+      "label": "Accept all",
+      "description": "Accept all, beside Drafts to review, with how many drafts wait.",
+      "does": "Accepts every draft shown at once, so they count.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Read the drafts first; each stays a hypothesis until it is checked.",
+      "explain": "Accepting makes a draft count; it is still a hypothesis until it is checked."
+    },
+    {
+      "id": "research.accept-all",
+      "label": "Accept all",
+      "description": "Accept all, beside Drafts to review, with how many drafts wait.",
+      "does": "Accepts every draft shown at once, so they count.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Read the drafts first; each stays a hypothesis until it is checked.",
+      "explain": "Accepting makes a draft count; it is still a hypothesis until it is checked."
+    },
+    {
+      "id": "research.persona.draft",
+      "label": "Draft personas",
+      "description": "Button on the No personas yet note in CX & UX research.",
+      "does": "Opens Intent discovery and asks .0 to draft personas from your user intents.",
+      "affects": "Adds draft personas for you to accept.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "A journey belongs to a persona; accept the drafts that fit.",
+      "explain": "Drafts are hypotheses until you check them."
+    },
+    {
+      "id": "business.to-frame",
+      "label": "Go to Define",
+      "description": "Beside the note under the Business & users title when the problem is not described yet.",
+      "does": "Opens Define with the cursor in The problem, in your words.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Describe the problem, then come back and select Draft from Define.",
+      "explain": "Drafts are built from the problem you describe; without it there is nothing to draft from."
+    },
+    {
+      "id": "business.summary.block",
+      "label": "Canvas block with nothing yet",
+      "description": "A chip under Canvas blocks with nothing yet in What you have so far.",
+      "does": "Opens Business canvas with the add form in that block.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Select a block to add its first card.",
+      "explain": "Empty blocks are counted by PointZero from the cards you accepted."
+    },
+    {
+      "id": "business.summary.add",
+      "label": "Add a stakeholder or Add a step",
+      "description": "Under an empty column in What you have so far.",
+      "does": "Opens Stakeholders or Operations with the add form open.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Add who has a say, or the first step of how work gets done.",
+      "explain": "What you add is your own inference until you say where it came from."
+    },
+    {
+      "id": "business.summary.steps",
+      "label": "Go to Operations",
+      "description": "Under Likely bottlenecks when no step has one marked.",
+      "does": "Opens Operations, where you edit a step to mark its likely bottleneck.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Edit a step and fill in Likely bottleneck.",
+      "explain": "Bottlenecks are only the ones marked on a step; PointZero does not guess them."
+    },
+    {
+      "id": "users.to-frame",
+      "label": "Go to Define",
+      "description": "Beside the note under the Intent discovery title when the problem is not described yet.",
+      "does": "Opens Define with the cursor in The problem, in your words.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Describe the problem, then come back and select Draft from Define.",
+      "explain": "Drafts are built from the problem you describe; without it there is nothing to draft from."
+    },
+    {
+      "id": "users.conflict.add-intent",
+      "label": "Add an intent",
+      "description": "In Mark a conflict when there is no other intent to mark it against.",
+      "does": "Closes the intent and opens the form to add a new one.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add the intent this one pulls against, then mark the conflict.",
+      "explain": "A conflict is always between two accepted intents."
+    },
+    {
+      "id": "users.gaps.first-intent",
+      "label": "Open the first intent",
+      "description": "Beside No conflicts marked in Gaps and conflicts.",
+      "does": "Opens the first intent on the map, where Mark a conflict is.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Use Mark a conflict when two intents pull against each other.",
+      "explain": "Conflicts are only the ones you mark; PointZero does not find them."
+    },
+    {
+      "id": "users.gaps.add-intent",
+      "label": "Add an intent",
+      "description": "In Gaps and conflicts, when there are no intents yet.",
+      "does": "Opens the form to add an intent on the map.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it and start with what the business wants to achieve.",
+      "explain": "Gaps are the links missing between intents, so they need intents first."
+    },
+    {
+      "id": "users.untested.open",
+      "label": "Open the first untested intent",
+      "description": "In the note about intents that have nothing testing them.",
+      "does": "Opens the first untested intent on the map, where Add to the register is.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Use Add to the register to write a check for it.",
+      "explain": "An intent is untested until a hypothesis in the register is linked to it."
+    },
+    {
+      "id": "users.map.column.add",
+      "label": "Add an intent of this kind",
+      "description": "In an empty column of the intent map.",
+      "does": "Opens the add form with that kind of intent chosen. In the Hypotheses column, opens an untested intent instead.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Fill in the intent and what it serves, then add it.",
+      "explain": "A column is empty until an accepted intent, or a hypothesis linked to one, is in it."
+    },
+    {
+      "id": "users.inventory.open",
+      "label": "Open to link it or Open to add a check",
+      "description": "In a screen inventory row with a missing link or no check.",
+      "does": "Opens that UI intent on the map, where you edit its links or add it to the register.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Edit it to link what it serves, or use Add to the register.",
+      "explain": "A missing link is a gap in what you know, not a mistake."
+    },
+    {
+      "id": "research.value.empty-block",
+      "label": "Value canvas block with nothing yet",
+      "description": "A chip under Blocks with nothing yet in What the canvas holds.",
+      "does": "Opens the add form in that block of the Value Proposition Canvas.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select a block to add its first card.",
+      "explain": "Empty blocks are counted by PointZero from the cards you accepted."
+    },
+    {
+      "id": "discovery.form.add-served",
+      "label": "Make this a business or user intent",
+      "description": "In the intent form, under It serves, when there is nothing for it to serve yet.",
+      "does": "Adding: turns this form into the kind it would serve, keeping what you wrote. Editing: closes the form and starts a new intent of that kind.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add the intent it serves first, then link this one to it.",
+      "explain": "Until it is linked, the intent map shows a gap."
+    },
+    {
+      "id": "discovery.form.add-user-intent",
+      "label": "Add a user intent",
+      "description": "In the persona form when there are no user intents to link.",
+      "does": "Closes the form and opens the intent map with a new user intent started.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add the user intents, then link them to the persona.",
+      "explain": "A persona is described by the user intents it has."
+    },
+    {
+      "id": "research.emotion.rate",
+      "label": "Rate it",
+      "description": "Beside a stage not rated, under How it feels, stage by stage.",
+      "does": "Goes to that stage's Emotions note to edit it, or starts one there if it has none.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Choose how the stage feels in the note, then save it.",
+      "explain": "A stage not rated is a gap; PointZero never guesses the feeling."
+    },
+    {
+      "id": "research.plan.to-register",
+      "label": "Go to the register",
+      "description": "Beside the note on the Research plan tab when there is no open hypothesis to draft from.",
+      "does": "Opens the hypothesis register.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add or accept a hypothesis there, then come back to draft questions.",
+      "explain": "Research questions are drafted from the open hypotheses."
+    },
+    {
+      "id": "research.ux.settings",
+      "label": "Open Settings",
+      "description": "Under the interface box when no model for screenshots is chosen.",
+      "does": "Opens Settings at AI models, where you choose a model for screenshots.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Choose a model for screenshots, then come back to add them.",
+      "explain": "Screenshots are read only by a model on this computer that can read images."
+    },
+    {
+      "id": "research.pains.add-stage",
+      "label": "Add the first stage",
+      "description": "In the empty pain point map when the journey has no stages.",
+      "does": "Opens the form for the first stage: on Journey maps, or right here when the project's path has no journey map.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add the stages of the journey, then its pain points.",
+      "explain": "Pain points are the cells of the journey map's Pain points lane."
+    },
+    {
+      "id": "research.pains.draft",
+      "label": "Draft the journey",
+      "description": "In the empty pain point map, beside Add the first stage.",
+      "does": "Has .0 draft this persona's journey, its stages and its lanes, Pain points included, from the persona and the client's steps.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it, then review the drafts on the journey map. Accepted pain points show on this map.",
+      "explain": "Drafts count for nothing until you accept them; the model runs on this computer."
+    },
+    {
+      "id": "research.pains.review",
+      "label": "Review the drafts",
+      "description": "In the pain point map when .0 has drafted the journey and nothing is accepted yet.",
+      "does": "Opens Journey maps, where the drafted stages and pain points wait for you to accept or reject them.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Accept the stages and pain points that fit; they then show on the pain point map.",
+      "explain": "Only accepted stages and pain points are counted here."
+    },
+    {
+      "id": "research.pains.to-journey",
+      "label": "Go to the journey map",
+      "description": "In Pain points so far when there are no accepted pain points.",
+      "does": "Opens Journey maps, where pain points are added in the Pain points lane.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add a pain point at a stage, then rate its severity here.",
+      "explain": "Only accepted pain points are counted."
+    },
+    {
+      "id": "research.pains.add",
+      "label": "Add a pain point",
+      "description": "Under a stage in the pain point map: one with no pain points, or any stage when the project's path has no journey map.",
+      "does": "Opens the form for a pain point at that stage: on Journey maps, or in a dialog here when the path has no journey map.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Write the pain point, then rate its severity here.",
+      "explain": "Severity is yours to set; one not rated is never guessed."
+    },
+    {
+      "id": "research.pains.add-first",
+      "label": "Add a pain point at the first stage",
+      "description": "Under Pain points so far, when none is accepted yet.",
+      "does": "Opens the journey map at the first stage's Pain points lane.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it and write what goes wrong there.",
+      "explain": "Severity is yours to set; one not rated is never guessed."
+    },
+    {
+      "id": "research.pains.dialog",
+      "label": "Add a pain point",
+      "description": "The dialog that opens from Add a pain point when the project's path has no journey map.",
+      "does": "Holds the form for one pain point at one stage; Add the pain point saves it.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Write what hurts at this stage, then rate its severity on the map.",
+      "explain": "It is saved as a cell of the stage's Pain points lane."
+    },
+    {
+      "id": "research.pains.close",
+      "label": "Close",
+      "description": "The X at the top right of the Add a pain point dialog.",
+      "does": "Closes the dialog without adding anything.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Close it to add nothing.",
+      "explain": "Nothing is saved until you select Add the pain point."
+    },
+    {
+      "id": "research.plan.add-question",
+      "label": "Add the first question",
+      "description": "In The plan when there are no accepted research questions.",
+      "does": "Opens the form to add a research question.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add what you need to learn and the hypotheses it helps check.",
+      "explain": "The plan is computed by PointZero from the accepted questions."
+    },
+    {
+      "id": "research.plan.uncovered.draft",
+      "label": "Draft questions for these",
+      "description": "On Open hypotheses no question checks yet.",
+      "does": "Has .0 draft research questions from the open hypotheses. Each draft waits for you.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Accept, edit or discard each draft.",
+      "explain": "Drafts count for nothing until you accept them."
+    },
+    {
+      "id": "discovery.entry.source",
+      "label": "Source file link",
+      "description": "A small file name in the card's footer, or on a journey cell, when its content came from one of the project's files.",
+      "does": "Opens the file in the app as it is laid out, with a tab for the passages .0 read.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Select the file name to read the file it came from.",
+      "explain": "PointZero records the files the model says it used when drafting, and keeps only files that were sent to it. Something you wrote yourself, or drafted before links were recorded, names no file."
     }
   ]
 }

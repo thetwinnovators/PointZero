@@ -1,4 +1,4 @@
-// Personas and phase 4, CX and UX research (Client Discovery update §3.3,
+// Personas and phase 4, CX & UX research (Client Discovery update §3.3,
 // §3.4, CD-8 to CD-10; D4 answers 2026-12-02): what the model may and may not
 // write, drafts that count for nothing until accepted, a persona taking its
 // journey with it, the emotion line and pain point map from accepted cells
@@ -63,12 +63,16 @@ describe('personas (D4: phase 3, linked to user intents)', () => {
     expect(parsed.drafts[0]).toMatchObject({ kind: 'personas', intentIds: [u.id] })
     const { item, added } = addSectionDrafts(it, 'personas', parsed.drafts, { raw, model: 'm' })
     expect(added).toHaveLength(1)
-    expect(pendingByPhase(item).users).toBe(1)
+    expect(pendingByPhase(item).research).toBe(1)
   })
   it('a drafted persona carries its empathy map, and the card lists the map apart from the other facts', () => {
     const { it } = withPersona()
     const { refs } = draftContext(it, 'personas')
-    expect(sectionMessages('personas', { facts: 'x' })[0].content).toMatch(/"says":"...","thinks":"...","feels"/)
+    expect(sectionMessages('personas', { facts: 'x' })[0].content).toMatch(/"says":\["\.\.\.","\.\.\."\],"thinks":\[/)
+    // In the persona's own voice: entries in the first person (user, 2026-12-05).
+    expect(sectionMessages('personas', { facts: 'x' })[0].content).toMatch(/first person/)
+    const listed = parseSection('personas', JSON.stringify({ personas: [{ who: 'Night-shift nurse', says: ['I just need to know it is ready before my shift.', 'Can you text me instead?'] }] }), { refs }).drafts[0]
+    expect(listed.says).toBe('I just need to know it is ready before my shift.\nCan you text me instead?')
     const raw = JSON.stringify({ personas: [{ who: 'Carer collecting for a parent', goals: 'One trip', frustrations: 'No word when it is ready', behaviours: 'Phones first', says: 'Is it ready yet?', thinks: 'They have lost it again', feels: 'Anxious' }] })
     const d = parseSection('personas', raw, { refs }).drafts[0]
     expect(d).toMatchObject({ says: 'Is it ready yet?', thinks: 'They have lost it again', feels: 'Anxious' })
@@ -94,12 +98,48 @@ describe('journey maps (CD-8)', () => {
     const j = journeyFor(item, p.id)
     expect(j.stages).toHaveLength(1)
     expect(j.cells.every((c) => c.stageId === j.stages[0].id)).toBe(true)
-    expect(pendingByPhase(item).research).toBe(j.stages.length + j.cells.length)
+    expect(pendingByPhase(item).define).toBe(j.stages.length + j.cells.length)
     // Drafts count for nothing: no emotion line, no pain points, no journey in the summary.
     expect(emotionCurve(item, p.id)).toEqual([])
     expect(painMap(item, p.id).total).toBe(0)
     expect(researchSummary(item).journeys).toBe(1)   // a persona with stages, even drafted
     expect(researchSummary(item).stages).toBe(0)
+  })
+
+  it('a detailed draft keeps up to three points per lane and one emotion per stage', () => {
+    const { p } = withPersona()
+    const raw = JSON.stringify({ stages: [{
+      stage: 'Asks for a refill',
+      actions: ['Phones the store during their lunch break to ask whether the refill is ready', 'Checks the pharmacy app for a status that never updates', 'Drives over after work hoping it is ready', 'A fourth one too many'],
+      thoughts: ['Wonders whether the doctor sent the prescription at all', 'Wonders whether the doctor sent the prescription at all'],
+      emotion: ['Anxious about running out before the weekend', 'Second emotion ignored'],
+      feeling: 2,
+      pain: [],
+      opportunities: 'Send a text when the refill is ready to collect',
+    }] })
+    const d = parseSection('journeys', raw, { personaId: p.id }).drafts
+    expect(d.filter((x) => x.lane === 'actions')).toHaveLength(3)
+    expect(d.filter((x) => x.lane === 'thoughts')).toHaveLength(1)
+    expect(d.filter((x) => x.lane === 'emotions')).toEqual([expect.objectContaining({ text: 'Anxious about running out before the weekend', emotion: '2' })])
+    expect(d.filter((x) => x.lane === 'pain')).toHaveLength(0)
+    expect(d.filter((x) => x.lane === 'opportunities')).toHaveLength(1)
+  })
+
+  it('you can add your own lane to a persona\'s journey; removing it takes its cells (user, 2026-12-06)', () => {
+    let { it, p, s1 } = withJourney()
+    it = add(it, 'journeys', { kind: 'lane', personaId: p.id, text: 'Systems they use', ask: 'Tools and screens.' })
+    const lane = last(it, 'journeys')
+    it = add(it, 'journeys', { kind: 'cell', stageId: s1.id, lane: 'custom:Systems they use', text: 'The pharmacy app' })
+    const cell = last(it, 'journeys')
+    expect(cell.lane).toBe('custom:Systems they use')                    // kept, not swapped for a standard lane
+    const row = journeyFor(it, p.id).grid.at(-1)
+    expect(row.lane).toMatchObject({ label: 'Systems they use', ask: 'Tools and screens.', entryId: lane.id })
+    expect(row.cells[0].map((c) => c.id)).toEqual([cell.id])
+    it = add(it, 'personas', { text: 'Carer' })
+    expect(journeyFor(it, last(it, 'personas').id).grid.some((r) => r.lane.entryId)).toBe(false)   // only on its own persona's map
+    it = removeEntry(it, 'journeys', lane.id)
+    expect(findEntry(it, 'journeys', cell.id)).toBeFalsy()
+    expect(journeyFor(it, p.id).grid.some((r) => r.lane.entryId)).toBe(false)
   })
 
   it('stages move among their persona\'s stages only', () => {
@@ -130,7 +170,7 @@ describe('journey maps (CD-8)', () => {
     const open = (x) => (x.reviewItems ?? []).filter((r) => r.kind === 'discovery' && !r.resolution && !r.resolvedAt && r.status !== 'rejected' && r.state !== 'rejected')
     expect(open(item).length).toBeGreaterThan(0)
     const gone = removeEntry(item, 'personas', p.id)
-    expect(pendingByPhase(gone).research).toBe(0)
+    expect(pendingByPhase(gone).define).toBe(0)
     expect(open(gone).length).toBeLessThan(open(item).length)
   })
 
@@ -207,6 +247,37 @@ describe('research plan (CD-10)', () => {
     expect(methodFor(it, { hypothesisIds: [] })).toEqual({ method: 'stakeholder-interviews', from: 'default' })
   })
 
+  it('who to ask places a question before the hypothesis type does; the words are a fallback', () => {
+    const it = withHyps()
+    const [u] = it.hypotheses
+    expect(methodFor(it, { audience: 'team', hypothesisIds: [u.id] })).toEqual({ method: 'stakeholder-interviews', from: 'audience' })
+    expect(methodFor(it, { audience: 'you', method: 'survey' })).toEqual({ method: 'survey', from: 'you' })
+    expect(methodFor(it, { text: 'How the client sponsor measures success', hypothesisIds: [u.id] })).toEqual({ method: 'stakeholder-interviews', from: 'wording' })
+    expect(methodFor(it, { text: "How the client's customers learn a refill is ready" })).toEqual({ method: 'user-interviews', from: 'wording' })
+    expect(methodFor(it, { text: 'What rivals already show their patients' })).toEqual({ method: 'desk-research', from: 'wording' })
+    expect(methodFor(it, { text: 'How long a refill takes', hypothesisIds: [u.id] })).toEqual({ method: 'user-interviews', from: 'hypothesis' })
+  })
+
+  it('the model says who to ask; anything else is dropped', () => {
+    const it = withHyps()
+    const { refs } = draftContext(it, 'questions')
+    const raw = JSON.stringify({ questions: [{ question: 'How the sponsor will judge success', ask: 'Team', for: ['H1'] }, { question: 'How patients learn a refill is ready', ask: 'everyone', for: [] }] })
+    const { drafts } = parseSection('questions', raw, { refs })
+    expect(drafts.map((d) => d.audience)).toEqual(['team', ''])
+  })
+
+  it('each row says who to ask: the stakeholder roles, the personas, or you', () => {
+    let it = withHyps()
+    it = add(it, 'stakeholders', { text: 'Head of pharmacy: owns refills', group: 'decision' })
+    it = add(it, 'stakeholders', { text: 'The regulator', group: 'regulator' })
+    it = add(it, 'questions', { text: 'How the sponsor will judge success', audience: 'team' })
+    it = add(it, 'questions', { text: 'What rivals already show', audience: 'you' })
+    const rows = researchPlan(it).rows
+    expect(rows.find((r) => r.method === 'stakeholder-interviews').who).toBe("The client's team: Head of pharmacy.")
+    expect(rows.find((r) => r.method === 'desk-research').who).toMatch(/^You, from public sources/)
+    expect(planMarkdown(it, { at: '2026-12-06T00:00:00Z' })).toContain("- Who to ask: The client's team: Head of pharmacy.")
+  })
+
   it('rows run desk research first, each starting when the one before is half done; uncovered hypotheses are listed', () => {
     let it = withHyps()
     const [u, , m] = it.hypotheses
@@ -225,7 +296,7 @@ describe('research plan (CD-10)', () => {
     const it = withHyps()
     const { item } = addSectionDrafts(it, 'questions', [{ kind: 'questions', text: 'How often do patients phone twice?', method: '', sample: '', hypothesisIds: [] }], { raw: 'x', model: 'm' })
     expect(researchPlan(item).rows).toEqual([])
-    expect(pendingByPhase(item).research).toBe(1)
+    expect(pendingByPhase(item).validate).toBe(1)
   })
 
   it('the Markdown is masked when Anonymize is on and says it holds hypotheses', () => {

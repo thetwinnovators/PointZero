@@ -8,6 +8,8 @@ import { wedgeLabel, normalizeScoreEntry, computeVerdict } from './shared.js'
 import { verdictText } from './assumptions.js'
 import { unreviewedLabel } from './review.js'
 import { projectName } from './projectName.js'
+import { parseQuestions } from './interviewAnswers.js'
+import { estimateTokens, fitText } from '../lib/llm/context.js'
 
 export function scoreLabel(n) {
   if (n >= 75) return 'Strong concept'
@@ -179,7 +181,8 @@ Think through each of these lenses before writing your questions:
 - ASSUMPTIONS: What is the problem statement taking for granted that might not be true?
 - BEHAVIOUR: What do users currently do (workarounds, hacks, avoidance)? Why?
 
-Output ONLY a numbered list of 6–8 sharp, open-ended research questions. No preamble. No explanations. Just the questions.`,
+Output ONLY a numbered list of 6–8 sharp, open-ended research questions. No preamble. No explanations. Just the questions.
+Every item must be one complete question, written as a full sentence that ends with "?". No headings, no "Topic:" labels, no bold, no sub-bullets, no framing notes, no next steps.`,
     message: [`Problem Statement:\n${item.problemStatement}`, framingNote(item.stage1)].filter(Boolean).join('\n\n'),
   }
 }
@@ -234,11 +237,89 @@ export function buildProblemDiscoveryPayload(item) {
 Include:
 - Concrete real-world details from your day-to-day experience
 - Honest frustrations, including politically inconvenient truths
-- Specific numbers, frequencies, and costs where you can
+- How often things happen and what they cost you, only where the problem statement gives it or you would plainly know
 - What you've tried before and why it didn't work
 - What a genuinely good solution would feel like to you
 
-Do not be generic. Speak from lived experience. If you're not sure of a precise number, give a realistic range.`,
+Do not be generic. Speak from lived experience. Never make up a figure: if the problem statement does not give a number, say you do not know it exactly, or give your rough guess and mark it "(guess)".`,
     message: `Problem Statement:\n${item.problemStatement}\n\nResearch Questions:\n${questions}\n\nPlease answer each question in order, clearly marking each answer (e.g. "Q1:" or "Answer 1:").`,
   }
+}
+
+/** How many questions one call answers (user, 2026-12-07): a local model cannot answer 50+ thoroughly at once. */
+export const ANSWER_BATCH = 20
+
+/**
+ * "Answer as the target user" for every question, in calls of `size`
+ * (user, 2026-12-07): each call gets its questions numbered as the cards
+ * number them and must answer every one, thoroughly, as "Q<n>:". With no
+ * parsed questions, the single free-text payload.
+ */
+// Context packing for the interview (agent-quality F2). Every call has to fit
+// the model's window with room for its answers: a prompt over the window is
+// cut by Ollama from the start, where the instructions and the project are.
+export const INTERVIEW_PROMPT_VERSION = 2
+const PER_ANSWER = 110      // tokens for a 50 to 80 word answer
+const CONTEXT_MAX = 500     // tokens of project facts (<data>)
+const MIN_STATEMENT = 400   // never shrink the statement below this to keep a batch whole
+const MARGIN = 150
+
+/** The note a shortened statement carries, in the prompt and for the person. */
+export const shortenedNote = (s) => `(The problem statement is shortened to its first ${s.keptWords} of ${s.totalWords} words to fit what the model can read at once.)`
+
+export function buildProblemDiscoveryBatches(item, { size = ANSWER_BATCH, context = '', numCtx = 4096 } = {}) {
+  const qs = parseQuestions(item.followUpQuestions)
+  const facts = context ? fitText(context, CONTEXT_MAX).text : ''
+  const data = facts ? `\n\n<data>\n${facts}\n</data>` : ''
+  const fullStatement = String(item.problemStatement ?? '')
+  const statementTokens = estimateTokens([{ content: fullStatement }])
+  const base = buildProblemDiscoveryPayload(item)
+  const system = [
+    base.systemOverride,
+    'Answer every question you are given: three or four sentences each (about 50 to 80 words).',
+    'Give the specifics a real person would: an example from your own work, how often it happens, and what you do about it today. Mark any number you are not sure of "(guess)".',
+    'Never skip a question, merge two, or stop early.',
+  ].join('\n\n')
+  // What is left for the statement once the rest of a call and its answers fit.
+  const budgetFor = (n, questionTokens) => numCtx - MARGIN - estimateTokens([{ content: system }, { content: data }]) - questionTokens - n * PER_ANSWER - 120
+  const statementFor = (budget) => {
+    const fit = fitText(fullStatement, Math.max(MIN_STATEMENT, budget))
+    return { text: fit.cut ? `${fit.text}\n\n${shortenedNote(fit)}` : fit.text, shortened: fit.cut ? { keptWords: fit.keptWords, totalWords: fit.totalWords } : null }
+  }
+
+  if (!qs.length) {
+    const st = statementFor(budgetFor(8, estimateTokens([{ content: item.followUpQuestions ?? '' }])))
+    return [{ systemOverride: base.systemOverride, message: (st.shortened ? base.message.replace(fullStatement, () => st.text) : base.message) + data, shortened: st.shortened, promptVersion: INTERVIEW_PROMPT_VERSION }]
+  }
+  // The largest batch, up to `size`, whose questions and answers still leave
+  // the statement whole, or at least MIN_STATEMENT tokens of it.
+  const qTokens = (b) => estimateTokens([{ content: b.map((q) => `Q${q.n}: ${q.text}`).join('\n') }])
+  let n = Math.max(1, size)
+  while (n > 3) {
+    const worst = Math.max(...Array.from({ length: Math.ceil(qs.length / n) }, (_, k) => qTokens(qs.slice(k * n, k * n + n))))
+    if (budgetFor(n, worst) >= Math.min(statementTokens, MIN_STATEMENT)) break
+    n--
+  }
+  const batches = []
+  for (let i = 0; i < qs.length; i += n) batches.push(qs.slice(i, i + n))
+  return batches.map((b, k) => {
+    const first = b[0].n
+    const last = b.at(-1).n
+    const list = b.map((q) => `Q${q.n}: ${q.text.replace(/\*\*|__/g, '')}`).join('\n')
+    const part = batches.length > 1 ? ` (part ${k + 1} of ${batches.length}: questions ${first} to ${last} of ${qs.length})` : ''
+    const earlier = k > 0 ? `\n\nYou already answered questions 1 to ${first - 1}. Stay the same person, and do not repeat those answers.` : ''
+    const st = statementFor(budgetFor(b.length, qTokens(b)))
+    return {
+      systemOverride: system,
+      message: [
+        `Problem Statement:\n${st.text}${data}`,
+        `Research Questions${part}:\n${list}${earlier}`,
+        // The instructions again, last: they are what a long prompt loses first.
+        `Answer all ${b.length} questions in order, as the person in the problem statement above. Start each answer on a new line with its number as given ("Q${first}:" to "Q${last}:").`,
+        'Write nothing before the first answer.',
+      ].join('\n\n'),
+      shortened: st.shortened,
+      promptVersion: INTERVIEW_PROMPT_VERSION,
+    }
+  })
 }

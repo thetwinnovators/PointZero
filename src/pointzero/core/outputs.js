@@ -40,19 +40,21 @@ export const DEFAULT_DEPTH = 'standard'
  */
 export const CATALOG = [
   // ── Understand the situation ──
-  { key: 'framing', name: 'Problem statement and framing', group: 'situation', makes: { kind: 'stage', ref: 'stage1' }, needs: [], minutes: 3, runs: 1, labels: ['ai'],
+  { key: 'framing', name: 'Problem framing', group: 'situation', makes: { kind: 'stage', ref: 'stage1' }, needs: [], minutes: 3, runs: 1, labels: ['ai'],
     description: 'Who has the problem, what it is, when and where it happens, and its likely root cause.', goodFor: 'Agreeing what problem you are solving before anything else.', why: 'Every later step reads it.' },
   { key: 'tracker', name: 'Known vs unknown tracker', group: 'situation', makes: { kind: 'section', ref: 'clientProfile' }, needs: [], minutes: 5, runs: 0, labels: ['hypothesis'],
     description: 'What you know about the client and the problem, and where each fact came from.', goodFor: 'Seeing what to ask the client first.', why: 'It is what PointZero knows about the client; client outputs are built from it.' },
-  { key: 'businessModel', name: 'Business model hypotheses', group: 'situation', makes: { kind: 'section', ref: 'canvas' }, needs: ['tracker'], minutes: 4, runs: 1, labels: ['ai', 'hypothesis'],
+  { key: 'businessModel', name: 'Business canvas hypotheses', group: 'situation', makes: { kind: 'section', ref: 'canvas' }, needs: ['tracker'], minutes: 4, runs: 1, labels: ['ai', 'hypothesis'],
     description: 'How the client probably makes money, as Business Model Canvas cards.', goodFor: 'Talking about the business, not just the product.', why: 'Shows what the business depends on.' },
   { key: 'operations', name: 'Operations map', group: 'situation', makes: { kind: 'section', ref: 'operations' }, needs: ['tracker'], minutes: 4, runs: 1, labels: ['ai', 'hypothesis'],
     description: 'How work probably flows: steps, who does them, systems used, likely bottlenecks.', goodFor: 'Finding where time and money are lost.', why: 'Bottlenecks are often where the problem lives.' },
   { key: 'stakeholders', name: 'Stakeholder map', group: 'situation', makes: { kind: 'section', ref: 'stakeholders' }, needs: ['tracker'], minutes: 3, runs: 1, labels: ['ai', 'hypothesis'],
     description: 'Who has a say, what they want, what worries them, and whether you have heard from them.', goodFor: 'Knowing who to talk to and who can stop the work.', why: 'Shows whose view is still missing.' },
 
+  // Names match the page each output is on, so the stage cards and the pages agree
+  // (user, 2026-12-09: "Make sure the nomenclature matches").
   // ── Understand people ──
-  { key: 'intents', name: 'User intents', group: 'people', makes: { kind: 'section', ref: 'intents' }, needs: ['tracker'], minutes: 5, runs: 1, labels: ['ai', 'hypothesis'],
+  { key: 'intents', name: 'Intent map', group: 'people', makes: { kind: 'section', ref: 'intents' }, needs: ['tracker'], minutes: 5, runs: 1, labels: ['ai', 'hypothesis'],
     description: 'What the business, its users and each screen are trying to do, linked, with the gaps.', goodFor: 'Checking that what users want and what the business wants line up.', why: 'People outputs build on what users are trying to do.' },
   { key: 'personas', name: 'Personas (hypothesis)', group: 'people', makes: { kind: 'section', ref: 'personas' }, needs: ['tracker'], minutes: 4, runs: 1, labels: ['ai', 'hypothesis'],
     description: 'Who the users probably are: goals, frustrations, what they do today. Not real people.', goodFor: 'Keeping specific users in mind.', why: 'Empathy maps and journeys are drawn per persona.' },
@@ -62,9 +64,9 @@ export const CATALOG = [
     description: 'The progress users are trying to make, as "When…, I want to…, so I can…".', goodFor: 'Describing need without describing a solution.', why: 'States the need apart from any product.' },
   { key: 'journey', name: 'Journey map', group: 'people', makes: { kind: 'section', ref: 'journeys' }, needs: ['personas'], minutes: 6, runs: 1, labels: ['ai', 'hypothesis'],
     description: 'A persona\'s steps, actions, thoughts, feelings and pains, each cell labelled.', goodFor: 'Finding the moments that go wrong.', why: 'Shows where in the experience things break.' },
-  { key: 'painMap', name: 'Pain point map', group: 'people', makes: { kind: 'stage', ref: 'stage2' }, needs: ['framing'], minutes: 3, runs: 1, labels: ['ai'],
+  { key: 'painMap', name: 'Pain points', group: 'people', makes: { kind: 'stage', ref: 'stage2' }, needs: ['framing'], minutes: 3, runs: 1, labels: ['ai'],
     description: 'The problems people hit, with how severe each is and who it affects.', goodFor: 'Choosing which pain to solve first.', why: 'Solutions are judged by the pains they address.' },
-  { key: 'usability', name: 'Usability hypotheses', group: 'people', makes: { kind: 'section', ref: 'heuristics' }, needs: [], minutes: 5, runs: 1, labels: ['ai', 'hypothesis'],
+  { key: 'usability', name: 'Experience review', group: 'people', makes: { kind: 'section', ref: 'heuristics' }, needs: [], minutes: 5, runs: 1, labels: ['ai', 'hypothesis'],
     input: { key: 'uxSource', ask: 'Add screenshots or describe the current screens: the review reads them.' },
     description: 'Likely usability issues in the current product, from a heuristic review.', goodFor: 'Spotting fixable problems before testing with users.', why: 'Finds issues to check with real users.' },
 
@@ -73,7 +75,7 @@ export const CATALOG = [
     description: 'What users want, what gets in their way, and how an offer would help, as a Value Proposition Canvas.', goodFor: 'Checking an offer fits what users need.', why: 'Connects user needs to what you offer.' },
   { key: 'concepts', name: 'Solution concepts', group: 'solution', makes: { kind: 'stage', ref: 'stage3' }, needs: ['framing', 'painMap'], minutes: 3, runs: 1, labels: ['ai'],
     description: 'A few concepts, each with a pitch and the pains it addresses.', goodFor: 'Having options before choosing one.', why: 'Gives the scorecard something to score.' },
-  { key: 'competitive', name: 'Competitive scan', group: 'solution', makes: { kind: 'generator', ref: 'competitiveResearch' }, needs: ['framing'], minutes: 4, runs: 1, labels: ['ai'],
+  { key: 'competitive', name: 'Competitors & market', group: 'solution', makes: { kind: 'generator', ref: 'competitiveResearch' }, needs: ['framing'], minutes: 4, runs: 1, labels: ['ai'],
     description: 'Who else solves this today and how, and where the gap is.', goodFor: 'Knowing what you are up against.', why: 'Shows whether the gap is real.' },
   { key: 'feasibility', name: 'Feasibility matrix', group: 'solution', makes: { kind: 'stage', ref: 'stage4' }, needs: ['concepts'], minutes: 3, runs: 1, labels: ['ai'],
     description: 'How hard the leading concept would be to build, criterion by criterion.', goodFor: 'Spotting what makes it hard before you start.', why: 'The scorecard weighs feasibility.' },
@@ -113,6 +115,12 @@ export const PRESETS = [
     outputs: ['framing', 'painMap', 'concepts', 'scorecard', 'evidence', 'summary'] },
   { key: 'understandUsers', name: 'Understand my users', text: 'Who they are, what they want, and where things go wrong.',
     outputs: ['intents', 'personas', 'empathyMap', 'journey', 'interviewGuide'] },
+  // The curated paths of two intents (core/intents.js, user, 2026-12-06).
+  { key: 'solveProblem', name: 'Solve a problem', text: 'Framing, pains, concepts, feasibility and a PRD to build from.',
+    outputs: ['framing', 'painMap', 'concepts', 'feasibility', 'prd'] },
+  // The business model and who has a say, so Business context is on every client path (user, 2026-12-09).
+  { key: 'clientNeeds', name: "Understand a client's needs", text: 'What you know, how the business works and who has a say, what users want, and hypotheses to check with an interview guide.',
+    outputs: ['tracker', 'businessModel', 'stakeholders', 'intents', 'personas', 'register', 'researchPlan', 'interviewGuide'] },
 ]
 export const presetOf = (key) => PRESETS.find((p) => p.key === key) ?? null
 

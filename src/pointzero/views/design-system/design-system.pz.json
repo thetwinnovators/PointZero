@@ -1,0 +1,58 @@
+{
+  "pages": [
+    {
+      "id": "page.design-system",
+      "title": "Component library",
+      "route": "/design-system",
+      "purpose": "The parts PointZero screens are built from: colours, type, spacing and every component, with live examples, usage rules and accessibility notes. Reached from Help.",
+      "phase": "Settings"
+    }
+  ],
+  "components": [
+    {
+      "id": "help.library",
+      "label": "Component library",
+      "description": "A link on the Help page.",
+      "does": "Opens the component library: the foundations, every component with live examples, the inventory and example screens.",
+      "appearsOn": ["page.help"],
+      "help": "Open the component library to see how PointZero screens are built and which part to use.",
+      "explain": "The library is for designers and developers. It uses fake data only and changes nothing in your projects."
+    },
+    {
+      "id": "ds.search",
+      "label": "Search the library",
+      "description": "The search field at the top of the library's contents.",
+      "does": "Narrows the page to components whose name, purpose, group, tokens or parts match the words. Esc or Clear shows everything again.",
+      "appearsOn": ["page.design-system"],
+      "help": "Type a component name, a token such as primary, or a part such as Button.",
+      "explain": "The search runs on this computer and only looks at the library's own text."
+    },
+    {
+      "id": "ds.nav",
+      "label": "Library contents",
+      "description": "The list of sections beside the library page.",
+      "does": "Jumps to a foundation, a component or the inventory on the same page.",
+      "appearsOn": ["page.design-system"],
+      "help": "Choose a name to jump to it.",
+      "explain": "Below 1024 px wide the contents sit above the page instead of beside it."
+    },
+    {
+      "id": "ds.download",
+      "label": "Download tokens and CSS",
+      "description": "Three buttons under the library's title: Tokens as CSS, Tokens as JSON and Component CSS.",
+      "does": "Saves the design tokens or the shared component CSS as a file on this computer.",
+      "appearsOn": ["page.design-system"],
+      "help": "Choose a format to save the tokens or the component styles.",
+      "explain": "The files are made in the browser from the app's own tokens.css and base.css, so they always match the app. Nothing is sent anywhere."
+    },
+    {
+      "id": "ds.demo",
+      "label": "Library example",
+      "description": "A live example of a component on the library page.",
+      "does": "Behaves like the real component, with fake data, so you can try its states. It changes nothing in your projects.",
+      "appearsOn": ["page.design-system"],
+      "help": "Try the example to see how the component behaves with a mouse, a keyboard and a screen reader.",
+      "explain": "Every example on this page shares this one guide entry; each carries its own name, such as button-primary."
+    }
+  ]
+}

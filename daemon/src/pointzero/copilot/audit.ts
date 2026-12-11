@@ -16,7 +16,7 @@ import type { FastifyInstance } from 'fastify'
 // not listed is refused, so a typo cannot pass as a new kind of event.
 export const OUTCOMES = new Set([
   'proposed', 'applied', 'discarded', 'undone', 'refused', 'failed',
-  'requested', 'answered', 'cancelled', 'approved', 'skipped', 'done', 'paused', 'stop', 'resumed',
+  'requested', 'answered', 'cancelled', 'approved', 'approved-all', 'skipped', 'done', 'paused', 'stop', 'resumed',
   'completed', 'stopped', 'waiting', 'missing-anchor', 'queued', 'provisional',
   'uploaded', 'permission', 'deleted', 'read', 'allowed-once', 'declined',
   'edited', 'replaced', 'rejected', 'flagged', 'stale', 'signed-off', 'reopened',

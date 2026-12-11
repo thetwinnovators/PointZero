@@ -1,0 +1,90 @@
+{
+  "pages": [
+    {
+      "id": "page.admin",
+      "title": "Admin portal",
+      "route": "/admin",
+      "purpose": "The draft of the admin portal, to look at: the constitution, amendments, contexts, seats, the review queue and the decision log. A mockup only; nothing in it works yet.",
+      "phase": "Settings"
+    }
+  ],
+  "components": [
+    {
+      "id": "admin.draft",
+      "label": "Admin portal draft",
+      "description": "The admin portal page for someone signed in as admin.",
+      "does": "Shows the draft of the admin portal.",
+      "appearsOn": [
+        "page.admin"
+      ],
+      "help": "Look through the frames and say what to change before anything is built.",
+      "explain": "A demo role: nothing is enforced and nothing here saves."
+    },
+    {
+      "id": "admin.draft.frame",
+      "label": "The draft",
+      "description": "The mockup of every admin screen, in a frame you can scroll.",
+      "does": "Shows the draft screens, read only.",
+      "appearsOn": [
+        "page.admin"
+      ],
+      "help": "Scroll to see each screen.",
+      "explain": "Nothing in the draft is clickable: it is a picture of the screens to come."
+    },
+    {
+      "id": "admin.draft.retry",
+      "label": "Try again",
+      "description": "Shown on the admin portal page when the mockup file did not load.",
+      "does": "Checks for the mockup again and shows it if it is there.",
+      "appearsOn": [
+        "page.admin"
+      ],
+      "help": "The file can be missing for a moment while the app is rebuilt.",
+      "explain": "The draft is a static file served beside the app; nothing in it is built yet."
+    },
+    {
+      "id": "admin.draft.back",
+      "label": "Back to projects",
+      "description": "The button at the top right of the admin portal.",
+      "does": "Opens Projects.",
+      "appearsOn": [
+        "page.admin"
+      ],
+      "help": "Select it to go back to your work.",
+      "explain": "The admin portal stays in your account menu."
+    },
+    {
+      "id": "admin.locked",
+      "label": "Only an admin sees the admin portal",
+      "description": "What a member sees on the admin portal.",
+      "does": "Says how to sign in as admin.",
+      "appearsOn": [
+        "page.admin"
+      ],
+      "help": "Sign in as admin to see the draft.",
+      "explain": "The role is chosen on the sign-in page, as a demo."
+    },
+    {
+      "id": "admin.locked.switch",
+      "label": "Sign out and sign in as admin",
+      "description": "The primary button on the admin portal for a member.",
+      "does": "Signs you out so you can choose Admin on the sign-in page.",
+      "appearsOn": [
+        "page.admin"
+      ],
+      "help": "Then choose Admin under Sign in as.",
+      "explain": "Your projects stay on this computer."
+    },
+    {
+      "id": "admin.locked.back",
+      "label": "Back to projects",
+      "description": "The second button on the admin portal for a member.",
+      "does": "Opens Projects.",
+      "appearsOn": [
+        "page.admin"
+      ],
+      "help": "Select it to go back to your work.",
+      "explain": "Nothing changes."
+    }
+  ]
+}

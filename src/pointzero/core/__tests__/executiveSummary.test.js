@@ -34,6 +34,17 @@ describe('executiveSummary', () => {
     expect(x.assumptions).toEqual(['A holds'])
   })
 
+  it('leads with a recommendation and the decision needed (user, 2026-12-05)', () => {
+    const x = executiveSummary(item)
+    expect(x.recommendation.headline).toBeTruthy()
+    expect(x.recommendation.ask).toMatch(/\.$/)
+    expect(x.recommendation.why).toMatch(/Viability/i)
+    const own = executiveSummary({ ...item, stage6: { ...item.stage6, recommendation: 'Validate first.', decisionNeeded: 'Approve two weeks.', executiveSummary: 'For leaders.', keyRisks: ['Low uptake'] } })
+    expect(own.recommendation).toMatchObject({ why: 'Validate first.', ask: 'Approve two weeks.' })
+    expect(own.summary).toBe('For leaders.')
+    expect(own.risks).toEqual(['Low uptake'])
+  })
+
   it('copes with an empty project', () => {
     const x = executiveSummary({})
     expect(x.verdict).toBeNull()

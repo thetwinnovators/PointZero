@@ -25,7 +25,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -44,19 +44,179 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
       "help": "Select Dictate in any long box, speak, then select Stop. Your words are added after what is already there.",
       "explain": "The same local speech model as the start box turns your words into text on this computer; the audio stays here."
+    },
+    {
+      "id": "field.improve",
+      "label": "Improve with .0",
+      "description": "Button beside Dictate at the bottom right of a long text box.",
+      "does": ".0 writes a clearer draft of the text in that box, using the model on this computer. The draft shows under the box; your text is unchanged until you select Apply.",
+      "affects": "Adds text to the box; it saves the way that box saves.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Write a sentence or two, then select it to get a clearer version you can apply or ignore.",
+      "explain": "The draft keeps every fact, name and number in your text and adds none. Nothing is sent outside this computer."
+    },
+    {
+      "id": "field.improve.draft",
+      "label": "Draft from .0",
+      "description": "Panel under a long text box after Improve with .0.",
+      "does": "Shows the draft .0 wrote, with Apply and Keep mine.",
+      "affects": "Adds text to the box; it saves the way that box saves.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Read it before you apply it.",
+      "explain": "It is only a suggestion until you select Apply."
+    },
+    {
+      "id": "field.improve.apply",
+      "label": "Apply",
+      "description": "Button under the draft from .0.",
+      "does": "Replaces the text in the box with the draft. Undo puts yours back.",
+      "affects": "Adds text to the box; it saves the way that box saves.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it when the draft says what you mean.",
+      "explain": "It saves the way that box saves."
+    },
+    {
+      "id": "field.improve.keep",
+      "label": "Keep mine",
+      "description": "Button under the draft from .0.",
+      "does": "Closes the draft and leaves your text as it was.",
+      "affects": "Adds text to the box; it saves the way that box saves.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it when you prefer your own words.",
+      "explain": "Nothing in the box changes."
+    },
+    {
+      "id": "field.improve.stop",
+      "label": "Stop",
+      "description": "Button under the draft while .0 writes it.",
+      "does": "Stops the draft. Your text is unchanged.",
+      "affects": "Adds text to the box; it saves the way that box saves.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it if the draft is going the wrong way.",
+      "explain": "Nothing in the box changes."
+    },
+    {
+      "id": "field.improve.retry",
+      "label": "Try again",
+      "description": "Button under the box when .0 could not write a draft.",
+      "does": "Asks .0 for the draft again.",
+      "affects": "Adds text to the box; it saves the way that box saves.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Check that the model is running, then select it.",
+      "explain": "Your text is unchanged."
+    },
+    {
+      "id": "field.improve.undo",
+      "label": "Undo",
+      "description": "Button under the box after you apply a draft from .0.",
+      "does": "Puts your own text back in the box.",
+      "affects": "Adds text to the box; it saves the way that box saves.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it if you want your words back.",
+      "explain": "It is there until you edit the box again."
     },
     {
       "id": "shell.home",
@@ -113,6 +273,25 @@
       ],
       "help": "Press Tab once after a page loads, then Enter, to jump to the page content.",
       "explain": "Skip to content lets keyboard and screen reader users bypass the header."
+    },
+    {
+      "id": "shell.top",
+      "label": "Back to top",
+      "description": "A button in the bottom right corner of the page, after one screen of scrolling. Every page has it except Home and the print views.",
+      "does": "Scrolls to the top of the page and moves focus to its title.",
+      "appearsOn": [
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.design-system",
+        "page.not-found"
+      ],
+      "help": "Choose Back to top to return to the top of a long page.",
+      "explain": "It stays inside the page, clear of the .0 panel and above a floating action bar. With reduced motion set on your device, it jumps instead of scrolling smoothly."
     },
     {
       "id": "notfound.ideas",
@@ -178,6 +357,17 @@
       "explain": "A demo: no password and no real provider. Nothing leaves this computer."
     },
     {
+      "id": "auth.role",
+      "label": "Sign in as",
+      "description": "Member or Admin, under the work email on the sign-in page.",
+      "does": "Chooses the role for this demo sign-in: Admin opens the draft of the admin portal.",
+      "appearsOn": [
+        "page.sign-in"
+      ],
+      "help": "Choose Admin to see the admin portal draft.",
+      "explain": "A demo role: nothing is enforced yet."
+    },
+    {
       "id": "auth.continue",
       "label": "Continue with single sign-on",
       "description": "Primary button under the work email field.",
@@ -239,6 +429,34 @@
       "explain": "A demo: no password and no real provider. Nothing leaves this computer."
     },
     {
+      "id": "shell.user.photo-input",
+      "label": "Photo picker",
+      "description": "The hidden picker behind Change photo in the account menu.",
+      "does": "Receives the picture you choose for your profile.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.settings"
+      ],
+      "help": "Use Change photo in the account menu.",
+      "explain": "The photo stays on this computer."
+    },
+    {
+      "id": "shell.user.admin",
+      "label": "Admin portal (draft)",
+      "description": "Item in your account menu when you signed in as admin.",
+      "does": "Opens the draft of the admin portal.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.settings",
+        "page.admin"
+      ],
+      "help": "Only shown when you sign in as admin.",
+      "explain": "The admin portal is a draft to review; nothing in it works yet."
+    },
+    {
       "id": "shell.user.settings",
       "label": "Settings",
       "description": "Settings item in your account menu.",
@@ -249,7 +467,7 @@
         "page.sprint.define",
         "page.settings"
       ],
-      "help": "Select it to change the model, web research or Agent .0.",
+      "help": "Select it to change the model, web research or .0.",
       "explain": "The same page as the gear icon in the top bar."
     },
     {

@@ -30,7 +30,7 @@ export function provisional(item) {
   const parts = []
   if (open.length) {
     const first = open.slice(0, 2).map((a) => a.text.replace(/\s*\(.*\)$/, '')).join('; ')
-    parts.push(`${open.length} ${open.length === 1 ? 'assumption' : 'assumptions'} Agent .0 made ${open.length === 1 ? 'has' : 'have'} not been reviewed (${first}${open.length > 2 ? '; …' : ''})`)
+    parts.push(`${open.length} ${open.length === 1 ? 'assumption' : 'assumptions'} .0 made ${open.length === 1 ? 'has' : 'have'} not been reviewed (${first}${open.length > 2 ? '; …' : ''})`)
   }
   if (queued.length) parts.push(`${queued.length} ${queued.length === 1 ? 'item waits' : 'items wait'} in the review queue`)
   const count = open.length + queued.length
@@ -44,8 +44,11 @@ export function verdictText(verdict, item) {
 
 /** Add entries, replacing any with the same id (an answer given again). */
 export function addAssumptions(item, entries) {
-  const ids = new Set(entries.map((e) => e.id))
-  return { ...item, copilotAssumptions: [...list(item).filter((a) => !ids.has(a.id)), ...entries] }
+  // One you reviewed (and perhaps corrected) is never replaced by a later run (user, 2026-12-09).
+  const reviewed = new Set(list(item).filter((a) => a.reviewedAt).map((a) => a.id))
+  const fresh = entries.filter((e) => !reviewed.has(e.id))
+  const ids = new Set(fresh.map((e) => e.id))
+  return { ...item, copilotAssumptions: [...list(item).filter((a) => !ids.has(a.id)), ...fresh] }
 }
 
 /** The person reviewed an entry (optionally correcting its text). */

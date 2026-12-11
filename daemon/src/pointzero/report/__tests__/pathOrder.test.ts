@@ -46,9 +46,10 @@ describe('the PDF follows the path', () => {
     expect(usual.indexOf('Recommendation')).toBeLessThan(usual.indexOf('The problem'))
   })
 
-  it('a client report prints the path\'s sections first', () => {
+  it('a client report prints the path\'s sections first (in its appendix, after the story)', () => {
     const client = { ...base, projectMode: 'client_discovery', ...plan(['personas', 'tracker']) } as unknown as SprintItem
     const t = titles(renderClientHtml(client, '2026-12-03'))
-    expect(t.indexOf('Personas')).toBeLessThan(t.indexOf('Client brief and known facts'))
+    expect(t.indexOf('Appendix: Personas')).toBeGreaterThan(t.indexOf('Summary'))
+    expect(t.indexOf('Appendix: Personas')).toBeLessThan(t.indexOf('Appendix: Client brief and known facts'))
   })
 })

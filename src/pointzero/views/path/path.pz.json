@@ -20,13 +20,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -37,7 +36,7 @@
     {
       "id": "path.first",
       "label": "Step 1 of your path",
-      "description": "What happens first when the project opens: the discovery questions for an idea, Frame for a client.",
+      "description": "What happens first when the project opens: the discovery questions for an idea, Define for a client.",
       "does": "Shows the first step before the outputs, so the start button does what the page says.",
       "appearsOn": [
         "page.home"
@@ -65,13 +64,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -87,13 +85,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -109,13 +106,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -131,13 +127,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -156,13 +151,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -181,13 +175,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -206,13 +199,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -231,13 +223,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -256,13 +247,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -281,13 +271,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -306,13 +295,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -328,13 +316,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -350,13 +337,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -372,13 +358,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -394,13 +379,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -416,13 +400,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -434,6 +417,26 @@
       }
     },
     {
+      "id": "path.verdict.add",
+      "label": "Add the Idea scorecard and verdict",
+      "description": "Button under the path's step count when the path ends without a verdict.",
+      "does": "Adds the Idea scorecard and verdict to your path, with the steps it needs.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it if you want PointZero to score the idea and give a verdict.",
+      "explain": "The verdict is computed by PointZero from the scorecard. Undo takes it off again."
+    },
+    {
       "id": "path.picker",
       "label": "Choose your outputs",
       "description": "The output picker, opened by Edit path.",
@@ -441,13 +444,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -466,13 +468,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -491,18 +492,41 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
       "help": "Type a word such as empathy or verdict.",
       "explain": "Search covers every output in the catalog.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
+    },
+    {
+      "id": "path.picker.search.clear",
+      "label": "Clear search",
+      "description": "Under Search outputs, when no output matches the words.",
+      "does": "Empties the search so every output shows again.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it, then try a shorter word.",
+      "explain": "The search looks in each output's name, description and what it is good for.",
       "demoRoute": "/?sample=path",
       "reveal": {
         "click": "path.edit"
@@ -516,13 +540,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -541,13 +564,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -566,13 +588,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -591,13 +612,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -621,13 +641,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -651,13 +670,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -676,13 +694,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -701,13 +718,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -726,13 +742,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -757,18 +772,17 @@
     },
     {
       "id": "sprint.outputs",
-      "label": "Your outputs",
-      "description": "The Your outputs button in the project header, with how many outputs are done.",
-      "does": "Opens the Your outputs panel.",
+      "label": "Outputs",
+      "description": "The Outputs button in the project header, with how many outputs are done.",
+      "does": "Opens the Outputs panel.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -777,18 +791,17 @@
     },
     {
       "id": "outputs.panel",
-      "label": "Your outputs panel",
+      "label": "Outputs panel",
       "description": "The outputs your path makes, each with its status: not started, in progress, done, needs review or stale.",
       "does": "Lists the outputs in path order, with Show me, Regenerate, Keep it as it is and Edit path.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -798,17 +811,16 @@
     {
       "id": "outputs.row",
       "label": "Output",
-      "description": "One output on your path, with its status and what to do next.",
+      "description": "A small card in Outputs, the same for every output: the tick, the name, one status, then Show me or Start.",
       "does": "Shows the status as an icon and a word, and why when it needs you.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -822,38 +834,17 @@
       "does": "Closes the panel and opens that phase.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
       "help": "Go to the output to read, edit or make it.",
       "explain": "Opens the phase; it does not change anything."
-    },
-    {
-      "id": "outputs.regenerate",
-      "label": "Regenerate",
-      "description": "Regenerate an analysis output, for one that is done or stale.",
-      "does": "Runs that one analysis stage again; the other stages stay as they are.",
-      "appearsOn": [
-        "page.sprint.define",
-        "page.sprint.analyse",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "Use it when an output is stale.",
-      "explain": "Runs the model for that stage only, as Retry this stage does."
     },
     {
       "id": "outputs.keep",
@@ -862,13 +853,12 @@
       "does": "Clears the stale mark: the inputs as they are now count as what it was made from.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -878,17 +868,16 @@
     {
       "id": "outputs.download",
       "label": "Download an output",
-      "description": "PDF, HTML and Markdown buttons for one output, in Your outputs and beside the canvas and the journey map.",
+      "description": "PDF, HTML and Markdown buttons for one output, in Outputs and beside the canvas and the journey map.",
       "does": "Saves that output on its own as a file. The PDF is printed from the HTML; a client project is masked when Anonymize is on.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -897,23 +886,174 @@
     },
     {
       "id": "outputs.edit",
-      "label": "Edit path",
-      "description": "Edit path: add or remove outputs mid-project.",
-      "does": "Opens Your path with the current outputs, to change them.",
+      "label": "Order, depth and templates",
+      "description": "The link at the top right of Outputs.",
+      "does": "Opens the full path editor: the order of the steps, the depth of each, templates and a time limit.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
       "help": "Add an output to make it next, or remove one you no longer need.",
       "explain": "What is already made stays on the project."
+    },
+    {
+      "id": "outputs.side",
+      "label": "Outputs by stage",
+      "description": "The Outputs view: one section per stage, a card per output on the path and a small card per output not on it.",
+      "does": "Shows each output under the stage it appears in, with its status and actions, and a tick to add it to the path or take it off.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Tick to add, untick to remove, then Save the path.",
+      "explain": "Nothing changes until you save. What an output already made stays on the project."
+    },
+    {
+      "id": "outputs.side.stage",
+      "label": "A stage's outputs",
+      "description": "A section of Outputs, headed by the stage name and how many of its outputs are on the path.",
+      "does": "Lists the outputs that appear in this stage and how many are on your path.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Untick a card to take it off the path; tick a small card to add it.",
+      "explain": "Each output appears in one stage of the project."
+    },
+    {
+      "id": "outputs.side.toggle",
+      "label": "Output on the path",
+      "description": "The tick on each output card.",
+      "does": "Adds the output to the path, or takes it off, once you save.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "\"Added: another output needs it\" means it came with another output. Taking it off takes that one off too, after asking.",
+      "explain": "Nothing changes until you save."
+    },
+    {
+      "id": "outputs.info",
+      "label": "What this output is",
+      "description": "Info icon at the top right of each output card.",
+      "does": "Shows, on hover or keyboard focus, what the output is and what it is good for.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Esc hides it.",
+      "explain": "The words come from PointZero's list of outputs, the same as in the path editor."
+    },
+    {
+      "id": "outputs.side.save",
+      "label": "Save the path",
+      "description": "The button at the foot of Outputs.",
+      "does": "Saves the ticked outputs as the path and says what was added and removed.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Off until you change a tick.",
+      "explain": "New steps start as not started; what removed outputs made is kept."
+    },
+    {
+      "id": "outputs.side.reset",
+      "label": "Undo these changes",
+      "description": "A link at the foot of Outputs, shown after you change a tick.",
+      "does": "Puts every tick back as it was saved.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Shown only when something changed.",
+      "explain": "Nothing is saved or deleted."
+    },
+    {
+      "id": "outputs.side.confirm",
+      "label": "Remove them",
+      "description": "Shown in Outputs when an output you untick is needed by others.",
+      "does": "Takes the output and the outputs that need it off the ticks.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Still waits for Save the path.",
+      "explain": "Nothing is deleted."
+    },
+    {
+      "id": "outputs.side.keep",
+      "label": "Keep them",
+      "description": "Shown beside Remove them in Outputs.",
+      "does": "Leaves the ticks as they were.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Closes the question.",
+      "explain": "Nothing changes."
     },
     {
       "id": "outputs.edit.save",
@@ -922,13 +1062,12 @@
       "does": "Saves the path; new steps start as not started, done outputs stay done.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -942,13 +1081,12 @@
       "does": "Closes the editor without saving.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -958,17 +1096,16 @@
     {
       "id": "outputs.close",
       "label": "Close",
-      "description": "Closes the Your outputs panel.",
+      "description": "Closes the Outputs panel.",
       "does": "Closes the panel.",
       "appearsOn": [
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -983,13 +1120,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -999,63 +1135,60 @@
     },
     {
       "id": "path.copilot",
-      "label": "Agent .0 suggestion",
-      "description": "Under the presets in the picker, in Agent .0's colour.",
-      "does": "Holds Ask Agent .0 to recommend and what it says.",
+      "label": ".0 suggestion",
+      "description": "Under the presets in the picker, in .0's colour.",
+      "does": "Holds Ask .0 to recommend and what it says.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "Ask Agent .0, then change what it fills in.",
-      "explain": "Agent .0 reads what you wrote and your answers on this computer. Anonymize masks the client's name first.",
+      "help": "Ask .0, then change what it fills in.",
+      "explain": ".0 reads what you wrote and your answers on this computer. Anonymize masks the client's name first.",
       "demoRoute": "/?sample=path"
     },
     {
       "id": "path.copilot.recommend",
-      "label": "Ask Agent .0 to recommend",
+      "label": "Ask .0 to recommend",
       "description": "Button under the presets in the picker.",
-      "does": "Asks Agent .0 which outputs fit what you wrote and your answers, and fills the picker with them. Undo puts back what you had.",
+      "does": "Asks .0 which outputs fit what you wrote and your answers, and fills the picker with them. Undo puts back what you had.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
       "help": "Select it, then check the outputs it chose.",
-      "explain": "Agent .0 only suggests outputs. PointZero checks each against the catalog, adds what they need and orders the steps. Without a model it uses its own rules and says so.",
+      "explain": ".0 only suggests outputs. PointZero checks each against the catalog, adds what they need and orders the steps. Without a model it uses its own rules and says so.",
       "demoRoute": "/?sample=path"
     },
     {
       "id": "path.copilot.stop",
       "label": "Stop",
-      "description": "Next to Ask Agent .0 to recommend while Agent .0 is reading.",
-      "does": "Stops Agent .0. Your outputs stay as they were.",
+      "description": "Next to Ask .0 to recommend while .0 is reading.",
+      "does": "Stops .0. Your outputs stay as they were.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1063,7 +1196,7 @@
       "explain": "Nothing is changed.",
       "instead": {
         "anchor": "path.copilot.recommend",
-        "when": "beside this button while Agent .0 is reading."
+        "when": "beside this button while .0 is reading."
       }
     },
     {
@@ -1074,13 +1207,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1099,13 +1231,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1124,13 +1255,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1149,13 +1279,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1174,13 +1303,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1204,13 +1332,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1234,13 +1361,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1264,13 +1390,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1289,13 +1414,12 @@
       "appearsOn": [
         "page.home",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.sprint.review",
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
         "page.client.research",
         "page.client.validate"
       ],
@@ -1305,6 +1429,44 @@
       "reveal": {
         "click": "path.edit"
       }
+    },
+    {
+      "id": "outputs.start",
+      "label": "Start",
+      "description": "Start, on an output card that is not started yet.",
+      "does": "Opens the phase where that output is made.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Run or generate it there.",
+      "explain": "Nothing runs until you start it in that phase."
+    },
+    {
+      "id": "sprint.outputs.stale",
+      "label": "Stale",
+      "description": "The red flag on Outputs, with how many outputs are stale.",
+      "does": "Shows that an output was made before something it depends on changed.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Open Outputs to regenerate it, or keep it as it is.",
+      "explain": "A stale output is not wrong, only made from older inputs."
     }
   ]
 }

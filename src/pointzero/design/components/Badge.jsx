@@ -7,7 +7,7 @@ import { ClipboardList } from 'lucide-react'
 import { VERDICTS, STATUSES } from './badgeTables.js'
 
 // A fill, no outline: the border is transparent so the size holds and high-contrast mode still draws it.
-const CHIP = 'inline-flex items-center gap-1 rounded-pill border border-transparent px-2 h-6 text-caption whitespace-nowrap'
+const CHIP = 'inline-flex items-center gap-1 rounded-pill border border-transparent px-2 h-5 text-caption whitespace-nowrap'
 
 /**
  * `provisional` (a reason string): the verdict rests on input the person has
@@ -47,15 +47,28 @@ export function StatusChip({ status }) {
   )
 }
 
-export function Chip({ icon: Icon, children, tone = 'neutral' }) {
-  const tones = {
-    neutral: 'bg-subtle',
-    primary: 'bg-primary-tint',
-    copilot: 'bg-copilot-soft',
-    provisional: 'bg-provisional-tint',
-  }
+// Chip tones (rollout, 2026-12-09: the semantic and verdict tints added). Text
+// stays ink on every tint; the icon and the words carry the meaning.
+const CHIP_TONES = {
+  neutral: 'bg-subtle',
+  primary: 'bg-primary-tint',
+  copilot: 'bg-copilot-soft',
+  agent: 'bg-copilot-soft',
+  provisional: 'bg-provisional-tint',
+  success: 'bg-success-tint',
+  warning: 'bg-warning-tint',
+  error: 'bg-error-tint',
+  info: 'bg-info-tint',
+  build: 'bg-build-tint',
+  validate: 'bg-validate-tint',
+  park: 'bg-park-tint',
+  drop: 'bg-drop-tint',
+}
+
+/** A small state label: a tinted pill with an optional icon. `title` explains it on hover. */
+export function Chip({ icon: Icon, children, tone = 'neutral', title, className = '' }) {
   return (
-    <span className={`${CHIP} ${tones[tone] ?? tones.neutral} text-ink`}>
+    <span title={title} className={`${CHIP} ${CHIP_TONES[tone] ?? CHIP_TONES.neutral} text-ink ${className}`}>
       {Icon && <Icon size={13} strokeWidth={1.5} aria-hidden="true" />}
       {children}
     </span>

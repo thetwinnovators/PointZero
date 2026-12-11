@@ -20,6 +20,7 @@ import { SECTIONS, entries } from './discovery.js'
 import { register, isPending } from './hypotheses.js'
 import { openItems } from './review.js'
 import { projectTypeOf } from './questionnaire.js'
+import { OUTPUT_HOME } from './navigation.js'
 import { isClientProject } from './clientDiscovery.js'
 import { stageStates } from './sprintFlow.js'
 
@@ -192,22 +193,58 @@ export const STATUS = {
   stale: { label: 'Stale' },
 }
 
-/** Where an output is shown in this kind of project: a phase, or null (not shown here yet). */
+/**
+ * Where an output is shown in this kind of project: a phase, or null (not
+ * shown here yet). The tabs follow the discovery and ideation process (user,
+ * 2026-12-08): core/navigation.js says where each output lives.
+ */
 export function homeOf(item, key) {
   const o = outputOf(key)
   if (!o) return null
   const { kind, ref } = o.makes
-  if (isClientProject(item)) {
-    if (kind === 'section') return ref === 'clientProfile' ? 'frame' : ref === 'hypotheses' ? 'validate' : SECTIONS[ref]?.phase ?? null
-    if (kind === 'view') return 'users'
-    return null
-  }
-  // Personas and their empathy maps are in Define (user, 2026-12-03).
-  if (kind === 'view' || (kind === 'section' && ref === 'personas')) return 'define'
-  if (kind === 'stage') return ref === 'stage5' ? 'decide' : 'analyse'
+  // An idea project has the client's sections only for its personas and their journeys; its register is always on the Hypotheses tab.
+  if (!isClientProject(item) && kind === 'section' && ref !== 'personas' && ref !== 'journeys' && key !== 'register') return null
   if (kind === 'research') return 'decide'
-  if (kind === 'generator') return { followUpQuestions: 'define', competitiveResearch: 'analyse', prdNotes: 'build', buildKit: 'build' }[ref] ?? null
-  return null
+  return OUTPUT_HOME[key]?.[0] ?? null
+}
+
+/** The sub-tab an output is on, within homeOf: Show me opens it there (user, 2026-12-09: "this didn't take me to the journey map"). */
+export function partOf(item, key) {
+  const home = homeOf(item, key)
+  return home && OUTPUT_HOME[key]?.[0] === home ? OUTPUT_HOME[key][1] ?? null : null
+}
+
+/**
+ * The outputs this project uses: every step on its path that is not skipped,
+ * plus anything it already holds, so curating never hides work (user,
+ * 2026-12-07: "curate the tabs and customize the sub tabs to the user's
+ * intentions"). Edit path under Outputs adds or removes them.
+ */
+export function outputsInUse(item) {
+  const plan = planOf(item)
+  // A project with no path of its own keeps everything (user, 2026-12-06).
+  if (plan.derived) return new Set(CATALOG.map((o) => o.key))
+  return new Set([
+    ...plan.steps.filter((s) => !s.skip).map((s) => s.key),
+    ...CATALOG.filter((o) => fingerprintOf(item, o.key)).map((o) => o.key),
+  ])
+}
+
+/** The phases the outputs in use are shown in. */
+export const phasesInUse = (item) => new Set([...outputsInUse(item)].map((k) => homeOf(item, k)).filter(Boolean))
+
+/** Whether the project uses any of these outputs (a sub-tab is shown when it does). */
+export const usesAny = (item, keys) => { const used = outputsInUse(item); return keys.some((k) => used.has(k)) }
+
+/**
+ * A phase's sub-tabs, curated: the ones whose outputs are in use, in their
+ * order. `outputs` maps a tab's value to its output keys; a tab with none is
+ * always kept. All of them when none is in use, so a phase is never empty.
+ */
+export function curatedTabs(item, tabs, outputs) {
+  const used = outputsInUse(item)
+  const kept = tabs.filter((t) => !outputs[t.value]?.length || outputs[t.value].some((k) => used.has(k)))
+  return kept.length ? kept : tabs
 }
 
 const pendingIn = (item, o) => {
@@ -241,24 +278,25 @@ export function statusOf(item, key, env = {}) {
 }
 
 /**
- * The Your outputs panel's rows (CP-13): every step on the path, in order,
+ * The Outputs panel's rows (CP-13): every step on the path, in order,
  * with its status, where it is shown, and whether you chose it or it was
  * added because another output needs it.
  */
 export function outputRows(item, env = {}) {
   const plan = planOf(item)
   return plan.steps.map((s) => ({
-    key: s.key, name: s.name, skip: !!s.skip, autoAdded: !!s.autoAdded, reason: s.reason ?? null,
-    home: homeOf(item, s.key), kind: outputOf(s.key)?.makes.kind, ref: outputOf(s.key)?.makes.ref,
+    // The catalog's current name, so a path saved before a rename reads as its page does.
+    key: s.key, name: outputOf(s.key)?.name ?? s.name, skip: !!s.skip, autoAdded: !!s.autoAdded, reason: s.reason ?? null,
+    home: homeOf(item, s.key), part: partOf(item, s.key), kind: outputOf(s.key)?.makes.kind, ref: outputOf(s.key)?.makes.ref,
     ...statusOf(item, s.key, env),
   }))
 }
 
-/** Counts per status, for the panel's button ("Your outputs: 3 of 5 done"). */
+/** Counts per status, for the panel's button ("Outputs: 3/5 done", read as "3 of 5 done"). */
 export function outputCounts(item, env = {}) {
   const rows = outputRows(item, env).filter((r) => !r.skip)
   const by = (st) => rows.filter((r) => r.status === st).length
-  return { total: rows.length, done: by('done'), stale: by('stale'), review: by('needs-review') }
+  return { total: rows.length, done: by('done'), stale: by('stale'), review: by('needs-review'), notStarted: by('not-started') }
 }
 
 /**

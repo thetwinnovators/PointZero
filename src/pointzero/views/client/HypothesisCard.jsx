@@ -3,24 +3,33 @@
 // priority PointZero computed (with the reason), the risk you set, how to
 // check it, and what you learned. A model draft waits for Accept or Reject.
 
-import { useState } from 'react'
-import { Check, Pencil, Trash2, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Check, CircleX, Flag, Gauge, MessageSquareReply, Pencil, Search, Trash2, Waypoints, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
-import { SelectField, TextField } from '../../design/components/Field.jsx'
-import { Segmented } from '../../design/components/Misc.jsx'
-import { STATUS, STATUS_ORDER, RISKS, typeLabel, confidenceOf, priorityOf, basisText, isPending } from '../../core/hypotheses.js'
+import { TextField } from '../../design/components/Field.jsx'
+import { Card, Segmented } from '../../design/components/Misc.jsx'
+import { STATUS, RISKS, typeLabel, confidenceOf, priorityOf, basisText, isPending } from '../../core/hypotheses.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
+import StatusChip from './StatusChip.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
+import CopyButton from '../../ui/CopyButton.jsx'
+import SourceDocs from './SourceDocs.jsx'
+import ConflictCard, { ConflictPill } from './ConflictCard.jsx'
+import { hypothesisConflict } from '../../core/conflicts.js'
 
-const STATUS_OPTIONS = STATUS_ORDER.map((s) => ({ value: s, label: STATUS[s].label }))
+const EFFECT_WORD = { confirms: 'confirms it', contradicts: 'contradicts it', changes: 'changes it', none: 'no effect on it' }
 
-function Fact({ label, children }) {
+// Each fact is a small tile with an icon, two to a row, so a card scans at a
+// glance (user, 2026-12-06: "easier to scan and read ... a grid layout").
+function Fact({ label, icon: Icon, children }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-caption font-normal text-ink-soft">{label}</dt>
-      <dd className="text-body text-ink">{children}</dd>
+    <div className="flex min-w-0 flex-col gap-1 rounded-xs bg-tray p-3">
+      <dt className="flex items-center gap-1.5 text-caption font-semibold text-heading">
+        {Icon && <Icon size={14} strokeWidth={1.75} className="shrink-0 text-title" aria-hidden="true" />}{label}
+      </dt>
+      <dd className="text-caption font-normal text-ink">{children}</dd>
     </div>
   )
 }
@@ -30,24 +39,39 @@ function Fact({ label, children }) {
  * onEdit(open), onSave(fields), onStatus(status), onOutcome(text), onRisk(risk),
  * onAccept(text?), onReject(), onDelete().
  */
-export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete }) {
+export default function HypothesisCard({ item = null, h, refLabel = null, answers = [], lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete, saveItem = null }) {
   const [confirm, setConfirm] = useState(false)
+  // A client document says otherwise: Disputed, its status kept, until you review it (core/conflictCheck.js).
+  const dispute = item ? hypothesisConflict(item, h.id) : null
+  const card = useRef(null)
   const [outcome, setOutcome] = useState(h.outcome ?? '')
   const pending = isPending(h)
-  const conf = confidenceOf(h)
-  const pri = priorityOf(h)
+  // While disputed it counts as Low confidence and is open again (user, 2026-12-09).
+  const conf = confidenceOf(h, undefined, !!dispute)
+  const pri = priorityOf(h, undefined, !!dispute)
   const origin = h.origin === 'model' ? { by: h.editedByYou ? 'ai-edited' : 'ai', model: h.model } : null
 
   return (
-    <article
+    <Card
+      as="article"
+      radius="card"
+      ref={card}
       data-pz-id="validate.hypothesis"
       data-pz-entity-id={h.id}
       aria-label={`${pending ? 'Draft hypothesis' : STATUS[h.status]?.label}: ${h.statement}`}
       data-pz-lit={lit || undefined}
-      className={`@container flex flex-col gap-3 rounded-md border p-4 shadow-card motion-safe:transition-shadow ${pending ? 'border-copilot-line bg-copilot-tint' : lit ? 'border-primary bg-primary-tint ring-2 ring-primary' : 'border-line bg-page'}`}
+      className={`@container flex flex-col gap-3 border p-4 motion-reduce:transform-none ${pending ? 'border-copilot-line bg-copilot-tint!' : lit ? 'border-primary bg-primary-tint! ring-2 ring-primary' : 'border-line'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <HypothesisBadge status={h.status} />
+        {/* The badge is the status picker, as on the journey notes (user, 2026-12-06); only you mark it Validated or Invalidated. */}
+        {!pending && onStatus ? (
+          // The same chip and menu as a fact's source (user, 2026-12-10: "Can we merge these components?").
+          <StatusChip pzId="validate.hypothesis.status" menuPzId="validate.hypothesis.status-menu" itemPzId="validate.hypothesis.status-option" entityId={h.id} status={h.status} onStatus={onStatus}
+            title="Change its evidence status. Only you can mark it Validated or Invalidated." />
+        ) : <HypothesisBadge status={h.status} />}
+        {/* Its short label, used by Questions to ask (approved 2026-12-08). */}
+        {refLabel && <span className="font-data text-caption font-semibold text-heading" data-pz-id="validate.hypothesis.ref">{refLabel}</span>}
+        {dispute && <ConflictPill>Disputed</ConflictPill>}
         <Chip>{typeLabel(h.type)}</Chip>
         {pending && <PendingReview title="A model draft: it adds no confidence until you accept it." />}
         {origin && <OriginChip origin={origin} />}
@@ -58,14 +82,30 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
         <HypothesisForm initial={h} saveLabel={pending ? 'Accept with changes' : 'Save changes'} onSave={onSave} onCancel={() => onEdit(false)} />
       ) : (
         <>
-          <p className="text-body font-medium text-ink">{h.statement}</p>
-          <dl className="grid gap-3 @2xl:grid-cols-2">
-            <Fact label="Confidence (computed by PointZero)"><span className="font-data">{conf.level}</span>: {conf.reason}</Fact>
-            <Fact label="Based on">{basisText(h)}</Fact>
-            {h.method && <Fact label="How to check it">{h.method}</Fact>}
-            {h.changeIf && <Fact label="What would show it is wrong">{h.changeIf}</Fact>}
-            {!pending && pri.note && <Fact label="Priority">{pri.note}</Fact>}
+          {/* The statement leads, larger and in the dark heading colour (user, 2026-12-06). */}
+          <p className="text-lead text-heading">{h.statement}</p>
+          <dl className="grid gap-2 @md:grid-cols-2">
+            <Fact label="Confidence (computed by PointZero)" icon={Gauge}><span className="font-data font-semibold">{conf.level}</span>: {conf.reason}</Fact>
+            <Fact label="Based on" icon={Waypoints}>{basisText(h)}</Fact>
+            {h.method && <Fact label="How to check it" icon={Search}>{h.method}</Fact>}
+            {h.changeIf && <Fact label="What would show it is wrong" icon={CircleX}>{h.changeIf}</Fact>}
+            {!pending && pri.note && <Fact label="Priority" icon={Flag}>{pri.note}</Fact>}
           </dl>
+          {dispute && saveItem && <ConflictCard item={item} conflict={dispute} save={saveItem} />}
+          {/* Answers recorded in Questions to ask: the evidence behind any move. */}
+          {answers.length > 0 && (
+            <div className="flex flex-col gap-1.5" data-pz-id="validate.hypothesis.answers">
+              <h4 className="flex items-center gap-1.5 text-caption font-semibold text-heading"><MessageSquareReply size={14} strokeWidth={1.75} className="text-title" aria-hidden="true" />Answers from the client meeting</h4>
+              <ul className="flex flex-col gap-1.5">
+                {answers.map((a) => (
+                  <li key={a.id} className="rounded-xs bg-tray p-3 text-caption text-ink">
+                    <span className="font-semibold text-heading">{a.text}</span> &ldquo;{a.answer}&rdquo;
+                    <span className="block text-ink-soft">{[a.answeredBy, a.answeredAt, a.effect && EFFECT_WORD[a.effect]].filter(Boolean).join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
 
@@ -74,19 +114,18 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
           <Button pzId="validate.hypothesis.accept" data-pz-entity-id={h.id} variant="secondary" size="sm" icon={Check} onClick={() => onAccept()}>Accept</Button>
           <Button pzId="validate.hypothesis.edit" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => onEdit(true)}>Edit, then accept</Button>
           <Button pzId="validate.hypothesis.reject" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={X} onClick={onReject}>Reject</Button>
+          <span className="ml-auto"><SourceDocs item={item} files={h.basis?.files} pzId="validate.hypothesis.source" /></span>
         </div>
       )}
 
       {!editing && !pending && (
         <div className="mt-auto flex flex-col gap-3 border-t border-line pt-3">
+          {/* The client document it came from, when it came from one (user, 2026-12-08). */}
+          <SourceDocs item={item} files={h.basis?.files} pzId="validate.hypothesis.source" />
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex flex-col gap-1.5">
               <span className="text-caption text-ink-soft" id={`risk-${h.id}`}>Risk if it is wrong</span>
               <Segmented pzId="validate.hypothesis.risk" label={`Risk if "${h.statement.slice(0, 40)}" is wrong`} value={h.risk ?? ''} options={RISKS} onChange={onRisk} />
-            </div>
-            <div className="w-full sm:w-56">
-              <SelectField pzId="validate.hypothesis.status" label="Evidence status" value={h.status} options={STATUS_OPTIONS} onChange={(e) => onStatus(e.target.value)}
-                hint="Only you can mark it Validated or Invalidated." />
             </div>
             <div className="ml-auto flex items-center gap-1">
               <Button pzId="validate.hypothesis.edit" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => onEdit(true)}>Edit</Button>
@@ -96,9 +135,11 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
                   <Button pzId="validate.hypothesis.delete-confirm" data-pz-entity-id={h.id} variant="destructive" size="sm" onClick={onDelete}>Delete</Button>
                   <Button pzId="validate.hypothesis.delete-cancel" data-pz-entity-id={h.id} variant="tertiary" size="sm" onClick={() => setConfirm(false)}>Keep</Button>
                 </span>
-              ) : (
+              ) : (<>
+                {/* Quick copy of the card as it reads (user, 2026-12-06). */}
+                <CopyButton pzId="validate.hypothesis.copy" label="Copy this hypothesis" target={card} />
                 <Button pzId="validate.hypothesis.delete" data-pz-entity-id={h.id} variant="tertiary" size="icon" icon={Trash2} aria-label="Delete this hypothesis" title="Delete" onClick={() => setConfirm(true)} />
-              )}
+              </>)}
             </div>
           </div>
           {STATUS[h.status]?.resolved && (
@@ -107,6 +148,6 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
           )}
         </div>
       )}
-    </article>
+    </Card>
   )
 }

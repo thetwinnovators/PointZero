@@ -15,17 +15,17 @@ const Q = Object.fromEntries(EMPATHY.map((q) => [q.key, q]))
 export default function EmpathyMap({ e }) {
   const filled = EMPATHY.filter((q) => String(e[q.key] ?? '').trim()).length
   return (
-    <section data-pz-id="users.persona.empathy" data-pz-entity-id={e.id} aria-label="Empathy map" className="flex flex-col gap-2">
+    <section data-pz-id="business.persona.empathy" data-pz-entity-id={e.id} aria-label="Empathy map" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <h4 className="text-body font-semibold text-ink">Empathy map</h4>
         <span className="text-caption font-normal text-ink-soft">{filled} of {EMPATHY.length} filled</span>
       </div>
+      {/* One grid of six (user, 2026-12-09: "streamline the layout"): the four
+          quadrants, then Pains and Gains on their tints in the same frame. */}
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line">
         {['says', 'thinks', 'behaviours', 'feels'].map((k) => <Quadrant key={k} q={Q[k]} value={e[k]} />)}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Quadrant q={Q.frustrations} value={e.frustrations} tone="border border-drop-accent/40 bg-drop-tint rounded-md" />
-        <Quadrant q={Q.goals} value={e.goals} tone="border border-primary/40 bg-primary-tint rounded-md" />
+        <Quadrant q={Q.frustrations} value={e.frustrations} tone="bg-drop-tint" />
+        <Quadrant q={Q.goals} value={e.goals} tone="bg-primary-tint" />
       </div>
     </section>
   )
@@ -34,13 +34,19 @@ export default function EmpathyMap({ e }) {
 function Quadrant({ q, value, tone = 'bg-page' }) {
   const Icon = ICON[q.key]
   const v = String(value ?? '').trim()
+  // Several entries, one per line (user, 2026-12-05); Says and Thinks read as the persona's voice.
+  const lines = v.split(/\n+/).map((l) => l.trim()).filter(Boolean)
+  const voiced = q.key === 'says' || q.key === 'thinks'
+  const say = (l) => (voiced ? `\u201C${l.replace(/^["\u201C]|["\u201D]$/g, '')}\u201D` : l)
   return (
-    <div className={`flex min-h-[84px] flex-col gap-1 p-3 ${tone}`}>
+    <div className={`flex flex-col gap-1 px-3 py-2.5 ${tone}`}>
       <span className="inline-flex items-center gap-1.5 text-caption font-semibold text-ink" title={q.hint}>
         <Icon size={14} strokeWidth={1.5} aria-hidden="true" className="text-primary" />
         {q.label}
       </span>
-      {v ? <p className="text-body text-ink">{v}</p> : <p className="text-caption font-normal text-ink-soft">Not known yet: {q.hint.toLowerCase()}.</p>}
+      {lines.length > 1
+        ? <ul className={`flex flex-col gap-1.5 text-caption font-normal leading-relaxed text-ink ${voiced ? '' : 'list-disc pl-5'}`}>{lines.map((l, i) => <li key={i}>{say(l)}</li>)}</ul>
+        : v ? <p className="text-caption font-normal leading-relaxed text-ink">{say(v)}</p> : <p className="text-caption font-normal text-ink-soft">Not known yet: {q.hint.toLowerCase()}.</p>}
     </div>
   )
 }

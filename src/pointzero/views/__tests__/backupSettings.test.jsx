@@ -73,6 +73,28 @@ describe('Settings → Backups', () => {
     expect(await within(dialog).findByText('The database is damaged (malformed).')).toBeTruthy()
     expect(within(dialog).queryByRole('button', { name: 'Replace with this backup' })).toBeNull()
     expect(api.restoreBackup).not.toHaveBeenCalled()
+    // Never a dead end: back to the list to pick another.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Choose another backup' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('list', { name: 'Backups' })).toBeTruthy()
+  })
+
+  it('a list that could not be loaded offers Try again, which loads it', async () => {
+    api.listBackups.mockRejectedValueOnce(new Error('Failed to fetch'))
+    render(<BackupSettings />)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Is the PointZero server running/)
+    expect(screen.getByRole('button', { name: 'Back up now' }).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('C:/Users/me/.pointzero/backups')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(api.listBackups).toHaveBeenCalledTimes(2)
+  })
+
+  it('says how to turn the daily backup on when it is off', async () => {
+    api.listBackups.mockResolvedValue({ ...listed([daily]), daily: false })
+    render(<BackupSettings />)
+    expect((await screen.findByRole('status')).textContent).toMatch(/POINTZERO_BACKUP=off/)
   })
 
   it('Cancel changes nothing', async () => {

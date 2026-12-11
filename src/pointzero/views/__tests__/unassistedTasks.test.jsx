@@ -23,7 +23,7 @@ vi.mock('../../core/api.js', () => ({
   researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })), planResearch: vi.fn(),
   startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
 }))
 const pdf = vi.hoisted(() => vi.fn(async () => 'report.pdf'))
 vi.mock('../sprint/downloads.js', () => ({ downloadSprintPdf: pdf, fileName: () => 'f', saveBlob: () => {} }))
@@ -47,7 +47,7 @@ const finished = () => ({
 /** Click a control as a person would, and fail if study mode would have hidden it. */
 function use(el) {
   const anchor = el.closest('[data-pz-id]')?.dataset.pzId
-  expect(HIDDEN.has(anchor), `the task used "${anchor}", which needs Agent .0 or help`).toBe(false)
+  expect(HIDDEN.has(anchor), `the task used "${anchor}", which needs .0 or help`).toBe(false)
   fireEvent.click(el)
 }
 
@@ -64,8 +64,8 @@ const app = (path) => render(
 
 beforeEach(() => { store.items = []; store.saved = []; runSprint.mockClear(); pdf.mockClear() })
 
-describe('core tasks with no Agent .0 and no help', () => {
-  it('study mode hides Agent .0 and help, and nothing the tasks below need', () => {
+describe('core tasks with no .0 and no help', () => {
+  it('study mode hides .0 and help, and nothing the tasks below need', () => {
     for (const id of ['shell.copilot', 'home.composer.do-it', 'home.composer.improve', 'shell.help', 'help.show-me']) expect(HIDDEN.has(id)).toBe(true)
     for (const id of ['home.composer.start', 'analyse.run.start', 'decide.evidence.confirm', 'decide.disposition.save', 'build.export.pdf']) expect(HIDDEN.has(id)).toBe(false)
   })
@@ -93,13 +93,16 @@ describe('core tasks with no Agent .0 and no help', () => {
   it('3. find the verdict and why it is not Build, on the screen', async () => {
     store.items = [finished()]
     app('/sprints/s1?phase=decide')
-    expect(await screen.findByText('Why not Build?')).toBeTruthy()
+    // Why not Build lived in the side column, now removed (user, 2026-12-10); the Decision page says what would change it.
+    expect(await screen.findByText('What would change the decision')).toBeTruthy()
     expect(document.querySelector('[data-pz-id="decide.verdict"]').textContent).toMatch(/Score \d+/)   // the reason, in plain words
   })
 
   it('4. confirm a source, and see the evidence count change', async () => {
     store.items = [finished()]
-    app('/sprints/s1?phase=decide')
+    app('/sprints/s1?phase=decide&part=decision')
+    // Pillars and evidence is folded into the Decision page (user, 2026-12-09).
+    // Pillars and evidence is always open now (user, 2026-12-10).
     use((await screen.findAllByRole('button', { name: /Desirability/ }))[0])
     use(await screen.findByRole('button', { name: 'Confirm source' }))
     await waitFor(() => expect(store.saved.at(-1)?.stage5.pillars.Desirability.evidence[0].confirmedAt).toBeTruthy())
@@ -107,15 +110,17 @@ describe('core tasks with no Agent .0 and no help', () => {
 
   it('5. record your decision', async () => {
     store.items = [finished()]
-    app('/sprints/s1?phase=decide')
+    app('/sprints/s1?phase=decide&part=decision')
     use(await screen.findByRole('radio', { name: 'Go ahead' }))
-    use(screen.getByRole('button', { name: 'Save decision' }))
+    fireEvent.change(screen.getByLabelText(/Decided by/), { target: { value: 'ldr_amara' } })
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'The evidence holds up' } })
+    use(screen.getByRole('button', { name: 'Save and sign' }))
     await waitFor(() => expect(store.saved.at(-1)?.disposition?.value).toBe('validated'))
   })
 
   it('6. make the report', async () => {
     store.items = [finished()]
-    app('/sprints/s1?phase=build')
+    app('/sprints/s1?phase=build&part=export')
     use(await screen.findByRole('button', { name: 'PDF' }))
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1))
   })
@@ -131,7 +136,7 @@ describe('core tasks with no Agent .0 and no help', () => {
     use(screen.getByRole('button', { name: 'Start with step 1: frame the client' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/sprints\/[^?]+\?phase=frame$/))
     expect(store.saved[0]).toMatchObject({ projectMode: 'client_discovery', anonymize: { enabled: true } })
-    expect(await screen.findByRole('heading', { level: 2, name: 'Frame' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Define' })).toBeTruthy()
   })
 
   it('8. say how much is known and the one thing most worth finding out', async () => {
@@ -148,12 +153,12 @@ describe('core tasks with no Agent .0 and no help', () => {
   it('9. write down one belief about the client, and say how much it would matter if it were wrong', async () => {
     store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [] }]
     app('/sprints/c1?phase=validate')
-    use(await screen.findByRole('button', { name: 'Add hypothesis' }))
+    use(await screen.findByRole('button', { name: 'Add the first hypothesis' }))
     fireEvent.change(screen.getByLabelText(/Statement/), { target: { value: 'We believe that store staff lose an hour a day to refill calls because patients cannot see the status.' } })
     fireEvent.change(screen.getByLabelText(/^Risk if it is wrong/), { target: { value: 'high' } })
     use(screen.getByRole('button', { name: 'Add to the register' }))
     await waitFor(() => expect(store.items[0].hypotheses?.[0]).toMatchObject({ risk: 'high', status: 'assumed' }))
-    expect(await screen.findByRole('heading', { name: 'Register (1)' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Hypotheses (1)' })).toBeTruthy()
   })
 
   it('11. write down how the client most likely makes money, and turn it into a hypothesis to check', async () => {
@@ -167,8 +172,8 @@ describe('core tasks with no Agent .0 and no help', () => {
     fireEvent.change(screen.getByLabelText(/^Figure/), { target: { value: 'About 70% of revenue' } })
     use(document.querySelector('[data-pz-id="discovery.form.save"]'))
     await waitFor(() => expect(store.items[0].businessModel[0]).toMatchObject({ block: 'revenue', figure: 'About 70% of revenue', basis: { kind: 'client' } }))
-    use(await screen.findByRole('button', { name: 'Make a hypothesis' }))
-    use(screen.getByRole('button', { name: 'Add to the register' }))
+    use(await screen.findByRole('button', { name: 'Add to the register' }))
+    use(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add to the register' }))
     await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(1))
     expect(store.items[0].businessModel[0].hypothesisIds).toEqual([store.items[0].hypotheses[0].id])
   })
@@ -180,15 +185,17 @@ describe('core tasks with no Agent .0 and no help', () => {
     app('/sprints/c1?phase=users')
     const gaps = await screen.findByRole('complementary', { name: 'Gaps and conflicts' })
     const gap = within(gaps).getByRole('button', { name: /No screen or step lets users do this/ })
-    use(gap)
-    const selected = await screen.findByRole('region', { name: 'Selected intent' })
+    use(gap)                                           // Show on map: focus lands on that intent
+    expect(document.activeElement?.dataset.pzEntityId).toBe('in_u')
+    use(document.activeElement)                        // open it to read why it matters
+    const selected = await screen.findByRole('dialog')
     expect(selected.textContent).toMatch(/No screen or step lets users do this\. Edit it to link it, or ask the client\./)
   })
 
   it("13. draw where a persona's journey hurts, and say which stage is worst", async () => {
     const persona = { id: 'dx_p', kind: 'personas', text: 'Shift worker on repeat medication', intentIds: [], basis: { kind: 'you' }, hypothesisIds: [], origin: 'you', review: null, history: [] }
     store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [], personas: [persona], journeys: [] }]
-    app('/sprints/c1?phase=research')
+    app('/sprints/c1?phase=define&part=journeys')
     use(await screen.findByRole('button', { name: 'Add a stage' }))
     fireEvent.change(screen.getByLabelText(/^Stage/), { target: { value: 'Asks for a refill' } })
     use(document.querySelector('[data-pz-id="discovery.form.save"]'))
@@ -197,7 +204,7 @@ describe('core tasks with no Agent .0 and no help', () => {
     fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Nobody says when it will be ready.' } })
     use(document.querySelector('[data-pz-id="discovery.form.save"]'))
     await waitFor(() => expect(store.items[0].journeys[1]).toMatchObject({ kind: 'cell', lane: 'pain', severity: '' }))
-    use(screen.getByRole('radio', { name: 'Pain points' }))
+    // The rating is under the journey map, in the same sub-tab (2026-12-09).
     const sev = await screen.findByLabelText('Severity')
     expect(HIDDEN.has(sev.dataset.pzId)).toBe(false)
     fireEvent.change(sev, { target: { value: 'high' } })
@@ -208,9 +215,8 @@ describe('core tasks with no Agent .0 and no help', () => {
   it('14. plan the research that would check a hypothesis', async () => {
     const base = { id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [], researchPlan: [] }
     store.items = [addHypothesis(base, { statement: 'We believe that patients phone because they cannot see the refill status.', type: 'user' }).item]
-    app('/sprints/c1?phase=research')
-    use(await screen.findByRole('radio', { name: 'Research plan' }))
-    expect(await screen.findByText(/Open hypotheses no question checks yet \(1\)/)).toBeTruthy()
+    app('/sprints/c1?phase=validate&part=plan')
+    expect((await screen.findByRole('heading', { name: /Open hypotheses no question checks yet/ })).textContent).toMatch(/yet\s*1$/)
     use(screen.getByRole('button', { name: 'Add a question' }))
     fireEvent.change(screen.getByLabelText(/What we need to learn/), { target: { value: 'How patients find out today that a refill is ready' } })
     use(screen.getByLabelText(/patients phone because they cannot see the refill status/))

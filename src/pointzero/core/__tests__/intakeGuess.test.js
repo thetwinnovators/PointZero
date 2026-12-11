@@ -1,4 +1,4 @@
-// "Guess the rest" in Frame (user, 2026-12-02): the model fills only empty
+// "Guess the rest" in Define (user, 2026-12-02): the model fills only empty
 // fields, never the name, the client's words or links, and every guess is
 // Assumed and marked as the model's.
 import { describe, it, expect } from 'vitest'

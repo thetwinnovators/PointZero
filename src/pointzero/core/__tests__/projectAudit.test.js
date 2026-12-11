@@ -51,15 +51,15 @@ describe('Project audit', () => {
     ]))
     expect(dv.some(([, t]) => t === 'Hypothesis drafted')).toBe(false)
   })
-  it('separates Agent .0, you, PointZero and comments', () => {
-    expect(filterAudit(events, 'agent').map((e) => e.title)).toEqual(expect.arrayContaining(['Searched the web', 'Agent .0 proposed: update field', 'Hypothesis drafted']))
+  it('separates .0, you, PointZero and comments', () => {
+    expect(filterAudit(events, 'agent').map((e) => e.title)).toEqual(expect.arrayContaining(['Searched the web', '.0 proposed: update field', 'Hypothesis drafted']))
     expect(filterAudit(events, 'system').map((e) => e.title)).toEqual(['Verdict changed'])
     expect(filterAudit(events, 'comments')).toHaveLength(1)
     expect(filterAudit(events, 'you').some((e) => e.kind === 'comment')).toBe(false)
   })
-  it('names Agent .0 log entries in plain words and leaves out internal bookkeeping', () => {
+  it('names .0 log entries in plain words and leaves out internal bookkeeping', () => {
     const titles = events.map((e) => e.title)
-    expect(titles).toEqual(expect.arrayContaining(['Agent .0 finished: Do it for me, run analysis', 'You approved: Do it for me, create project']))
+    expect(titles).toEqual(expect.arrayContaining(['.0 finished: Do it for me, run analysis', 'You approved: Do it for me, create project']))
     expect(titles.some((t) => /drift|could not find/.test(t))).toBe(false)
   })
   it('groups by day', () => {

@@ -23,7 +23,7 @@ function Mark({ tone = 'dark', brightDot = false }) {
   }
   return (
     <>
-      <rect x="2" y="42" width="14" height="14" rx="1.5" className={tone === 'light' || brightDot ? 'fill-focus' : 'fill-primary'} />
+      <rect x="2" y="42" width="14" height="14" rx="1.5" className={tone === 'light' || brightDot ? 'fill-signal' : 'fill-primary'} />
       <path d={ZERO} fillRule="evenodd" className={tone === 'light' ? 'fill-page' : 'fill-heading'} />
     </>
   )
@@ -34,7 +34,7 @@ function Mark({ tone = 'dark', brightDot = false }) {
  * PointZero's AI write something, in the button's own colour. Takes the same
  * props as a lucide icon.
  */
-// Magenta, Agent .0's colour (user, 2026-12-04: "make the .0 icons a magenta
+// Magenta, .0's colour (user, 2026-12-04: "make the .0 icons a magenta
 // colour"), wherever it sits; white on a filled (primary) button so it stays
 // readable there, and grey when its button is disabled. A colour the caller
 // passes is dropped so every .0 icon matches; sizes and spacing are kept.

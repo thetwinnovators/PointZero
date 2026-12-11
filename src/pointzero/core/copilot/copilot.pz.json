@@ -3,7 +3,7 @@
     {
       "id": "action.update-field",
       "name": "Draft into a field",
-      "description": "Puts Agent .0's draft text into one of the project's text fields (problem, discovery, PRD and so on).",
+      "description": "Puts .0's draft text into one of the project's text fields (problem, discovery, PRD and so on).",
       "risk": "low",
       "gates": [
         "apply"
@@ -66,7 +66,7 @@
       ],
       "reversible": true,
       "tests": [
-        "an Agent .0 evidence draft is llm, has no link, cannot be confirmed and never counts"
+        "a .0 evidence draft is llm, has no link, cannot be confirmed and never counts"
       ]
     },
     {
@@ -112,7 +112,7 @@
     {
       "id": "action.generate-image",
       "name": "Generate images",
-      "description": "Agent .0's generate_image tool: makes 1 to 4 images from a prompt you approve, with the provider chosen in Settings. The images appear in the chat and change nothing in the project.",
+      "description": ".0's generate_image tool: makes 1 to 4 images from a prompt you approve, with the provider chosen in Settings. The images appear in the chat and change nothing in the project.",
       "risk": "medium",
       "gates": [
         "apply",

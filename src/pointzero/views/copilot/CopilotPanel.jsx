@@ -10,41 +10,48 @@
 
 import AnswerFeedback from './AnswerFeedback.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { X, Send, Square, Info, OctagonX, CircleHelp, History } from 'lucide-react'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { X, Send, Square, Info, OctagonX } from 'lucide-react'
 import HelpBrowser from '../help/HelpBrowser.jsx'
 import ProjectAudit from './ProjectAudit.jsx'
+import CommentsTab from '../comments/CommentsTab.jsx'
+import { threadsOf } from '../../core/comments.js'
 import DictateButton from '../../ui/DictateButton.jsx'
 import DoItPanel from './DoItPanel.jsx'
 import { subscribeDoIt, startDoIt, startContinue, stopDoIt } from './doitStore.js'
 import { IN_CONTROL } from '../../core/copilot/doit.js'
 import Button from '../../design/components/Button.jsx'
+import { TabList } from '../../design/components/Tabs.jsx'
 import DraftCard from './DraftCard.jsx'
 import ImageViewer from './ImageViewer.jsx'
 import { subscribeCopilotHost, subscribePanel, setPanelOpen, setPanelTab, takePending, getCopilotHost } from '../../core/copilot/host.js'
 import { showMe } from './guideStore.js'
 import { Crosshair } from 'lucide-react'
 import { LogoMark } from '../../design/components/Logo.jsx'
-import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
+import { respond, SOURCES, COMMANDS, flagUnsourced } from '../../core/copilot/engine.js'
+import ReplyBody from '../../ui/chat/ReplyBody.jsx'
+import { AgentHeader, UserMessage, BasedOn, ReplyNotice, CopyReply } from './MessageParts.jsx'
+import { plainError } from './messageText.js'
 import { applyAction, undoAction, planAction } from '../../core/copilot/actions.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { auditCopilot, retrieveAttachments, setAttachmentPermission, generateImages } from '../../core/api.js'
 import { loadImageSettings } from '../../core/imageGen.js'
-import { FileText, ExternalLink } from 'lucide-react'
 import { safeExternalUrl } from '../../ui/safeUrl.js'
+import { TextLink } from '../../design/components/TextLink.jsx'
 import { manifest } from '../../manifest/index.js'
+import { quickReplies } from '../../core/copilot/quickReplies.js'
+import { activePageActions, runPageAction } from '../../design/components/pageAgent.js'
 
-const QUICK = {
-  none: ['/do', 'How do I start a project?', 'What does the verdict mean?'],
-  composer: ['/do', '/improve', '/improve title'],
-  define: ['/improve', '/improve title', 'What makes a good problem statement?'],
-  analyse: ['/retry', '/explain stage 4', 'Summarise the analysis'],
-  decide: ['Why this verdict?', 'What would make this Build?', '/evidence Viability'],
-  build: ['/prd', '/export'],
+/** The open page's title and the line under it (PhaseHeader), so .0 knows which page it is on. */
+function pageHeading() {
+  const h = document.querySelector('h2.text-h1')
+  const about = h?.nextElementSibling?.tagName === 'P' ? h.nextElementSibling.textContent : ''
+  return { pageName: h?.textContent ?? '', pageAbout: String(about ?? '').trim() }
 }
 
-const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help', review: '/review', compare: '/compare' }
+
+const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help', review: '/review' }
 
 /** Controls an answer mentions, as Show me buttons (SM-1): explicit targets, then referenced controls. */
 function showMeTargets(m) {
@@ -65,12 +72,17 @@ const animates = () => typeof window !== 'undefined' && typeof window.matchMedia
 
 export default function CopilotPanel() {
   const routerNavigate = useNavigate()
+  const { pathname } = useLocation()
   const [host, setHost] = useState(null)
   const [open, setOpen] = useState(false)
   const [localMessages, setLocalMessages] = useState([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [streaming, setStreaming] = useState('')
+  // What has streamed so far, kept for Stop (the partial answer stays; user, 2026-12-09).
+  const partialRef = useRef('')
+  // One polite announcement at a time, outside the message list (never per token).
+  const [announce, setAnnounce] = useState('')
   const abortRef = useRef(null)
   const listRef = useRef(null)
   const asideRef = useRef(null)
@@ -128,10 +140,9 @@ export default function CopilotPanel() {
     navigate: (to) => ROUTES[to] && routerNavigate(ROUTES[to]),
   }, [host, routerNavigate])
 
-  const navigateAnywhere = useCallback((to, args = {}) => {
-    if (to === 'compare' && Array.isArray(args.ids) && args.ids.length) { routerNavigate(`/compare?ids=${args.ids.map(encodeURIComponent).join(',')}`); return }
+  const navigateAnywhere = useCallback((to, args) => {
     if (ROUTES[to]) { routerNavigate(ROUTES[to]); return }
-    adapter.navigate?.(to)
+    adapter.navigate?.(to, args)
   }, [adapter, routerNavigate])
 
   const audit = useCallback((action, outcome, args, detail) => { auditCopilot({ sprintId, action, outcome, args, detail }) }, [sprintId])
@@ -140,16 +151,18 @@ export default function CopilotPanel() {
   // to read …?"); { allowOnce: [fileId] } or { noFiles } answer that question.
   const send = useCallback(async (text, opts = {}) => {
     const t = String(text ?? '').trim()
-    if (!t || busy) return
-    if (!opts.quiet) setInput('')
     const live = getCopilotHost()
     const ad = live ?? adapter
     const liveId = live?.kind === 'sprint' ? live.latest()?.id ?? null : null
-    const base = live?.kind === 'sprint' ? (live.latest()?.copilotHistory ?? []) : messages
+    // `opts.lead`: a ready answer shown first, while the model writes (Explain this).
+    const lead = opts.lead ? [{ id: newId(), at: new Date().toISOString(), ...opts.lead }] : []
+    const base = [...(live?.kind === 'sprint' ? (live.latest()?.copilotHistory ?? []) : messages), ...lead]
+    if (!t || busy) { if (lead.length) await store(base); return }
+    if (!opts.quiet) setInput('')
     const log = (action, outcome, args, detail) => auditCopilot({ sprintId: liveId, action, outcome, args, detail })
     let list = opts.quiet ? [...base] : [...base, { id: newId(), role: 'user', text: t, at: new Date().toISOString() }]
     await store(list)
-    setBusy(true); setStreaming('')
+    setBusy(true); setStreaming(''); partialRef.current = ''; setAnnounce('.0 is writing')
     const ctrl = new AbortController()
     abortRef.current = ctrl
     try {
@@ -157,12 +170,19 @@ export default function CopilotPanel() {
         text: t, item: ad.latest?.() ?? null, phase: live?.phase, manifest, page: window.location.pathname,
         env: {
           ...(ad.env ?? {}), images: imagesEnv, composer: live?.kind === 'composer' ? live.composer() : undefined,
+          // What the page's .0 button can do, and the page's title, so a typed request can run it.
+          pageActions: activePageActions(), ...pageHeading(),
           files: liveId ? { retrieve: (q, o) => retrieveAttachments(liveId, q, o) } : undefined,
         },
         chat: (m, o) => streamChat(m, { ...o, signal: ctrl.signal }), numCtx: OLLAMA_CONFIG.numCtx,
-        history: list.slice(-6), onToken: (s) => setStreaming(s), signal: ctrl.signal,
+        history: list.slice(-6), onToken: (s) => { partialRef.current = s; setStreaming(s) }, signal: ctrl.signal,
         allowOnce: opts.allowOnce, noFiles: opts.noFiles,
       })
+      // Run the page's own action, as a click on its .0 button would (pageIntent.js).
+      if (out.runPageAction && !runPageAction(out.runPageAction.id, routerNavigate)) {
+        out.text = `“${out.runPageAction.label}” is no longer on this page, so nothing ran.`
+      }
+      if (out.runPageAction) log('pageAction', 'applied', { label: out.runPageAction.label })
       const msg = {
         id: newId(), role: 'copilot', text: out.text, source: out.source, refs: out.refs, at: new Date().toISOString(),
         drafts: out.proposals.map((plan) => ({ plan, status: 'proposed' })), refusals: out.refusals,
@@ -170,14 +190,26 @@ export default function CopilotPanel() {
         ...(out.citations?.length ? { citations: out.citations } : {}),
         ...(out.showme?.length ? { showme: out.showme } : {}),
         ...(out.links?.length ? { links: out.links } : {}),
+        ...(out.choices?.length ? { choices: out.choices } : {}),
       }
       if (out.doit?.continue) startContinue({ request: out.doit.request })
       else if (out.doit) startDoIt({ request: out.doit.request, research: live?.kind === 'composer' ? live.composer().research : undefined })
       for (const p of out.proposals) log(p.action, 'proposed', p.args)
       for (const r of out.refusals) log(r.action || 'unknown', 'refused', null, r.reason)
       list = [...list, msg]
+      setAnnounce('.0 replied')
     } catch (e) {
-      list = [...list, { id: newId(), role: 'copilot', text: ctrl.signal.aborted ? 'Stopped.' : `Something went wrong: ${e?.message ?? e}`, source: 'none', at: new Date().toISOString() }]
+      const at = new Date().toISOString()
+      if (ctrl.signal.aborted) {
+        // Stop keeps what had arrived, without the action block, and still flags an unsourced "validated".
+        const partial = partialRef.current.replace(/```action[\s\S]*$/i, '').trim()
+        list = [...list, { id: newId(), role: 'copilot', text: partial ? flagUnsourced(partial) : '', source: partial ? 'model' : 'none', stopped: true, question: t, at }]
+        setAnnounce('Stopped')
+      } else {
+        // A plain reason, never the raw error text.
+        list = [...list, { id: newId(), role: 'copilot', text: '', error: plainError(e), source: 'none', question: t, at }]
+        setAnnounce('.0 could not answer')
+      }
     } finally {
       setBusy(false); setStreaming(''); abortRef.current = null
       await store(list)
@@ -205,7 +237,7 @@ export default function CopilotPanel() {
     if (p.message) {
       const current = host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages
       store([...current, { id: newId(), at: new Date().toISOString(), ...p.message }])
-    } else send(p.text)
+    } else send(p.text, p.opts ?? {})
   }), [send, store, host, localMessages])
 
   useEffect(() => { listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight }) }, [messages.length, streaming])
@@ -304,44 +336,58 @@ export default function CopilotPanel() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', later); window.removeEventListener('resize', later); ro?.disconnect() }
   }, [open, shown])
 
+  // Stable, so finished replies keep their rendering while a new one streams.
+  const openCitation = useCallback((c) => routerNavigate(`/sprints/${sprintId}?phase=frame&part=files&file=${c.attachmentId}&p=${c.n}`), [routerNavigate, sprintId])
+
   if (!open && !shown) return null
-  const quick = QUICK[host?.kind === 'composer' ? 'composer' : host?.phase ?? 'none'] ?? QUICK.none
+  // From the last answer, the project and what you already asked (user, 2026-12-06).
+  const inProject = host?.kind === 'sprint' || host?.kind === 'client'
+  const openComments = inProject ? threadsOf(host.commentsItem?.()).filter((t) => t.status === 'open').length : 0
+  const quick = quickReplies({ kind: host?.kind ?? null, phase: host?.phase ?? null, item: host?.kind === 'sprint' ? host.latest?.() : null, messages, running: busy,
+    path: pathname, statement: host?.kind === 'composer' ? host.composer?.()?.problemStatement ?? '' : '' })
 
   return (
     <aside
       ref={asideRef}
-      aria-label="Agent .0"
+      aria-label=".0"
       data-pz-id="copilot.panel"
       data-state={open ? 'open' : 'closed'}
       inert={!open || undefined}
-      className="pz-panel fixed bottom-0 right-0 top-0 z-40 flex w-full max-w-[420px] flex-col overflow-hidden border-l border-copilot bg-page shadow-raised lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-screen lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:flex-row lg:justify-end"
+      className="pz-panel fixed bottom-0 right-0 top-0 z-40 flex w-full max-w-[420px] flex-col overflow-hidden border-l border-line bg-page shadow-raised lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-screen lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:flex-row lg:justify-end"
       onKeyDown={(e) => { if (e.key === 'Escape' && !busy && !inControl) setPanelOpen(false) }}
     >
       {/* Fixed width beside the page, so the content slides rather than squeezes while the panel grows. */}
       <div className="pz-panel-body flex min-h-0 w-full flex-1 flex-col lg:w-[400px] lg:flex-none">
-      {/* Tabs (user, 2026-12-02): Ask Agent .0 and Help; Project audit next to Help (user, 2026-12-04). */}
-      <header className="flex items-end gap-1 border-b border-line px-3 pt-2">
-        <div role="tablist" aria-label="Agent .0 window" className="-mb-px flex">
-          {[['copilot', 'Ask Agent .0', null], ['help', 'Help', CircleHelp], ['audit', 'Project audit', History]].map(([id, label, Icon]) => (
-            <button key={id} type="button" role="tab" id={`panel-tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`}
-              data-pz-id="copilot.tab" data-pz-entity-id={id} onClick={() => setPanelTab(id)}
-              className={`inline-flex h-10 items-center gap-1.5 border-b-2 px-3 text-body transition-[border-color,color] duration-200 ease-out-soft ${tab === id ? 'border-copilot font-semibold text-ink' : 'border-transparent text-ink hover:border-ink-muted'}`}>
-              {Icon ? <><Icon size={16} strokeWidth={1.5} className={tab === id ? 'text-copilot' : ''} aria-hidden="true" />{label}</> : (
-                // "Agent" and then the .0 mark, as on the header button (user, 2026-12-04).
-                <><span aria-hidden="true">Ask Agent</span><LogoMark size={18} className="-ml-0.5" /><span className="sr-only">{label}</span></>
-              )}
-            </button>
-          ))}
-        </div>
-        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Agent .0" onClick={() => setPanelOpen(false)} className="mb-1 ml-auto" disabled={inControl} title={inControl ? 'End Do it for me first.' : undefined} />
+      {/* Tabs (user, 2026-12-02): Ask .0 and Help, always there, in grey; the
+          project's own, Audit and Comments, tinted and set apart (user, 2026-12-09). */}
+      <header className="flex items-end gap-1 border-b border-line px-3 pt-3">
+        {/* The row's own rule sits on the header's (-mb-px), so there is one line. */}
+        <TabList pzId="copilot.tab" label=".0 window" look="folder" className="-mb-px border-b-0"
+          value={tab} onChange={setPanelTab}
+          idFor={(id) => `panel-tab-${id}`} panelFor={(id) => `panel-${id}`}
+          tabs={[
+            // "Ask" and then the .0 mark (user, 2026-12-09: "Update to Ask .0"); the full name on hover.
+            { id: 'copilot', label: 'Ask .0', title: 'Interactive Research Agent', content: <><span>Ask</span><LogoMark size={16} className="ml-1" /></> },
+            { id: 'help', label: 'Help' },
+            // Only inside a project (user, 2026-12-06); short names so all four fit the panel.
+            ...(inProject ? [
+              { id: 'audit', label: 'Project activities', content: 'Activities', tone: 'project', note: 'this project' },
+              { id: 'comments', label: 'Comments', tone: 'project', note: 'this project', count: openComments || null },
+            ] : []),
+          ]} />
+        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close .0" onClick={() => setPanelOpen(false)} className="mb-1 ml-auto shrink-0" disabled={inControl} title={inControl ? 'End Do it for me first.' : undefined} />
       </header>
       {tab === 'help' ? (
         <div role="tabpanel" id="panel-help" aria-labelledby="panel-tab-help" className="flex-1 overflow-y-auto px-4 py-3">
           <HelpBrowser />
         </div>
-      ) : tab === 'audit' ? (
+      ) : tab === 'audit' && inProject ? (
         <div role="tabpanel" id="panel-audit" aria-labelledby="panel-tab-audit" className="flex-1 overflow-y-auto px-4 py-3">
           <ProjectAudit host={host} />
+        </div>
+      ) : tab === 'comments' && inProject ? (
+        <div role="tabpanel" id="panel-comments" aria-labelledby="panel-tab-comments" className="flex-1 overflow-y-auto px-4 py-3">
+          <CommentsTab host={host} />
         </div>
       ) : (
       <div role="tabpanel" id="panel-copilot" aria-labelledby="panel-tab-copilot" className="flex min-h-0 flex-1 flex-col">
@@ -354,18 +400,24 @@ export default function CopilotPanel() {
         </div>
       )}
 
-      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" aria-live="polite">
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-subtle/60 px-4 py-3">
         {messages.length === 0 && (
           <div className="flex flex-col gap-2 text-body text-ink">
-            <p>Ask how to do something, why the verdict is what it is, or have Agent .0 draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
+            <p>Ask how to do something, why the verdict is what it is, or have .0 draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
             <p className="text-caption font-normal">Commands: {COMMANDS.map((c) => c.cmd).join(' ')}</p>
           </div>
         )}
-        {messages.map((m) => (m.role === 'user' ? (
-          <p key={m.id} className="self-end rounded-md bg-subtle px-3 py-2 text-body text-ink">{m.text}</p>
-        ) : (
-          <div key={m.id} className="flex flex-col gap-2">
-            {m.text && <p className="whitespace-pre-wrap text-body text-ink">{m.text}</p>}
+        {messages.map((m, idx) => {
+          // Labels on the first message of a run from the same side only (user, 2026-12-09).
+          const prev = messages[idx - 1]
+          const first = !prev || (prev.role === 'user') !== (m.role === 'user')
+          if (m.role === 'user') return <UserMessage key={m.id} m={m} first={first} />
+          const question = m.question ?? messages.slice(0, idx).reverse().find((x) => x.role === 'user')?.text
+          return (
+          <div key={m.id} className={`flex flex-col gap-2 ${first ? 'mt-3 first:mt-0' : ''}`}>
+            {first && <AgentHeader at={m.at} text={m.text} />}
+            {m.text && <ReplyBody text={m.text} citations={m.citations} onCitation={openCitation} />}
             {(m.links ?? []).length > 0 && (
               <ol className="flex flex-col gap-2" aria-label="Research sources">
                 {m.links.map((l, i) => {
@@ -373,12 +425,7 @@ export default function CopilotPanel() {
                   return (
                     <li key={`${i}-${l.url}`} className="flex flex-col gap-0.5">
                       {href
-                        ? <a href={href} target="_blank" rel="noopener noreferrer" data-pz-id="copilot.source-link" data-pz-entity-id={href}
-                            className="inline-flex items-start gap-1 text-body font-semibold text-primary underline underline-offset-2">
-                            <span className="break-words">{l.title}</span>
-                            <ExternalLink size={14} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden="true" />
-                            <span className="sr-only">(opens in a new tab)</span>
-                          </a>
+                        ? <TextLink pzId="copilot.source-link" href={href} data-pz-entity-id={href} className="text-body">{l.title}</TextLink>
                         : <span className="text-body text-ink">{l.title}</span>}
                       {l.url && <span className="break-all text-caption font-normal text-ink-soft">{l.url}</span>}
                       {l.meta && <span className="text-caption font-normal text-ink-soft">{l.meta}</span>}
@@ -387,14 +434,21 @@ export default function CopilotPanel() {
                 })}
               </ol>
             )}
-            {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink-soft"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
-            {m.text && !m.askFiles && ['manifest', 'code', 'model', 'files'].includes(m.source) && <AnswerFeedback message={m} sprintId={sprintId} />}
+            <BasedOn citations={m.citations} onOpen={openCitation} />
+            <ReplyNotice m={{ ...m, question }} busy={busy} onRetry={() => send(question, { quiet: true })} onSettings={() => navigateAnywhere('settings')} />
+            {((m.source && SOURCES[m.source]) || (!first && m.text)) && (
+              <div className="flex items-center gap-2">
+                {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink-soft"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
+                {!first && m.text && <span className="ml-auto"><CopyReply text={m.text} /></span>}
+              </div>
+            )}
+            {m.text && !m.askFiles && !m.stopped && ['manifest', 'code', 'model', 'files'].includes(m.source) && <AnswerFeedback message={m} sprintId={sprintId} />}
             {showMeTargets(m).length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {showMeTargets(m).map((t) => (
                   <button key={`${t.anchor}|${t.entity ?? ''}`} type="button" data-pz-id="copilot.show-me" data-pz-entity-id={t.anchor}
                     onClick={() => showMe(t.anchor, { entity: t.entity })}
-                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-copilot px-2 text-caption text-ink-soft hover:bg-copilot-tint">
+                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-copilot/30 px-2 text-caption text-ink-soft hover:bg-copilot-tint">
                     <Crosshair size={12} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />Show me: {t.label}
                   </button>
                 ))}
@@ -419,24 +473,15 @@ export default function CopilotPanel() {
               </div>
             )}
             {m.filesAnswered && <p className="text-caption font-normal text-ink-soft">{m.filesAnswered === 'no' ? 'You said no; answered without the file.' : m.filesAnswered === 'once' ? 'Allowed once.' : 'Allowed always for this file.'}</p>}
-            {(m.citations ?? []).length > 0 && (
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="text-caption font-normal text-ink-soft">Sources:</span>
-                {m.citations.map((c) => (
-                  <button key={c.tag} type="button" data-pz-id="copilot.citation" data-pz-entity-id={c.attachmentId}
-                    onClick={() => routerNavigate(`/sprints/${sprintId}?phase=define&file=${c.attachmentId}&p=${c.n}`)}
-                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-line px-2 text-caption text-ink-soft hover:bg-subtle">
-                    <FileText size={12} strokeWidth={1.5} aria-hidden="true" />[{c.tag}] {c.name}, passage {c.n + 1}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
-        )))}
+          )
+        })}
         {busy && (
           // The list follows the answer as it streams; the bar shows it is still coming (user, 2026-12-02).
-          <div className="flex flex-col gap-2" role="status">
-            <p className="whitespace-pre-wrap text-body text-ink">{streaming || 'Thinking…'}</p>
+          // Finished blocks render; the one arriving shows as typed until its markup is complete.
+          <div className={`flex flex-col gap-2 ${messages.at(-1)?.role !== 'copilot' ? 'mt-3 first:mt-0' : ''}`} aria-busy="true">
+            {messages.at(-1)?.role !== 'copilot' && <AgentHeader writing />}
+            {streaming ? <ReplyBody text={streaming} streaming /> : <p className="text-body text-ink-soft">Thinking…</p>}
             <div className="h-1 overflow-hidden rounded-xs bg-line" aria-hidden="true"><div className="pz-progress-bar h-full rounded-xs bg-copilot" /></div>
           </div>
         )}
@@ -444,30 +489,34 @@ export default function CopilotPanel() {
         <DoItPanel />
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-line px-4 py-3">
-        <div className="flex flex-wrap gap-1">
+      <div className="flex flex-col gap-3 border-t border-line bg-page px-4 py-4">
+        <div className="flex flex-wrap gap-2">
+          {/* Whole questions for this page (user, 2026-12-06); a chip may send the command it stands for. */}
           {quick.map((q) => (
-            <button key={q} type="button" data-pz-id="copilot.quick" data-pz-entity-id={q} disabled={busy} onClick={() => send(q)}
-              className="h-7 rounded-pill border border-copilot bg-copilot-tint px-2.5 text-caption text-ink-soft transition-colors duration-150 hover:bg-page disabled:opacity-60">{q}</button>
+            <button key={q.send} type="button" data-pz-id="copilot.quick" data-pz-entity-id={q.send} disabled={busy} onClick={() => send(q.send)}
+              title={q.send !== q.label ? `Sends ${q.send}` : undefined}
+              className="min-h-8 rounded-pill border border-copilot bg-page px-3 py-1 text-left text-caption text-ink transition-colors duration-150 hover:bg-copilot-tint disabled:opacity-60">{q.label}</button>
           ))}
         </div>
-        {/* Speak the message instead of typing it (user, 2026-12-03); added after what is already there. */}
-        <div className="flex justify-end">
-          <DictateButton pzId="copilot.dictate" name="Dictate a message to Agent .0" disabled={busy}
-            onText={(t) => { setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)); inputRef.current?.focus() }} />
-        </div>
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input) }}>
-          <label htmlFor="copilot-input" className="sr-only">Message Agent .0</label>
+          <label htmlFor="copilot-input" className="sr-only">Message .0</label>
+          {/* The box holds the message and, bottom right, Dictate (user, 2026-12-05, mockup). */}
+          <div className="flex min-w-0 flex-1 flex-col rounded-xs border border-line-field bg-page focus-within:border-primary focus-within:ring-2 focus-within:ring-focus">
           <textarea
             id="copilot-input" ref={inputRef} data-pz-id="copilot.input" rows={2} value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) } }}
             placeholder="Ask, or type / for commands"
-            className="min-h-9 flex-1 resize-none rounded-md border border-ink-muted bg-page px-2 py-1.5 text-body text-ink"
+            className="min-h-9 w-full resize-none bg-transparent px-3 pt-2 text-body text-ink outline-none"
           />
+          <div className="flex justify-end px-2 pb-1">
+            <DictateButton pzId="copilot.dictate" name="Dictate a message to .0" disabled={busy}
+              onText={(t) => { setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)); inputRef.current?.focus() }} />
+          </div>
+          </div>
           {busy
-            ? <Button pzId="copilot.stop" variant="destructive" size="icon" icon={Square} aria-label="Stop" onClick={() => abortRef.current?.abort()} />
-            : <Button pzId="copilot.send" type="submit" variant="primary" size="icon" icon={Send} aria-label="Send" disabled={!input.trim()} />}
+            ? <Button pzId="copilot.stop" variant="destructive" size="icon" icon={Square} aria-label="Stop" onClick={() => abortRef.current?.abort()} className="h-12! w-12! rounded-xs!" />
+            : <Button pzId="copilot.send" type="submit" variant="primary" size="icon" icon={Send} aria-label="Send" disabled={!input.trim()} className="h-12! w-12! rounded-xs! border-transparent! bg-bar! text-page! hover:bg-bar/85!" />}
         </form>
       </div>
       </div>

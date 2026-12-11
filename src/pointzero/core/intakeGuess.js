@@ -1,4 +1,4 @@
-// src/pointzero/core/intakeGuess.js — "Guess the rest" in Frame (user,
+// src/pointzero/core/intakeGuess.js — "Guess the rest" in Define (user,
 // 2026-12-02: let the model take its best guess, from what it knows or
 // assumes; the person reviews it). The model fills only empty fields; every
 // guess is saved as Assumed and marked as the model's, so it never counts as
@@ -21,7 +21,7 @@ const NEVER = new Set(['clientName', 'problemYours', 'problemClient', 'links'])
 
 /** The fields a guess may fill: empty now, and not one of NEVER. */
 export function guessableFields(item) {
-  return INTAKE_FIELDS.filter((f) => !NEVER.has(f.key) && !String(item?.clientProfile?.[f.key] ?? '').trim())
+  return INTAKE_FIELDS.filter((f) => !NEVER.has(f.key) && !String(item?.clientProfile?.[f.key] ?? '').trim() && item?.knownUnknown?.[f.key]?.state !== 'unavailable')
 }
 
 /** What PointZero asks the model. Facts are masked when Anonymize is on. */

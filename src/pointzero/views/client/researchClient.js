@@ -26,7 +26,11 @@ export async function researchClient(s, queries, { signal, onStep } = {}) {
     }
   }
   const results = pickResults(searches)
-  const save = async (suggestions, problem) => {
+  const save = async (found, problem) => {
+    // A suggestion you used or dismissed before keeps your decision when the research runs again (user, 2026-12-09).
+    const key = (x) => `${x.field}|${String(x.value ?? '').trim().toLowerCase()}`
+    const decided = new Map((s.latest.current.clientResearch?.suggestions ?? []).filter((x) => x.status === 'used' || x.status === 'dismissed').map((x) => [key(x), x]))
+    const suggestions = found.map((x) => { const d = decided.get(key(x)); return d ? { ...x, status: d.status, ...(d.usedAt ? { usedAt: d.usedAt } : {}) } : x })
     const rec = researchRecord({ queries, searches, results, suggestions, problem })
     await s.save({ ...s.latest.current, clientResearch: rec, updatedAt: rec.ranAt })
     return { suggestions: suggestions.length, results: results.length, problem, stopped: false }

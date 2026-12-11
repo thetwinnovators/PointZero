@@ -1,4 +1,4 @@
-// Personas in phase 3 and the CX and UX research phase (Client Discovery
+// Personas in phase 3 and the CX & UX research phase (Client Discovery
 // update §3.3, §3.4, CD-8 to CD-10; D4): persona cards say they are a
 // hypothesis, a drafted journey waits for review in the grid, screenshots are
 // offered only with a vision model chosen in Settings, and what you write
@@ -23,7 +23,7 @@ vi.mock('../../core/api.js', () => ({
   auditCopilot: vi.fn(async () => ({})), scoutIdeas: vi.fn(), exportSprintPdf: vi.fn(),
   researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })), planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 1024, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [] })),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
 }))
 
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
@@ -40,15 +40,14 @@ const client = (extra = {}) => ({
 beforeEach(() => { store.items = []; store.saved = []; chat.reply = ''; chat.calls = [] })
 afterEach(() => setOllamaVisionModel(''))
 
-describe('personas (phase 3)', () => {
+describe('personas (in Research since 2026-12-08)', () => {
   it('adds a persona linked to a user intent; the card says it is a hypothesis', async () => {
     store.items = [client()]
-    at('/sprints/c1?phase=users')
-    fireEvent.click(await screen.findByRole('radio', { name: 'Personas' }))
-    expect(screen.getByText('No personas yet')).toBeTruthy()
+    at('/sprints/c1?phase=research&part=personas')
+    expect(await screen.findByText('No personas yet')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Add persona' }))
     fireEvent.change(screen.getByLabelText(/Who they are/), { target: { value: 'Shift worker on repeat medication' } })
-    fireEvent.click(screen.getByLabelText(/see when my refill is ready/))
+    fireEvent.click(screen.getByRole('checkbox', { name: /see when my refill is ready/ }))
     fireEvent.click(document.querySelector('[data-pz-id="discovery.form.save"]'))
     await waitFor(() => expect(store.items[0].personas[0]).toMatchObject({ kind: 'personas', intentIds: ['in_u'] }))
     const cards = await screen.findByRole('region', { name: 'Personas (1)' })
@@ -57,20 +56,24 @@ describe('personas (phase 3)', () => {
   })
 })
 
-describe('CX and UX research (phase 4)', () => {
+describe('CX & UX research (phase 4)', () => {
   const persona = e('dx_p', { kind: 'personas', text: 'Shift worker', intentIds: ['in_u'] })
 
   it('a drafted journey waits in the grid as Pending review, and counts for nothing until accepted', async () => {
     store.items = [client({ personas: [persona], journeys: [] })]
     chat.reply = JSON.stringify({ stages: [{ stage: 'Asks for a refill', actions: 'Phones the store', emotion: 'Worried', feeling: 2, pain: 'Nobody answers' }] })
-    at('/sprints/c1?phase=research')
+    at('/sprints/c1?phase=define&part=journeys')                          // journey maps are in Problem definition
     const draft = await screen.findByRole('button', { name: 'Draft the journey' })
-    expect(draft.className).toMatch(/primary/)   // the next step: a persona with no journey
+    // The project's next step is elsewhere (the business model), so the action bar keeps the one
+    // primary and this draft button stays secondary (PZ-UX-011: one primary per screen).
+    expect(screen.getByRole('button', { name: 'Draft the business model' }).className).toMatch(/bg-action/)
+    expect(draft.className).not.toMatch(/bg-action/)
     fireEvent.click(draft)
     await waitFor(() => expect(store.items[0].journeys).toHaveLength(4))
     expect(chat.calls[0].messages[1].content).toMatch(/Persona: Shift worker/)
-    const map = await screen.findByRole('region', { name: /Journey map \(1 stage\)/ })
-    expect(map.textContent).toMatch(/4 drafts wait for review/)
+    const map = await screen.findByRole('region', { name: /Journey map, 1 stage/ })
+    // The count and the review note are in the page header (user, 2026-12-09: one header).
+    expect(screen.getByText(/4 drafts wait for review/)).toBeTruthy()
     expect(within(map).getAllByText('Pending review').length).toBe(4)
     expect(screen.queryByRole('figure')?.textContent ?? '').toMatch(/0 of 0|^$/)
     const stage = map.querySelector('thead [data-pz-id="discovery.entry"]')
@@ -82,8 +85,8 @@ describe('CX and UX research (phase 4)', () => {
 
   it('screenshots are offered only with a model for screenshots, and the description is saved', async () => {
     store.items = [client()]
-    at('/sprints/c1?phase=research')
-    fireEvent.click(await screen.findByRole('radio', { name: 'Heuristic review' }))
+    at('/sprints/c1?phase=research&part=review')
+    await screen.findByLabelText(/The interface, in your words/)
     expect(screen.getByText('To include screenshots, choose a model for screenshots in Settings.')).toBeTruthy()
     expect(document.querySelector('[data-pz-id="research.ux.shots"]')).toBeNull()
     expect(screen.getByRole('button', { name: 'Draft findings' }).disabled).toBe(true)
@@ -98,8 +101,8 @@ describe('CX and UX research (phase 4)', () => {
   it('with a vision model chosen, up to three screenshots can be added', async () => {
     setOllamaVisionModel('qwen2.5vl:3b')
     store.items = [client()]
-    at('/sprints/c1?phase=research')
-    fireEvent.click(await screen.findByRole('radio', { name: 'Heuristic review' }))
+    at('/sprints/c1?phase=research&part=review')
+    await screen.findByLabelText(/The interface, in your words/)
     const input = document.querySelector('[data-pz-id="research.ux.shots"]')
     expect(input).toBeTruthy()
     expect(input.getAttribute('accept')).toBe('image/*')

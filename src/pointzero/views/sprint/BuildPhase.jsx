@@ -3,19 +3,30 @@
 // (implementation prompts or the complete PRD), and exports. If the server cannot render the PDF, the message
 // says why and offers the Markdown instead (FR-24).
 
+import { isClientProject } from '../../core/clientDiscovery.js'
+import PhaseParts from './PhaseParts.jsx'
+import { StageReport } from './AnalysePhase.jsx'
+import { revealAndScroll } from './reveal.js'
+import { outputsInUse } from '../../core/outputState.js'
+import { partsFor } from '../../core/navigation.js'
 import { originOf } from '../../core/provenance.js'
 import { useState } from 'react'
-import { BookOpen, FileCode2, Users, Sparkles, Download, Presentation, Clipboard, Check, CheckCircle2, Circle, FileDown } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { BookOpen, FileCode2, Users, Sparkles, Download, Presentation, Clipboard, Check, CheckCircle2, Circle, FileDown, ChevronRight, Printer } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Section, GeneratedField } from './parts.jsx'
+import { SectionLook } from './sectionLook.js'
 import Handoff from './Handoff.jsx'
+import CoverThumb from './CoverThumb.jsx'
 import { buildEnhancePayload, buildVirtualUserTestingPayload, buildGeneratePRDPayload, buildGenerateTechSpecPayload } from '../../core/sprintChatBridge.js'
 import { buildMarkdownSummary } from '../../core/sprintDocs.js'
+import { printFriendlyHtml } from '../../core/artifactExport.js'
 import { fileName, saveBlob, downloadSprintPdf } from './downloads.js'
 import { downloadSprintPptx } from '../../core/exportPptx.js'
 import { coverageSummary } from '../../core/coverage.js'
 import { itemVerdict } from '../../core/sprintFlow.js'
 import { showToast } from '../../ui/toastStore.js'
+import ProposalCard from '../proposal/ProposalCard.jsx'
 
 function Exports({ s }) {
   const { item } = s
@@ -47,14 +58,28 @@ function Exports({ s }) {
     }
   }
   const downloadMd = () => saveBlob(new Blob([md()], { type: 'text/markdown' }), `${fileName(item)}-sprint.md`)
+  // The report as a plain page in a new tab, to read or print (user, 2026-12-10).
+  function printable() {
+    const url = URL.createObjectURL(new Blob([printFriendlyHtml(md(), fileName(item))], { type: 'text/html' }))
+    const w = window.open(url, '_blank')
+    if (w) w.opener = null
+    if (!w) showToast({ severity: 'info', title: 'The browser blocked the new tab', body: 'Allow pop-ups for PointZero, or use Download Markdown.' })
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
 
   return (
-    <Section id="build-exports" title="Export" icon={Download} description="The project report: problem, analysis, scorecard, verdict with its reason, evidence, and the documents below.">
+    <Section id="build-exports" title="Export" icon={Download}>
+      {/* The buttons sit at the top of the container (user, 2026-12-10); the description and the PDF's cover follow. */}
+      <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
         <Button pzId="build.export.pdf" variant="secondary" size="sm" icon={Download} loading={busy === 'pdf'} disabled={!!busy} onClick={pdf}>PDF</Button>
         <Button pzId="build.export.pptx" variant="secondary" size="sm" icon={Presentation} loading={busy === 'pptx'} disabled={!!busy} onClick={pptx}>PowerPoint</Button>
         <Button pzId="build.export.markdown" variant="tertiary" size="sm" icon={FileDown} onClick={downloadMd}>Download Markdown</Button>
         <Button pzId="build.export.copy" variant="tertiary" size="sm" icon={copied ? Check : Clipboard} onClick={copy}>{copied ? 'Copied' : 'Copy Markdown'}</Button>
+        <Button pzId="build.export.print" variant="tertiary" size="sm" icon={Printer} onClick={printable}>Printer friendly</Button>
+      </div>
+      <p className="max-w-[80ch] text-body text-ink">The project report: problem, analysis, scorecard, verdict with its reason, evidence, and the documents below.</p>
+      <CoverThumb item={item} />
       </div>
       {pdfError && (
         <div role="alert" className="flex flex-col gap-2 rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">
@@ -66,23 +91,48 @@ function Exports({ s }) {
   )
 }
 
+/** The part of the page to go to: a phase and the element to scroll to there. */
+function useGoTo() {
+  const [, setParams] = useSearchParams()
+  return (phase, find, part = null) => {
+    if (phase) setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', phase); if (part) n.set('part', part); else n.delete('part'); return n })
+    let tries = 0
+    // The element may be on a sub-tab that is not open: revealing it opens that sub-tab.
+    const look = () => {
+      const el = find()
+      if (el) { revealAndScroll(el); return }
+      if (tries++ < 20) setTimeout(look, 100)
+    }
+    setTimeout(look, phase ? 150 : 0)
+  }
+}
+
 function Readiness({ item }) {
   const verdict = itemVerdict(item)
   const cov = coverageSummary(item)
+  const go = useGoTo()
+  const byId = (id) => () => document.getElementById(id)
+  const field = (pz) => () => document.querySelector(`[data-pz-entity-id="${pz}"]`)?.closest('section')
+  // Each check takes you to where it is done (user, 2026-12-06).
   const checks = [
-    { ok: !!verdict, text: verdict ? `Verdict: ${verdict.verdict.toLowerCase()}` : 'No verdict yet' },
-    { ok: !!cov && cov.evidence.fraction >= 0.6, text: cov ? `Evidence on ${cov.evidence.backed} of ${cov.evidence.total} pillars` : 'No evidence yet' },
-    { ok: !!item.disposition?.value, text: item.disposition?.value ? `Decision recorded: ${item.disposition.value}` : 'No decision recorded (Decide)' },
-    { ok: !!item.prdNotes?.trim(), text: 'Product requirements document' },
-    { ok: !!item.techSpecNotes?.trim(), text: 'Technical specification' },
+    { key: 'verdict', ok: !!verdict, text: verdict ? `Verdict: ${verdict.verdict.toLowerCase()}` : 'No verdict yet', to: () => go('decide', byId('decide-summary-verdict'), 'decision') },
+    { key: 'evidence', ok: !!cov && cov.evidence.fraction >= 0.6, text: cov ? `Evidence on ${cov.evidence.backed} of ${cov.evidence.total} pillars` : 'No evidence yet', to: () => go('decide', byId('decide-pillars'), 'decision') },
+    { key: 'decision', ok: !!item.disposition?.value, text: item.disposition?.value ? `Decision recorded: ${item.disposition.value}` : 'No decision recorded (Decide)', to: () => go('decide', byId('decide-disposition'), 'decision') },
+    { key: 'prd', ok: !!item.prdNotes?.trim(), text: 'Product requirements document', to: () => go(null, field('build.prd.generate')) },
+    { key: 'spec', ok: !!item.techSpecNotes?.trim(), text: 'Technical specification', to: () => go(null, field('build.techspec.generate')) },
   ]
   return (
     <Section id="build-readiness" title="Readiness" icon={CheckCircle2}>
-      <ul className="grid gap-1 md:grid-cols-2">
-        {checks.map((c, i) => (
-          <li key={i} className="flex items-center gap-2 text-body text-ink">
-            {c.ok ? <CheckCircle2 size={16} strokeWidth={1.5} className="text-build" aria-hidden="true" /> : <Circle size={16} strokeWidth={1.5} aria-hidden="true" />}
-            <span>{c.text}</span><span className="sr-only">{c.ok ? '(done)' : '(not done)'}</span>
+      <ul className="flex flex-col gap-1">
+        {checks.map((c) => (
+          <li key={c.key}>
+            <button type="button" data-pz-id="build.readiness.item" data-pz-entity-id={c.key} onClick={c.to}
+              className="group flex w-full items-center gap-2 rounded-xs px-2 py-1.5 text-left text-body text-ink transition-colors duration-150 hover:bg-primary-tint hover:text-heading">
+              {/* A big teal tick when done (user, 2026-12-10); an outline circle when not. */}
+              {c.ok ? <Check size={22} strokeWidth={2.5} className="shrink-0 text-primary" aria-hidden="true" /> : <Circle size={18} strokeWidth={1.5} className="mx-0.5 shrink-0 text-ink-soft" aria-hidden="true" />}
+              <span>{c.text}</span><span className="sr-only">{c.ok ? '(done)' : '(not done)'}. Go there.</span>
+              <ChevronRight size={16} strokeWidth={1.5} className="ml-auto text-primary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
+            </button>
           </li>
         ))}
       </ul>
@@ -95,6 +145,7 @@ export default function BuildPhase({ s }) {
   const busyOther = (f) => !!s.generating && s.generating !== f
   const field = (key, props) => (
     <GeneratedField
+      formatted
       origin={originOf(item, key)}
       value={item[key] ?? ''}
       onChange={(v) => s.editField(key, v)}
@@ -107,9 +158,23 @@ export default function BuildPhase({ s }) {
     />
   )
 
-  return (
-    <div className="flex flex-col gap-8">
-      <Readiness item={item} />
+  // Build's sub-tabs (user, 2026-12-08): the launch readiness tasks, the complete PRD, the report and the export.
+  const node = {
+    // Readiness stays in view on the right while the tasks scroll (user, 2026-12-10:
+    // "keep this as a fixed right side panel"), as Score and verdict does on Decide;
+    // above the tasks below 1024 px.
+    tasks: (
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+        <aside aria-label="Readiness" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
+          <Readiness item={item} />
+        </aside>
+        <div className="flex min-w-0 flex-col gap-5">
+          <Handoff s={s} only="prompts" />
+        </div>
+      </div>
+    ),
+    prd: (
+      <>
 
       {field('prdNotes', {
         pzId: 'build.prd.generate', title: 'Product requirements document', icon: BookOpen,
@@ -124,8 +189,8 @@ export default function BuildPhase({ s }) {
         placeholder: 'Generate a specification, or write your own.',
       })}
 
-      {/* The prompts and the complete PRD read the documents above, so they come after them. */}
-      <Handoff s={s} />
+      {/* The complete PRD reads the documents above, so it comes after them. */}
+      <Handoff s={s} only="prd" />
       {field('userTestingNotes', {
         pzId: 'build.usertest.generate', title: 'Virtual user testing', icon: Users,
         description: 'A simulated test session. It is the model imagining users, not evidence; real tests go in Decide as your own evidence.',
@@ -138,8 +203,23 @@ export default function BuildPhase({ s }) {
         onGenerate: () => s.generate('aiConcept', buildEnhancePayload(item)), generateLabel: 'Critique the concept',
         placeholder: 'Generate a critique, or write your own notes.',
       })}
-
-      <Exports s={s} />
-    </div>
+      </>
+    ),
+    report: <StageReport s={s} />,
+    // Client proposal moved here from Launch readiness tasks (user, 2026-12-10); it sits to the right of Export, under it on narrow screens.
+    export: (
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_600px] [&>*]:min-w-0">
+        <Exports s={s} />
+        <ProposalCard s={s} />
+      </div>
+    ),
+  }
+  const parts = partsFor('build', { inUse: outputsInUse(item), client: isClientProject(item) }).map((p) => ({ ...p, node: node[p.id] }))
+  return (
+    // Each section is the shared panel (user, 2026-12-06).
+    <SectionLook.Provider value="panel">
+      <PhaseParts phase="build" title="Build" parts={parts}
+        description="Take the idea into the world: the tasks to launch it, the complete PRD for a team, the project report and its export." />
+    </SectionLook.Provider>
   )
 }

@@ -1,12 +1,13 @@
 // src/pointzero/core/sprintPersonas.js — hypothesis personas, each with its
 // empathy map, for a product project (user, 2026-12-03: the Empathy map
-// output shows in Define). The persona entries are the same as Understand a
+// output shows in Problem definition). The persona entries are the same as Understand a
 // client's (core/discovery.js 'personas'), so the cards, the form, the report
 // and the output state need nothing new. Only what the model reads differs:
 // the problem, the interview answers and the intent-driven discovery instead
 // of a client intake.
 
 import { liveAnswersText } from './interviewAnswers.js'
+import { PERSONA_SHAPE, PERSONA_NOTE } from './discovery.js'
 
 const clip = (t, n) => String(t ?? '').trim().slice(0, n)
 
@@ -32,8 +33,9 @@ export function sprintPersonaMessages(item, existing = []) {
   const system = [
     'You help someone check a product idea before building it. Draft 2 to 4 hypothesis personas: the main kinds of people who have the problem in FACTS. Describe types of people only; never name or describe a real individual.',
     'Everything you write is a hypothesis to check with real users. Use only the facts given; never invent names, numbers, quotes or events.',
-    'Answer with JSON only, in this shape: {"personas":[{"who":"...","goals":"...","frustrations":"...","behaviours":"...","context":"...","says":"...","thinks":"...","feels":"..."}]}',
-    'who: a short description of the kind of person. says, thinks and feels complete an empathy map with goals (gains), frustrations (pains) and behaviours (does): says is the kind of thing they might say, in your own words; thinks is what they may think but not say; feels is how they may feel. No names, ages or quotes.',
+    'Draw on the interview answers and the discovery in FACTS.',
+    `Reply with JSON only, shaped like ${PERSONA_SHAPE}`,
+    ...PERSONA_NOTE,
   ].join('\n')
   const parts = [`FACTS:\n${personaFacts(item) || 'None yet.'}`]
   if (existing.length) parts.push(`ALREADY RECORDED (do not repeat):\n${existing.slice(0, 8).map((s) => `- ${clip(s, 140)}`).join('\n')}`)

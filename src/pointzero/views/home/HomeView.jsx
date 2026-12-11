@@ -7,7 +7,7 @@
 // which never ask what the text already says; the project type is inferred
 // from the answers and shown as "Looks like: … Change". Start new project
 // saves the answers, the type and the outputs they point to, and opens the
-// workspace for that type: Frame for client discovery, the discovery
+// workspace for that type: Define for client discovery, the discovery
 // questions for an idea.
 //
 // P3: after the questions, Your path (views/path/PathScreen.jsx) shows the
@@ -19,6 +19,10 @@
 // a headline, one large box on a frosted glass panel above the waves, a strip
 // showing who does each step, and a way to the Projects list.
 
+import { useSession } from '../../core/session.js'
+import { pickGreeting, recordVisit, lastShown, rememberShown } from '../../core/greeting.js'
+import { draftNextGreeting, takeAiGreeting } from '../../core/greetingAi.js'
+import { INTENTS, intentByKey, intentAnswers, typeForIntents, outputsForIntents, intentsLabel } from '../../core/intents.js'
 import { TechFrame } from '../../design/components/Frame.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { markAI, markEdited, markYou } from '../../core/provenance.js'
@@ -30,6 +34,7 @@ import { startSample } from '../../core/startSample.js'
 import { GraduationCap, Pencil } from 'lucide-react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import StepTimeline from './StepTimeline.jsx'
+import { phasesForIntents } from '../../core/clientIdea.js'
 import { TypeTag, Question, PeekPanel, QuestionsSkeleton } from './StartQuestions.jsx'
 import PathScreen from '../path/PathScreen.jsx'
 import { buildPath, pathPlanOf, timeBox, timeBoxFor } from '../../core/pathBuilder.js'
@@ -42,10 +47,10 @@ import DictateButton from '../../ui/DictateButton.jsx'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { loadItems, saveItem, createItem } from '../../core/storage.js'
 import { validateNewSprint, proposeTitle } from '../../core/newSprint.js'
-import { answered, readStart, questionsToAsk, questionOf, inferProjectType, explainProjectType, modeForType, recommend, optionLabel, PROJECT_TYPES } from '../../core/questionnaire.js'
+import { answered, readStart, questionsToAsk, questionOf, inferProjectType, explainProjectType, modeForType, recommend, optionLabel, withOutputsDefault, PROJECT_TYPES } from '../../core/questionnaire.js'
 import { outputOf } from '../../core/outputs.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
 import { MousePointerClick } from 'lucide-react'
 import { startDoIt } from '../copilot/doitStore.js'
@@ -58,23 +63,17 @@ import { ZERO } from '../../design/components/logoPaths.js'
 const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx'))
 
 const IDEA_STEPS = [
-  { n: 1, phase: 'Define', who: 'You', text: 'Say what you are figuring out and answer a few quick questions.' },
-  { n: 2, phase: 'Analyse', who: 'PointZero', text: 'The problem, pain points, solutions, feasibility, a scorecard and a report.' },
-  { n: 3, phase: 'Web research', who: 'PointZero', text: 'Recent sources from the web, for you to confirm.', research: true, offText: 'Only if you allow web research.' },
-  { n: 4, phase: 'Decide', who: 'You', text: 'Read the score, the evidence behind it and the verdict; set what happens next.' },
-  { n: 5, phase: 'Build', who: 'PointZero', text: 'A PRD, a technical specification and exports.' },
+  { n: 1, key: 'define', phase: 'Define', who: 'You', text: 'Say what you are figuring out and answer a few quick questions.' },
+  { n: 2, key: 'analyse', phase: 'Analyze', who: 'PointZero', text: 'The problem, pain points, solutions, feasibility, a scorecard and a report.' },
+  { n: 3, key: 'analyse', phase: 'Web research', who: 'PointZero', text: 'Recent sources from the web, for you to confirm.', research: true, offText: 'Only if you allow web research.' },
+  { n: 4, key: 'decide', phase: 'Decide', who: 'You', text: 'Read the score, the evidence behind it and the verdict; set what happens next.' },
+  { n: 5, key: 'build', phase: 'Build', who: 'PointZero', text: 'A PRD, a technical specification and exports.' },
 ]
 const CLIENT_STEPS = CD_PHASES.map((p) => ({ n: p.n, phase: p.label, who: p.who, text: p.purpose }))
 
-// Ways to start (user, 2026-12-03). They only start the sentence in the box
-// (CP-1: they choose nothing themselves); the quick questions then read the
-// situation from it. Other leaves the box empty for your own words.
-const EXAMPLES = [
-  { label: 'I have a problem statement that I want to solve', text: 'I have a problem I want to solve: ' },
-  { label: "I need to understand my client's and their users' needs", text: "I need to understand my client's needs and their users' needs: " },
-  { label: 'I want to validate an idea or a concept', text: 'I want to validate an idea or a concept: ' },
-  { label: 'Other (enter your own text)', text: null },
-]
+// What you want to do (user, 2026-12-06): one or more intents that set the
+// project's curated path and outcomes (core/intents.js). A single intent starts
+// the sentence in the box; Other leaves the box for your own words.
 
 /** Who wrote the statement and the title. A proposed title comes from your own statement, by rule, not by the AI: it is yours. */
 function withOrigins(it, origin) {
@@ -126,7 +125,7 @@ const FIRST_STEP = {
     button: 'Start with step 1: interview your target user',
   },
   client: {
-    name: 'Frame what you know about the client',
+    name: 'Define what you know about the client',
     short: 'framing the client',
     when: 'You, a few minutes',
     text: 'To make the outputs below, PointZero needs what you know about the client and the problem.',
@@ -141,8 +140,8 @@ const FIRST_STEP = {
 
 /** The page title and lead for each step of the start (user, 2026-12-03). */
 const PAGE_TITLES = {
-  start: { text: 'What problem are you working on', mark: '?', lead: 'Describe it in your own words, and PointZero asks a few questions and guides you towards an outcome.' },
-  questions: { text: 'Tell us a little more', mark: '.', lead: 'A few quick questions. Answer, skip, or let Agent .0 decide; you can change everything later.' },
+  start: { text: 'What problem are we solving today', mark: '?', lead: 'Describe it in your own words, and PointZero asks a few questions and guides you towards an outcome.' },
+  questions: { text: 'Tell us a little more', mark: '.', lead: 'A few quick questions. Answer, skip, or let .0 decide; you can change everything later.' },
   path: { text: 'Your path to an outcome', mark: '.', lead: 'What happens first, and the outputs you will get. Change any step, then start.' },
 }
 
@@ -155,9 +154,27 @@ const STEP_NAMES = {
 
 export default function HomeView() {
   const navigate = useNavigate()
+  const session = useSession()
+  // One greeting per visit: the visit is noted once, and one roll picks the line, so it holds still when the name arrives.
+  const [visit] = useState(() => recordVisit())
+  const [roll] = useState(() => Math.random())
+  // A line the local model wrote last time for this part of today, if there is one (core/greetingAi.js).
+  const [aiLine] = useState(() => takeAiGreeting())
+  // Not the line shown last time (core/greeting.js), so the greeting stays fresh.
+  const [avoid] = useState(() => lastShown())
+  const picked = useMemo(() => pickGreeting(session?.name, new Date(), { visit, random: () => roll, avoid }), [session?.name, visit, roll, avoid])
+  const greeting = aiLine ?? picked.text
+  useEffect(() => { if (!aiLine) rememberShown(picked.line) }, [aiLine, picked.line])
   // ?sample=… opens the start filled in at a later step, for Show me (core/startSample.js).
   const [params] = useSearchParams()
   const [sample] = useState(() => startSample(params.get('sample')))
+  // A few seconds in, the local model (when available) writes the next visit's greeting. Home never waits for it.
+  useEffect(() => {
+    if (sample) return undefined
+    const ctrl = new AbortController()
+    const t = setTimeout(() => { draftNextGreeting({ name: session?.name, visitsToday: (visit?.today ?? 0) + 1, signal: ctrl.signal }) }, 4000)
+    return () => { clearTimeout(t); ctrl.abort() }
+  }, [sample, session?.name, visit])
   const [step, setStep] = useState(sample?.step ?? 'start')
   // Each step starts at the top with focus on the heading, and says which step it is (usability test, 2026-12-03).
   const heading = useRef(null)
@@ -181,8 +198,12 @@ export default function HomeView() {
     const list = filesRef.current
     if (!list.length) return 0
     const failed = await uploadStartFiles(id, list)
-    if (failed.length) showToast({ severity: 'error', title: failed.length === list.length ? 'The files were not attached' : 'Some files were not attached', body: `${failed.join('; ')}. Add them in Files in the project.` })
-    else showToast({ severity: 'success', title: list.length === 1 ? 'File attached' : `${list.length} files attached`, body: 'Agent .0 can read them. They are in Files in the project.', durationMs: 4000 })
+    if (failed.length) showToast({ severity: 'error', title: failed.length === list.length ? 'The files were not attached' : 'Some files were not attached', body: `${failed.join('; ')}. Add them under Upload documents in the project.`,
+      actions: [{ label: 'Open Upload documents', onClick: (tid) => {
+        dismissToast(tid)
+        navigate(`/sprints/${id}?phase=frame&part=files`)
+      } }] })
+    else showToast({ severity: 'success', title: list.length === 1 ? 'File attached' : `${list.length} files attached`, body: '.0 can read them. They are in Files in the project.', durationMs: 4000 })
     return list.length - failed.length
   }
   const [inProgress, setInProgress] = useState(null)
@@ -208,6 +229,8 @@ export default function HomeView() {
   const [asked, setAsked] = useState(sample?.asked ?? [])
   const [answers, setAnswers] = useState(sample?.answers ?? {})
   const [typeChoice, setTypeChoice] = useState(sample?.typeChoice ?? null)
+  const [intents, setIntents] = useState(sample?.intents ?? [])
+  const chosenIntents = intents.map(intentByKey).filter(Boolean)
   const [anonymize, setAnonymize] = useState({ enabled: false, alias: '' })
   // Whether the model server is on another computer (CD-14's warning).
   const [remote, setRemote] = useState(false)
@@ -219,19 +242,24 @@ export default function HomeView() {
   const [pathFrom, setPathFrom] = useState(sample?.pathFrom ?? null)
   const [box, setBox] = useState(sample?.box ?? null)              // { minutes, text }: from "How much time do you have now?" (CP-20)
 
-  const all = useMemo(() => ({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : {}) }), [fromStart, answers, typeChoice])
+  // The intents set the type; "Change intent" (typeChoice) still wins for Other.
+  const intentType = typeForIntents(intents)
+  // Question 3 is pre-selected with the recommended preset once the situation is known, as .0's choice (user, 2026-12-09).
+  const all = useMemo(() => withOutputsDefault({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : intentType ? { projectType: { value: intentType, by: 'you' } } : {}) }), [fromStart, answers, typeChoice, intentType])
   const inferred = inferProjectType(all)
   const typeWhy = useMemo(() => explainProjectType(all, statement), [all, statement])
-  const type = step !== 'start' ? inferred.type : inferProjectType(readStart(statement)).type
+  const type = step !== 'start' ? inferred.type : intentType ?? inferProjectType(readStart(statement)).type
+  // A client plus another intent is still one client project, with the idea phases after its own (user, 2026-12-06).
+  const asClient = type === 'client' || intents.includes('client')
   const round2 = step !== 'start' ? questionsToAsk({ ...fromStart, ...Object.fromEntries(asked.map((k) => [k, all[k] ?? { by: 'skipped' }])) }, 2) : []
   const clientName = String(answers.clientName?.value ?? '')
 
   useEffect(() => {
-    if (type !== 'client') return
+    if (!asClient) return
     let live = true
     attachmentInfo().then((i) => { if (live) setRemote(!!i?.ollamaRemote) }).catch(() => {})
     return () => { live = false }
-  }, [type])
+  }, [asClient])
 
   useEffect(() => {
     let live = true
@@ -243,9 +271,9 @@ export default function HomeView() {
 
   const anonNow = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
   // One proposed name for either kind of project, from your own words (usability test, 2026-12-03).
-  // Agent .0 proposes a name in context once you pause (user, 2026-12-04); the code's name stands until then.
-  const agentTitle = useAgentTitle({ statement, client: type === 'client', clientName: clientName.trim(), anonymize: anonNow, off: titleEdited || step !== 'start' })
-  const proposed = agentTitle.title || (type === 'client' ? clientProjectTitle({ clientName: clientName.trim(), problem: statement }, anonNow) : proposeTitle(statement))
+  // .0 proposes a name in context once you pause (user, 2026-12-04); the code's name stands until then.
+  const agentTitle = useAgentTitle({ statement, client: asClient, clientName: clientName.trim(), anonymize: anonNow, off: titleEdited || step !== 'start' })
+  const proposed = agentTitle.title || (asClient ? clientProjectTitle({ clientName: clientName.trim(), problem: statement }, anonNow) : proposeTitle(statement))
   const effectiveTitle = titleEdited ? title : proposed
   const research = all.research?.value === 'yes'
 
@@ -284,13 +312,21 @@ export default function HomeView() {
   const check = useMemo(() => validateNewSprint({ title: 'Untitled', statement }), [statement])
   const statementError = (tried || touched) && check.errors.statement
   const titleCheck = validateNewSprint({ title: effectiveTitle, statement })
-  const canStart = type === 'client' ? check.ok : titleCheck.ok
-  const steps = type === 'client' ? CLIENT_STEPS : IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research }))
+  const canStart = asClient ? check.ok : titleCheck.ok
+  // "How it runs" shows the path the picked intents make (user, 2026-12-07,
+  // approved for this block only); nothing picked keeps the neutral steps.
+  const chosen = useMemo(() => phasesForIntents(intents), [intents])
+  const steps = chosen?.client
+    ? chosen.phases.map((p) => ({ n: p.n, phase: p.label, who: p.who, text: p.purpose }))
+    : chosen
+      ? IDEA_STEPS.filter((x) => x.key === 'define' || chosen.keys.has(x.key)).map((x, i) => ({ ...x, n: i + 1, off: x.research && !research }))
+      : asClient ? CLIENT_STEPS : IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research }))
 
   function goQuestions() {
     setTried(true)
     if (!check.ok) return
-    const said = readStart(statement)
+    // The intent answers the situation and the outputs, so they are not asked again.
+    const said = { ...readStart(statement), ...intentAnswers(intents) }
     setFromStart(said)
     // Ask only what is not known; answers already given are kept when you come back.
     setAsked(questionsToAsk(said, 1).map((q) => q.key))
@@ -302,7 +338,9 @@ export default function HomeView() {
   }
 
   const setAnswer = (key, a) => setAnswers((prev) => ({ ...prev, [key]: a }))
-  const recommended = recommend(all)
+  // The chosen intents' outputs together; with only Other, from your answers.
+  const fromIntents = outputsForIntents(intents)
+  const recommended = fromIntents.length ? { outputs: fromIntents, from: intentsLabel(intents.filter((k) => k !== 'other')) } : recommend(all)
 
   /** Your path. It starts from what the answers recommend (decision 2), and
    *  starts again only when the recommendation changes. */
@@ -328,8 +366,11 @@ export default function HomeView() {
     setBusy(true)
     try {
       const at = new Date().toISOString()
-      const keys = [...asked, ...round2.map((q) => q.key), ...(type === 'client' ? ['clientName'] : []), ...Object.keys(fromStart)]
-      const intakeAnswers = storedAnswers(keys, { ...fromStart, ...answers }, at)
+      const keys = [...asked, ...round2.map((q) => q.key), ...(asClient ? ['clientName'] : []), ...Object.keys(fromStart)]
+      const intakeAnswers = storedAnswers(keys, { ...fromStart, ...answers, ...(asked.includes('outputs') && all.outputs ? { outputs: all.outputs } : {}) }, at)
+      // What you want to do; none picked is your own goal (core/intents.js).
+      const own = intents.length ? intents : ['other']
+      intakeAnswers.intent = { value: own, label: intentsLabel(own), by: 'you', at }
       const chosen = step === 'path' ? selection : recommended.outputs
       const desiredOutputs = chosen.map((s) => { const key = typeof s === 'string' ? s : s.key; return { ...(settings[key] ?? {}), ...(typeof s === 'string' ? {} : s), key, name: outputOf(key).name } })
       // The path you approved, computed by code (CP-5); a draft keeps only the choice.
@@ -337,14 +378,14 @@ export default function HomeView() {
       const start = { projectType: type, intakeAnswers, desiredOutputs, pathPlan }
       const text = statement.trim()
       let item
-      if (type === 'client') {
+      if (asClient) {
         const anon = anonNow
         const name = clientName.trim()
         // A name you typed is yours (masked if Anonymize is on); a proposed one gets a date if it clashes.
         const typed = titleEdited && title.trim() ? maskClient(title.trim(), { clientProfile: { clientName: name }, anonymize: anon }) : null
         item = withOrigins({
-          ...createItem(typed ?? uniqueName(agentTitle.title ? maskClient(agentTitle.title, { clientProfile: { clientName: name }, anonymize: anon }) : clientProjectTitle({ clientName: name, problem: text }, anon), taken), text, { mode: modeForType(type), type }),
-          // Agent .0's name counts as one you chose: Frame does not swap it for the code's (ownName).
+          ...createItem(typed ?? uniqueName(agentTitle.title ? maskClient(agentTitle.title, { clientProfile: { clientName: name }, anonymize: anon }) : clientProjectTitle({ clientName: name, problem: text }, anon), taken), text, { mode: 'client_discovery', type }),
+          // .0's name counts as one you chose: Define does not swap it for the code's (ownName).
           titleSource: typed ? 'user' : agentTitle.title ? 'suggested' : 'proposed',
           ...start,
           clientProfile: { problemYours: text, ...(name ? { clientName: name } : {}) },
@@ -368,27 +409,29 @@ export default function HomeView() {
       if (draft) {
         showToast({ severity: 'success', title: 'Saved as a draft', body: item.title, durationMs: 4000 })
         navigate('/ideas')
-      } else if (type === 'client') {
-        // A brief uploaded on the start fills Frame as it opens (user, 2026-12-04).
+      } else if (asClient) {
+        // A brief uploaded on the start fills Define as it opens (user, 2026-12-04).
         navigate(`/sprints/${item.id}?phase=frame`, guess || attached ? { state: { guessIntake: guess, fillFromBrief: attached > 0 } } : undefined)
       } else {
         navigate(`/sprints/${item.id}?run=questions`)
       }
     } catch (e) {
-      showToast({ severity: 'error', title: 'Could not save the project', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.` })
+      showToast({ severity: 'error', title: 'Could not save the project', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.`,
+        actions: [{ label: 'Try again', onClick: (tid) => { dismissToast(tid); finish({ draft, guess }) } }] })
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
+    <TechFrame classic backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
     <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-6 pb-16 pt-[68px] md:pt-[72px]">
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The tagline above the heading was removed (user, 2026-12-03); it stays in the footer. */}
         {/* The title says what each step is for (user, 2026-12-03); the final mark stays teal. */}
-        <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-heading md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
+        {step === 'start' && <p className="text-h1 font-medium text-ink/80">{greeting}</p>}
+        <h1 ref={heading} className="pz-gradient-text outline-none text-balance text-display font-semibold tracking-[-0.025em] text-heading md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
         <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-heading">{PAGE_TITLES[step].lead}</p>
       </div>
 
@@ -397,7 +440,7 @@ export default function HomeView() {
           behind its corners (base.css, pz-peek, pz-cascade); hidden on phones. */}
       <div className="relative">
       {/* The questions and the path are separate panels (user, 2026-12-03): no single panel for the logo to peek behind. */}
-      {step === 'start' && <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-focus md:block" />}
+      {step === 'start' && <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-signal md:block" />}
       {step === 'start' && <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page md:block">
         <path d={ZERO} fillRule="evenodd" />
       </svg>}
@@ -416,15 +459,15 @@ export default function HomeView() {
           pzId="home.composer.title"
           label="Project name"
           lead
-          required={type !== 'client'}
+          required={!asClient}
           value={effectiveTitle}
           aiFilled={!titleEdited && !!agentTitle.title}
           onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
           hint={titleEdited || !statement.trim() ? undefined
-            : agentTitle.busy ? 'Agent .0 is proposing a name from what you wrote…'
-              : agentTitle.title ? `Proposed by Agent .0 from what you wrote.${type === 'client' ? ' Optional;' : ''} Change it if you like.`
-                : type === 'client' ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
-          error={tried && type !== 'client' && titleCheck.errors.title}
+            : agentTitle.busy ? '.0 is proposing a name from what you wrote…'
+              : agentTitle.title ? `Proposed by .0 from what you wrote.${asClient ? ' Optional;' : ''} Change it if you like.`
+                : asClient ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
+          error={tried && !asClient && titleCheck.errors.title}
           maxLength={160}
         />
         <TextArea
@@ -447,7 +490,7 @@ export default function HomeView() {
           action={(
             <span className="flex items-center gap-1">
               <Button pzId="home.composer.improve" size="sm" variant="tertiary" icon={PointIcon} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
-                Improve with Agent .0
+                Improve with .0
               </Button>
               <DictateButton pzId="home.composer.dictate" onText={(t) => { setStatement((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t)); youEdit('problemStatement') }} />
             </span>
@@ -455,19 +498,36 @@ export default function HomeView() {
         />
 
         <div className="flex flex-col gap-2">
-          <p id="home-examples" className="text-lead font-semibold text-ink">Or pick how to start. It only starts the sentence in the box; you finish it.</p>
+          <p id="home-examples" className="text-lead font-semibold text-ink">What do you want to do? Pick one or more; they set your path and what you walk away with.</p>
           <div role="group" aria-labelledby="home-examples" className="flex flex-wrap gap-2">
-            {EXAMPLES.map((x) => (
-              <button key={x.label} type="button" data-pz-id="home.start.example"
-                onClick={() => {
-                  if (x.text) { setStatement((p) => (p.trim() ? p : x.text)); youEdit('problemStatement') }
-                  document.querySelector('textarea[data-pz-id="home.composer.statement"]')?.focus()
-                }}
-                className="rounded-sm border border-line bg-page/80 px-3 py-1.5 text-chip font-medium text-ink transition-colors duration-200 ease-out-soft hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-                {x.label}
-              </button>
-            ))}
+            {INTENTS.map((x) => {
+              const on = intents.includes(x.key)
+              return (
+                <button key={x.key} type="button" role="checkbox" aria-checked={on} data-pz-id="home.start.example" data-pz-entity-id={x.key}
+                  onClick={() => {
+                    const next = on ? intents.filter((k) => k !== x.key) : INTENTS.map((i) => i.key).filter((k) => k === x.key || intents.includes(k))
+                    setIntents(next); setTypeChoice(null)
+                    // One intent starts the sentence (or swaps one starter's opening for another's);
+                    // with several, or once you have written your own words, the box is left alone.
+                    const seeds = INTENTS.map((i) => i.seed).filter(Boolean)
+                    const seeded = next.map(intentByKey).filter((i) => i?.seed)
+                    const only = seeded.length === 1 ? seeded[0] : null
+                    setStatement((p) => (only && (!p.trim() || seeds.includes(p)) ? only.seed : p))
+                    youEdit('problemStatement')
+                    document.querySelector('textarea[data-pz-id="home.composer.statement"]')?.focus()
+                  }}
+                  className={`rounded-sm border px-3 py-1.5 text-chip font-medium transition-colors duration-200 ease-out-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${on ? 'border-primary bg-primary-tint text-heading' : 'border-line bg-page/80 text-ink hover:border-primary hover:text-primary'}`}>
+                  {x.starter}
+                </button>
+              )
+            })}
           </div>
+          {chosenIntents.length > 0 && (
+            <div data-pz-id="home.start.outcome" className="text-caption font-normal text-ink" aria-live="polite">
+              <p className="font-semibold text-heading">You will walk away with:</p>
+              <ul className="list-disc pl-5">{chosenIntents.map((x) => <li key={x.key}>{x.outcome}</li>)}</ul>
+            </div>
+          )}
         </div>
 
 
@@ -504,20 +564,20 @@ export default function HomeView() {
 
         {/* Until the situation is answered, "Looks like" would only be a default, then asked again (usability test, 2026-12-03). */}
         {/* Asked: it sits in the situation's panel, above Skip (user, 2026-12-03); not asked: on its own. */}
-        {!asked.includes('situation') && (
+        {!asked.includes('situation') && !intentType && (
           <TypeTag glass why={typeWhy} inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
         )}
 
         <div className="flex flex-col gap-10">
           {asked.map((k, i) => (
-            <Question key={k} number={i + 1} q={questionOf(k)} answer={answers[k]} answers={all} onAnswer={setAnswer}
+            <Question key={k} number={i + 1} q={questionOf(k)} answer={k === 'outputs' ? all.outputs : answers[k]} answers={all} onAnswer={setAnswer}
               extra={k === 'situation' && (answered(all.situation) || typeChoice)
                 ? <TypeTag why={typeWhy} inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
                 : null} />
           ))}
         </div>
 
-        {type === 'client' && (
+        {asClient && (
           <PeekPanel mark={asked.length + 1}>
           <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
             <legend className="sr-only">One more, about the client</legend>
@@ -555,7 +615,7 @@ export default function HomeView() {
           </fieldset>
           </PeekPanel>
         )}
-        {type === 'client' && remote && (
+        {asClient && remote && (
           <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink-soft">
             Your model server is on another computer, so what you type here is sent there to be analysed. Turn on Anonymize to keep the client&apos;s name out of it.
           </p>
@@ -591,7 +651,7 @@ export default function HomeView() {
           recommended={recommended}
           item={{ uxSource: null }}
           key={pathFrom ?? 'path'}
-          first={FIRST_STEP[type === 'client' ? 'client' : 'idea']}
+          first={FIRST_STEP[asClient ? 'client' : 'idea']}
           box={box?.minutes ?? null} boxNote={box?.text ?? null} timeAnswered={answered(all.time)}
           context={{ statement, answers: all, item: { anonymize: anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }, clientProfile: { clientName: clientName.trim() } } }}
           typeTag={<TypeTag brief inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />}
@@ -602,14 +662,14 @@ export default function HomeView() {
             <Button pzId="home.composer.save-draft" variant="tertiary" onClick={() => finish({ draft: true })} disabled={!statement.trim() || busy}>
               Save as draft
             </Button>
-            {type === 'client' && (
-              // Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Frame, each guess marked for you to check.
+            {asClient && (
+              // Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Define, each guess marked for you to check.
               <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={MousePointerClick} onClick={() => finish({ guess: true })} disabled={!canStart || !selection.length || busy}>
                 Do it for me
               </Button>
             )}
-            <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} className={type === 'client' ? '' : 'ml-auto'} disabled={!canStart || !selection.length || busy} loading={busy}>
-              {FIRST_STEP[type === 'client' ? 'client' : 'idea'].button}
+            <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} className={asClient ? '' : 'ml-auto'} disabled={!canStart || !selection.length || busy} loading={busy}>
+              {FIRST_STEP[asClient ? 'client' : 'idea'].button}
             </Button>
           </>}
         />
@@ -630,8 +690,14 @@ export default function HomeView() {
       </div>
 
       <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">
-        <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-heading">{type === 'client' ? 'How client discovery runs' : 'How it runs'}</h2>
-        <StepTimeline steps={steps} label={type === 'client' ? 'The phases of client discovery' : `The steps of ${PROJECT_TYPES[type].label.toLowerCase()}`} />
+        <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-heading">{asClient ? 'How client discovery runs' : 'How it runs'}</h2>
+        <StepTimeline steps={steps} label={asClient ? 'The phases of client discovery' : `The steps of ${PROJECT_TYPES[type].label.toLowerCase()}`} />
+        <p className="text-center text-body text-ink-soft">
+          {chosen ? 'Your path, from what you picked. ' : 'The usual steps. Pick what you want to do to see your path. '}
+          <a href="#home-examples" data-pz-id="home.how.switch" onClick={(e) => { e.preventDefault(); document.getElementById('home-examples')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }}>
+            {chosen ? 'Change it' : 'Pick now'}
+          </a>
+        </p>
       </section>
     </div>
     </TechFrame>

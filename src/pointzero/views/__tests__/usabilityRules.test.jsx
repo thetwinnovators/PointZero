@@ -12,12 +12,13 @@ vi.mock('../../core/storage.js', async (orig) => ({ ...(await orig()), loadItems
 vi.mock('../../core/runner.js', () => ({ runSprint: vi.fn(async () => {}) }))
 vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn(async function* () { yield 'text' }) }))
 vi.mock('../../core/api.js', () => ({
+  getProposalSettings: vi.fn(async () => ({ company: {}, rates: {} })), saveProposalSettings: vi.fn(async (x) => x),
   auditCopilot: vi.fn(async () => ({})), scoutIdeas: vi.fn(), guideHealth: vi.fn(async () => ({ items: [] })),
   researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })), planResearch: vi.fn(),
   startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
   getResearchSettings: vi.fn(async () => ({ settings: { searxngUrl: 'http://127.0.0.1:8888', engines: [], freshMonths: 12, agingMonths: 36 } })), saveResearchSettings: vi.fn(), testResearch: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
   getCoverSettings: vi.fn(async () => ({ configured: false })), saveCoverSettings: vi.fn(), listCovers: vi.fn(async () => ({ covers: {} })), chooseCover: vi.fn(),
   getImageSettings: vi.fn(async () => ({ provider: 'cloudflare', model: '@cf/black-forest-labs/flux-1-schnell', models: { cloudflare: '@cf/black-forest-labs/flux-1-schnell' }, providers: [{ id: 'cloudflare', label: 'Cloudflare Workers AI', local: false, experimental: false, defaultModel: '@cf/black-forest-labs/flux-1-schnell', models: [] }], configured: false, local: false, cloudflare: { accountId: '', hasAccountId: false, hasToken: false, fromEnv: { accountId: false, apiToken: false } }, comfyuiUrl: '', pollinations: { hasToken: false }, dailyCap: 20 })),
   getImageQuota: vi.fn(async () => ({ used: 0, cap: 20, remaining: 20, resetsAt: '2026-12-03T00:00:00.000Z' })), saveImageSettings: vi.fn(), testImageProvider: vi.fn(), listSavedImages: vi.fn(async () => ({ images: [] })),
@@ -83,7 +84,8 @@ describe('usability rules on every screen', () => {
     openReview()
     at('/', <ReviewRepository />)
     expect(await screen.findByRole('dialog', { name: 'Review' })).toBeTruthy()
-    expect(await screen.findByText('Nothing is waiting for you.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Nothing is waiting for you' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Back to your work' })).toBeTruthy()
     closeReview()
   })
   it('Help', async () => { at('/help', <HelpView />); await check('Help', () => screen.findByLabelText('Search help')) })

@@ -1,6 +1,6 @@
 import { describe, it, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { IdeaScout, buildEvidence, extractIdeaArray, isDuplicate } from '../ideaScout.js'
+import { IdeaScout, buildEvidence, extractIdeaArray, isDuplicate, scoutMayRead, blendsUnrelated } from '../ideaScout.js'
 
 const RICH_STATE = {
   userTopics: [{ name: 'AI agents' }, { name: 'n8n automation' }],
@@ -169,5 +169,44 @@ describe('IdeaScout.runOnce', () => {
     const res = await new IdeaScout(deps).runOnce()
     assert.equal(res.saved, 1)
     assert.equal(saved[0].evidenceSummary.length, 1)  // only E2 resolved
+  })
+})
+
+// agent-quality F5: Scout made one idea out of a physio clinic and a fibre
+// ISP. Made-up projects only.
+describe('Idea Scout keeps projects apart (agent-quality F5)', () => {
+  const DOCS = [
+    { title: 'Missed physio appointments', excerpt: 'Patients at a physiotherapy clinic miss appointments and online booking is abandoned half way.' },
+    { title: 'Early cancellations at a fibre broadband provider', excerpt: 'Residential fibre subscribers cancel within ninety days after installation delays and router faults.' },
+    { title: 'Physio booking reminders', excerpt: 'Physiotherapy clinic patients forget appointments; reminders and online booking could cut missed appointments.' },
+  ]
+
+  it('never reads a client project, its own drafts, proposed or practice projects', () => {
+    assert.equal(scoutMayRead({ projectMode: 'client_discovery' }), false)
+    assert.equal(scoutMayRead({ source: 'idea_scout' }), false)
+    assert.equal(scoutMayRead({ status: 'proposed' }), false)
+    assert.equal(scoutMayRead({ source: 'practice' }), false)
+    assert.equal(scoutMayRead({ projectMode: 'idea', status: 'complete' }), true)
+  })
+
+  it('drops a draft that blends two unrelated projects, keeps one about a single subject', async () => {
+    const llm = JSON.stringify([
+      { title: 'Telehealth engagement for clinics and ISPs', problem_statement: 'No-shows and churn.', citations: ['E1', 'E2'] },
+      { title: 'Physio reminder service', problem_statement: 'Clinic patients miss physiotherapy appointments.', citations: ['E1', 'E3'] },
+    ])
+    const { deps, saved } = makeDeps({ state: null, docs: DOCS, llm })
+    const res = await new IdeaScout(deps).runOnce()
+    assert.equal(res.saved, 1)
+    assert.equal(res.skippedBlends, 1)
+    assert.equal(saved[0].title, 'Physio reminder service')
+  })
+
+  it('no longer tells the model every idea needs two citations', async () => {
+    const { deps } = makeDeps({ state: null, docs: DOCS })
+    await new IdeaScout(deps).runOnce()
+    const prompt = String((deps.generate.mock.calls as unknown as string[][])[0]?.[0] ?? '')
+    assert.doesNotMatch(prompt, /MUST cite 2\+/)
+    assert.match(prompt, /Never combine entries about different organisations/)
+    assert.equal(blendsUnrelated(['[document] Document: Physio clinic missed appointments', '[document] Document: Physio clinic appointment reminders']), false)
   })
 })

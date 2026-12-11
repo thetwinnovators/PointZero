@@ -1,16 +1,10 @@
 // src/pointzero/views/components/Scorecard.jsx
-// Displays a scorecard it is given: pillar radar, per-pillar bars, drivers and
-// detractors. Nothing here computes or alters a score.
+// Displays a scorecard it is given: drivers, detractors and sub-factor scores.
+// The pillar scores themselves are shown once, in Pillars and evidence (user,
+// 2026-12-08: "remove all repeating data"). Nothing here computes a score.
 import { TrendingUp, TrendingDown } from 'lucide-react'
-import {
-  RadarChart,
-  Radar,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-  ResponsiveContainer,
-} from 'recharts'
 
+import { Card } from '../../design/components/Misc.jsx'
 import { normalizeScoreEntry, scoreAnchorFor } from '../../core/shared.js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -45,10 +39,10 @@ function ScoreBar({ label, score, labelWidth = 'w-32' }) {
 
 function Panel({ title, children, ...rest }) {
   return (
-    <section {...rest} className="rounded-md border border-line bg-page p-4 shadow-card">
-      <h3 className="mb-3 text-body font-semibold text-ink">{title}</h3>
+    <Card as="section" {...rest} className="p-4">
+      <h3 className="mb-3 text-body font-semibold text-title">{title}</h3>
       {children}
-    </section>
+    </Card>
   )
 }
 
@@ -79,15 +73,6 @@ export default function Scorecard({ scorecard }) {
 
   const { pillars, drivers, detractors } = scorecard
 
-  // Pillar scores are 1–10, so the radar is anchored to a fixed 0–10 domain.
-  const radarData = pillars
-    ? Object.entries(pillars).map(([name, val]) => ({
-        subject: name,
-        score: val?.score ?? 0,
-        fullMark: 10,
-      }))
-    : []
-
   const pillarGroups = pillars
     ? Object.entries(pillars).map(([pillarName, val]) => ({
         name: pillarName,
@@ -99,45 +84,15 @@ export default function Scorecard({ scorecard }) {
       }))
     : []
 
-  const hasRadar      = radarData.length > 0
   const hasSubFactors = pillarGroups.some((g) => g.factors.length > 0)
   const hasDrivers    = drivers?.length > 0
   const hasDetractors = detractors?.length > 0
 
-  if (!(hasRadar || hasSubFactors || hasDrivers || hasDetractors)) return null
+  if (!(hasSubFactors || hasDrivers || hasDetractors)) return null
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
       <div className="space-y-5">
-        {hasRadar && (
-          <Panel data-pz-id="decide.scorecard.pillars" title="Pillar breakdown">
-            <ResponsiveContainer width="100%" height={280}>
-              <RadarChart data={radarData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
-                <PolarGrid stroke="var(--color-line)" />
-                <PolarAngleAxis
-                  dataKey="subject"
-                  tick={{ fill: 'var(--color-ink)', fontSize: 12 }}
-                />
-                <PolarRadiusAxis domain={[0, 10]} tick={false} axisLine={false} />
-                <Radar
-                  dataKey="score"
-                  fill="var(--color-primary-soft)"
-                  fillOpacity={0.6}
-                  stroke="var(--color-primary)"
-                  strokeWidth={1.5}
-                  dot={{ fill: 'var(--color-primary)', r: 3, strokeWidth: 0 }}
-                />
-              </RadarChart>
-            </ResponsiveContainer>
-
-            <div className="mt-3 space-y-2 border-t border-line pt-3">
-              {radarData.map((d) => (
-                <ScoreBar key={d.subject} label={d.subject} score={d.score} />
-              ))}
-            </div>
-          </Panel>
-        )}
-
         {hasDrivers && (
           <Panel data-pz-id="decide.scorecard.drivers" title="What's driving the score">
             <InsightList items={drivers} Icon={TrendingUp} kindLabel="Raises the score" />
@@ -152,19 +107,13 @@ export default function Scorecard({ scorecard }) {
       </div>
 
       {hasSubFactors && (
-        <Panel data-pz-id="decide.scorecard.subfactors" title="Sub-factor scores">
-          <div className="space-y-5">
+        // One card per pillar (user, 2026-12-06), under one heading.
+        <section data-pz-id="decide.scorecard.subfactors" className="flex flex-col gap-3">
+          <h3 className="text-body font-semibold text-title">Sub-factor scores</h3>
+          <div className="flex flex-col gap-3">
             {pillarGroups.map((group) => (
-              <div key={group.name}>
-                <div
-                  className="mb-2 flex items-center gap-2 border-b border-line pb-1"
-                  title={anchorTitle(group.score)}
-                >
-                  <span className="text-caption font-semibold text-primary">{group.name}</span>
-                  <span className="ml-auto text-caption font-semibold tabular-nums text-ink">
-                    {group.score}/10
-                  </span>
-                </div>
+              <Card key={group.name} className="p-4">
+                <h4 className="mb-2 border-b border-line pb-1 text-caption font-semibold text-primary">{group.name}</h4>
                 {group.factors.length > 0 && (
                   <div className="space-y-1.5">
                     {group.factors.map((f) => (
@@ -172,10 +121,10 @@ export default function Scorecard({ scorecard }) {
                     ))}
                   </div>
                 )}
-              </div>
+              </Card>
             ))}
           </div>
-        </Panel>
+        </section>
       )}
     </div>
   )

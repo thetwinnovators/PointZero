@@ -6,9 +6,10 @@
 // this browser only.
 
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { TextLink } from '../../design/components/TextLink.jsx'
 import { Sparkle, X, Crosshair } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import notes from '../../manifest/whatsnew.json'
 import { manifest } from '../../manifest/index.js'
 import { showMe } from '../copilot/guideStore.js'
@@ -48,9 +49,16 @@ export function WhatsNewBanner() {
   )
 }
 
-/** Everything new in this release, for Help. */
-export function WhatsNewList() {
-  if (!notes.added.length) return <p className="text-body text-ink">Nothing new since the last release.</p>
+/** Everything new in this release, for Help. `onTopics()` goes back to the help topics. */
+export function WhatsNewList({ onTopics = null }) {
+  if (!notes.added.length) {
+    return (
+      <EmptyState icon={Sparkle} title="Nothing new since the last release"
+        action={onTopics && <Button pzId="whatsnew.empty.topics" variant="secondary" size="sm" onClick={onTopics}>Back to the topics</Button>}>
+        This list fills when PointZero is updated. The help topics cover everything it does today.
+      </EmptyState>
+    )
+  }
   const byPage = {}
   for (const c of controls) (byPage[c.page ?? 'all'] ??= []).push(c)
   return (
@@ -64,7 +72,7 @@ export function WhatsNewList() {
               <span className="text-body text-ink">{a.text}</span>
             </span>
             {a.kind === 'pages' && a.route && !a.route.includes(':') && (
-              <Link to={a.route} data-pz-id="whatsnew.page" data-pz-entity-id={a.id} className="text-caption text-primary underline underline-offset-2">Open</Link>
+              <TextLink pzId="whatsnew.page" href={a.route} data-pz-entity-id={a.id}>Open</TextLink>
             )}
           </li>
         ))}

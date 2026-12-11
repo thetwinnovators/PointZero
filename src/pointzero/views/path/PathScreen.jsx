@@ -21,13 +21,16 @@
 // `order` (your preferred order) and `settings` ({ key: { depth, skip } }).
 
 import { useMemo, useRef, useState } from 'react'
-import { Check, MessageCircleQuestion, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Bookmark, Check, MessageCircleQuestion, Plus, SearchX, X } from 'lucide-react'
+import { EmptyState } from '../../design/components/Misc.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { AiPill } from '../../design/components/Origin.jsx'
 import StickyActionBar from '../../ui/StickyActionBar.jsx'
 import { outputIcon } from './outputIcons.js'
 import { TextField } from '../../design/components/Field.jsx'
+import { RadioCards } from '../../design/components/RadioGroup.jsx'
 import { CATALOG, DEPTHS, GROUPS, PRESETS, outputOf, searchCatalog } from '../../core/outputs.js'
 import { addOutput, buildPath, removalEffect, removeOutput, timeBox, TIME_BOXES } from '../../core/pathBuilder.js'
 import { ExampleDialog, SampleView } from './OutputSample.jsx'
@@ -41,7 +44,8 @@ const LABEL = { ai: 'AI', hypothesis: 'Hypothesis' }
 const keysOf = (list) => list.map((s) => (typeof s === 'string' ? s : s?.key))
 const same = (a, b) => a.length === b.length && keysOf(a).sort().join() === keysOf(b).sort().join()
 
-export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null, box: initialBox = null, boxNote = null, timeAnswered = false, extra = null, context = null, ask = askRecommend, first = null, panels = false }) {
+// `actionsSlot`: an element in a modal's footer; the actions row is drawn there (user, 2026-12-10).
+export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, actionsSlot = null, item = null, box: initialBox = null, boxNote = null, timeAnswered = false, extra = null, context = null, ask = askRecommend, first = null, panels = false }) {
   const [view, setView] = useState('path')
   const [box, setBox] = useState(initialBox)
   const [example, setExample] = useState(null)
@@ -92,6 +96,10 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
           {path.totals.steps + (first ? 1 : 0)} {path.totals.steps + (first ? 1 : 0) === 1 ? 'step' : 'steps'}{first ? `: ${first.short} first, then the outputs (${minutesText(path.totals)})` : `, ${minutesText(path.totals)}`}.{' '}
           {path.verdict ? 'Ends in a verdict computed by PointZero.' : 'No verdict: add the Idea scorecard and verdict if you want one.'}
         </p>
+        {/* The verdict one click away (user, 2026-12-08: never a dead end). */}
+        {!path.verdict && (
+          <Button pzId="path.verdict.add" size="sm" variant="tertiary" icon={Plus} className="self-start" onClick={() => toggle('scorecard')}>Add the Idea scorecard and verdict</Button>
+        )}
       </div>
       {typeTag}
 
@@ -121,13 +129,14 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       {/* On the start page the actions sit in the fixed bottom bar, as on the questions (user, 2026-12-03). */}
       {(() => {
         const row = (
-          <div className={`flex flex-wrap items-center gap-3 ${panels ? '' : 'border-t border-line pt-4'}`}>
-            <Button pzId="path.edit" variant="secondary" onClick={() => setView(view === 'path' ? 'picker' : 'path')}>
+          <div className={`flex flex-wrap items-center gap-3 ${actionsSlot ? 'w-full justify-end' : panels ? '' : 'border-t border-line pt-4'}`}>
+            <Button pzId="path.edit" variant="secondary" className={actionsSlot ? 'mr-auto' : ''} onClick={() => setView(view === 'path' ? 'picker' : 'path')}>
               {view === 'path' ? 'Edit path' : 'Done: back to your path'}
             </Button>
             {actions}
           </div>
         )
+        if (actionsSlot) return createPortal(row, actionsSlot)
         return panels ? <StickyActionBar>{row}</StickyActionBar> : row
       })()}
       {extra}
@@ -135,12 +144,11 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       {example && <ExampleDialog outputKey={example} onClose={() => setExample(null)} />}
       {confirm && (
         <Dialog open pzId="path.remove" title={`Remove ${outputOf(confirm.key).name}?`} description={confirm.text} onClose={() => setConfirm(null)}
-          close={<Button pzId="path.remove.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setConfirm(null)} />}>
-          <div className="flex flex-wrap justify-end gap-3">
+          close={<Button pzId="path.remove.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setConfirm(null)} />}
+          footer={<>
             <Button pzId="path.remove.cancel" variant="tertiary" onClick={() => setConfirm(null)}>Keep them</Button>
             <Button pzId="path.remove.confirm" variant="primary" onClick={() => { apply(removeOutput(selection, confirm.key, { confirmed: true }), confirm.text.replace(/^Removing/, 'Removed').replace(/, which needs? it\.$/, '.')); setConfirm(null) }}>Remove them</Button>
-          </div>
-        </Dialog>
+          </>} />
       )}
     </div>
   )
@@ -148,13 +156,13 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
 
 /**
  * What happens first when you start, before any output: the discovery
- * questions for an idea, Frame for a client. Shown as step 1 so the button
+ * questions for an idea, Define for a client. Shown as step 1 so the button
  * that starts the path does what the page says (usability test, 2026-12-03:
  * "I pressed Start this path and then it asked me to answer questions").
  */
 function FirstStep({ first }) {
   return (
-    <div data-pz-id="path.first" className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 rounded-md bg-page/35 px-5 py-4">
+    <div data-pz-id="path.first" className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 rounded-md bg-page px-5 py-4">
       <MessageCircleQuestion size={20} strokeWidth={1.5} aria-hidden="true" className="mt-1 text-primary" />
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-0.5">
@@ -210,7 +218,7 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
       <ol data-pz-id="path.steps" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((s) => (
           // Tiles at 35% white without an outline (user, 2026-12-03); a skipped step keeps its dashed edge.
-          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 rounded-md border px-5 py-4 transition-[background-color,border-color,box-shadow] duration-200 ease-out-soft hover:shadow-card ${s.skip ? 'border-dashed border-ink-muted bg-subtle hover:border-primary' : 'border-transparent bg-page/35 hover:border-primary hover:bg-page/70'}`}>
+          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 rounded-md border px-5 py-4 transition-[background-color,border-color,box-shadow] duration-200 ease-out-soft hover:shadow-card ${s.skip ? 'border-dashed border-ink-muted bg-subtle hover:border-primary' : 'border-transparent bg-page hover:border-primary'}`}>
             {/* Hierarchy (user, 2026-12-03): the output's icon in its own column (in place
                 of the number); the title with its labels at the right, the time, what it
                 makes, and Change at the bottom of the card. */}
@@ -251,21 +259,22 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
       )}
       {edit && (
         <Dialog open pzId="path.step.edit" title={edit.name} description={edit.skip ? 'Skipped for now' : `About ${edit.minutes} min`} onClose={done}
-          close={<Button pzId="path.step.edit.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={done} />}>
+          close={<Button pzId="path.step.edit.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={done} />}
+          // Its buttons in the footer, Done as the main one (user, 2026-12-10).
+          footer={<>
+            <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={edit.skip} onClick={() => onSet(edit.key, { skip: !edit.skip })} aria-label={`${edit.skip ? 'Include' : 'Skip for now'}: ${edit.name}`}>{edit.skip ? 'Include again' : 'Skip for now'}</Button>
+            <Button pzId="path.step.remove" size="sm" variant="tertiary" className="mr-auto" onClick={() => { done(); onRemove(edit.key) }} aria-label={`Remove: ${edit.name}`}>Remove</Button>
+            <Button pzId="path.step.edit.done" variant="primary" onClick={done}>Done</Button>
+          </>}>
           {/* The output's name as the title, and room between the parts (user, 2026-12-03). */}
           <div className="flex flex-col gap-8">
             <div className="flex flex-col gap-2">
               <p className="text-body font-semibold text-heading">Why this?</p>
               <p className="text-body text-ink">{edit.why}</p>
-              <button type="button" data-pz-id="path.step.example" onClick={() => onExample(edit.key)} aria-label={`See an example: ${edit.name}`} className="self-start pz-link underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">See an example</button>
+              <Button pzId="path.step.example" variant="inline" onClick={() => onExample(edit.key)} aria-label={`See an example: ${edit.name}`} className="self-start">See an example</Button>
             </div>
             <div className="flex flex-col gap-3">
-              <DepthChoice name={`depth-${edit.key}`} output={edit.name} value={edit.depth} onChange={(d) => onSet(edit.key, { depth: d })} disabled={edit.skip} />
-            </div>
-            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
-              <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={edit.skip} onClick={() => onSet(edit.key, { skip: !edit.skip })} aria-label={`${edit.skip ? 'Include' : 'Skip for now'}: ${edit.name}`}>{edit.skip ? 'Include again' : 'Skip for now'}</Button>
-              <Button pzId="path.step.remove" size="sm" variant="tertiary" onClick={() => { done(); onRemove(edit.key) }} aria-label={`Remove: ${edit.name}`}>Remove</Button>
-              <Button pzId="path.step.edit.done" variant="primary" className="ml-auto" onClick={done}>Done</Button>
+              <DepthChoice output={edit.name} value={edit.depth} onChange={(d) => onSet(edit.key, { depth: d })} disabled={edit.skip} />
             </div>
           </div>
         </Dialog>
@@ -328,13 +337,13 @@ function CopilotRecommend({ context, ask, onApply }) {
     setBusy(false)
     if (r?.stopped) { setSaid('Stopped. Your outputs are as they were.'); return }
     const names = r.outputs.map((k) => outputOf(k).name).join(', ')
-    onApply([...r.outputs], r.by === 'copilot' ? `Agent .0 suggests: ${names}. Why: ${r.why}` : `${r.note} ${r.why} Suggested: ${names}.`)
+    onApply([...r.outputs], r.by === 'copilot' ? `.0 suggests: ${names}. Why: ${r.why}` : `${r.note} ${r.why} Suggested: ${names}.`)
   }
   return (
     <div data-pz-id="path.copilot" className="flex flex-col gap-2 rounded-md border border-copilot bg-copilot-tint p-3">
-      <p className="text-caption text-ink-soft">Agent .0 reads what you wrote and your answers, on this computer, and fills in the outputs. You can change them or Undo before you start.</p>
+      <p className="text-caption text-ink-soft">.0 reads what you wrote and your answers, on this computer, and fills in the outputs. You can change them or Undo before you start.</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button pzId="path.copilot.recommend" size="sm" variant="secondary" disabled={busy} onClick={go}>{busy ? 'Agent .0 is reading…' : 'Ask Agent .0 to recommend'}</Button>
+        <Button pzId="path.copilot.recommend" size="sm" variant="agent" disabled={busy} onClick={go}>{busy ? '.0 is reading…' : 'Ask .0 to recommend'}</Button>
         {busy && <Button pzId="path.copilot.stop" size="sm" variant="tertiary" onClick={() => { ctrl.current?.abort(); ctrl.current = null; setBusy(false); setSaid('Stopped. Your outputs are as they were.') }}>Stop</Button>}
       </div>
       {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
@@ -380,6 +389,15 @@ function Templates({ selection, order, settings, onUse }) {
     setSaid(`Imported ${r.added} ${r.added === 1 ? 'template' : 'templates'}${r.skipped ? `; ${r.skipped} skipped (a name you already use, or not valid)` : ''}.`)
   }
 
+  const buttons = (
+    <div className="flex flex-wrap gap-2">
+      <Button pzId="path.template.save" size="sm" variant="secondary" disabled={!selection.length} onClick={() => { setSaid(null); setNaming(true) }}>Save this path as a template</Button>
+      <Button pzId="path.template.export" size="sm" variant="tertiary" disabled={!list.length} onClick={download}>Export templates</Button>
+      <Button pzId="path.template.import" size="sm" variant="tertiary" onClick={() => file.current?.click()}>Import templates</Button>
+      <input ref={file} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={upload} data-pz-id="path.template.import" data-pz-entity-id="file" data-testid="template-file" />
+    </div>
+  )
+
   return (
     <section aria-labelledby="templates-h" data-pz-id="path.templates" className="flex flex-col gap-2">
       <h3 id="templates-h" className="pz-panel-heading text-h3 text-heading">Your templates</h3>
@@ -404,7 +422,12 @@ function Templates({ selection, order, settings, onUse }) {
             )
           })}
         </ul>
-      ) : <p className="text-caption text-ink-soft">No templates yet.</p>}
+      ) : !naming && (
+        // Never a dead end (user, 2026-12-09): the empty list offers the steps that fill it.
+        <EmptyState icon={Bookmark} title="No templates yet" action={buttons}>
+          Save the path you have as a template to reuse it on your next project, or import a file someone shared with you.
+        </EmptyState>
+      )}
       {naming ? (
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-[14rem] flex-1">
@@ -413,14 +436,7 @@ function Templates({ selection, order, settings, onUse }) {
           <Button pzId="path.template.save-confirm" size="sm" variant="secondary" onClick={save}>Save template</Button>
           <Button pzId="path.template.cancel" size="sm" variant="tertiary" onClick={() => { setNaming(false); setError(null) }}>Cancel</Button>
         </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button pzId="path.template.save" size="sm" variant="secondary" disabled={!selection.length} onClick={() => { setSaid(null); setNaming(true) }}>Save this path as a template</Button>
-          <Button pzId="path.template.export" size="sm" variant="tertiary" disabled={!list.length} onClick={download}>Export templates</Button>
-          <Button pzId="path.template.import" size="sm" variant="tertiary" onClick={() => file.current?.click()}>Import templates</Button>
-          <input ref={file} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={upload} data-pz-id="path.template.import" data-pz-entity-id="file" data-testid="template-file" />
-        </div>
-      )}
+      ) : list.length > 0 && buttons}
       {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
       {error && !naming && <p role="alert" className="text-caption text-ink-soft">{error}</p>}
     </section>
@@ -433,23 +449,19 @@ function Templates({ selection, order, settings, onUse }) {
  */
 function TimeBoxChoice({ value, onChange, answered = false }) {
   const title = answered ? 'Your time (you can change it)' : 'How much time do you have?'
+  // Entity ids are the minutes, or "none" for No limit, as before.
+  const key = (v) => String(v ?? 'none')
   return (
-    <fieldset data-pz-id="path.timebox" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <legend className="sr-only">{title}</legend>
+    // The wrapper keeps the group's own anchor and the question beside the boxes.
+    <div data-pz-id="path.timebox" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <span aria-hidden="true" className="text-body font-medium text-ink">{title}</span>
-      <div className="flex flex-wrap gap-1.5">
-        {TIME_BOXES.map((t) => {
+      <RadioCards pzId="path.timebox" legend={title} hideLegend look="compact" value={key(value)}
+        onChange={(v) => onChange(TIME_BOXES.find((t) => key(t.value) === v)?.value ?? null)}
+        options={TIME_BOXES.map((t) => {
           const on = value === t.value
-          return (
-            <label key={t.label} title={t.text} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 text-caption text-ink-soft has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
-              <input type="radio" name="path-timebox" value={t.value ?? 'none'} checked={on} onChange={() => onChange(t.value)} data-pz-id="path.timebox" data-pz-entity-id={String(t.value ?? 'none')} className="sr-only" />
-              {on && <Check size={12} strokeWidth={2} aria-hidden="true" className="text-primary" />}
-              <span className={on ? 'font-semibold' : ''}>{t.label}</span>{on && <span className="font-semibold text-primary">Selected</span>}
-            </label>
-          )
-        })}
-      </div>
-    </fieldset>
+          return { value: key(t.value), label: <span title={t.text}>{t.label}{on && <span className="ml-1.5 text-primary">Selected</span>}</span> }
+        })} />
+    </div>
   )
 }
 
@@ -457,26 +469,19 @@ function TimeBoxChoice({ value, onChange, answered = false }) {
  * Depth, one option a line with what it means (user, 2026-12-03): one choice
  * of three, so round radio marks, as on the start questions.
  */
-function DepthChoice({ name, output, value, onChange, disabled }) {
+function DepthChoice({ output, value, onChange, disabled }) {
   return (
     <div className="flex flex-col gap-2">
       <p aria-hidden="true" className="text-body font-semibold text-heading">Depth</p>
-      <div role="radiogroup" aria-label={`Depth: ${output}`} data-pz-id="path.step.depth" className="flex flex-col gap-2">
-        {DEPTHS.map((d) => {
-          const on = value === d.key
-          return (
-            <label key={d.key} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-out-soft has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
-              <input type="radio" name={name} value={d.key} checked={on} disabled={disabled} onChange={() => onChange(d.key)} data-pz-id="path.step.depth" data-pz-entity-id={d.key} className="sr-only" />
-              <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-pill border-2 bg-page ${on ? 'border-primary' : 'border-ink-muted'}`}>
-                {on && <span className="h-2.5 w-2.5 rounded-pill bg-primary" />}
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <span className="text-body font-semibold text-ink">{d.label}{on && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</span>
-                <span className="text-caption font-normal text-ink-soft">{d.text}</span>
-              </span>
-            </label>
-          )
-        })}
+      {/* The wrapper keeps the group's own anchor; the cards stay one a line. */}
+      <div data-pz-id="path.step.depth">
+        <RadioCards pzId="path.step.depth" legend={`Depth: ${output}`} hideLegend columns={1}
+          value={value} onChange={onChange} disabled={disabled}
+          options={DEPTHS.map((d) => ({
+            value: d.key,
+            label: <>{d.label}{value === d.key && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</>,
+            description: d.text,
+          }))} />
       </div>
     </div>
   )
@@ -516,6 +521,13 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
       {templates}
 
       <TextField pzId="path.picker.search" label="Search outputs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Example: empathy, interview, verdict" hint={q ? `${found.size} of ${CATALOG.length} outputs match.` : undefined} />
+
+      {q.trim() && found.size === 0 && (
+        <EmptyState icon={SearchX} title="No outputs match"
+          action={<Button pzId="path.picker.search.clear" variant="secondary" size="sm" icon={X} onClick={() => setQ('')}>Clear search</Button>}>
+          No output name or description has “{q.trim()}” in it. Clear the search to see all {CATALOG.length} outputs, or try a shorter word.
+        </EmptyState>
+      )}
 
       {GROUPS.map((g) => {
         const items = CATALOG.filter((o) => o.group === g.key && found.has(o.key))

@@ -959,25 +959,9 @@ function interviewSection(it: SprintItem): string {
       <p class="qa-q">${rich(str(a['question']) || 'Question')}</p><div class="qa-a"><p>${rich(str(a['answer']))}</p></div></div>`).join('')}` : '<p class="dim">No answers recorded yet.</p>'}`
 }
 
-const REVIEW_STATE: Record<string, string> = { pending: 'Waiting', skipped: 'Skipped', stale: 'Re-run recommended', approved: 'Approved', edited: 'Edited and approved', rejected: 'Rejected', dismissed: 'Dismissed' }
-
-/** The review queue: what waits, what was decided, and the sign-off. Always printed: the label cannot be turned off. */
-export function reviewSection(it: SprintItem): string {
-  const items = arr<Rec>(it['reviewItems']).map(rec)
-  const sign = rec(it['reviewSignoff'])
-  const open = items.filter((r) => ['pending', 'skipped', 'stale'].includes(str(r['state'])))
-  const lede = items.length
-    ? `${open.length} of ${items.length} ${items.length === 1 ? 'item' : 'items'} still open${str(sign['at']) ? `; signed off by ${str(sign['by']) || 'you'} on ${dateOf(sign['at'])}` : ''}.`
-    : 'Nothing has been through the review queue.'
-  const head = pageHead('00', 'Review status', lede)
-  if (!items.length) return head
-  return `${head}<table class="grid compact"><thead><tr><th>Item</th><th>Kind</th><th>State</th><th>Decided</th></tr></thead><tbody>
-    ${[...open, ...items.filter((r) => !open.includes(r))].map((r) => `<tr><td>${rich(str(r['title']) || str(r['what']) || plain(r['quote']) || 'Review item')}${str(r['what']) && str(r['title']) ? `<div class="sub">${rich(str(r['what']))}</div>` : ''}</td>
-      <td class="who">${esc([str(r['group']), str(r['kind'])].filter(Boolean).join(', ') || '—')}</td>
-      <td class="who">${open.includes(r) ? `<strong>${esc(REVIEW_STATE[str(r['state'])] ?? str(r['state']))}</strong>` : esc(REVIEW_STATE[str(r['state'])] ?? str(r['state']))}</td>
-      <td class="id">${esc(dateOf(r['decidedAt']))}</td></tr>`).join('')}
-  </tbody></table>`
-}
+// No Review status page: the review queue is working state, kept in the
+// Markdown export and in Review; the PDF leaves it out (user, 2026-12-09).
+// The cover's unreviewed-content label still counts what waits.
 
 export interface AttachmentInfo { name: string; ext?: string; size?: number; pages?: number | null; permission?: string; status?: string; uploadedAt?: string }
 
@@ -1057,7 +1041,7 @@ export function renderSprintHtml(it: SprintItem, generatedAt = new Date().toISOS
   const byKey = new Map(content)
   const sections = [
     ...pathOrder(it, content.map(([k]) => k)).filter((k) => !extras.skip?.has(k)).map((k) => byKey.get(k)!()),
-    assumptionsSection(it), reviewSection(it), attachmentsSection(extras.attachments), runSection(it),
+    assumptionsSection(it), attachmentsSection(extras.attachments), runSection(it),
   ].filter(Boolean)
   return reportDocument(coverPage(it, generatedAt), sections)
 }
@@ -1079,7 +1063,7 @@ export function numberSections(sections: string[]): { html: string[]; toc: Array
   return { html, toc }
 }
 
-export function reportDocument(cover: string, sections: string[]): string {
+export function reportDocument(cover: string, sections: string[], extraCss = ''): string {
   const font = fontFace()
   const { html, toc } = numberSections(sections)
   const contents = `<section class="toc"><div class="sec-head"><h1 class="page-title">Contents</h1></div>
@@ -1270,6 +1254,7 @@ pre, code, kbd, samp { font-family: ${DATA_STACK}; }
 .addresses { margin-top: 3mm; display: flex; flex-wrap: wrap; gap: 2mm; }
 .pill { font-size: 8.2pt; background: ${WASH}; padding: 1.2mm 2.5mm; border-radius: 3px;
   color: ${INK_SECONDARY}; }
+${extraCss}
 </style></head><body>
 ${cover}
 ${contents}

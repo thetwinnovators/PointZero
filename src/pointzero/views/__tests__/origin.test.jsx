@@ -16,7 +16,7 @@ vi.mock('../../core/api.js', () => ({
   auditCopilot: vi.fn(async () => ({})), researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })),
   planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 1, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(), attachmentFile: vi.fn(),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(), attachmentFile: vi.fn(),
 }))
 
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
@@ -38,13 +38,13 @@ beforeEach(() => { store.items = [sprint()] })
 
 describe('AI or you, on screen', () => {
   it('Generate marks the field AI with a highlight; your edit makes it "AI, edited by you"; your own text is unmarked', async () => {
-    open('/sprints/s1?phase=define')
+    open('/sprints/s1?phase=research')   // the interview is in Research (user, 2026-12-08)
     await screen.findByText('Gym churn', { selector: 'h1' })
     expect(chips()).toEqual([])                                                              // all yours so far
     fireEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
     await waitFor(() => expect(store.items[0].provenance.followUpQuestions).toMatchObject({ by: 'ai', via: 'generate' }))
     await waitFor(() => expect(chips()).toContain('ai'))
-    expect(document.querySelector('div[data-origin="ai"]').className).toMatch(/pz-ai-wash/)          // the slight highlight: a light teal-to-magenta wash, never a left border
+    expect(document.querySelector('div[data-origin="ai"]').className).not.toMatch(/pz-ai-wash/)      // no wash: the AI pill is the label (user, 2026-12-05)
     expect(document.querySelector('div[data-origin="ai"]').className).not.toMatch(/border-l/)
     // Read first (user, 2026-12-03): Edit opens the text box.
     fireEvent.click(document.querySelector('[data-pz-id="sprint.generated.edit"][data-pz-entity-id="define.questions.generate"]'))

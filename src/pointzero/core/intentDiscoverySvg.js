@@ -25,7 +25,8 @@ import {
 } from './intentDiscovery.js'
 import { measure, wrapLines, fontOf } from './textMeasure.js'
 
-const W = 1000, MARGIN = 40, CW = W - MARGIN * 2
+// RIGHT is the right margin line; named so the bundle never reads "W - MARGIN" (the minifier once made it look like a retired prefix).
+const W = 1000, MARGIN = 40, RIGHT = 960, CW = 920   // RIGHT = W - MARGIN, CW = W - 2 * MARGIN
 
 const C = {
   ink: '#231F20', ink2: '#231F20', ink3: '#231F20', muted: '#231F20',
@@ -667,10 +668,10 @@ export function buildDiscoverySvg(item, markdown, generatedAt = new Date()) {
   }
 
   // Footer
-  put(doc, `<path d="M${MARGIN},${r(doc.y)} H${r(W - MARGIN)}" stroke="${C.line}" stroke-width="1"/>`)
+  put(doc, `<path d="M${MARGIN},${r(doc.y)} H${r(RIGHT)}" stroke="${C.line}" stroke-width="1"/>`)
   doc.y += 15
   put(doc, `<text font-family="${SANS}" font-size="10" fill="${C.muted}" x="${MARGIN}" y="${r(doc.y)}">PointZero · Intent-driven discovery</text>`)
-  put(doc, `<text font-family="${SANS}" font-size="10" fill="${C.muted}" text-anchor="end" x="${r(W - MARGIN)}" y="${r(doc.y)}">${esc(title)}</text>`)
+  put(doc, `<text font-family="${SANS}" font-size="10" fill="${C.muted}" text-anchor="end" x="${r(RIGHT)}" y="${r(doc.y)}">${esc(title)}</text>`)
   doc.y += MARGIN - 10
 
   const H = Math.ceil(doc.y)

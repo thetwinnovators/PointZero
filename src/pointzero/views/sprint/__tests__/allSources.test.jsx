@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
 import AllSources from '../AllSources.jsx'
 
@@ -26,5 +26,20 @@ describe('All sources in Decide', () => {
   it('says how to start when there is no research', () => {
     render(<AllSources item={{}} />)
     expect(screen.getByText(/No web research has run on this project yet/)).toBeInTheDocument()
+  })
+  it('never leaves you at an empty list: Go to Web research scrolls to the research panel', () => {
+    const research = document.createElement('section')
+    research.id = 'decide-research'
+    research.scrollIntoView = vi.fn()
+    document.body.appendChild(research)
+    try {
+      render(<AllSources item={{}} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Go to Web research' }))
+      expect(research.scrollIntoView).toHaveBeenCalled()
+    } finally { research.remove() }
+  })
+  it('has no Go to Web research button once there are sources', () => {
+    render(<AllSources item={item} />)
+    expect(screen.queryByRole('button', { name: 'Go to Web research' })).toBeNull()
   })
 })

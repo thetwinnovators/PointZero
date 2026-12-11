@@ -5,6 +5,7 @@
 import { DEFAULT_FRESHNESS, blockedReason } from './freshness.js'
 import { scoredPillars, evidenceCoverage, toScore } from './coverage.js'
 import { PILLAR_WEIGHTS, mapPillars } from './pillars.js'
+import { pillarLift } from './evidenceLift.js'
 
 // ── Wedge taxonomy ────────────────────────────────────────────────────────────
 
@@ -67,16 +68,21 @@ export { PILLAR_WEIGHTS }
  * and so is a weight the model wrote. Returns null when no pillar carries a
  * numeric score.
  *
+ * Each pillar counts at its score with checked evidence (evidenceLift.js,
+ * user 2026-12-10); the model's own scores are read, never changed. Pass
+ * `{ evidence: false }` for the model-only score.
+ *
  * @param {Record<string, { score?: number }>} pillars
+ * @param {{ evidence?: boolean, now?: Date, thresholds?: object }} [opts]
  * @returns {number | null}
  */
-export function computeCompositeScore(pillars) {
+export function computeCompositeScore(pillars, { evidence = true, now = new Date(), thresholds = DEFAULT_FRESHNESS } = {}) {
   if (!pillars || typeof pillars !== 'object') return null
   let weighted = 0
   let totalWeight = 0
   const { byPillar } = mapPillars(pillars)
   for (const [pillar, { entry }] of Object.entries(byPillar)) {
-    const score = toScore(entry?.score)
+    const score = evidence ? (pillarLift(entry, now, thresholds).score ?? NaN) : toScore(entry?.score)
     if (!Number.isFinite(score)) continue
     const clamped = Math.max(0, Math.min(10, score))
     const weight = PILLAR_WEIGHTS[pillar]
@@ -140,19 +146,22 @@ export function computeVerdict(item, ctx = {}) {
   const pillars = item?.stage5?.pillars
   if (!pillars || typeof pillars !== 'object') return null
 
-  const entries = scoredPillars(pillars)
+  const now = ctx.now ?? new Date()
+  const thresholds = item?.researchSettings ?? DEFAULT_FRESHNESS
+  const entries = scoredPillars(pillars, { now, thresholds })
   if (!entries.length) return null
 
   const stored = Number(item?.compositeScore)
-  const composite = Number.isFinite(stored) ? stored : computeCompositeScore(pillars)
+  const composite = Number.isFinite(stored) ? stored : computeCompositeScore(pillars, { now, thresholds })
   if (composite == null) return null
+  // When checked evidence moved the score, the rationale says what the model gave.
+  const model = computeCompositeScore(pillars, { evidence: false })
+  const lifted = model != null && model !== composite ? ` Checked evidence moved it from the model's ${model}.` : ''
 
   const min = entries.reduce((m, p) => (p.score < m.score ? p : m))
 
   // Evidence coverage: fraction of pillars with ≥1 qualifying evidence item.
   // No evidence arrays at all → LLM-only data (coverage 0).
-  const now = ctx.now ?? new Date()
-  const thresholds = item?.researchSettings ?? DEFAULT_FRESHNESS
   const { fraction: coverage, none: evidenceMissing } = evidenceCoverage(entries, now, thresholds)
   // Confirmed web sources that do not count only because of their age.
   const blocked = { stale: 0, undated: 0 }
@@ -181,26 +190,26 @@ export function computeVerdict(item, ctx = {}) {
     if (coverage >= 0.6) {
       return {
         verdict: 'BUILD',
-        rationale: `Score ${composite}, no pillar below 4, and ${Math.round(coverage * 100)}% of pillars backed by qualifying non-LLM evidence.`,
+        rationale: `Score ${composite}, no pillar below 4, and ${Math.round(coverage * 100)}% of pillars backed by qualifying non-LLM evidence.${lifted}`,
       }
     }
     return {
       verdict: 'VALIDATE',
       rationale: evidenceMissing
-        ? `Score ${composite} meets the BUILD bar, but the scores carry no recorded evidence (LLM-only) — capped at VALIDATE until real evidence is gathered.`
-        : `Score ${composite} meets the BUILD bar, but only ${Math.round(coverage * 100)}% of pillars have qualifying non-LLM evidence (60% needed) — capped at VALIDATE.${blockedNote}`,
+        ? `Score ${composite} meets the BUILD bar, but the scores carry no recorded evidence (LLM-only), so it stays at VALIDATE until real evidence is gathered.`
+        : `Score ${composite} meets the BUILD bar, but only ${Math.round(coverage * 100)}% of pillars have qualifying non-LLM evidence (60% needed), so it stays at VALIDATE.${blockedNote}${lifted}`,
     }
   }
   if (composite >= 55) {
     return {
       verdict: 'VALIDATE',
-      rationale: `Score ${composite} is promising; weakest pillar is ${min.name} at ${min.score}/10 — validate its assumptions first.`,
+      rationale: `Score ${composite} is promising; weakest pillar is ${min.name} at ${min.score}/10, so validate its assumptions first.${lifted}`,
     }
   }
   if (composite >= 45) {
     return {
       verdict: 'PARK',
-      rationale: `Score ${composite} sits in the 45–54 park band; weakest pillar is ${min.name} at ${min.score}/10.`,
+      rationale: `Score ${composite} sits in the 45 to 54 park band; weakest pillar is ${min.name} at ${min.score}/10.`,
     }
   }
   return { verdict: 'DROP', rationale: `Score ${composite} is below the 45 floor.` }

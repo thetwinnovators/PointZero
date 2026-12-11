@@ -1,4 +1,4 @@
-// src/pointzero/core/clientResearch.js — "Research the client" in Frame
+// src/pointzero/core/clientResearch.js — "Research the client" in Define
 // (user, 2026-12-04: "allow PointZero to do research on the client if the
 // client is known and not anonymous").
 //

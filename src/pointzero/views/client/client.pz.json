@@ -2,10 +2,10 @@
   "pages": [
     {
       "id": "page.client.frame",
-      "title": "Frame",
+      "title": "Define",
       "route": "/sprints/:id?phase=frame",
       "purpose": "Phase 1 of Understand a client: say what you know about the client and the problem, and where each fact came from. The tracker on the right shows how much is known and what is most worth finding out.",
-      "phase": "Frame",
+      "phase": "Define",
       "prerequisites": [
         "A client project started from the New project page (Understand a client)"
       ]
@@ -21,15 +21,99 @@
         "page.client.frame",
         "page.client.validate",
         "page.client.business",
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select the button at the top right; the text beside it says why that field matters.",
-      "explain": "The next step is computed by PointZero's code from what you have entered. Agent .0 does not choose it."
+      "explain": "The next step is computed by PointZero's code from what you have entered. .0 does not choose it."
+    },
+    {
+      "id": "client.future.to-define",
+      "label": "Go to Define",
+      "description": "On a client project phase that comes in a later update.",
+      "does": "Opens Define.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Select it to record what you know now.",
+      "explain": "What you record in Define and the register is used by the later phase."
+    },
+    {
+      "id": "client.run",
+      "label": "Drafting your outputs",
+      "description": "The bar under the project header while .0 drafts the outputs, and when it is done.",
+      "does": "Shows which output is being drafted and how far the run is, then how many drafts wait for review.",
+      "help": "Keep working while it runs; select Review the drafts when it is done.",
+      "explain": "A new project starts this run on its own: the outputs were chosen when the project started.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.research"
+      ]
+    },
+    {
+      "id": "client.run.stop",
+      "label": "Stop",
+      "description": "On the drafting bar while it runs.",
+      "does": "Stops the run after the current draft; what was drafted is kept.",
+      "help": "Select Stop.",
+      "explain": "Draft everything not started, in Outputs, picks up where it stopped.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.research"
+      ]
+    },
+    {
+      "id": "client.run.review",
+      "label": "Review the drafts",
+      "description": "On the drafting bar when it is done.",
+      "does": "Opens Review with the drafts the run made.",
+      "help": "Select it to accept, edit or reject each draft.",
+      "explain": "Drafts wait in Review; nothing is accepted for you.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.research"
+      ]
+    },
+    {
+      "id": "client.run.dismiss",
+      "label": "Close",
+      "description": "The close icon on the drafting bar when it is done.",
+      "does": "Hides the bar.",
+      "help": "Select the close icon.",
+      "explain": "The drafts stay in Review.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.research"
+      ]
+    },
+    {
+      "id": "client.run.need",
+      "label": "Describe the interface",
+      "description": "On the drafting bar when the usability review needs the interface described.",
+      "does": "Opens CX & UX research at Heuristic review, with the description box ready.",
+      "help": "Describe the interface or add screenshots, then select Draft findings.",
+      "explain": "The run skips this step rather than guess at an interface it has not seen.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.research"
+      ]
     },
     {
       "id": "frame.intake.field",
       "label": "Intake field",
-      "description": "One fact about the client or the problem, in the Frame form.",
+      "description": "One fact about the client or the problem, in the Define form.",
       "does": "Saves what you type a moment after you stop. An empty field counts as Unknown; a filled one counts as Assumed until you say where it came from.",
       "affects": "The tracker's Known percentage and the list of what is most worth finding out.",
       "appearsOn": [
@@ -44,21 +128,21 @@
     {
       "id": "frame.intake.basis",
       "label": "Where it came from",
-      "description": "The choices under a filled field: From the client, Public source, Assumed, Assumed by AI.",
-      "does": "Records where the fact came from. From the client and Public source count as known; Assumed and Assumed by AI do not. Assumed by AI marks a guess the model made that nobody has checked yet.",
+      "description": "The choices in the menu that the chip beside a field opens: From client, Public source, Assumed, AI assumed, and Can't find out on every field but the problem in your words.",
+      "does": "Records where the fact came from. From client and Public source count as known; Assumed and AI assumed do not. AI assumed marks a guess the model made that nobody has checked yet. Can't find out leaves an unanswered fact out of the percentage, the next step and the questions to ask.",
       "affects": "The tracker's Known percentage and its counts.",
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Choose From the client when they told you, Public source when you read it somewhere you can cite, and Assumed when it is your own belief. Assumed by AI is chosen for the model's guesses; change it once you have checked one.",
+      "help": "Choose From client when they told you, Public source when you read it somewhere you can cite, and Assumed when it is your own belief. AI assumed is chosen for the model's guesses; change it once you have checked one.",
       "explain": "Keeping known facts apart from assumptions is what makes later hypotheses honest: an assumption is something to check with the client."
     },
     {
       "id": "frame.guess",
       "label": "Guess the rest",
-      "description": "The button under the Frame heading.",
+      "description": "The button under the Define heading.",
       "does": "Asks the model on this computer for its best guess at each empty field: the industry, size, where they operate, what they asked for, what success looks like, deadlines, stakeholders and channels. Each guess is saved as Assumed and marked as the model's. Fields you have filled are left alone. It never guesses the client's name, a quote in the client's words or links.",
-      "affects": "The intake fields, and so everything drafted from Frame. The Known percentage does not go up: a guess is an assumption until you say it came from the client or a public source.",
+      "affects": "The intake fields, and so everything drafted from Define. The Known percentage does not go up: a guess is an assumption until you say it came from the client or a public source.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -68,12 +152,12 @@
     {
       "id": "frame.fill-brief",
       "label": "Fill from the brief",
-      "description": "The Fill from the brief button at the top of Frame.",
-      "does": "Reads the client's files that Agent .0 may read, and fills the Frame facts they state, each marked From the client with the file as its source.",
+      "description": "The Fill from the brief button at the top of Define.",
+      "does": "Reads the client's files that .0 may read, and fills the Define facts they state, each marked From client with the file as its source.",
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Upload the brief in Files with \"Upload and read file\", then select Fill from the brief. It also runs by itself when you upload files on the start.",
+      "help": "Upload the brief under Upload documents with \"Upload and read file\", then select Fill from the brief. It also runs by itself when you upload files on the start.",
       "explain": "The model may only copy or summarise what the files say; a fact they do not cover stays empty. What you typed is never replaced; a model guess is."
     },
     {
@@ -102,7 +186,7 @@
       "id": "frame.brief-problem.use",
       "label": "Use it",
       "description": "Uses the brief's problem statement.",
-      "does": "Makes it the problem in your words and the project's problem statement, marked From the client.",
+      "does": "Makes it the problem in your words and the project's problem statement, marked From client.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -128,8 +212,53 @@
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Check the fact against that file.",
+      "help": "Check the fact against that file. Point at the line to see the full file name.",
       "explain": "Written by Fill from the brief."
+    },
+    {
+      "id": "frame.intake.basis.chip",
+      "label": "Where it came from",
+      "description": "The chip beside a filled field's label: From client, Public source, Assumed, AI assumed or Unknown.",
+      "does": "Shows where the fact came from and opens a short menu to change it.",
+      "affects": "The tracker's Known percentage and its counts.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Select the chip, then choose From client, Public source, Assumed or AI assumed.",
+      "explain": "Unknown shows when the answer only says it is missing, such as Not specified."
+    },
+    {
+      "id": "frame.intake.basis.menu",
+      "label": "Where it came from: choices",
+      "description": "The short menu under the chip: From client, Public source, Assumed or AI assumed.",
+      "does": "Changes where the fact came from.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Choose one; Escape closes the menu.",
+      "explain": "The choice changes the tracker's Known percentage."
+    },
+    {
+      "id": "frame.intake.missing",
+      "label": "Answer missing",
+      "description": "The note under a field whose answer only says it is missing.",
+      "does": "Explains why the field counts as Unknown.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Ask the client, then replace the text with their answer.",
+      "explain": "Answers such as Not specified or TBC count as Unknown, so the tracker lists them as worth finding out."
+    },
+    {
+      "id": "frame.intake.unavailable",
+      "label": "Can't find out",
+      "description": "The note under a fact you marked Can't find out in its source chip.",
+      "does": "Says the fact is left out of what you know, the next step and the questions to ask.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "If you learn it after all, write it in and pick where it came from.",
+      "explain": "Every fact but the problem in your words can be marked Can't find out. It holds while the field has no answer."
     },
     {
       "id": "frame.guess.stop",
@@ -236,7 +365,7 @@
       "label": "Use",
       "description": "Button on a suggested fact.",
       "does": "Puts the fact in its intake field and marks it Public source, with the page's title, address and the date.",
-      "affects": "The intake field, the Known percentage, and everything drafted from Frame.",
+      "affects": "The intake field, the Known percentage, and everything drafted from Define.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -282,12 +411,12 @@
     {
       "id": "frame.intake.guessed",
       "label": "Guessed by the model",
-      "description": "A note at the top of a Frame section that holds the model's guesses.",
-      "does": "Says that the fields marked Assumed by AI were guessed by the model and need checking with the client. It goes when no field in the section is marked Assumed by AI.",
+      "description": "A note at the top of a Define section that holds the model's guesses.",
+      "does": "Says that the fields marked AI assumed were guessed by the model and need checking with the client. It goes when no field in the section is marked AI assumed.",
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Check each field marked Assumed by AI with the client, edit it, then choose where it came from.",
+      "help": "Check each field marked AI assumed with the client, edit it, then choose where it came from.",
       "explain": "A guess is the model's, not a fact: it stays Assumed and is not counted as known."
     },
     {
@@ -327,8 +456,8 @@
     {
       "id": "frame.tracker",
       "label": "What you know",
-      "description": "The panel on the right of Frame.",
-      "does": "Shows how much of the intake is known, how many facts are in each state (From the client, Public source, Assumed, Unknown), and the three facts most worth finding out.",
+      "description": "The panel on the right of Define.",
+      "does": "Shows how much of the intake is known, how many facts are in each state (From client, Public source, Assumed, Unknown), and the three facts most worth finding out.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -354,11 +483,302 @@
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
-        "page.client.users",
+        "page.client.research",
         "page.client.validate"
       ],
       "help": "Double-click the name to change it. Press Enter to save or Escape to keep the old name.",
       "explain": "Enter or leaving the box saves; Escape keeps the old name. A name you type is marked as yours."
+    },
+    {
+      "id": "client.assumptions.open",
+      "label": "Info registry",
+      "description": "Info registry, in the project header, with how many are open.",
+      "does": "Opens a list of every hypothesis and assumption in the project that is not yet validated or invalidated.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it to see what is left to confirm with the client or real users.",
+      "explain": "Drafts waiting for review are not counted."
+    },
+    {
+      "id": "client.assumptions.dialog",
+      "label": "Info registry list",
+      "description": "The list opened by Info registry.",
+      "does": "Lists the open hypotheses in the register, highest priority first, then the open entries in each phase that no hypothesis tests yet.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Go to it takes you to where an item lives.",
+      "explain": "An entry linked to a hypothesis is listed once, as that hypothesis."
+    },
+    {
+      "id": "client.assumptions.go",
+      "label": "Go to it",
+      "description": "Go to it, at the end of each row in the Info registry list.",
+      "does": "Closes the list and opens the phase where the item lives.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Hypotheses open the register; other items open their phase.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.status",
+      "label": "Status",
+      "description": "The status badge at the start of each row in the Info registry list. It is a picker.",
+      "does": "Sets what backs the item: Hypothesis, Client-reported, Sourced, Validated or Invalidated, and saves it at once.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Validated and Invalidated take the item off the list, since it is no longer open.",
+      "explain": "Only you set Validated or Invalidated; the change is recorded in the item's history."
+    },
+    {
+      "id": "client.assumptions.status-menu",
+      "label": "Evidence status menu",
+      "description": "The menu the status chip opens: Hypothesis, Client-reported, Sourced, Validated or Invalidated, each with a line on what it means.",
+      "does": "Lists the statuses to choose from; the chosen one has a tick.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Open it from the status chip; arrow keys move, Enter chooses, Esc closes.",
+      "explain": "The same menu as where a fact came from, so both read the same way."
+    },
+    {
+      "id": "client.assumptions.status-option",
+      "label": "Evidence status option",
+      "description": "One status in the evidence status menu, with its icon and a one-line hint.",
+      "does": "Sets what backs the item: Hypothesis, Client-reported, Sourced, Validated or Invalidated, and saves it at once.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Validated and Invalidated take the item off the list, since it is no longer open.",
+      "explain": "Only you set Validated or Invalidated; the change is recorded in the item's history."
+    },
+    {
+      "id": "client.assumptions.close",
+      "label": "Close",
+      "description": "The X at the top of the Info registry list.",
+      "does": "Closes the list.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Press Escape to close it too.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.done",
+      "label": "Close",
+      "description": "Close, at the bottom of the Info registry list.",
+      "does": "Closes the list.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Press Escape to close it too.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.search",
+      "label": "Search the Info registry",
+      "description": "The search field at the top of the Info registry list.",
+      "does": "Shows only the rows that have every word you type, in their text, kind, status or phase.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Type one or more words, in any order. Closing the list clears the search.",
+      "explain": "Nothing is changed; it only hides rows that do not match."
+    },
+    {
+      "id": "client.assumptions.nav",
+      "label": "Info registry sections",
+      "description": "The \"On this page\" list down the left of the Info registry. It stays put while the list scrolls.",
+      "does": "Lists each section of the Info registry with how many items it holds, and marks the one you are looking at.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Shown when the list has two or more sections, on wider screens. It follows the search: sections with no matches drop out.",
+      "explain": "Nothing is changed; it only moves you around the list."
+    },
+    {
+      "id": "client.assumptions.nav.link",
+      "label": "Go to a section",
+      "description": "One section in the Info registry's \"On this page\" list.",
+      "does": "Scrolls the list to that section and moves the focus to its heading.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "The section you are looking at is shown dark.",
+      "explain": "Nothing is changed; it only moves you around the list."
+    },
+    {
+      "id": "client.assumptions.clear-search",
+      "label": "Clear search",
+      "description": "The button shown in the Info registry list when nothing matches the search.",
+      "does": "Empties the search field and shows every row again.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Try fewer or different words.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.show",
+      "label": "Show me",
+      "description": "Show me, beside each group title in the Info registry list.",
+      "does": "Closes the list and opens that phase.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it to work on a whole group at once.",
+      "explain": "Hypotheses open the register."
+    },
+    {
+      "id": "client.assumptions.prompt",
+      "label": "Generate a research prompt",
+      "description": "Generate a research prompt, beside each group title in the Info registry list.",
+      "does": "Writes a prompt asking what data would confirm or rule out each item in the group, and where to find it.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Paste it into any research assistant.",
+      "explain": "It is built on this computer and sent nowhere."
+    },
+    {
+      "id": "client.assumptions.prompt.copy",
+      "label": "Copy prompt",
+      "description": "Copy prompt, under the research prompt.",
+      "does": "Copies the research prompt to your clipboard.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Paste it where you research.",
+      "explain": "When Anonymize is on, the prompt uses the alias."
+    },
+    {
+      "id": "client.assumptions.prompt.text",
+      "label": "Research prompt",
+      "description": "The prompt PointZero wrote for the open items, ready to copy.",
+      "does": "Shows the full prompt so you can read it before copying.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select Copy prompt, then paste it into any research assistant.",
+      "explain": "It asks for the data that would confirm or rule out each item, with a source for every figure."
+    },
+    {
+      "id": "client.run.retry",
+      "label": "Retry this step",
+      "description": "Beside a problem on the drafting bar, once per step that failed.",
+      "does": "Drafts that step again, and only that step. Its drafts land in Review like the rest.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.research"
+      ],
+      "help": "Select Retry this step when a step failed, for example because the model did not answer.",
+      "explain": "A retry adds drafts only; nothing you accepted changes."
+    },
+    {
+      "id": "client.assumptions.draft",
+      "label": "Draft hypotheses",
+      "description": "The button in the Info registry when the project has nothing in it yet and the problem is described.",
+      "does": "Closes the list, opens the register and has .0 draft hypotheses from Define.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Accept, edit or reject each draft in the register; accepted ones are listed here until checked.",
+      "explain": "Drafts count for nothing until you accept them."
+    },
+    {
+      "id": "client.assumptions.all-checked",
+      "label": "Open the register",
+      "description": "In the Info registry, when every hypothesis and assumption is checked.",
+      "does": "Closes the Info registry and opens the register in Validate.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to see each one with what backs it.",
+      "explain": "Nothing is open, so the Info registry has nothing to list."
+    },
+    {
+      "id": "client.assumptions.to-register",
+      "label": "Go to the register",
+      "description": "The button in the Info registry when the project has nothing in it yet.",
+      "does": "Closes the list and opens the hypothesis register.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Add a hypothesis there, or describe the problem in Define and draft some.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "frame.research.fix",
+      "label": "Go to the Anonymize setting or Add the client's name",
+      "description": "Under Research the client, when it cannot search: Anonymize is on, or the client has no name.",
+      "does": "Puts the cursor on the Anonymize setting, or in Client name, in About the client.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Turn Anonymize off or add the name, then come back to search.",
+      "explain": "Searching sends the client's name to the search engines, so it needs a name and Anonymize off."
     }
   ]
 }

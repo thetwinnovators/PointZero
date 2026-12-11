@@ -1,4 +1,4 @@
-// What-if verdicts (CP-10) and Compare from Copilot (CP-11).
+// What-if verdicts (CP-10). Compare was removed (user, 2026-12-05), so /compare is no longer a command.
 import { describe, it, expect } from 'vitest'
 import { simulate, describeWhatIf, pillarKey } from '../whatif.js'
 import { itemVerdict } from '../sprintFlow.js'
@@ -30,15 +30,15 @@ describe('what if (CP-10)', () => {
   })
 })
 
-describe('Agent .0', () => {
+describe('.0', () => {
   it('/whatif answers from code', async () => {
     const out = await respond({ text: '/whatif Viability 9 Desirability 2', item: sprint(), chat: noChat })
     expect(out.source).toBe('code')
     expect(out.text).toMatch(/Viability 4 → 9, Desirability 8 → 2/)
   })
-  it('/compare proposes opening Compare with this project', async () => {
+  it('/compare is gone: it proposes nothing', async () => {
     const out = await respond({ text: '/compare', item: sprint(), chat: noChat })
-    expect(out.proposals[0]).toMatchObject({ action: 'navigate', args: { to: 'compare', ids: ['s1'] } })
+    expect(out.proposals ?? []).not.toContainEqual(expect.objectContaining({ args: expect.objectContaining({ to: 'compare' }) }))
   })
 })
 

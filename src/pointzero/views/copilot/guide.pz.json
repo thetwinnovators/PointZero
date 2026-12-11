@@ -3,13 +3,13 @@
     {
       "id": "copilot.show-me",
       "label": "Show me",
-      "description": "A Show me button under an Agent .0 answer.",
+      "description": "A Show me button under a .0 answer.",
       "does": "Highlights the control the answer is about, going to its page first if needed.",
       "appearsOn": [
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -27,7 +27,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -45,7 +45,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -63,7 +63,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -81,7 +81,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -94,12 +94,12 @@
       "id": "guide.menu",
       "label": "PointZero menu",
       "description": "The menu shown on right-click over a control or selected text.",
-      "does": "Lists Agent .0 actions, quick actions for that control, and places to go.",
+      "does": "Lists .0 actions, quick actions for that control, and places to go.",
       "appearsOn": [
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -112,19 +112,55 @@
       "id": "guide.menu.item",
       "label": "Menu item",
       "description": "One item in the PointZero menu.",
-      "does": "Runs that item. Items that cannot run now say why on hover.",
+      "does": "Runs that item. Items that cannot run now say why under them.",
       "appearsOn": [
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
         "page.help"
       ],
       "help": "Use the arrow keys and Enter, or click.",
-      "explain": "Quick actions that change the project open as Agent .0 drafts, so you still approve them."
+      "explain": "Quick actions that change the project open as .0 drafts, so you still approve them."
+    },
+    {
+      "id": "guide.menu.fix",
+      "label": "Way on from an unavailable item",
+      "description": "An item under a menu item that cannot run now, such as Show me where to turn on web research.",
+      "does": "Shows you the control that makes the item above available.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Follow it, do that step, then open the menu again.",
+      "explain": "An item that cannot run says why, and offers the step that lifts the reason."
+    },
+    {
+      "id": "guide.notice.fix",
+      "label": "Way on from a Show me message",
+      "description": "Button on a Show me message when the control cannot be shown, such as Open Projects or Ask .0.",
+      "does": "Opens the page, shows the control, or asks .0, whichever resolves the message.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "The button says exactly what it does; the message above it says why.",
+      "explain": "A control can be hidden because no project is open, a setting is off, a step has not run, or the guide does not describe it."
     },
     {
       "id": "guide.menu.backdrop",
@@ -135,7 +171,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -153,7 +189,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -171,7 +207,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -189,7 +225,7 @@
         "page.home",
         "page.ideas",
         "page.sprint.define",
-        "page.sprint.analyse",
+        "page.sprint.ideate",
         "page.sprint.decide",
         "page.sprint.build",
         "page.settings",
@@ -203,8 +239,8 @@
     {
       "id": "shortcut.copilot",
       "keys": "Mod+K",
-      "label": "Open or close Agent .0",
-      "does": "Shows or hides the Agent .0 panel."
+      "label": "Open or close .0",
+      "does": "Shows or hides the .0 panel."
     },
     {
       "id": "shortcut.explain",
@@ -231,16 +267,28 @@
       "does": "Shows this list."
     },
     {
-      "id": "shortcut.go-define",
-      "keys": "G D",
-      "label": "Go to Define",
-      "does": "Opens the project's Define phase."
+      "id": "shortcut.comment",
+      "keys": "C",
+      "label": "Comment",
+      "does": "Starts comment mode in a project: select a section, a fact or a field to comment on it."
     },
     {
-      "id": "shortcut.go-analyse",
-      "keys": "G A",
-      "label": "Go to Analyse",
-      "does": "Opens the project's Analyse phase."
+      "id": "shortcut.comment-typing",
+      "keys": "Mod+Alt+M",
+      "label": "Comment while typing",
+      "does": "Comments on the field you are in, or starts comment mode."
+    },
+    {
+      "id": "shortcut.go-define",
+      "keys": "G D",
+      "label": "Go to Problem definition",
+      "does": "Opens the project's Problem definition phase."
+    },
+    {
+      "id": "shortcut.go-ideate",
+      "keys": "G E",
+      "label": "Go to Ideate",
+      "does": "Opens the project's Ideate tab: the solution concepts."
     },
     {
       "id": "shortcut.go-decide",
@@ -322,7 +370,7 @@
         },
         {
           "anchor": "decide.disposition.choice",
-          "text": "Your decision. The verdict is PointZero's; this is yours, and it does not change the score."
+          "text": "Your decision, on the Decision page. The verdict is PointZero's; this is yours, and it does not change the score."
         }
       ]
     }

@@ -36,7 +36,7 @@ const list = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice
  */
 export function remainingWork(item, { running = false } = {}) {
   if (!item) return { ok: false, reason: 'Open a project first.' }
-  if (isClientProject(item)) return { ok: false, reason: 'Do it for me works on idea projects. In a client project you fill in Frame yourself; I can explain any field or suggest what to ask the client.' }
+  if (isClientProject(item)) return { ok: false, reason: 'Do it for me works on idea projects. In a client project you fill in Define yourself; I can explain any field or suggest what to ask the client.' }
   if (running || item.status === 'running') return { ok: false, reason: 'The analysis is running. Ask me again when it finishes, and I will take over from there.' }
 
   const plan = planOf(item)
@@ -63,9 +63,9 @@ export function remainingWork(item, { running = false } = {}) {
 
   const notes = []
   const theirs = rows.filter((r) => !HANDLED(r) && r.status !== 'done' && r.status !== 'stale' && r.status !== 'needs-review').map((r) => r.name)
-  if (theirs.length) notes.push(`${list(theirs)}: Agent .0 does not make ${theirs.length === 1 ? 'this one' : 'these'} yet. Make ${theirs.length === 1 ? 'it' : 'them'} from Your outputs.`)
+  if (theirs.length) notes.push(`${list(theirs)}: .0 does not make ${theirs.length === 1 ? 'this one' : 'these'} yet. Make ${theirs.length === 1 ? 'it' : 'them'} from Outputs.`)
   const stale = rows.filter((r) => r.status === 'stale').map((r) => r.name)
-  if (stale.length) notes.push(`${list(stale)}: out of date. Agent .0 does not remake ${stale.length === 1 ? 'it' : 'them'} on its own; regenerate or keep ${stale.length === 1 ? 'it' : 'them'} from Your outputs.`)
+  if (stale.length) notes.push(`${list(stale)}: out of date. .0 does not remake ${stale.length === 1 ? 'it' : 'them'} on its own; regenerate or keep ${stale.length === 1 ? 'it' : 'them'} from Outputs.`)
   const review = rows.filter((r) => r.status === 'needs-review').map((r) => r.name)
   if (review.length) notes.push(`${list(review)}: drafts wait for your review in Review.`)
 
@@ -91,7 +91,7 @@ export function continuePlanOpts(task, work) {
     done,
     path: {
       stages: work.toRun, verdict: work.verdict, steps: work.steps, saved: true,
-      text: `${work.steps.length} ${work.steps.length === 1 ? 'output' : 'outputs'} on your saved path. Agent .0 follows it and does not change it.`,
+      text: `${work.steps.length} ${work.steps.length === 1 ? 'output' : 'outputs'} on your saved path. .0 follows it and does not change it.`,
     },
     overrides: n ? { 'run-analysis': run } : {},
     notes: work.notes,

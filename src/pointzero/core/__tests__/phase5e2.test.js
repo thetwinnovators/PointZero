@@ -59,7 +59,7 @@ describe('replay as a guided tour', () => {
     expect(t.id).toBe('replay.ds_1')
     const byAnchor = Object.fromEntries(t.steps.map((x) => [x.anchor, x]))
     expect(byAnchor['home.composer.start'].route).toBe('/')
-    expect(byAnchor['analyse.run.start'].route).toBe('/sprints/vf_1?phase=analyse')
+    expect(byAnchor['analyse.run.start'].route).toBe('/sprints/vf_1?phase=define')
     expect(byAnchor['build.export.pdf'].route).toBe('/sprints/vf_1?phase=build')
     expect(t.steps.every((x) => /To do it yourself: /.test(x.text))).toBe(true)
   })

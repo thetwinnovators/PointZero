@@ -3,13 +3,59 @@
     {
       "id": "define.files.attach",
       "label": "Attach files",
-      "description": "Attach files, in Upload documents in Define.",
+      "description": "Attach files, in Upload documents in Problem definition.",
       "does": "Opens your computer's file picker to attach files to this project.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
-      "help": "PDF, DOCX, TXT, Markdown and CSV are readable, up to 20 MB each.",
-      "explain": "For every file you choose whether Agent .0 may read it."
+      "help": "PDF, DOCX, PPTX, TXT, Markdown and CSV are readable, up to 20 MB each.",
+      "explain": "For every file you choose whether .0 may read it."
+    },
+    {
+      "id": "define.files.empty.browse",
+      "label": "Choose files",
+      "description": "Under Upload documents, when there are no files yet.",
+      "does": "Opens the file picker.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Select it, pick files, then choose what .0 may do with each.",
+      "explain": "Nothing uploads until you choose for every file."
+    },
+    {
+      "id": "define.files.notes",
+      "label": ".0's notes",
+      "description": "A disclosure under a readable file with what .0 took from it.",
+      "does": "Opens and closes the notes that go into the project's context.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Select it to read the notes.",
+      "explain": "The notes are written from the whole file, on this computer."
+    },
+    {
+      "id": "define.files.uploader",
+      "label": "Add files",
+      "description": "The first container in Upload documents: what to upload and the drop area.",
+      "does": "Takes files you drag in or browse to, then asks what .0 may do with each.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.client.frame"
+      ],
+      "help": "Drag files onto the area, or select Browse files.",
+      "explain": "Files stay on this computer. You choose for each one whether .0 may read it."
+    },
+    {
+      "id": "define.files.list",
+      "label": "Uploaded files",
+      "description": "The second container in Upload documents: one card per file.",
+      "does": "Lists each file with its type, size, when .0 last read it, who may read it, and its actions.",
+      "appearsOn": [
+        "page.sprint.frame",
+        "page.client.frame"
+      ],
+      "help": "Switch a file between Readable by .0 and Stored only, or open, read again, download or delete it.",
+      "explain": ".0's notes on a file open from the line under its details."
     },
     {
       "id": "define.files.guide",
@@ -17,7 +63,7 @@
       "description": "Button in the Upload documents title bar.",
       "does": "Opens a list of the kinds of document that help, and what each should hold.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Select What to upload before you attach files to see what is useful.",
       "explain": "Interview notes, survey results, support tickets, figures, competitor research and your own notes all help."
@@ -28,7 +74,7 @@
       "description": "The dialog opened by What to upload.",
       "does": "Lists the useful document types with what each should contain, and a few tips.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Read it, then close it with Escape or the X.",
       "explain": "Documents that show the problem through the people who have it make the analysis sharper."
@@ -39,7 +85,7 @@
       "description": "The X at the top right of the What to upload dialog.",
       "does": "Closes the dialog.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Select it, or press Escape.",
       "explain": "Nothing changes when you close it."
@@ -50,7 +96,7 @@
       "description": "The hidden file picker behind Attach files.",
       "does": "Receives the files you choose.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Use Attach files.",
       "explain": "Files stay on this computer, in PointZero's own folder."
@@ -59,12 +105,12 @@
       "id": "define.files.choice",
       "label": "Upload choice",
       "description": "The choice for one file: Upload and read file, or Upload file for future context.",
-      "does": "Sets whether Agent .0 may read the file.",
+      "does": "Sets whether .0 may read the file.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "There is no default: choose for every file.",
-      "explain": "Stored-only files are never read by Agent .0 until you allow it."
+      "explain": "Stored-only files are never read by .0 until you allow it."
     },
     {
       "id": "define.files.apply-all",
@@ -72,7 +118,7 @@
       "description": "Apply one choice to every file being uploaded.",
       "does": "Sets the same choice for all files in this upload.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Useful for several files at once.",
       "explain": "You can still change each file afterwards."
@@ -83,7 +129,7 @@
       "description": "Remember my choice, when uploading.",
       "does": "Starts the next upload with the same choice selected.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Off by default. You still confirm every upload.",
       "explain": "It is remembered in this browser only."
@@ -94,10 +140,10 @@
       "description": "Upload, when uploading files.",
       "does": "Uploads the files with the choices you made.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Enabled once every file has a choice.",
-      "explain": "Files uploaded to be read get a short summary from Agent .0, pending your review."
+      "explain": "Files uploaded to be read get a short summary from .0, pending your review."
     },
     {
       "id": "define.files.cancel",
@@ -105,21 +151,32 @@
       "description": "Cancel, when uploading files.",
       "does": "Uploads nothing.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Nothing is stored.",
       "explain": "Nothing changes."
     },
     {
       "id": "define.files.permission",
-      "label": "Agent .0 access",
-      "description": "Readable by Agent .0 or Stored only, for one file.",
-      "does": "Changes whether Agent .0 may read the file. It takes effect at once and is logged.",
+      "label": ".0 access",
+      "description": "Readable by .0 or Stored only, for one file.",
+      "does": "Changes whether .0 may read the file. It takes effect at once and is logged.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Files PointZero cannot read stay stored only.",
-      "explain": "PointZero's server enforces this: Agent .0 never gets text from a stored-only file unless you allow it."
+      "explain": "PointZero's server enforces this: .0 never gets text from a stored-only file unless you allow it."
+    },
+    {
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "id": "define.files.read-mark",
+      "label": "Read by .0",
+      "description": "Beside a file's name: whether .0 has read it in full (Read by .0), is reading it now, or has not read it yet.",
+      "does": "Shows status only. Hover it for when the file was last read.",
+      "help": "A file set to Stored only shows no mark: .0 does not read it.",
+      "explain": "Read by .0 means .0 read the whole file and its notes are in the project's context."
     },
     {
       "id": "define.files.open",
@@ -127,10 +184,21 @@
       "description": "Open a file's text.",
       "does": "Shows the file's text, passage by passage.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
-      "help": "Agent .0's citations open the file at the passage they used.",
-      "explain": "This is your view of the file; it does not let Agent .0 read it."
+      "help": ".0's citations open the file at the passage they used.",
+      "explain": "This is your view of the file; it does not let .0 read it."
+    },
+    {
+      "id": "define.files.reread",
+      "label": "Read again",
+      "description": "Have .0 read the whole file again and rewrite its notes.",
+      "does": ".0 reads the file part by part and replaces its notes on it. The notes go with every answer and draft about this project.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Use it after replacing a file, or when the notes miss something. Only for files .0 may read.",
+      "explain": ".0 reads each readable file once when it is added. Its notes, not the whole file, travel with every prompt; a question also brings in the best-matching passages."
     },
     {
       "id": "define.files.viewer-close",
@@ -138,10 +206,43 @@
       "description": "Close the file viewer.",
       "does": "Closes the file's text.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Esc does the same.",
       "explain": "Nothing changes."
+    },
+    {
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "id": "define.files.viewer-view",
+      "label": "As written or Passages .0 reads",
+      "description": "Two tabs in the file viewer: the file laid out as it was written, or the passages .0 reads.",
+      "does": "Switches how the file is shown. Nothing is changed in the file.",
+      "help": "Word, CSV, text and Markdown files can be shown as written; PDF and PowerPoint files show their passages.",
+      "explain": "A citation opens the viewer on the passage it came from."
+    },
+    {
+      "id": "define.files.viewer-retry",
+      "label": "Try again",
+      "description": "In the file viewer when the file's text could not be loaded.",
+      "does": "Loads the file's text again.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Check that the PointZero server is running, then try again.",
+      "explain": "Nothing changes in the file."
+    },
+    {
+      "id": "define.files.viewer-download",
+      "label": "Download",
+      "description": "In the file viewer when there is no text to show, or it could not be loaded.",
+      "does": "Saves the original file to your computer.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Open the downloaded file in its own app.",
+      "explain": "Some files, such as images, have no text PointZero can show."
     },
     {
       "id": "define.files.download",
@@ -149,9 +250,86 @@
       "description": "Download a file.",
       "does": "Saves the attached file to your computer.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "You get the file exactly as uploaded.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "define.files.connected",
+      "label": "Connected information",
+      "description": "Button on a file's card, with the number of items that came from the file.",
+      "does": "Opens a dialog listing what in the project was drafted from this file, by kind, each with Go to it.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Use it to see what a file fed into before you change or delete it.",
+      "explain": "Only links recorded when an item was drafted are listed; nothing is matched by words or guessed."
+    },
+    {
+      "id": "define.files.connected.dialog",
+      "label": "Connected to the file",
+      "description": "Dialog opened from a file card's Connected information.",
+      "does": "Lists the pain points, journey cells, intents, hypotheses, evidence and other items drafted from the file, grouped by kind.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Select Go to it on a row to open its tab and point at it.",
+      "explain": "Drafts still to review are marked. Nothing in the project changes here."
+    },
+    {
+      "id": "define.files.connected.list",
+      "label": "Connected items",
+      "description": "The groups of items in the Connected information dialog.",
+      "does": "Shows each item that came from the file, under its kind.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Select Go to it to find one in the project.",
+      "explain": "A count beside each kind says how many."
+    },
+    {
+      "id": "define.files.connected.go",
+      "label": "Go to it",
+      "description": "Button on each row of the Connected information dialog.",
+      "does": "Closes the dialog, opens the tab the item is on and points at it.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Use it to read or check the item.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "define.files.connected.draft",
+      "label": "Draft from the files",
+      "description": "Button in the Connected information dialog when nothing is linked to the file yet.",
+      "does": "Closes the dialog and opens where drafting starts: Problem framing in an idea project, the Business Model Canvas in a client project.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Draft there, and what came from the file is listed in the dialog.",
+      "explain": "Only shown for files .0 may read."
+    },
+    {
+      "id": "define.files.connected.close",
+      "label": "Close",
+      "description": "Close button at the top right of the Connected information dialog.",
+      "does": "Closes the dialog.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Esc closes it too.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "define.files.connected.done",
+      "label": "Close",
+      "description": "Close button in the footer of the Connected information dialog.",
+      "does": "Closes the dialog.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Esc closes it too.",
       "explain": "Nothing changes."
     },
     {
@@ -160,7 +338,7 @@
       "description": "Delete a file.",
       "does": "Asks you to confirm deleting the file.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Deleting removes the file and its index.",
       "explain": "It cannot be undone; it is logged."
@@ -171,7 +349,7 @@
       "description": "Confirm deleting a file.",
       "does": "Deletes the file and its index.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "This cannot be undone.",
       "explain": "The deletion is logged."
@@ -182,7 +360,7 @@
       "description": "Keep the file instead of deleting it.",
       "does": "Closes the question; nothing is deleted.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Nothing changes.",
       "explain": "Nothing changes."
@@ -193,10 +371,10 @@
       "description": "The window showing a file's text.",
       "does": "Shows the file passage by passage.",
       "appearsOn": [
-        "page.sprint.define"
+        "page.sprint.frame"
       ],
       "help": "Esc or Close closes it.",
-      "explain": "Opening a file does not let Agent .0 read it."
+      "explain": "Opening a file does not let .0 read it."
     }
   ]
 }

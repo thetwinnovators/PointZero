@@ -3,6 +3,8 @@
 // log, worst first, and how many answers people found helpful.
 
 import { useEffect, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
 import { listCopilotAudit } from '../../core/api.js'
 import { guideHealth } from '../../core/guideHealth.js'
 import { lookup } from '../../manifest/index.js'
@@ -10,8 +12,18 @@ import { lookup } from '../../manifest/index.js'
 export default function GuideHealth() {
   const [h, setH] = useState(null)
   const [error, setError] = useState(null)
-  useEffect(() => { listCopilotAudit().then((r) => setH(guideHealth(r.entries ?? []))).catch((e) => setError(String(e?.message ?? e))) }, [])
-  if (error) return <p className="text-body text-ink" role="alert">The audit log could not be read: {error}</p>
+  const load = () => listCopilotAudit().then((r) => setH(guideHealth(r.entries ?? []))).catch((e) => setError(String(e?.message ?? e)))
+  useEffect(() => { load() }, [])
+  // Back to "Reading the audit log…" while it reads again.
+  const retry = () => { setError(null); load() }
+  if (error) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-body text-ink" role="alert">The audit log could not be read: {error}</p>
+        <Button pzId="help.guide-health.retry" variant="secondary" size="sm" icon={RefreshCw} onClick={retry} className="self-start">Try again</Button>
+      </div>
+    )
+  }
   if (!h) return <p className="text-body text-ink" role="status">Reading the audit log…</p>
   const name = (id) => { const e = lookup(id); return e?.label ?? e?.title ?? e?.term ?? id }
   return (

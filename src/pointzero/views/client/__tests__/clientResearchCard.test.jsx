@@ -18,11 +18,14 @@ describe('Research the client card', () => {
     render(<ClientResearch s={stub({ ...named, anonymize: { enabled: true } })} />)
     expect(screen.getByText(/Anonymize is on/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Search the web' })).toBeNull()
+    // No dead end: the way to the setting is a button.
+    expect(screen.getByRole('button', { name: 'Go to the Anonymize setting' })).toBeInTheDocument()
   })
   it('explains why not when there is no name', () => {
     render(<ClientResearch s={stub({ ...named, clientProfile: {} })} />)
-    expect(screen.getByText(/Add the client's name/)).toBeInTheDocument()
+    expect(screen.getByText(/Add the client's name in About the client first/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Search the web' })).toBeNull()
+    expect(screen.getByRole('button', { name: "Add the client's name" })).toBeInTheDocument()
   })
   it('lists suggestions with their pages; Use is off for a field the client told you', () => {
     const item = {

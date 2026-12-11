@@ -6,7 +6,8 @@
       "description": "Dashed card at the end of the pain point notes.",
       "does": "Opens a form to write down a new pain point.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select Add pain point to record a problem your customers have.",
       "explain": "Opens a form for a pain point you want to add to the map yourself.",
@@ -21,7 +22,8 @@
       "description": "The page area around the new pain point form.",
       "does": "Closes the form and discards what you typed.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select outside the form to close it.",
       "explain": "Closing the form this way throws away anything you had typed.",
@@ -36,7 +38,8 @@
       "description": "Close button at the top right of the new pain point form.",
       "does": "Closes the form and discards what you typed.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select Close to leave the form without adding anything.",
       "explain": "Closes the form. Nothing is added to the map.",
@@ -51,7 +54,8 @@
       "description": "Required text box in the new pain point form.",
       "does": "Holds the short name of the pain point.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Type a short name for the problem, for example too much manual work.",
       "explain": "The title is what appears on the sticky note. It is the only required field.",
@@ -66,7 +70,8 @@
       "description": "Optional text area in the new pain point form.",
       "does": "Holds extra detail about the pain point.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Add a sentence or two if the title needs more explanation.",
       "explain": "Optional detail shown on the note and in its expanded view.",
@@ -82,7 +87,8 @@
       "does": "Sets how serious the pain point is: critical, significant or minor.",
       "affects": "Changes the tint and the severity label on the note.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Pick how much this problem hurts the people who have it.",
       "explain": "Severity is shown on the note as a label and an icon, as well as by its tint.",
@@ -98,7 +104,8 @@
       "does": "Sets the kind of pain: emotional, financial, time, risk, social or productivity.",
       "affects": "Changes the category icon on the note.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Pick the kind of cost this problem causes.",
       "explain": "The category groups pain points by the type of cost they cause.",
@@ -113,7 +120,8 @@
       "description": "Optional text box in the new pain point form.",
       "does": "Holds who has this pain point.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Type the kind of person affected, for example freelance designer.",
       "explain": "Shown at the bottom of the note so you can see who each problem belongs to.",
@@ -129,7 +137,8 @@
       "does": "Picks the background colour of the note.",
       "affects": "Changes how the note looks. The first swatch tints it by severity.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select a swatch to colour the note. The chosen swatch shows a tick.",
       "explain": "Purely visual. By severity is the default.",
@@ -145,7 +154,8 @@
       "does": "Adds the pain point to the map.",
       "affects": "Saves a new pain point on this project.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Fill in a title, then select Add pain point.",
       "explain": "Adds your pain point to the map. It stays disabled until there is a title.",
@@ -160,7 +170,8 @@
       "description": "Secondary button at the bottom of the new pain point form.",
       "does": "Closes the form without adding anything.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select Cancel to leave the form.",
       "explain": "Closes the form and discards what you typed.",
@@ -175,7 +186,8 @@
       "description": "A sticky note on the pain point map, one per pain point.",
       "does": "Opens the full text of the pain point.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select a note to read the whole pain point.",
       "explain": "Each note shows a severity label, a category icon, the title and a short description. Hovering a solution highlights the notes it addresses.",
@@ -190,7 +202,8 @@
       "description": "The page area around an opened pain point.",
       "does": "Closes the opened pain point.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select outside the note, or press Escape, to close it.",
       "explain": "Returns you to the map.",
@@ -205,7 +218,8 @@
       "description": "Close button at the top right of an opened pain point.",
       "does": "Closes the opened pain point.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select Close to return to the map.",
       "explain": "Returns you to the map. Nothing is changed.",
@@ -220,7 +234,8 @@
       "description": "Dashed card under the list of solutions.",
       "does": "Opens a form to describe a new solution concept.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select Add a solution to describe an idea that addresses one or more pain points.",
       "explain": "Opens a form for a solution concept you want to add yourself.",
@@ -235,7 +250,8 @@
       "description": "The page area around the new solution form.",
       "does": "Closes the form and discards what you typed.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select outside the form to close it.",
       "explain": "Closing the form this way throws away anything you had typed.",
@@ -250,7 +266,8 @@
       "description": "Close button at the top right of the new solution form.",
       "does": "Closes the form and discards what you typed.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select Close to leave the form without adding anything.",
       "explain": "Closes the form. Nothing is added to the map.",
@@ -265,7 +282,8 @@
       "description": "Required text box in the new solution form.",
       "does": "Holds the name of the solution.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Type a short name for the solution idea.",
       "explain": "The name is the heading of the solution card. It is the only required field.",
@@ -280,7 +298,8 @@
       "description": "Optional text box in the new solution form.",
       "does": "Holds a one-sentence description of the solution.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Describe the solution in one sentence.",
       "explain": "Shown under the name on the solution card.",
@@ -295,7 +314,8 @@
       "description": "Optional text area in the new solution form.",
       "does": "Holds a short description of how the solution works.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Briefly describe the core mechanism.",
       "explain": "Shown on the solution card so readers can see how the idea would work.",
@@ -310,7 +330,8 @@
       "description": "Optional text box in the new solution form.",
       "does": "Holds what the first version of the solution would include.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Type what the first version would cover.",
       "explain": "Shown on the solution card and in the buildable concept summary.",
@@ -326,7 +347,8 @@
       "does": "Holds the measurable sign that the solution is working.",
       "affects": "The success signal shown on the solution card and in the report.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Write one result you could measure, for example a drop in members lost.",
       "explain": "A solution without a success signal cannot be judged later.",
@@ -342,7 +364,8 @@
       "does": "Opens the solution in a dialog to change its name, pitch, how it works, scope, success signal and the pain points it addresses.",
       "affects": "That solution, marked as edited by you.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select the pencil on a solution, change what you need, then Save changes.",
       "explain": "The AI's solutions are a starting point; your edits replace them and are kept.",
@@ -352,16 +375,94 @@
       }
     },
     {
+      "id": "analyse.ideation.solution",
+      "label": "Solution concept",
+      "description": "A solution card: its name, pitch, how it works, v1 scope, success signal and the pain points it addresses.",
+      "does": "Shows one solution concept; hover it to light up the pain points it addresses.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate"
+      ],
+      "help": "Use the pencil to change it.",
+      "explain": "The AI drafts the concepts from the pain points; your edits replace them and are kept.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
+    },
+    {
+      "id": "analyse.ideation.solution-source",
+      "label": "Source file link",
+      "description": "A small file name at the foot of a solution card, when it came from one of the project's files.",
+      "does": "Opens the file in the app as it is laid out, with a tab for the passages .0 read.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate"
+      ],
+      "help": "Select the file name to read the file the concept came from.",
+      "explain": "PointZero records the files the model says it used when drafting, and keeps only files that were sent to it. Something you wrote yourself, or drafted before links were recorded, names no file.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
+    },
+    {
+      "id": "ideate.concepts.regenerate",
+      "label": "Regenerate solution concepts",
+      "description": "Action on the .0 button at the top right of Solution concepts. Says Draft solution concepts when there are none yet.",
+      "does": ".0 drafts the solution concepts again from the problem framing and the pain points. It replaces .0's concepts and keeps every concept you added or edited, first in the list.",
+      "affects": "Solution concepts. A concept .0 drafts with the same name as one of yours is left out.",
+      "appearsOn": [
+        "page.sprint.ideate"
+      ],
+      "help": "Use it after you change the pain points, or when the concepts miss the point. Needs at least one pain point.",
+      "explain": "PointZero never replaces what you wrote or edited: each concept you add or change is marked yours and kept. Concepts changed before these marks existed are all kept, and new ones are added."
+    },
+    {
+      "affects": "That solution, marked as edited by you.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      },
+      "id": "analyse.requirements.link",
+      "label": "BRD or PRD link",
+      "description": "On a solution card and in a pain point's detail: the passage of the BRD or PRD that shares the most words with it, with its requirement number when it has one.",
+      "does": "Opens the document at that passage.",
+      "help": "A word match by PointZero, not a check: read the passage to see whether it covers the card. Files named BRD, PRD, business requirements or product requirements are used.",
+      "explain": "Shown only when at least three words are shared. Nothing in the project changes."
+    },
+    {
       "id": "analyse.ideation.note-edit",
       "label": "Edit pain point",
       "description": "Button in a pain point's detail dialog.",
       "does": "Opens the pain point in a form to change its title, description, severity, category, persona and colour.",
       "affects": "That pain point, marked as edited by you.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select a note to see its details, then Edit pain point.",
       "explain": "The AI's pain points are a starting point; your edits replace them and are kept.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
+    },
+    {
+      "id": "analyse.ideation.note-source",
+      "label": "Source file link",
+      "description": "A small file name at the foot of a pain point's note and in its detail, when it came from one of the project's files.",
+      "does": "Opens the file in the app as it is laid out, with a tab for the passages .0 read.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate"
+      ],
+      "help": "Select the file name to read the file the pain point came from.",
+      "explain": "PointZero records the files the model says it used when drafting, and keeps only files that were sent to it. Something you wrote yourself, or drafted before links were recorded, names no file.",
       "reveal": {
         "click": "analyse.results.tab",
         "entity": "ideation"
@@ -373,7 +474,8 @@
       "description": "One small button per existing pain point under the pain ID box.",
       "does": "Adds or removes that pain point from the solution's list.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select a pain point to link it to the solution. Select it again to unlink it.",
       "explain": "A selected pain point shows a tick. It is a shortcut for typing its identifier.",
@@ -389,7 +491,8 @@
       "does": "Adds the solution to the map.",
       "affects": "Saves a new solution concept on this project.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Fill in a name, then select Add solution.",
       "explain": "Adds your solution to the map. It stays disabled until there is a name.",
@@ -404,7 +507,8 @@
       "description": "Secondary button at the bottom of the new solution form.",
       "does": "Closes the form without adding anything.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.define",
+        "page.sprint.ideate"
       ],
       "help": "Select Cancel to leave the form.",
       "explain": "Closes the form and discards what you typed.",
@@ -420,7 +524,7 @@
       "does": "Shows the feasibility factors as a 2×2 board of notes (importance across, feasibility up) or as the table where scores are edited.",
       "affects": "Only how the matrix is shown.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.decide"
       ],
       "help": "Choose Board to see where each factor sits, or Table to edit scores and read the reasons.",
       "explain": "The board's middle lines are a score of 5.5 and a fair share of the weight. Top right: Strengths. Bottom right: Fix first. Top left: Easy, minor. Bottom left: Watch.",
@@ -433,17 +537,90 @@
       "id": "analyse.feasibility.note",
       "label": "Factor note",
       "description": "A note on the feasibility board, one per factor.",
-      "does": "Opens that factor's row in the table, with its score ready to edit.",
-      "affects": "Nothing until you change the score in the table.",
+      "does": "Opens the factor: its score, weight, what it adds to the total and why it scored what it did.",
+      "affects": "Nothing; Edit in the table there changes the score.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.decide"
       ],
-      "help": "Select a note to edit its score.",
+      "help": "Select a note to read it; drag it to change its score or weight.",
       "explain": "A note's place shows its weight (across) and score (up); the quadrant name and colour say the same thing. Hover to read the reason for the score.",
       "reveal": {
         "click": "analyse.results.tab",
         "entity": "feasibility"
       }
+    },
+    {
+      "id": "analyse.feasibility.note-dialog",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      },
+      "label": "Factor details",
+      "description": "A window over the feasibility board for one factor.",
+      "does": "Shows the factor's score, weight, what it adds to the total, and why it scored what it did.",
+      "help": "Select a note on the board to open it.",
+      "explain": "Read-only; Edit in the table changes the score."
+    },
+    {
+      "id": "analyse.feasibility.note-close",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      },
+      "label": "Close",
+      "description": "The X at the top of the factor window.",
+      "does": "Closes the factor window.",
+      "help": "Press Esc or select Close.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "analyse.feasibility.note-edit",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      },
+      "label": "Edit in the table",
+      "description": "Button in the factor window.",
+      "does": "Opens that factor's row in the table, with its score ready to edit.",
+      "affects": "Nothing until you change the score in the table.",
+      "help": "Use it to change a score by typing.",
+      "explain": "Switches the board to the table."
+    },
+    {
+      "id": "analyse.feasibility.note-reevaluate",
+      "label": "Reevaluate with PointZero",
+      "description": "In an opened feasibility note that has no reason for its score.",
+      "does": "Closes the note and asks PointZero to score each factor again, each with a one-sentence reason.",
+      "affects": "Replaces the PointZero scores and reasons. Scores you set yourself are kept.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Open the note again afterwards to read its reason.",
+      "explain": "The same as Reevaluate with PointZero above the matrix."
+    },
+    {
+      "id": "analyse.feasibility.reading-factor",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      },
+      "label": "Factor name in the reading",
+      "description": "A factor named in What the board shows, beside the board.",
+      "does": "Opens that factor's details.",
+      "help": "Select a name to see why it helps or hurts the total.",
+      "explain": "The same window as selecting its note."
     },
     {
       "id": "analyse.feasibility.reevaluate",
@@ -452,7 +629,7 @@
       "does": "Asks PointZero to score each feasibility factor again from 1 to 10 with a one-sentence reason.",
       "affects": "Replaces the PointZero scores and reasons. Scores you set yourself are kept.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.decide"
       ],
       "help": "Select Reevaluate with PointZero to refresh the factor scores.",
       "explain": "Uses the local model to re-score every factor. Your own overrides are never changed. Updated rows are marked with a sparkle icon.",
@@ -462,12 +639,34 @@
       }
     },
     {
+      "id": "analyse.feasibility.rerun",
+      "label": "Run stage 4 again",
+      "description": "In Feasibility when stage 4 returned no factors.",
+      "does": "Runs the feasibility stage (stage 4) again.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Select it, then read the factors when the stage finishes.",
+      "explain": "The board and the table need factors to show."
+    },
+    {
+      "id": "analyse.feasibility.open",
+      "label": "Open Analysis",
+      "description": "In the priority matrix, when there are no feasibility factors and stage 4 cannot be run from here.",
+      "does": "Opens the Analysis menu.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Select it to run the stages the matrix needs.",
+      "explain": "Stage 4 rates how hard each part is to deliver."
+    },
+    {
       "id": "analyse.feasibility.stop",
       "label": "Stop",
       "description": "Button shown in place of Reevaluate while PointZero is working.",
       "does": "Stops the reevaluation.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.decide"
       ],
       "help": "Select Stop to cancel the reevaluation.",
       "explain": "Cancels the request. Scores stay as they were.",
@@ -482,7 +681,7 @@
       "description": "Button next to a reevaluation error message.",
       "does": "Hides the error message.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.decide"
       ],
       "help": "Select Dismiss to clear the message.",
       "explain": "Only hides the message. Try Reevaluate again if you want another attempt.",
@@ -498,7 +697,7 @@
       "does": "Shows and sets the score for a factor, from 1 to 10.",
       "affects": "Changes the factor's contribution and the total out of 100.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.decide"
       ],
       "terms": [
         "concept.feasibility-score"
@@ -517,7 +716,7 @@
       "does": "Removes your override so the factor uses PointZero's score again.",
       "affects": "Changes the factor's contribution and the total.",
       "appearsOn": [
-        "page.sprint.analyse"
+        "page.sprint.decide"
       ],
       "help": "Select the reset button to go back to PointZero's score.",
       "explain": "Only appears when you have set your own score for the factor.",
@@ -525,6 +724,18 @@
         "click": "analyse.results.tab",
         "entity": "feasibility"
       }
+    },
+    {
+      "id": "analyse.ideation.solution-gone",
+      "label": "Links to missing pain points",
+      "description": "Note on a solution card that links to pain points which no longer exist.",
+      "does": "Counts the dead links instead of showing their ids.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate"
+      ],
+      "help": "Edit the solution to link it to the pain points it addresses.",
+      "explain": "Usually left by a pain point stage that failed or was re-run."
     }
   ]
 }

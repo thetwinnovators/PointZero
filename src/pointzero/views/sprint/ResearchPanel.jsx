@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Globe, Search, Square, RotateCcw, CheckCircle2, AlertTriangle, Loader2, Circle, ShieldAlert, Plus, Trash2, PlugZap, Settings as SettingsIcon, FilePlus2 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
-import { Checkbox } from '../../design/components/Field.jsx'
+import { Checkbox, TextField } from '../../design/components/Field.jsx'
 import { Section } from './parts.jsx'
 import { PILLAR_NAMES } from '../../core/coverage.js'
 import { researchDownEffect } from '../../core/decision.js'
@@ -38,7 +38,7 @@ function StateLabel({ state }) {
 function RunView({ run, onRetryQuery, busy }) {
   if (!run) return null
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-line p-3" aria-live="polite">
+    <div className="flex flex-col gap-3 rounded-md border border-line p-3 bg-page" aria-live="polite">
       <div className="flex flex-wrap items-center gap-3">
         <StateLabel state={run.status} />
         <span className="text-caption font-normal text-ink-soft">Started {new Date(run.startedAt).toLocaleString()}</span>
@@ -229,13 +229,11 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
             <legend className="text-caption text-ink-soft">Pillars to research</legend>
             <div className="flex flex-wrap gap-3">
               {PILLAR_NAMES.map((p) => (
-                <label key={p} className="flex items-center gap-1.5 text-body text-ink">
-                  <input
-                    type="checkbox" data-pz-id="decide.research.pillar" data-pz-entity-id={p}
-                    checked={pillars.has(p)} className="h-4 w-4 accent-primary"
-                    onChange={(e) => setPillars((cur) => { const n = new Set(cur); if (e.target.checked) n.add(p); else n.delete(p); return n })}
-                  />{p}
-                </label>
+                <Checkbox
+                  key={p} pzId="decide.research.pillar" data-pz-entity-id={p} label={p}
+                  checked={pillars.has(p)}
+                  onChange={(e) => setPillars((cur) => { const n = new Set(cur); if (e.target.checked) n.add(p); else n.delete(p); return n })}
+                />
               ))}
             </div>
           </fieldset>
@@ -247,19 +245,24 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
           </div>
 
           {queries && !active && (
-            <div className="flex flex-col gap-3 rounded-md border border-line p-3">
+            <div className="flex flex-col gap-3 rounded-md border border-line p-3 bg-page">
               <p className="text-caption font-normal text-ink-soft">These are the exact queries that will be sent. Edit or remove any before running.</p>
               {Object.entries(queries).filter(([p]) => pillars.has(p)).map(([p, list]) => (
                 <div key={p} className="flex flex-col gap-1.5">
                   <h3 className="text-caption text-ink-soft">{p}</h3>
+                  {/* The add tile first in its list (user, 2026-12-10). */}
+                  {list.length < 4 && (
+                    <Button pzId="decide.research.add-query" data-pz-entity-id={p} variant="add" icon={Plus} className="h-10 self-start px-4"
+                      onClick={() => addQuery(p)}>Add a query</Button>
+                  )}
                   {list.map((q, i) => (
                     <div key={i} className="flex items-center gap-2">
-                      <label className="sr-only" htmlFor={`q-${p}-${i}`}>{p} query {i + 1}</label>
-                      <input id={`q-${p}-${i}`} data-pz-id="decide.research.query" data-pz-entity-id={`${p}:${i}`} value={q.query} onChange={(e) => editQuery(p, i, e.target.value)} maxLength={200} className="h-9 flex-1 rounded-md border border-ink-muted bg-page px-3 text-body text-ink" />
+                      <div className="min-w-0 flex-1">
+                        <TextField pzId="decide.research.query" data-pz-entity-id={`${p}:${i}`} aria-label={`${p} query ${i + 1}`} value={q.query} onChange={(e) => editQuery(p, i, e.target.value)} maxLength={200} />
+                      </div>
                       <Button pzId="decide.research.remove-query" data-pz-entity-id={`${p}:${i}`} variant="tertiary" size="icon" icon={Trash2} aria-label={`Remove ${p} query ${i + 1}`} onClick={() => dropQuery(p, i)} />
                     </div>
                   ))}
-                  {list.length < 4 && <Button pzId="decide.research.add-query" data-pz-entity-id={p} variant="tertiary" size="sm" icon={Plus} onClick={() => addQuery(p)} className="self-start">Add a query</Button>}
                 </div>
               ))}
               <Button

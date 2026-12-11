@@ -1,6 +1,6 @@
 // The demo single sign-on (user, 2026-12-04): provider from an email, sign in, sign out.
 import { describe, it, expect } from 'vitest'
-import { DEMO_USER, PROVIDERS, providerForEmail, getSession, signIn, signOut, subscribeSession } from '../session.js'
+import { DEMO_USER, PROVIDERS, providerForEmail, getSession, signIn, signOut, subscribeSession, isAdmin } from '../session.js'
 
 describe('demo sign-in', () => {
   it('is Chech A. with a reserved example.com address, and four providers', () => {
@@ -27,5 +27,14 @@ describe('demo sign-in', () => {
     expect(getSession()).toMatchObject({ name: 'Chech A.', provider: 'entra' })
     off()
     expect(seen).toEqual(['out', 'entra'])
+  })
+})
+
+// Sign in as a member or an admin (user, 2026-12-09), to see the admin portal draft. A demo role.
+describe('demo role', () => {
+  it('is member unless admin is chosen; any other value is a member', () => {
+    expect(isAdmin(signIn('okta'))).toBe(false)
+    expect(isAdmin(signIn('okta', undefined, 'admin'))).toBe(true)
+    expect(signIn('okta', undefined, 'owner').role).toBe('member')
   })
 })

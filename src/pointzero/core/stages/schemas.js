@@ -24,6 +24,8 @@ export const STAGE_SCHEMAS = {
         type: 'array',
         items: { type: 'object', required: ['claim'], properties: { claim: str, source: str } },
       },
+      // The numbered project files it draws on, F1, F2 (user, 2026-12-10); optional.
+      files: strList,
     },
   },
   stage6: {
@@ -32,6 +34,12 @@ export const STAGE_SCHEMAS = {
     properties: {
       conceptTitle: { type: 'string', minLength: 1 },
       shortSummary: str,
+      // For leadership (user, 2026-12-05); optional, so older reports still pass.
+      executiveSummary: str,
+      businessImpact: str,
+      recommendation: str,
+      decisionNeeded: str,
+      keyRisks: strList,
       next30Days: { type: 'array', items: str, minItems: 1 },
       assumptions: strList,
       wedge: str,

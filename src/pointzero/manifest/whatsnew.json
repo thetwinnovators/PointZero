@@ -22,7 +22,7 @@
     {
       "id": "page.client.users",
       "kind": "pages",
-      "label": "Understand users and intents",
+      "label": "Understand users & intents",
       "text": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark; the Value Proposition Canvas; personas linked to user intents; and a screen inventory built from the UI intents.",
       "page": "page.client.users",
       "route": "/sprints/:id?phase=users"
@@ -30,7 +30,7 @@
     {
       "id": "page.client.research",
       "kind": "pages",
-      "label": "CX and UX research",
+      "label": "CX & UX research",
       "text": "Phase 4 of Understand a client: a journey map per persona (stages by lanes, each cell labelled, with an emotion line), the pain point map with the severity you set, a heuristic review of the interface you describe, and a research plan built by code from the questions you accept. All of it is hypotheses until checked with real users.",
       "page": "page.client.research",
       "route": "/sprints/:id?phase=research"
@@ -38,7 +38,7 @@
     {
       "id": "page.client.validate",
       "kind": "pages",
-      "label": "Hypotheses and validation plan",
+      "label": "Hypotheses & validation plan",
       "text": "Phase 5 of Understand a client: the hypothesis register. Add hypotheses or have the model draft some from Frame, accept or reject the drafts, set the risk of each, and record what you learn. Readiness on the right says how many there are, how many are high priority and which areas have none.",
       "page": "page.client.validate",
       "route": "/sprints/:id?phase=validate"
@@ -214,7 +214,7 @@
     {
       "id": "discovery.entry.to-register",
       "kind": "components",
-      "label": "Make a hypothesis",
+      "label": "Add to the register",
       "text": "Edit the wording so the client can say yes or no, set the risk, and add it.",
       "page": "page.client.business",
       "route": null
@@ -918,8 +918,8 @@
     {
       "id": "copilot.tab",
       "kind": "components",
-      "label": "Agent .0 or Help",
-      "text": "Select Help to look something up; select Agent .0 to ask or have it draft.",
+      "label": ".0 or Help",
+      "text": "Select Help to look something up; select .0 to ask or have it draft.",
       "page": "page.home",
       "route": null
     },
@@ -1022,8 +1022,8 @@
     {
       "id": "home.client.improve",
       "kind": "components",
-      "label": "Improve with Agent .0",
-      "text": "Write a first version of the problem, then select Improve with Agent .0.",
+      "label": "Improve with .0",
+      "text": "Write a first version of the problem, then select Improve with .0.",
       "page": "page.home",
       "route": null
     },
@@ -1183,7 +1183,7 @@
       "id": "build.handoff.tool",
       "kind": "components",
       "label": "Coding tool",
-      "text": "Claude Code reads CLAUDE.md, Cursor a rules file, GitHub Agent .0 its instructions file, others AGENTS.md.",
+      "text": "Claude Code reads CLAUDE.md, Cursor a rules file, the GitHub coding agent its instructions file, others AGENTS.md.",
       "page": "page.sprint.build",
       "route": null
     },
@@ -1783,7 +1783,7 @@
       ]
     },
     {
-      "id": "shortcut.go-analyse",
+      "id": "shortcut.go-ideate",
       "fields": [
         "does"
       ]

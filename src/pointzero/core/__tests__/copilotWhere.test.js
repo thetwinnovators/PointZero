@@ -26,7 +26,7 @@ describe('buildCopilotMessages', () => {
     const { messages } = buildCopilotMessages({ question: 'Hi', item: null, manifest, page: '/', composer: { title: '', problemStatement: '' } })
     const sys = messages[0].content
     expect(sys).toMatch(/WHERE:\n<data>\nPage: the New project page/)
-    expect(sys).toMatch(/If the person greets you/)
+    expect(sys).toMatch(/If the person only greets or thanks you/)   // a plain greeting is answered by code (clarify.js) first
     expect(sys).toMatch(/never suggest opening or starting something they are already doing/)
   })
 })

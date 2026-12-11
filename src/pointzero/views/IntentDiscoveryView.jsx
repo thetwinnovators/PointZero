@@ -12,7 +12,14 @@
 // Every renderer falls back to plain markdown when parsing fails, so a
 // hand-edited document is never hidden.
 
-import { AlertTriangle, Check, Circle, Quote, Lightbulb, HelpCircle } from 'lucide-react'
+import { StepNumber } from '../design/components/StepNumber.jsx'
+import { createContext, useContext } from 'react'
+import { AlertTriangle, Check, Circle, Quote, Lightbulb, HelpCircle, X, ShieldCheck } from 'lucide-react'
+import Button from '../design/components/Button.jsx'
+import { PointIcon } from '../design/components/Logo.jsx'
+import { Card } from '../design/components/Misc.jsx'
+import { Chip } from '../design/components/Badge.jsx'
+import { Tag } from '../design/components/Tag.jsx'
 import ChatMessage from '../ui/Markdown.jsx'
 import CopyButton from '../ui/CopyButton.jsx'
 import {
@@ -30,43 +37,45 @@ const plain = (s) => String(s ?? '')
   .trim()
 
 /** Section shell — number, title, caption. */
-function Exercise({ n, title, caption, children }) {
-  return (
-    <section className="overflow-hidden rounded-md border border-line bg-page shadow-card">
-      <header className="border-b border-line px-5 pb-3 pt-4">
-        <div className="flex items-baseline gap-2">
-          <span className="flex-shrink-0 rounded-pill bg-primary-tint px-1.5 py-0.5 text-caption font-medium tabular-nums text-ink">
-            {n}
-          </span>
-          <h3 className="text-body font-semibold text-ink">{title}</h3>
-        </div>
-        <p className="mt-1 text-caption font-normal text-ink-soft">{caption}</p>
-      </header>
-      <div className="p-5">{children}</div>
-    </section>
-  )
+function Exercise({ title, children }) {
+  // Open, not boxed (user, 2026-12-10: redesign of the old layout): the tab
+  // names the exercise and the row above it carries the caption and Edit.
+  return <section aria-label={title} className="flex flex-col gap-4">{children}</section>
 }
 
 /** Small labelled block used inside the exercise cards. */
 function Field({ label, children }) {
   return (
     <div>
-      <div className="mb-1.5 text-caption font-medium text-ink">{label}</div>
+      <div className="mb-2 text-body font-semibold text-heading">{label}</div>
       {children}
     </div>
   )
 }
 
+/** The model's "> " quote markers, which would otherwise show as a stray ">" in the prose. */
+const unquote = (t) => String(t ?? '').replace(/^\s*>\s?/gm, '')
+
+/** Prose the model wrapped in a plain code fence reads as prose, not as a grey code block (user, 2026-12-10: "too dark"). */
+const unfence = (t) => String(t ?? '').replace(/^```(?:text|plain|markdown|md)?[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm, '$1')
+
 function Prose({ content, className = '' }) {
-  return <div className={`text-body text-ink ${className}`}><ChatMessage content={content} /></div>
+  return <div className={`text-body text-ink ${className}`}><ChatMessage content={unfence(content)} /></div>
 }
 
 function Fallback({ body }) {
   return <Prose content={body} />
 }
 
+/**
+ * Discovery again, for a failed framework check (user, 2026-12-08: never a
+ * dead end). DiscoveryExercise provides it; null where nothing can run it.
+ */
+const Regenerate = createContext(null)
+
 /** A framework-check warning, with an icon so it never relies on colour. */
 function Issue({ text, error = true }) {
+  const regen = useContext(Regenerate)
   return (
     <div className={`mt-2 flex items-start gap-2.5 rounded-md border px-3 py-2.5 ${error ? 'border-drop-accent bg-drop-tint' : 'border-line bg-subtle'}`}>
       {error
@@ -74,9 +83,12 @@ function Issue({ text, error = true }) {
         : <Circle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />}
       <div className="min-w-0">
         <div className="mb-1 text-caption font-medium text-ink">
-          {error ? 'Framework check failed — regenerate this exercise' : 'Framework note'}
+          {error ? 'Framework check failed: run discovery again to redo this exercise' : 'Framework note'}
         </div>
         <p className="text-caption font-normal text-ink-soft">{text}</p>
+        {error && regen?.run && (
+          <Button pzId="define.intent.regenerate" variant="agent" size="sm" icon={PointIcon} className="mt-2" disabled={regen.disabled} onClick={regen.run}>Run discovery again</Button>
+        )}
       </div>
     </div>
   )
@@ -120,9 +132,9 @@ function Rungs({ rungs, direction = 'up' }) {
  *  measure, so splitting the columns is what makes it readable. */
 function MeasureCard({ m, n }) {
   return (
-    <article className="overflow-hidden rounded-md border border-line bg-page shadow-card">
+    <Card as="article" className="overflow-hidden">
       <div className="flex items-baseline gap-2 border-b border-line px-4 py-2.5">
-        <span className="text-caption font-normal tabular-nums text-ink-soft">{String(n).padStart(2, '0')}</span>
+        <StepNumber n={n} size="md" />
         <h5 className="text-body font-semibold text-ink">{plain(m.title)}</h5>
       </div>
       <div className="grid sm:grid-cols-2">
@@ -147,7 +159,7 @@ function MeasureCard({ m, n }) {
           </ul>
         </div>
       </div>
-    </article>
+    </Card>
   )
 }
 
@@ -211,8 +223,8 @@ function LadderCard({ body }) {
         <Field label="Outcome measures">
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {d.outcomeMeasures.map((m, i) => (
-              <div key={i} className="rounded-md border border-line bg-subtle px-3 py-2.5">
-                <div className="mb-1 text-caption font-normal tabular-nums text-ink-soft">{String(i + 1).padStart(2, '0')}</div>
+              <div key={i} className="rounded-card bg-primary-tint/50 px-3 py-2.5">
+                <StepNumber n={i + 1} size="md" className="mb-1 block" />
                 <div className="text-caption font-normal text-ink-soft">{m}</div>
               </div>
             ))}
@@ -250,11 +262,11 @@ function SpecRow({ spec }) {
   ].filter(([, v]) => v)
   if (!cells.length) return null
   return (
-    <dl className="mt-2.5 space-y-1.5 border-t border-line pt-2.5">
+    <dl className="mt-2 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-line-field pt-3">
       {cells.map(([label, v]) => (
-        <div key={label} className="flex gap-2">
-          <dt className="w-20 flex-shrink-0 text-caption font-medium text-ink">{label}</dt>
-          <dd className="min-w-0 text-caption font-normal text-ink-soft">{v}</dd>
+        <div key={label} className="contents">
+          <dt className="text-caption font-normal text-ink-soft">{label}</dt>
+          <dd className="min-w-0 text-caption font-normal text-ink">{v}</dd>
         </div>
       ))}
     </dl>
@@ -262,12 +274,18 @@ function SpecRow({ spec }) {
 }
 
 /** One half of an anti-goal / guardrail pair. */
-function PairHalf({ id, label, tint, children }) {
+// White halves split by a rule, the icon carrying the meaning (user,
+// 2026-12-10: redesign; the tinted halves read as the older layout).
+function PairHalf({ id, label, kind, children }) {
+  const Icon = kind === 'guard' ? ShieldCheck : X
   return (
-    <div className={`px-4 py-3.5 ${tint}`}>
-      <div className="mb-1.5 flex items-center gap-2">
-        <span className="flex-shrink-0 rounded-pill border border-line bg-page px-1.5 py-0.5 text-caption font-medium tabular-nums text-ink">{id}</span>
-        <span className="text-caption font-medium text-ink">{label}</span>
+    <div className="flex flex-col gap-1.5 px-5 py-4">
+      <div className="flex items-center gap-2">
+        <Tag className="flex-shrink-0 tabular-nums">{id}</Tag>
+        <span className="flex items-center gap-1.5 text-caption font-normal text-ink-soft">
+          <Icon size={14} strokeWidth={1.5} className={kind === 'guard' ? 'text-build-accent' : 'text-drop-accent'} aria-hidden="true" />
+          {label}
+        </span>
       </div>
       {children}
     </div>
@@ -284,21 +302,21 @@ function AntiGoalCards({ body }) {
     return (
       <div className="space-y-3">
         {rows.map((r, i) => (
-          <article key={i} className="overflow-hidden rounded-md border border-line bg-page shadow-card">
-            <div className="grid md:grid-cols-2">
-              <PairHalf id={`AG-${r.n || i + 1}`} label="Must not happen" tint="bg-drop-tint/35">
-                <p className="text-caption font-normal text-ink-soft">{plain(r.antiGoal)}</p>
+          <Card as="article" key={i} radius="card" className="overflow-hidden border border-line-field">
+            <div className="grid md:grid-cols-2 md:divide-x md:divide-line-field">
+              <PairHalf id={`AG-${r.n || i + 1}`} label="Must not happen" kind="anti">
+                <p className="text-body text-ink">{plain(r.antiGoal)}</p>
               </PairHalf>
-              <PairHalf id={`G-${r.n || i + 1}`} label="Guardrail" tint="bg-build-tint">
-                <p className="text-caption font-normal text-ink-soft">{plain(r.guardrail)}</p>
+              <PairHalf id={`G-${r.n || i + 1}`} label="Guardrail" kind="guard">
+                <p className="text-body text-ink">{plain(r.guardrail)}</p>
               </PairHalf>
             </div>
             {r.note && (
-              <div className="border-t border-line bg-subtle px-4 py-3">
+              <div className="border-t border-line-field bg-page px-5 py-3">
                 <p className="text-caption font-normal text-ink-soft">{plain(r.note)}</p>
               </div>
             )}
-          </article>
+          </Card>
         ))}
       </div>
     )
@@ -307,9 +325,9 @@ function AntiGoalCards({ body }) {
   return (
     <div className="space-y-4">
       {ex.context && (
-        <div className="rounded-md border border-line bg-subtle px-4 py-3">
+        <div className="rounded-card bg-primary-tint/50 px-4 py-3">
           <Field label="What these defend">
-            <Prose content={ex.context} />
+            <Prose content={unquote(ex.context)} />
           </Field>
         </div>
       )}
@@ -319,25 +337,25 @@ function AntiGoalCards({ body }) {
           two separate facts. Stacks below md. */}
       <div className="space-y-3">
         {ex.cards.map((c) => (
-          <article key={c.agId} className="overflow-hidden rounded-md border border-line bg-page shadow-card">
-            <div className="grid md:grid-cols-2">
+          <Card as="article" key={c.agId} radius="card" className="overflow-hidden border border-line-field transition-shadow duration-200 ease-out-soft hover:shadow-raised">
+            <div className="grid md:grid-cols-2 md:divide-x md:divide-line-field">
               {/* Left — what must not happen */}
-              <PairHalf id={c.agId} label="Must not happen" tint="bg-drop-tint/35">
-                {c.antiTitle && <h5 className="mb-1 text-body font-semibold text-ink">{plain(c.antiTitle)}</h5>}
-                <p className="text-caption font-normal text-ink-soft">{plain(c.antiGoal)}</p>
+              <PairHalf id={c.agId} label="Must not happen" kind="anti">
+                {c.antiTitle && <h5 className="text-body font-semibold text-heading">{plain(c.antiTitle)}</h5>}
+                <p className="text-body text-ink">{plain(c.antiGoal)}</p>
               </PairHalf>
 
               {/* Right — the control that holds the line */}
-              <PairHalf id={c.gId} label="Guardrail" tint="bg-build-tint">
-                {c.guardTitle && <h5 className="mb-1 text-body font-semibold text-ink">{plain(c.guardTitle)}</h5>}
-                <p className="text-caption font-normal text-ink-soft">{plain(c.guardrail)}</p>
+              <PairHalf id={c.gId} label="Guardrail" kind="guard">
+                {c.guardTitle && <h5 className="text-body font-semibold text-heading">{plain(c.guardTitle)}</h5>}
+                <p className="text-body text-ink">{plain(c.guardrail)}</p>
                 {c.spec && <SpecRow spec={c.spec} />}
               </PairHalf>
             </div>
 
             {/* Full width beneath the pair: what it blocks, and why it tempts */}
             {(c.rationale || c.prevents) && (
-              <div className="border-t border-line bg-subtle px-4 py-3">
+              <div className="border-t border-line-field bg-page px-5 py-3">
                 {c.prevents && (
                   <p className="mb-2 text-caption font-normal text-ink-soft">
                     <span className="font-semibold">{c.gId} prevents </span>{c.prevents}
@@ -357,7 +375,7 @@ function AntiGoalCards({ body }) {
                 )}
               </div>
             )}
-          </article>
+          </Card>
         ))}
       </div>
     </div>
@@ -373,16 +391,16 @@ function Branch({ s }) {
   const breaches = breachedAntiGoals(`${s.second} ${s.thirds.join(' ')}`)
   const breach = breaches.length > 0
   return (
-    <div className={`mt-2 ${breach ? 'rounded-sm border border-drop-accent bg-drop-tint px-3 py-2' : 'border-l border-line pl-3'}`}>
+    <div className={`mt-3 ${breach ? 'rounded-card bg-drop-tint/60 px-3 py-2' : 'border-l border-line pl-3'}`}>
       <div className="flex items-start gap-2">
-        <span className="flex-shrink-0 rounded-pill bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">2nd</span>
-        <p className="text-caption font-normal text-ink-soft">{plain(s.second)}</p>
+        <Chip className="flex-shrink-0">2nd</Chip>
+        <p className="text-body font-normal text-ink">{plain(s.second)}</p>
       </div>
       {s.thirds.map((t, k) => (
-        <div key={k} className="ml-3 mt-1.5 border-l border-line pl-3">
+        <div key={k} className="ml-3 mt-2 border-l border-line pl-3">
           <div className="flex items-start gap-2">
-            <span className="flex-shrink-0 rounded-pill bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">3rd</span>
-            <p className="text-caption font-normal text-ink-soft">{plain(t)}</p>
+            <Chip className="flex-shrink-0">3rd</Chip>
+            <p className="text-body font-normal text-ink-soft">{plain(t)}</p>
           </div>
         </div>
       ))}
@@ -396,6 +414,10 @@ function Branch({ s }) {
   )
 }
 
+// The prompt's own wording, copied by the model instead of an explanation: never shown as content.
+const TEMPLATE_INTRO = /^\s*\[?one sentence of plain explanation\.?\]?\s*$/i
+
+// Very light brand tints, 8 px corners, no outlines, a soft lift on hover (user, 2026-12-10).
 function FuturesCards({ body }) {
   const d = parseFuturesExercise(body)
   if (!d) return <Fallback body={body} />
@@ -403,10 +425,10 @@ function FuturesCards({ body }) {
   return (
     <div className="space-y-4">
       {d.central && (
-        <div className="rounded-md border border-validate-accent bg-validate-tint px-4 py-3">
+        <div className="rounded-card bg-primary-tint/60 px-4 py-3">
           <Field label="Central change">
-            <p className="text-body font-medium text-ink">{plain(d.central)}</p>
-            {d.centralNote && <p className="mt-1.5 text-caption font-normal text-ink-soft">{plain(d.centralNote)}</p>}
+            <p className="max-w-[72ch] text-lead text-heading">{plain(d.central)}</p>
+            {d.centralNote && <p className="mt-2 max-w-[72ch] text-body font-normal text-ink-soft">{plain(d.centralNote)}</p>}
           </Field>
         </div>
       )}
@@ -415,28 +437,28 @@ function FuturesCards({ body }) {
         <Field label={d.legacy ? 'Consequence branches' : `First-order effects (${d.effects.length})`}>
           <div className="grid gap-3 lg:grid-cols-2">
             {d.effects.map((e, i) => (
-              <article key={i} className="overflow-hidden rounded-md border border-line bg-page shadow-card">
+              <Card as="article" key={i} radius="card" className="overflow-hidden transition-shadow duration-200 ease-out-soft hover:shadow-raised">
                 {e.title && (
-                  <div className="border-b border-line bg-validate-tint px-4 py-2.5">
+                  <div className="bg-primary-tint/50 px-4 py-2.5">
                     <div className="flex items-baseline gap-2">
-                      <span className="text-caption font-normal tabular-nums text-ink-soft">{String(i + 1).padStart(2, '0')}</span>
-                      <h5 className="text-body font-semibold text-ink">{plain(e.title)}</h5>
+                      <StepNumber n={i + 1} size="md" />
+                      <h5 className="text-lead text-heading">{plain(e.title)}</h5>
                     </div>
-                    {e.intro && <p className="mt-1 text-caption font-normal text-ink-soft">{plain(e.intro)}</p>}
+                    {e.intro && !TEMPLATE_INTRO.test(e.intro) && <p className="mt-1 text-body font-normal text-ink-soft">{plain(e.intro)}</p>}
                   </div>
                 )}
-                <div className="p-4">
+                <div className="px-4 pb-4 pt-3">
                   {e.branches.map((b, j) => (
                     <div key={j} className={j > 0 ? 'mt-3 border-t border-line pt-3' : ''}>
                       <div className="flex items-start gap-2">
-                        <span className="flex-shrink-0 rounded-pill bg-validate-tint px-1.5 py-0.5 text-caption font-medium text-ink">1st</span>
-                        <p className="text-body font-normal text-ink">{plain(b.first)}</p>
+                        <Chip tone="validate" className="flex-shrink-0">1st</Chip>
+                        <p className="text-body font-semibold text-ink">{plain(b.first)}</p>
                       </div>
                       {b.seconds.map((s, k) => <Branch key={k} s={s} />)}
                     </div>
                   ))}
                 </div>
-              </article>
+              </Card>
             ))}
           </div>
         </Field>
@@ -448,10 +470,10 @@ function FuturesCards({ body }) {
             {d.blindSpots.map((b, i) => {
               const breaches = breachedAntiGoals(b)
               return (
-                <div key={i} className="flex items-start gap-2.5 rounded-md border border-park-accent bg-park-tint px-3 py-2.5">
-                  <AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />
+                <div key={i} className="flex items-start gap-2.5 rounded-card bg-park-tint/70 px-3 py-2.5 transition-shadow duration-200 ease-out-soft hover:shadow-raised">
+                  <AlertTriangle size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-ink-soft" aria-hidden="true" />
                   <div className="min-w-0">
-                    <p className="text-caption font-normal text-ink-soft">{plain(b)}</p>
+                    <p className="text-body font-normal text-ink">{plain(b)}</p>
                     {breaches.length > 0 && (
                       <div className="mt-1 text-caption font-semibold text-ink">Connects to {breaches.join(', ')}</div>
                     )}
@@ -464,7 +486,7 @@ function FuturesCards({ body }) {
       )}
 
       {d.summary && (
-        <div className="rounded-md border border-line bg-validate-tint px-4 py-3">
+        <div className="rounded-card bg-primary-tint/50 px-4 py-3">
           <Field label="What the change actually is">
             <Prose content={d.summary} />
           </Field>
@@ -483,7 +505,7 @@ function VerdictCard({ body }) {
     <div className="space-y-3">
       {/* The decision leads — it is the one line someone acts on. */}
       {d.decisionLine && (
-        <div className="rounded-md border border-build-accent bg-build-tint px-4 py-3.5">
+        <div className="rounded-card bg-build-tint/60 px-4 py-3.5">
           <Field label="Decision">
             <p className="text-h3 text-heading">{plain(d.decisionLine)}</p>
             {d.decisionNote && (
@@ -494,23 +516,23 @@ function VerdictCard({ body }) {
       )}
 
       {d.prose && (
-        <div className="rounded-md border border-line bg-subtle px-4 py-3">
+        <div className="rounded-card bg-primary-tint/50 px-4 py-3">
           <Field label="Position">
-            <Prose content={d.prose} />
+            <Prose content={unquote(d.prose)} />
           </Field>
         </div>
       )}
 
       {d.reframed && (
-        <div className="rounded-md border border-build-accent bg-build-tint px-4 py-3.5">
-          <Field label="Reframed request — what the project scopes">
+        <div className="rounded-card bg-build-tint/60 px-4 py-3.5">
+          <Field label="Reframed request: what the project scopes">
             <p className="text-body font-medium text-ink">{plain(d.reframed)}</p>
           </Field>
         </div>
       )}
 
       {(d.why || d.conditions.length > 0) && (
-        <div className="rounded-md border border-line bg-subtle px-4 py-3">
+        <div className="rounded-card bg-primary-tint/50 px-4 py-3">
           <Field label="Why this is the correct verdict">
             {d.why && <Prose content={d.why} />}
             {d.conditions.length > 0 && (
@@ -518,7 +540,7 @@ function VerdictCard({ body }) {
                 {d.conditions.map((c, i) => {
                   const m = plain(c).match(/^([^:]{2,40}):\s*(.+)$/)
                   return (
-                    <div key={i} className="rounded-md border border-line bg-page px-3 py-2">
+                    <Card key={i} radius="card" className="px-3 py-2">
                       {m ? (
                         <>
                           <div className="mb-0.5 text-caption font-medium text-ink">{m[1].trim()}</div>
@@ -527,7 +549,7 @@ function VerdictCard({ body }) {
                       ) : (
                         <p className="text-caption font-normal text-ink-soft">{plain(c)}</p>
                       )}
-                    </div>
+                    </Card>
                   )
                 })}
               </div>
@@ -548,12 +570,14 @@ const RENDERERS = {
   verdict:   VerdictCard,
 }
 
-export function DiscoveryExercise({ section }) {
+export function DiscoveryExercise({ section, onRegenerate = null, regenerateDisabled = false }) {
   const Body = RENDERERS[section.id] ?? Fallback
   return (
-    <Exercise n={section.n} title={section.title} caption={section.caption} >
-      <Body body={section.body} />
-    </Exercise>
+    <Regenerate.Provider value={onRegenerate ? { run: onRegenerate, disabled: regenerateDisabled } : null}>
+      <Exercise n={section.n} title={section.title} caption={section.caption} >
+        <Body body={section.body} />
+      </Exercise>
+    </Regenerate.Provider>
   )
 }
 
@@ -562,16 +586,16 @@ export function DiscoveryFraming({ sections }) {
   if (!sections.length) return null
   // An icon on each card says what it holds (user, 2026-12-04).
   const TONE = {
-    request:     { accent: 'border-t-ink-muted',       label: 'As stated',              icon: Quote,      ink: 'text-ink-soft' },
-    assumptions: { accent: 'border-t-park-accent',     label: 'Inferred, not verified', icon: Lightbulb,  ink: 'text-ink-soft' },
-    questions:   { accent: 'border-t-validate-accent', label: 'Still unknown',          icon: HelpCircle, ink: 'text-validate' },
+    request:     { label: 'As stated',              icon: Quote,      ink: 'text-ink-soft' },
+    assumptions: { label: 'Inferred, not verified', icon: Lightbulb,  ink: 'text-ink-soft' },
+    questions:   { label: 'Still unknown',          icon: HelpCircle, ink: 'text-validate' },
   }
   return (
     <div className="grid gap-3 lg:grid-cols-3">
       {sections.map((s) => {
         const Icon = TONE[s.id]?.icon
         return (
-        <div key={s.id} data-pz-copy className={`rounded-md border border-t-2 border-line bg-page p-4 ${TONE[s.id]?.accent ?? ''}`}>
+        <Card key={s.id} data-pz-copy radius="card" className="flex flex-col border border-line px-5 py-4">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h4 className="flex items-center gap-2 text-body font-semibold text-ink">
               {Icon && <Icon size={18} strokeWidth={1.5} className={`shrink-0 self-center ${TONE[s.id].ink}`} aria-hidden="true" />}
@@ -580,8 +604,8 @@ export function DiscoveryFraming({ sections }) {
             <span className="ml-auto text-caption font-normal text-ink-soft">{TONE[s.id]?.label}</span>
             <CopyButton pzId="define.intent.copy" label={`Copy ${s.title}`} text={`${s.title}\n\n${s.body}`} />
           </div>
-          <Prose content={s.body} className="text-caption" />
-        </div>
+          <Prose content={unfence(unquote(s.body))} />
+        </Card>
         )
       })}
     </div>

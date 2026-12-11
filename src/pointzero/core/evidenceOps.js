@@ -13,6 +13,7 @@
 
 import { computeVerdict, computeCompositeScore } from './shared.js'
 import { coverageSummary, pillarCoverage } from './coverage.js'
+import { EVIDENCE_KINDS } from './evidenceLift.js'
 
 const iso = (now) => (now instanceof Date ? now : new Date(now ?? Date.now())).toISOString()
 
@@ -57,8 +58,11 @@ export function recompute(before, after, now = new Date(), cause = 'evidence') {
   }
   if (!prevVerdict || !next || prevVerdict === next.verdict) return { item, change: null }
   const cov = coverageSummary(item, { now })?.evidence
+  // Checked evidence can move the score as well as the coverage (user, 2026-12-10).
+  const prevScore = Number.isFinite(Number(before?.compositeScore)) && before?.compositeScore != null ? Number(before.compositeScore) : null
+  const moved = prevScore != null && composite != null && prevScore !== composite ? ` The score moved from ${prevScore} to ${composite}.` : ''
   const why = cause === 'evidence'
-    ? (cov ? `${cov.backed} of ${cov.total} pillars now have qualifying evidence.` : next.rationale)
+    ? (cov ? `${cov.backed} of ${cov.total} pillars now have qualifying evidence.${moved}` : next.rationale)
     : cause === 'analysis'
       ? `the scorecard was produced again; the score is now ${composite}.`
       : `recalculated with the current scoring rules (score ${before?.compositeScore ?? '—'} → ${composite ?? '—'}).`
@@ -118,29 +122,92 @@ export function setAgeReason(item, pillar, id, kind, reason, now = new Date()) {
   return apply(item, pillar, patchOne(id, { [kind]: r ? { reason: r, at: iso(now) } : null }), now)
 }
 
-export const DISCOVERY_KINDS = ['interview', 'survey', 'waitlist', 'pre-sale', 'note']
+export const DISCOVERY_KINDS = EVIDENCE_KINDS
 
-/** The person's own discovery evidence (FR-6), tagged user_discovery. */
-export function addDiscoveryEvidence(item, pillar, { claim, kind = 'note', date = null, detail = '' }, now = new Date()) {
+const person = (by, now) => (by && String(by.name ?? '').trim()
+  ? { id: by.id ?? null, name: String(by.name).trim().slice(0, 80), role: by.role ? String(by.role).slice(0, 80) : null, at: iso(now) }
+  : null)
+
+/**
+ * The person's own evidence (FR-6), tagged user_discovery. With `by`, it is
+ * saved as checked by that person, so with a source (a project file or a
+ * link) and a recent date it can move the pillar's score (evidenceLift.js).
+ * `direction`: 'supports' (default) or 'weakens'.
+ */
+export function addDiscoveryEvidence(item, pillar, { claim, kind = 'note', date = null, detail = '', sourceFile = null, url = null, direction = 'supports' }, now = new Date(), by = null) {
   const c = String(claim ?? '').trim()
   if (!c) throw new Error('Describe what you found.')
   if (!DISCOVERY_KINDS.includes(kind)) throw new Error(`Unknown kind ${kind}`)
+  if (direction !== 'supports' && direction !== 'weakens') throw new Error(`Unknown direction ${direction}`)
+  // Only web links: a javascript: or data: address would run when clicked.
+  const u = String(url ?? '').trim()
+  let link = null
+  if (u) {
+    try { const p = new URL(u); if (p.protocol === 'http:' || p.protocol === 'https:') link = p.href } catch { /* not a link */ }
+    if (!link) throw new Error('The link must start with http:// or https://')
+  }
   const entry = {
     id: `ev_u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     source: 'user_discovery', kind, claim: c, detail: String(detail ?? '').trim() || null,
     date: date || null, addedAt: iso(now),
+    sourceFile: String(sourceFile ?? '').trim() || null,
+    url: link,
+    direction,
+    checkedBy: person(by, now),
   }
   return apply(item, pillar, (list) => [...list, entry], now)
 }
 
+/**
+ * Tick an item: it counts again, and it is recorded as checked by `by` when
+ * nobody's name is on it yet. Nothing about the evidence itself changes.
+ */
+export function checkEvidence(item, pillar, id, now = new Date(), by = null) {
+  const e = item?.stage5?.pillars?.[pillar]?.evidence?.find((x) => x?.id === id)
+  const patch = { excludedAt: null }
+  if (!e?.checkedBy && person(by, now)) patch.checkedBy = person(by, now)
+  return apply(item, pillar, patchOne(id, patch), now)
+}
+
+/** Untick an item: kept as a record with who unticked it, but it no longer counts or moves the score. */
+export function uncheckEvidence(item, pillar, id, now = new Date(), by = null) {
+  return apply(item, pillar, patchOne(id, { excludedAt: { at: iso(now), by: person(by, now) } }), now)
+}
+
 export const DISPOSITIONS = ['validated', 'parked', 'dropped']
 
-/** The person's decision after the verdict (FR-20). `null` clears it. The run status is not touched. */
-export function setDisposition(item, value, reason = '', now = new Date()) {
+/** A short ID for a signed decision, from its choice, reason, signer and time (FNV-1a). */
+export function signatureOf(d) {
+  const text = [d.value, d.reason ?? '', d.by?.name ?? '', d.by?.role ?? '', d.decidedAt].join('|')
+  let h = 0x811c9dc5
+  let g = 0x01000193
+  for (let i = 0; i < text.length; i++) {
+    h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0
+    g = Math.imul(g ^ text.charCodeAt(text.length - 1 - i), 0x811c9dc5) >>> 0
+  }
+  const hex = (h.toString(16).padStart(8, '0') + g.toString(16).padStart(8, '0')).toUpperCase()
+  return `PZ-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`
+}
+
+/**
+ * The person's decision after the verdict (FR-20). `null` clears it. The run
+ * status is not touched. `by` is who made it ({ id, name }; user, 2026-12-09:
+ * "records who made the decision"). Every save and clear is added to
+ * `dispositionHistory`, so an earlier decision and its reason are never lost.
+ */
+export function setDisposition(item, value, reason = '', now = new Date(), by = null) {
   if (value != null && !DISPOSITIONS.includes(value)) throw new Error(`Unknown disposition ${value}`)
+  const who = by && String(by.name ?? '').trim() ? { id: by.id ?? null, name: String(by.name).trim().slice(0, 80), role: by.role ? String(by.role).slice(0, 80) : null } : null
+  const entry = { value: value ?? null, reason: value ? String(reason ?? '').trim() || null : null, decidedAt: iso(now), by: who }
+  // A signature ID from what was signed, so a changed record no longer matches it.
+  if (value && who) entry.signature = signatureOf(entry)
+  const earlier = Array.isArray(item.dispositionHistory) ? item.dispositionHistory
+    // A decision saved before there was a history becomes its first entry.
+    : item.disposition ? [{ by: null, ...item.disposition }] : []
   return {
     ...item,
-    disposition: value ? { value, reason: String(reason ?? '').trim() || null, decidedAt: iso(now) } : null,
+    disposition: value ? entry : null,
+    dispositionHistory: [...earlier, entry],
     updatedAt: iso(now),
   }
 }

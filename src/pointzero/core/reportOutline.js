@@ -9,6 +9,7 @@
 import { isClientProject, maskItem, aliasOf, INTAKE_FIELDS, BASIS, basisOf } from './clientDiscovery.js'
 import { buildMarkdownSummary } from './sprintDocs.js'
 import { STATUS, typeLabel, isPending } from './hypotheses.js'
+import { compiledQuestionsMarkdown } from './questions.js'
 
 const has = (v) => (typeof v === 'string' ? v.trim().length > 0
   : Array.isArray(v) ? v.length > 0
@@ -37,13 +38,16 @@ const CLIENT = [
   { key: 'business', title: 'The business', done: (it) => ['businessModel', 'operationsMap', 'stakeholders'].some((k) => has(it[k])) },
   { key: 'intents', title: 'Intents and value', done: (it) => has(it.intents) || has(it.valueProposition) },
   { key: 'personas', title: 'Personas', done: (it) => has(it.personas) },
-  { key: 'research', title: 'CX and UX research', done: (it) => has(it.journeys) || has(it.uxFindings) || has(it.uxSource?.text) },
+  { key: 'research', title: 'CX & UX research', done: (it) => has(it.journeys) || has(it.uxFindings) || has(it.uxSource?.text) },
   { key: 'plan', title: 'Research plan', done: (it) => has(it.researchPlan) },
   { key: 'register', title: 'Hypothesis register and readiness', done: (it) => has(it.hypotheses) },
+  // Every accepted question, by who to ask (user, 2026-12-08).
+  { key: 'questions', title: 'Compiled questions', done: (it) => list(it, 'questionsToAsk').some((q) => q?.review !== 'pending') },
 ]
 
 /** Printed in every report, whatever the project has reached: integrity and record pages. */
-export const ALWAYS = ['Contents', 'Assumptions and context', 'Review status', 'Attached files', 'Run details']
+// Not Review status: the PDF leaves the review queue out (user, 2026-12-09).
+export const ALWAYS = ['Contents', 'Assumptions and context', 'Attached files', 'Run details']
 
 /**
  * The report sections each output prints in (CP-16). The same table is in
@@ -56,7 +60,7 @@ export const SECTIONS_OF_OUTPUT = {
   interviewGuide: ['interview', 'discovery'], competitive: ['documents'], prd: ['documents'], launchKit: ['launch'],
   tracker: ['brief'], businessModel: ['business'], operations: ['business'], stakeholders: ['business'],
   intents: ['intents'], valueProp: ['intents'], personas: ['personas'], empathyMap: ['personas'],
-  journey: ['research'], usability: ['research'], researchPlan: ['plan'], register: ['register'],
+  journey: ['research'], usability: ['research'], researchPlan: ['plan'], register: ['register', 'questions'],
 }
 
 const pathSteps = (item) => (Array.isArray(item?.pathPlan?.steps) ? item.pathPlan.steps.map((s) => s?.key).filter(Boolean) : null)
@@ -125,7 +129,7 @@ export function clientReportMarkdown(raw, { at = new Date().toISOString() } = {}
     '## Client brief and known facts', '', it.problemStatement || '', '',
     '| Fact | Value | Basis |', '|---|---|---|',
     ...INTAKE_FIELDS.map((f) => `| ${f.label} | ${plain(it.clientProfile?.[f.key]).replace(/\|/g, '/').replace(/\n/g, ' ') || 'Not known'} | ${BASIS[basisOf(it, f.key)].label} |`), '',
-    ...block('Business model', list(it, 'businessModel'), 'No Canvas cards yet.'),
+    ...block('Business canvas', list(it, 'businessModel'), 'No Canvas cards yet.'),
     ...block('Operations', list(it, 'operationsMap'), 'No steps yet.'),
     ...block('Stakeholders', list(it, 'stakeholders'), 'No stakeholders yet.'),
     ...block('Intents', list(it, 'intents').filter((e) => e.kind !== 'conflict'), 'No intents yet.'),
@@ -137,6 +141,7 @@ export function clientReportMarkdown(raw, { at = new Date().toISOString() } = {}
     ...block('Research plan', list(it, 'researchPlan'), 'No research questions yet.'),
     '## Hypothesis register', '',
     ...(hyp.length ? hyp.map((h) => `- ${h.statement} — ${typeLabel(h.type)}, ${isPending(h) ? 'Pending review' : STATUS[h.status]?.label ?? 'Hypothesis'}${h.risk ? `, ${h.risk} risk` : ''}${h.method ? `. Check: ${h.method}` : ''}`) : ['_No hypotheses yet._']), '',
+    ...compiledQuestionsMarkdown(it),
     '## Assumptions and context', '',
     ...(ledger.length ? ledger.map((a) => `- ${a.text} — ${a.reviewedAt ? 'reviewed' : '**not reviewed**'}`) : ['_Nothing was assumed for you._']), '',
     '## Review status', '',

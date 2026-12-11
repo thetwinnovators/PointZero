@@ -12,6 +12,7 @@
 import { evidenceQualifies, DEFAULT_FRESHNESS } from './freshness.js'
 
 import { PILLAR_NAMES, mapPillars } from './pillars.js'
+import { pillarLift } from './evidenceLift.js'
 
 export { PILLAR_NAMES }
 
@@ -40,15 +41,20 @@ export function toScore(v) {
 }
 
 /**
- * The scored pillars among the five, as [{ name, key, score, evidence }]:
+ * The scored pillars among the five, as [{ name, key, score, modelScore, evidence }]:
  * `name` is the pillar (FR-11 mapping), `key` the name the scorecard used.
  * Names that are not one of the five, and entries without a numeric score,
  * are left out: they take no part in the score, the verdict or coverage.
  */
-export function scoredPillars(pillars) {
+export function scoredPillars(pillars, { now = new Date(), thresholds = DEFAULT_FRESHNESS } = {}) {
   const { byPillar } = mapPillars(pillars)
   return PILLAR_NAMES.filter((p) => byPillar[p])
-    .map((p) => ({ name: p, key: byPillar[p].name, score: toScore(byPillar[p].entry?.score), evidence: Array.isArray(byPillar[p].entry?.evidence) ? byPillar[p].entry.evidence : null }))
+    .map((p) => {
+      const entry = byPillar[p].entry
+      // `score` is the pillar with checked evidence (evidenceLift.js); `modelScore` the model's own.
+      const lift = pillarLift(entry, now, thresholds)
+      return { name: p, key: byPillar[p].name, score: lift.score ?? NaN, modelScore: toScore(entry?.score), evidence: Array.isArray(entry?.evidence) ? entry.evidence : null }
+    })
     .filter((p) => Number.isFinite(p.score))
 }
 

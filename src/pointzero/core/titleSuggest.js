@@ -1,5 +1,5 @@
-// src/pointzero/core/titleSuggest.js — the project name Agent .0 proposes on
-// the start (user, 2026-12-04: "Let Agent .0 generate a more contextual
+// src/pointzero/core/titleSuggest.js — the project name .0 proposes on
+// the start (user, 2026-12-04: "Let .0 generate a more contextual
 // title" instead of the first words of the problem, cut off). Pure; no React.
 // Until the model answers, or when it cannot, the start keeps the name made
 // by code (proposeTitle, clientProjectTitle).

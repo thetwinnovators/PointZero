@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Component library mockup, PointZero</title>
+<!-- Static mockup for approval (phase 3). Literal values here mirror tokens.css and the
+     approved phase 3 token plan; the real page reads only tokens. Fonts load locally. -->
+<style>
+  @font-face { font-family: "Public Sans Variable"; src: url("../../../../node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Hanken Grotesk Variable"; src: url("../../../../node_modules/@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --page: #FFFFFF; --canvas: #F3F7F7; --tray: #F9FBFB; --subtle: #F3F2F4;
+    --ink: #333E48; --heading: #231F20; --ink-soft: #5C6670; --ink-muted: #939192;
+    --line: #EBEBEB; --line-field: #D3D8DC; --primary: #006E74; --primary-700: #05585D; --primary-800: #024347;
+    --primary-tint: #E8F6F7; --title: #027081; --bar: #171D2E; --bar-control: #2E3341;
+    --focus: #00869A; --agent: #881E87; --agent-soft: #F4EBF4;
+    --success: #007C3C; --success-tint: #E5FFEB; --error: #B42318; --error-tint: #FFF4F2; --error-accent: #F92C1F;
+    --shadow-card: 0 1px 2px rgba(35,31,32,.06), 0 0 0 1px rgba(35,31,32,.03);
+    --shadow-button: 0 1px 2px rgba(35,31,32,.12), inset 0 -1px 0 rgba(35,31,32,.12);
+    --shadow-raised: 0 8px 20px -6px rgba(35,31,32,.14), 0 2px 6px rgba(35,31,32,.06);
+    --radius-md: 10px; --radius-card: 8px; --radius-pill: 9999px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 400 16px/24px "Hanken Grotesk Variable", sans-serif; font-variant-numeric: tabular-nums; }
+  h1, h2, h3, h4 { font-family: "Public Sans Variable", sans-serif; color: var(--heading); margin: 0; }
+  a { color: var(--primary); font-weight: 600; }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .skip { position: absolute; left: 16px; top: -48px; background: var(--page); padding: 8px 12px; z-index: 50; }
+  .skip:focus { top: 8px; }
+  .bar { position: sticky; top: 0; z-index: 30; height: 56px; background: var(--bar); color: #fff; display: flex; align-items: center; gap: 32px; padding: 0 24px; }
+  .bar .brand { font: 600 18px/1 "Public Sans Variable", sans-serif; letter-spacing: -.01em; }
+  .bar .brand b { color: var(--focus); }
+  .bar nav { display: flex; gap: 4px; font-size: 14px; }
+  .bar nav span { padding: 8px 12px; color: #C9CCD2; }
+  .bar nav span.on { color: #fff; box-shadow: inset 0 -2px 0 var(--focus); }
+
+  .layout { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+  .rail { position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto; background: var(--tray); border-right: 1px solid var(--line); padding: 24px 16px 32px; }
+  .search { display: flex; align-items: center; gap: 8px; height: 40px; border: 1px solid var(--line-field); background: var(--page); padding: 0 12px; color: var(--ink-soft); font-size: 14px; }
+  .search input { border: 0; outline: 0; font: inherit; color: var(--ink); width: 100%; background: transparent; }
+  .search input::placeholder { color: var(--ink-soft); }
+  .rail h2 { font: 600 14px/20px "Hanken Grotesk Variable", sans-serif; color: var(--ink-soft); margin: 24px 8px 4px; }
+  .rail ul { list-style: none; margin: 0; padding: 0; }
+  .rail li a { display: flex; justify-content: space-between; padding: 6px 8px; font: 400 14px/20px "Hanken Grotesk Variable", sans-serif; color: var(--ink); text-decoration: none; }
+  .rail li a:hover { background: var(--primary-tint); }
+  .rail li a.on { background: var(--primary-tint); color: var(--heading); font-weight: 600; }
+  .rail li a small { color: var(--ink-soft); font-size: 14px; }
+
+  main { padding: 48px 56px 120px; max-width: 1080px; }
+  .lead { font-size: 18px; line-height: 26px; color: var(--ink); max-width: 68ch; margin: 12px 0 0; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 24px; font-size: 14px; color: var(--ink-soft); }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 0; font: 600 14px/1 "Hanken Grotesk Variable", sans-serif; cursor: pointer; white-space: nowrap; transition: background-color .15s, box-shadow .15s; }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: var(--shadow-button); }
+  .btn.primary:hover, .btn.primary.is-hover { background: var(--primary-700); box-shadow: var(--shadow-raised); }
+  .btn.primary.is-pressed { background: var(--primary-800); transform: translateY(1px); }
+  .btn.secondary { background: var(--page); border-color: var(--line-field); color: var(--heading); box-shadow: var(--shadow-card); }
+  .btn.secondary:hover { border-color: var(--ink-muted); background: var(--tray); }
+  .btn.tertiary { background: transparent; color: var(--primary); }
+  .btn.tertiary:hover { background: var(--primary-tint); }
+  .btn.destructive { background: var(--page); border-color: var(--line-field); color: var(--ink); box-shadow: var(--shadow-card); }
+  .btn.agent { background: linear-gradient(135deg, var(--primary), var(--agent)); color: #fff; box-shadow: var(--shadow-button); }
+  .btn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .btn[disabled] { background: transparent; border-color: var(--ink-muted); color: var(--ink-muted); box-shadow: none; cursor: not-allowed; }
+  .btn .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .btn .spin { animation: none; } html { scroll-behavior: auto; } }
+
+  section.entry { margin-top: 72px; padding-top: 32px; border-top: 1px solid var(--line); }
+  .entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .entry-head h2 { font-size: 24px; line-height: 32px; font-weight: 500; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--radius-pill); font-size: 14px; font-weight: 500; color: var(--ink); background: var(--subtle); }
+  .tag.rec { background: var(--primary-tint); color: var(--heading); }
+  .purpose { color: var(--ink); margin: 8px 0 0; max-width: 68ch; }
+  .overline { font: 600 14px/20px "Hanken Grotesk Variable", sans-serif; color: var(--ink-soft); margin: 32px 0 12px; }
+  h3.sub { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--title); margin: 40px 0 12px; }
+
+  .stage { background: var(--canvas); border-radius: var(--radius-md); padding: 28px 28px 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px 20px; align-items: flex-start; }
+  .cell { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .cell .cap { font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+  .stage + .stage { margin-top: 16px; }
+
+  .ramp { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; border-radius: var(--radius-md); overflow: hidden; }
+  .sw { height: 88px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; font-size: 14px; line-height: 18px; }
+  .sw strong { font-weight: 600; }
+  .ramp-meta { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; margin-top: 8px; font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+  .ramp-meta span b { display: block; color: var(--heading); font-weight: 600; }
+  .src { display: inline-flex; align-items: center; gap: 4px; }
+  .src.def::before { content: ""; width: 8px; height: 8px; background: var(--heading); border-radius: 50%; }
+  .src.der::before { content: ""; width: 8px; height: 8px; border: 1.5px solid var(--ink-soft); border-radius: 50%; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .two ul { margin: 0; padding-left: 20px; }
+  .two li + li { margin-top: 6px; }
+  .dodont { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 8px; }
+  .dd { border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
+  .dd .demo { background: var(--canvas); padding: 24px; display: flex; gap: 12px; flex-wrap: wrap; min-height: 96px; align-items: center; }
+  .dd .says { display: flex; gap: 10px; padding: 14px 16px; font-size: 14px; line-height: 20px; border-top: 3px solid var(--success); }
+  .dd.dont .says { border-top-color: var(--error-accent); }
+  .dd .says strong { display: inline-flex; align-items: center; gap: 6px; color: var(--success); }
+  .dd.dont .says strong { color: var(--error); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+  th { text-align: left; font-weight: 600; color: var(--ink-soft); padding: 10px 12px; border-bottom: 1px solid var(--line-field); }
+  td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { width: 180px; font-weight: 600; color: var(--heading); }
+  code { font: 500 14px/20px "Hanken Grotesk Variable", sans-serif; background: var(--subtle); padding: 1px 6px; }
+  .tokens { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .totop { position: fixed; right: 32px; bottom: 32px; z-index: 40; }
+  .totop .btn { height: 40px; text-decoration: none; }
+
+  @media (max-width: 767px) {
+    .layout { grid-template-columns: 1fr; }
+    .rail { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    .rail .groups { display: none; }
+    main { padding: 32px 20px 120px; }
+    .bar nav { display: none; }
+    .two, .dodont { grid-template-columns: 1fr; }
+    .ramp, .ramp-meta { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .totop { right: 16px; bottom: 16px; }
+    td:first-child { width: 120px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></symbol>
+  <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <span class="brand">Point<b>.</b>Zero</span>
+  <nav aria-label="Main"><span>Projects</span><span>Review</span><span class="on">Help</span></nav>
+</header>
+
+<div class="layout">
+  <aside class="rail" aria-label="Contents">
+    <label class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search the library" aria-label="Search the library"></label>
+    <div class="groups">
+      <h2>Foundations</h2>
+      <ul>
+        <li><a href="#tokens">Tokens and downloads</a></li>
+        <li><a href="#colour">Colour</a></li>
+        <li><a href="#">Typography</a></li>
+        <li><a href="#">Spacing and layout</a></li>
+        <li><a href="#">Shape and depth</a></li>
+        <li><a href="#">Icons and motion</a></li>
+      </ul>
+      <h2>Actions</h2>
+      <ul>
+        <li><a href="#button" class="on" aria-current="true">Button <small>R</small></a></li>
+        <li><a href="#">Split button <small>C</small></a></li>
+        <li><a href="#">Floating action button <small>C</small></a></li>
+        <li><a href="#">Link <small>R</small></a></li>
+        <li><a href="#">Anchor link <small>R</small></a></li>
+        <li><a href="#">Back to top <small>R</small></a></li>
+      </ul>
+      <h2>Text input</h2>
+      <ul>
+        <li><a href="#">Textbox <small>R</small></a></li>
+        <li><a href="#">Search bar <small>R</small></a></li>
+        <li><a href="#">Dropdown list <small>R</small></a></li>
+        <li><a href="#">8 more</a></li>
+      </ul>
+      <h2>More groups</h2>
+      <ul>
+        <li><a href="#">Selection</a></li>
+        <li><a href="#">Navigation</a></li>
+        <li><a href="#">Overlays</a></li>
+        <li><a href="#">Feedback</a></li>
+        <li><a href="#">Content and data</a></li>
+        <li><a href="#">PointZero components</a></li>
+        <li><a href="#">Example screens</a></li>
+        <li><a href="#">Inventory</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <main id="main" tabindex="-1">
+    <h1 id="tokens" style="font-size:32px;line-height:40px;font-weight:600">Component library</h1>
+    <p class="lead">Every PointZero screen is built from these parts. Learn a pattern once and you will recognise it on every screen. When a screen needs something new, it is added here first.</p>
+    <div class="downloads">
+      <button class="btn secondary"><svg class="i"><use href="#i-download"/></svg>Tokens as CSS</button>
+      <button class="btn secondary"><svg class="i"><use href="#i-download"/></svg>Tokens as JSON</button>
+      <button class="btn secondary"><svg class="i"><use href="#i-download"/></svg>Component CSS</button>
+    </div>
+    <div class="legend">
+      <span class="src def">Defined: taken from the repo</span>
+      <span class="src der">Derived: computed from a defined value</span>
+      <span><span class="tag rec">Recommended for PointZero</span></span>
+      <span><span class="tag">Included for completeness</span></span>
+    </div>
+
+    <section class="entry" id="colour" aria-labelledby="colour-h">
+      <div class="entry-head"><h2 id="colour-h">Colour</h2></div>
+      <p class="purpose">Ramps run from 50 (lightest) to 900 (darkest). Text needs 4.5:1 against its background; icons, borders and large text need 3:1.</p>
+      <h3 class="sub">Teal, the primary ramp</h3>
+      <div class="ramp" role="list" aria-label="Teal ramp">
+        <div class="sw" role="listitem" style="background:#E8F6F7;color:#231F20"><strong>50</strong><span>1.11</span></div>
+        <div class="sw" role="listitem" style="background:#D9F3F4;color:#231F20"><strong>100</strong><span>1.16</span></div>
+        <div class="sw" role="listitem" style="background:#C0E0E3;color:#231F20"><strong>200</strong><span>1.40</span></div>
+        <div class="sw" role="listitem" style="background:#9CC7CA;color:#231F20"><strong>300</strong><span>1.84</span></div>
+        <div class="sw" role="listitem" style="background:#76ADB1;color:#231F20"><strong>400</strong><span>2.51</span></div>
+        <div class="sw" role="listitem" style="background:#4A9095;color:#FFFFFF"><strong>500</strong><span>3.67</span></div>
+        <div class="sw" role="listitem" style="background:#006E74;color:#FFFFFF"><strong>600</strong><span>6.03 AA</span></div>
+        <div class="sw" role="listitem" style="background:#05585D;color:#FFFFFF"><strong>700</strong><span>8.20 AA</span></div>
+        <div class="sw" role="listitem" style="background:#024347;color:#FFFFFF"><strong>800</strong><span>11.07 AA</span></div>
+        <div class="sw" role="listitem" style="background:#002F35;color:#FFFFFF"><strong>900</strong><span>14.40 AA</span></div>
+      </div>
+      <div class="ramp-meta" aria-hidden="true">
+        <span><b>#E8F6F7</b><span class="src def">Defined</span></span>
+        <span><b>#D9F3F4</b><span class="src der">Derived</span></span>
+        <span><b>#C0E0E3</b><span class="src der">Derived</span></span>
+        <span><b>#9CC7CA</b><span class="src der">Derived</span></span>
+        <span><b>#76ADB1</b><span class="src der">Derived</span></span>
+        <span><b>#4A9095</b><span class="src der">Derived</span></span>
+        <span><b>#006E74</b><span class="src def">Defined</span></span>
+        <span><b>#05585D</b><span class="src der">Derived</span></span>
+        <span><b>#024347</b><span class="src der">Derived</span></span>
+        <span><b>#002F35</b><span class="src def">Defined</span></span>
+      </div>
+      <p class="cap" style="font-size:14px;color:var(--ink-soft);margin:12px 0 0">The number in each swatch is its contrast against white. AA marks steps that pass 4.5:1 for text.</p>
+    </section>
+
+    <section class="entry" id="button" aria-labelledby="button-h">
+      <div class="entry-head">
+        <h2 id="button-h">Button</h2>
+        <span class="tag rec">Recommended for PointZero</span>
+        <span class="tag">Reuse: used in 91 files</span>
+      </div>
+      <p class="purpose">Starts an action. One primary button per screen; everything else is secondary or tertiary.</p>
+
+      <p class="overline">Variants</p>
+      <div class="stage">
+        <div class="row">
+          <div class="cell"><button class="btn primary">Save changes</button><span class="cap">Primary</span></div>
+          <div class="cell"><button class="btn secondary">Edit path</button><span class="cap">Secondary</span></div>
+          <div class="cell"><button class="btn tertiary"><svg class="i"><use href="#i-plus"/></svg>Add evidence</button><span class="cap">Tertiary, with icon</span></div>
+          <div class="cell"><button class="btn destructive"><svg class="i"><use href="#i-trash"/></svg>Delete</button><span class="cap">Destructive</span></div>
+          <div class="cell"><button class="btn agent"><svg class="i"><use href="#i-spark"/></svg>Draft with Agent .0</button><span class="cap">Agent .0</span></div>
+          <div class="cell"><button class="btn secondary" aria-label="Search" style="width:40px;padding:0"><svg class="i"><use href="#i-search"/></svg></button><span class="cap">Icon only</span></div>
+        </div>
+      </div>
+
+      <p class="overline">States of the primary button</p>
+      <div class="stage">
+        <div class="row">
+          <div class="cell"><button class="btn primary">Save changes</button><span class="cap">Default</span></div>
+          <div class="cell"><button class="btn primary is-hover">Save changes</button><span class="cap">Hover</span></div>
+          <div class="cell"><button class="btn primary is-focus">Save changes</button><span class="cap">Focus visible</span></div>
+          <div class="cell"><button class="btn primary is-pressed">Save changes</button><span class="cap">Pressed</span></div>
+          <div class="cell"><button class="btn primary" disabled>Save changes</button><span class="cap">Disabled</span></div>
+          <div class="cell"><button class="btn primary" aria-busy="true"><svg class="i spin"><use href="#i-loader"/></svg>Saving</button><span class="cap">Loading</span></div>
+        </div>
+      </div>
+
+      <h3 class="sub">When to use it</h3>
+      <div class="two">
+        <div><p class="overline" style="margin-top:0">Use a button</p><ul><li>To do something: save, draft, run, delete.</li><li>For the one next step on a screen, as the primary button.</li></ul></div>
+        <div><p class="overline" style="margin-top:0">Use something else</p><ul><li>To go to another page: use a link.</li><li>To pick one option from a few: use a radio group or segmented button.</li></ul></div>
+      </div>
+
+      <h3 class="sub">Do and don't</h3>
+      <div class="dodont">
+        <div class="dd"><div class="demo"><button class="btn primary">Save answer</button><button class="btn secondary">Cancel</button></div><p class="says"><strong><svg class="i"><use href="#i-check"/></svg>Do</strong><span>Name the action. One primary, the way out beside it.</span></p></div>
+        <div class="dd dont"><div class="demo"><button class="btn primary">OK</button><button class="btn primary">Submit</button></div><p class="says"><strong><svg class="i"><use href="#i-x"/></svg>Don't</strong><span>Two primary buttons, and labels that don't say what happens.</span></p></div>
+      </div>
+
+      <h3 class="sub">Keyboard, screen readers and sizes</h3>
+      <table>
+        <tbody>
+          <tr><td>Keyboard</td><td>Tab reaches it; Enter or Space activates it. Disabled buttons stay in the tab order when they explain why with a reason line.</td></tr>
+          <tr><td>Screen readers</td><td>Read as "button" with its label. Icon-only buttons need an accessible name. Loading sets <code>aria-busy</code> and keeps the label.</td></tr>
+          <tr><td>Size</td><td>40 px inside projects, 48 px for page calls to action, 32 px in dense rows. The hit area is never under 24 px.</td></tr>
+          <tr><td>At 375 px</td><td>Buttons in a row wrap; a full-width primary sits last.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 class="sub">Tokens used</h3>
+      <div class="tokens"><code>--color-primary</code><code>--color-teal-700</code><code>--color-teal-800</code><code>--color-line-field</code><code>--color-focus</code><code>--shadow-button</code><code>--shadow-raised</code><code>--duration-fast</code><code>--text-caption</code><code>--font-weight-semibold</code></div>
+
+      <h3 class="sub">Reuse</h3>
+      <table>
+        <tbody>
+          <tr><td>Built from</td><td>Control (hit area, focus, disabled), Icon, Spinner</td></tr>
+          <tr><td>Used by</td><td>Every screen: 564 uses in 91 files today. Draft card, Dialog, Pagination, Back to top.</td></tr>
+          <tr><td>Not for</td><td>Navigation between pages (Link), picking an option (Radio group), filters (Chip).</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</div>
+
+<div class="totop"><a class="btn secondary" href="#main"><svg class="i"><use href="#i-up"/></svg>Back to top</a></div>
+</body>
+</html>

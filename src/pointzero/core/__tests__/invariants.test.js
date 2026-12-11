@@ -193,7 +193,10 @@ describe('runSprint', async () => {
     await runSprint(partial, undefined, undefined, { only: ['stage3'] })
     expect(streamChat).toHaveBeenCalledTimes(1)
     const final = saveItem.mock.calls.at(-1)[0]
-    expect(final.status).toBe('complete')
+    // Still partial: stage 2's recorded answer is incomplete (5 pain points,
+    // 6 to 10 asked), and an incomplete stage is not done (agent-quality F3).
+    expect(final.status).toBe('partial')
+    expect(final.stageErrors.stage2).toBe('model-incomplete')
     expect(final.stage3).toBeTruthy()
     expect(final.stageErrors.stage3).toBeNull()
     for (const k of ['stage1', 'stage2', 'stage4', 'stage5', 'stage6']) expect(final[k]).toEqual(partial[k])

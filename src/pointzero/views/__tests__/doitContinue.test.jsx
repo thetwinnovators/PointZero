@@ -40,7 +40,7 @@ vi.mock('../../core/api.js', () => ({
   auditCopilot: audit, researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })),
   planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
 }))
 const pdf = vi.hoisted(() => vi.fn(async () => 'report.pdf'))
 
@@ -69,7 +69,7 @@ function app(id = 'p1') {
     </MemoryRouter>,
   )
 }
-const panel = () => screen.getByRole('complementary', { name: 'Agent .0' })
+const panel = () => screen.getByRole('complementary', { name: '.0' })
 const inPanel = () => within(panel())
 const T = { timeout: 8000 }
 const item = () => store.items.find((x) => x.id === 'p1')
@@ -113,7 +113,7 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     expect(plan.querySelectorAll('ol > li')).toHaveLength(7)
     expect(plan.textContent).toMatch(/1\. Write the discovery questions.*2\. Draft answers to the questions.*3\. Approve the drafted answers.*4\. Run Intent-driven discovery.*5\. Run the analysis \(6 stages\).*6\. Explain the score and the verdict.*7\. Make the PDF report/)
     expect(plan.textContent).not.toMatch(/Create the project|Approve the path|Draft the title|Approve the problem statement/)
-    expect(plan.textContent).toMatch(/on your saved path\. Agent .0 follows it and does not change it/)
+    expect(plan.textContent).toMatch(/on your saved path\. .0 follows it and does not change it/)
     await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
 

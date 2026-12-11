@@ -38,7 +38,7 @@
   }
 
   ::placeholder {
-    color: var(--color-ink-muted);
+    color: var(--color-ink-soft);   /* 5.9:1 (2026-12-09; was ink-muted at 3.1:1) */
     opacity: 1;
   }
 
@@ -142,6 +142,30 @@
   }
   .pz-copilot-button:hover { background-position: 60% 0; }
 
+  /* Draft buttons: the teal-to-magenta fill; hover darkens it a little,
+     disabled drops it for the plain outline. */
+  .pz-agent-button { background-image: var(--gradient-agent); transition: filter 150ms var(--ease-out-soft), box-shadow 150ms var(--ease-out-soft), transform 150ms var(--ease-out-soft); }
+  /* A clear hover (user, 2026-12-07: "add hover state"): darker, so the white label keeps its contrast, and lifted a pixel. */
+  .pz-agent-button:not(:disabled):not([aria-disabled=true]):hover { filter: brightness(0.8) saturate(1.15); transform: translateY(-1px); }
+  .pz-agent-button:is(:disabled, [aria-disabled=true]) { background-image: none; }
+
+  /* On a project page the top bar folds to a 16 px strip (user, 2026-12-07)
+     and slides open over the page on hover, or when a key moves focus into it.
+     The full bar stays in place, pushed up out of view, so its menus keep working. */
+  .pz-bar-peek-inner { position: absolute; inset-inline: 0; top: 0; transform: translateY(-3rem); transition: transform 220ms var(--ease-out-soft), box-shadow 220ms var(--ease-out-soft); }
+  .pz-bar-peek-inner > * { opacity: 0; transition: opacity 160ms var(--ease-out-soft); }
+  .pz-bar-peek:is(:hover, :focus-within) .pz-bar-peek-inner { transform: none; box-shadow: var(--shadow-raised); }
+  .pz-bar-peek:is(:hover, :focus-within) .pz-bar-peek-inner > * { opacity: 1; transition-delay: 60ms; }
+  /* The project header slides down with the bar, so the two never overlap (user, 2026-12-09):
+     the bar is 4rem tall, the strip it opens from 1rem. */
+  .pz-project-head { transition: transform 220ms var(--ease-out-soft); }
+  body:has(.pz-bar-peek:is(:hover, :focus-within)) .pz-project-head { transform: translateY(3rem); }
+  @media (prefers-reduced-motion: reduce) { .pz-bar-peek-inner, .pz-bar-peek-inner > *, .pz-project-head { transition: none; } }
+
+  /* The intent map's linked lines: the dashes run along the line. */
+  .pz-line-flow { animation: pz-dash 700ms linear infinite; }
+  @keyframes pz-dash { to { stroke-dashoffset: -10; } }
+
   /* AI-written text sits on a very light teal-to-magenta wash. */
   .pz-ai-wash { background-image: var(--gradient-ai-wash); }
 
@@ -158,6 +182,11 @@
      delay is set per note). */
   @keyframes pz-note-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
   .pz-note { animation: pz-note-in 360ms var(--ease-out-soft) both; }
+
+  /* Project cards arrive one after another (user, 2026-12-05); the delay is
+     set per card. backwards, so no transform stays on a card once it has
+     settled (a transform would trap its help tips under the next card). */
+  .pz-cascade { animation: pz-rise 420ms var(--ease-out-soft) backwards; }
 
   /* The board behind the notes (user, 2026-12-02): a slight wash of each
      quadrant's own tint from its corner, fading to the page colour. */
@@ -184,6 +213,11 @@
     margin-inline: calc(50% - var(--pz-page-w, 100%) / 2);
     padding-inline: 2.5rem;
   }
+
+  /* The library scrollbar (component library, 2026-12-09): thin, in the field
+     edge colour, darker on hover. Opt-in per scrolling panel. */
+  .pz-scroll { scrollbar-width: thin; scrollbar-color: var(--color-line-field) transparent; }
+  .pz-scroll:hover { scrollbar-color: var(--color-ink-soft) transparent; }
 
   /* Loading placeholders: a slow sweep of the page colour across a line-grey block. */
   @keyframes pz-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
@@ -216,6 +250,13 @@
   }
   .pz-splash-letter { transform-box: fill-box; animation: pz-splash-letter 380ms var(--ease-out-soft) both; }
   .pz-splash-leave { animation: pz-splash-leave 360ms var(--ease-in-out-strong) forwards; }
+  /* The sign-in bulb (user, 2026-12-07): when the hand-off connects the box turns
+     teal and the bulb glows white, its white outline kept. */
+  .pz-bulb { color: var(--color-page); transition: filter 400ms var(--ease-out-soft), fill 400ms var(--ease-out-soft); fill: transparent; }
+  .pz-bulb-on {
+    fill: color-mix(in srgb, var(--color-page) 30%, transparent);
+    filter: drop-shadow(0 0 3px var(--color-page)) drop-shadow(0 0 10px color-mix(in srgb, var(--color-page) 75%, transparent));
+  }
   /* No glow around the finished logo (user, 2026-12-03: the teal halo was removed). */
   /* The gleam (user, 2026-12-02): a thin light outline of every shape, shown
      only inside a soft slanted band that wipes once across the logo, left to
@@ -249,6 +290,17 @@
   /* The headline's question mark (user, 2026-12-02): only its dot is teal,
      the bright teal of the logo's dot. A teal copy of the mark sits on top,
      clipped to the dot; the hook stays ink. */
+  /* The start question running from magenta into teal, at 45 degrees from the
+     top left (user, 2026-12-07). The question mark's teal dot stays teal. */
+  .pz-gradient-text {
+    /* Lifted 18% towards white so the colours read slightly brighter; both ends still pass 4.5:1 on white. */
+    background-image: linear-gradient(135deg, color-mix(in oklab, var(--color-copilot) 82%, var(--color-page)), color-mix(in oklab, var(--color-primary) 82%, var(--color-page)));
+    /* More saturated (user, 2026-12-07): half as much colour again; the teal end a touch deeper so both ends still pass 4.5:1 on white. */
+    background-image: linear-gradient(135deg, oklch(from color-mix(in oklab, var(--color-copilot) 82%, var(--color-page)) l calc(c * 1.5) h), oklch(from color-mix(in oklab, var(--color-primary) 82%, var(--color-page)) calc(l - 0.035) calc(c * 1.5) h));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+  }
+  .pz-gradient-text .pz-teal-dot > span { -webkit-text-fill-color: var(--color-focus); }
   .pz-teal-dot { position: relative; display: inline-block; }
   .pz-teal-dot > span {
     position: absolute; inset: 0;
@@ -274,20 +326,31 @@
 
   /* Technical surfaces (the user's Supernova reference): a faint graph-paper
      grid in the line colour, fading out downwards. */
+  /* A honeycomb, not squares (user, 2026-12-11). The hexagons are a mask over
+     the line colour, so the colour stays a token; the second mask fades it out
+     down the page. One tile: a flat-topped hexagon 32 px across, plus the edge
+     it shares with its neighbours. */
   .pz-grid {
-    background-image:
-      linear-gradient(to right, var(--color-line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
-    background-size: 32px 32px;
-    -webkit-mask-image: linear-gradient(to bottom, black, transparent 70%);
-    mask-image: linear-gradient(to bottom, black, transparent 70%);
+    /* Soft teal, a shade darker than the line grey (user, 2026-12-11). */
+    background-color: var(--color-primary-soft);
+    --pz-hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='27.7128' viewBox='0 0 48 27.7128'%3E%3Cpath d='M0 13.8564 8 0h16l8 13.8564-8 13.8564H8ZM32 13.8564h16' fill='none' stroke='white' stroke-width='1'/%3E%3C/svg%3E");
+    -webkit-mask-image: var(--pz-hex), linear-gradient(to bottom, black, transparent 70%);
+    mask-image: var(--pz-hex), linear-gradient(to bottom, black, transparent 70%);
+    -webkit-mask-size: 48px 27.7128px, 100% 100%;
+    mask-size: 48px 27.7128px, 100% 100%;
+    -webkit-mask-repeat: repeat, no-repeat;
+    mask-repeat: repeat, no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .pz-spotlight-pulse { animation: none; }
+    .pz-line-flow { animation: none; }
     .pz-ripple { display: none; }
     .pz-skeleton { background-image: none; }
     .pz-cursor-born { animation: none; }
+    .pz-cascade { animation: none; }
     .pz-sso-pulse { animation: none; left: 33%; }
     .pz-cascade, .pz-peek-point, .pz-peek-zero, .pz-cascade > fieldset, .pz-cascade > form > *, .pz-stagger { animation: none; }
     .pz-splash-zero { stroke-dashoffset: 0; fill-opacity: 1; }
@@ -316,8 +379,9 @@
 
 /* Text links (user, 2026-12-03): 16 px, teal, semibold, whatever size class
    the surrounding text uses. A link is anything styled as one: teal and
-   underlined, or marked .pz-link. Buttons and navigation are not links. */
-:is(a, button).text-primary:is(.underline, .hover\:underline), .pz-link {
+   underlined, or marked .pz-link. Buttons and navigation are not links.
+   Source links keep their own 11 px bold size (user, 2026-12-10). */
+:is(a, button).text-primary:is(.underline, .hover\:underline):not(.text-source-link), .pz-link {
   font-size: 16px;
   line-height: 24px;
   font-weight: 600;

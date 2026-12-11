@@ -35,8 +35,8 @@ describe('the output catalog', () => {
     for (const d of DEPTHS) expect(d.text, d.key).toMatch(/\S/)
   })
 
-  it('has three presets made of catalog outputs', () => {
-    expect(PRESETS.map((p) => p.name)).toEqual(['Prep for a client meeting', 'Should I build this?', 'Understand my users'])
+  it('has presets made of catalog outputs, two of them the intents\' paths', () => {
+    expect(PRESETS.map((p) => p.name)).toEqual(['Prep for a client meeting', 'Should I build this?', 'Understand my users', 'Solve a problem', "Understand a client's needs"])
     for (const p of PRESETS) for (const k of p.outputs) expect(outputOf(k), `${p.key}: ${k}`).not.toBeNull()
   })
 
@@ -157,7 +157,7 @@ describe('changing the path', () => {
     expect(keys(p)).toEqual(['framing', 'interviewGuide'])
     const m = moveStep(p, 'interviewGuide', -1)
     expect(keys(buildPath(['interviewGuide', 'framing'], { order: m.order }))).toEqual(['interviewGuide', 'framing'])
-    expect(moveStep(buildPath(['painMap']), 'painMap', -1).error).toBe('Pain point map needs Problem statement and framing, so it has to come after it.')
+    expect(moveStep(buildPath(['painMap']), 'painMap', -1).error).toBe('Pain points needs Problem framing, so it has to come after it.')
   })
 
   it('keeps the person\'s order only where dependencies allow', () => {
