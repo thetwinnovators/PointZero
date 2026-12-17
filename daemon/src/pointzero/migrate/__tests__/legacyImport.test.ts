@@ -2,7 +2,7 @@
 //   Tests for the one-time import from the previous product's database.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import Database from 'better-sqlite3'
+import Database from '../../sqlite.js'
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'

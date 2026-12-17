@@ -16,7 +16,7 @@
 //    repeated without the range and the response says so; dates are then
 //    checked by PointZero (freshness), not trusted to the filter.
 
-import type Database from 'better-sqlite3'
+import type Database from '../sqlite.js'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {

@@ -7,7 +7,7 @@
 // Separately, a rate limit: at most RATE_MAX generate requests a minute and
 // one at a time, so a stuck button or a loop cannot burn the day's allowance.
 
-import type Database from 'better-sqlite3'
+import type Database from '../sqlite.js'
 import { ImageGenError } from './provider.js'
 
 export const RATE_MAX = 6

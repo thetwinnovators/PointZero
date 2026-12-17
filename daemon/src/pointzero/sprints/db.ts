@@ -5,7 +5,7 @@
 //   pz_meta   key/value facts about this database (schema version, what was
 //             imported from where and when)
 
-import type Database from 'better-sqlite3'
+import type Database from '../sqlite.js'
 import { FIELDS, SCHEMA_VERSION, columnSql } from './fields.js'
 
 export function initPointZeroDb(db: Database.Database): void {

@@ -7,7 +7,7 @@
 //
 //   GET /api/outside   { services: OutsideService[] }
 
-import type Database from 'better-sqlite3'
+import type Database from './sqlite.js'
 import type { FastifyInstance } from 'fastify'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'

@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import Database from 'better-sqlite3'
+import Database from '../../sqlite.js'
 import { FIELDS, FIELD_KEYS, SCHEMA_VERSION, columnSql } from '../fields.js'
 import { SprintService } from '../service.js'
 

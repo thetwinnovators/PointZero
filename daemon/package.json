@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@fastify/static": "^10.1.4",
-    "better-sqlite3": "^11.0.0",
     "docx": "^9.7.0",
     "fastify": "^5.0.0",
     "mammoth": "^1.12.0",
@@ -21,7 +20,6 @@
     "playwright": "^1.45.0"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.0",
     "@types/node": "^22.0.0",
     "pdfjs-dist": "^5.7.284",
     "tsx": "^4.0.0",

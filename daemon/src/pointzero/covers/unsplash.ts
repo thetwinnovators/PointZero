@@ -22,7 +22,7 @@
 
 import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import type Database from 'better-sqlite3'
+import type Database from '../sqlite.js'
 import type { FastifyInstance } from 'fastify'
 import { lockdown } from '../config.js'
 
