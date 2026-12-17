@@ -2,7 +2,7 @@
 //
 // Sprint persistence. All column handling comes from FIELDS (fields.ts).
 
-import Database from 'better-sqlite3'
+import Database from '../sqlite.js'
 import { FIELDS, toRow, fromRow } from './fields.js'
 import { initPointZeroDb } from './db.js'
 

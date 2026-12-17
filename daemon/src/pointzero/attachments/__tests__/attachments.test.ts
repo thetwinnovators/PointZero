@@ -3,7 +3,7 @@
 // sprint, injected instructions kept as data, delete, and the audit trail.
 import { describe, it, expect, beforeEach } from 'vitest'
 import Fastify from 'fastify'
-import Database from 'better-sqlite3'
+import Database from '../../sqlite.js'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

@@ -32,7 +32,7 @@
 // so deleting the file deletes them, and setting it to stored only clears them.
 //   POST   /api/sprints/:id/attachments/retrieve   { query, k?, allowOnce? }  Copilot's only way in
 
-import type Database from 'better-sqlite3'
+import type Database from '../sqlite.js'
 import type { FastifyInstance } from 'fastify'
 import { mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { join } from 'node:path'

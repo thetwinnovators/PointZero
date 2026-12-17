@@ -25,7 +25,7 @@
 // first time its Projects list is opened. So on every start, a PointZero sprint
 // with no kit picks one up from the legacy row if one has appeared since.
 
-import Database from 'better-sqlite3'
+import Database from '../sqlite.js'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'

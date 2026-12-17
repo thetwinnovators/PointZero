@@ -80,7 +80,7 @@ API routes, all under `/api`. Every route needs the Bearer token except `health`
 
 On disk, under `<home>`:
 
-- `pointzero.db`: SQLite (better-sqlite3, WAL). The `sprints` table (columns in `sprints/fields.ts`, schema version 20), plus `pz_meta`, `pz_media`, `pz_image_usage` and the audit table. A project is a "sprint" in the code.
+- `pointzero.db`: SQLite (Node's built-in `node:sqlite` through `daemon/src/pointzero/sqlite.ts`, WAL; better-sqlite3 until 2026-12-17). The `sprints` table (columns in `sprints/fields.ts`, schema version 20), plus `pz_meta`, `pz_media`, `pz_image_usage` and the audit table. A project is a "sprint" in the code.
 - `attachments/<sprintId>/<id>`, `media/images/`, `backups/<id>/`, `models/`.
 - Settings files: `server.json` (token), `model.json`, `research.json`, `unsplash.json`, `images.json`, `proposal-settings.json`, preferences. Files holding secrets are locked to the current user (`config.ts`, `lockdown`).
 - The browser keeps a localStorage fallback (`pz_sprints`, capped at 100) and queues failed saves (`core/storage.js`).

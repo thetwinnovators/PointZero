@@ -23,7 +23,7 @@
 // backup API, so the server's open connection sees the restored data at once,
 // and replaces the file folders. The app must then be reloaded.
 
-import Database from 'better-sqlite3'
+import Database from '../sqlite.js'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SCHEMA_VERSION } from '../sprints/fields.js'

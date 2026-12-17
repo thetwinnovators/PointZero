@@ -18,7 +18,7 @@
 // failures with backoff, and stops the provider call when the browser
 // cancels (closes the request).
 
-import type Database from 'better-sqlite3'
+import type Database from '../sqlite.js'
 import type { FastifyInstance } from 'fastify'
 import { ImageSettings, isLoopback } from './settings.js'
 import { ImageQuota, RateLimiter } from './quota.js'

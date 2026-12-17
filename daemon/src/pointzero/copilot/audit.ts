@@ -9,7 +9,7 @@
 //   POST /api/copilot/audit   { sprintId?, action, outcome, args?, detail? }
 //   GET  /api/copilot/audit?sprintId=…&limit=…
 
-import type Database from 'better-sqlite3'
+import type Database from '../sqlite.js'
 import type { FastifyInstance } from 'fastify'
 
 // Actions (5a), Do it for me (5c), attachments and review (5d). An outcome
