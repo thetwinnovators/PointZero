@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { DISCOVERY_BANK, DISCOVERY_SECTIONS, curateDiscovery, readRequest, bankBlock } from '../discoveryBank.js'
-import { bankProbes, tailorMessages } from '../copilot/tailorQuestions.js'
+import { bankProbes, tailorMessages, withBank } from '../copilot/tailorQuestions.js'
 import { buildFollowUpQuestionsPayload } from '../sprintDocs.js'
 
 const VAGUE = 'gym churn'
@@ -78,12 +78,18 @@ describe('where the bank is used', () => {
     expect(listed.length).toBeLessThanOrEqual(10)
   })
 
-  it(".0's probing questions start from the bank, and are the bank's own without the model", () => {
+  it(".0's probing questions are one bank question each for what, who, when, where, why or how (user, 2026-12-18)", () => {
     const declared = [{ id: 'targetUser', question: 'Who?', why: 'w' }, { id: 'goal', question: 'Goal?', why: 'w' }]
     const msgs = tailorMessages(SHOPS, declared)
-    expect(msgs[1].content).toMatch(/BANK:\n- /)
+    expect(msgs[1].content).toMatch(/BANK:\n- \(what\) /)
     const probes = bankProbes(SHOPS, declared)
-    expect(probes).toHaveLength(2)
+    expect(probes.map((p) => p.group)).toEqual(['what', 'who', 'when', 'where', 'why-how'])
+    expect(probes.map((p) => DISCOVERY_BANK.find((q) => q.id === p.bank).section)).toEqual(['what', 'who', 'when', 'where', expect.stringMatching(/^(why|how)$/)])
+    // "Who is the primary user?" is asked already, so the who question is a different one.
+    expect(probes[1].bank).not.toMatch(/^D1[67]$/)
+    // The model's wording is used only when it wrote one for each group.
+    expect(withBank([{ question: 'Only one?' }], probes)).toEqual(probes)
+    expect(withBank(probes.map((p) => ({ ...p, question: `${p.group}?` })), probes).map((p) => p.question)).toEqual(['what?', 'who?', 'when?', 'where?', 'why-how?'])
     expect(probes.every((p) => p.probe && p.freeText && p.options.length === 0 && /^D\d+$/.test(p.bank))).toBe(true)
     expect(probes.map((p) => p.question)).toEqual(probes.map((p) => DISCOVERY_BANK.find((q) => q.id === p.bank).text))
     expect(bankProbes('', declared)).toEqual([])

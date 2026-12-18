@@ -17,6 +17,12 @@ describe('stage 2 categories', () => {
     expect(data[3].categoryAsWritten).toBeUndefined()
   })
 
+  it('places the operational words industry runs write (telecom towers: "diagnostic", "training")', () => {
+    const { status, data } = extractStage2(answer(['diagnostic', 'training', 'downtime', 'financial', 'maintenance', 'privacy']))
+    expect(status).toBe('success')
+    expect(data.map((p) => p.category)).toEqual(['productivity', 'productivity', 'time', 'financial', 'productivity', 'risk'])
+  })
+
   it('still fails a category it cannot place', () => {
     const { status } = extractStage2(answer(['communication', 'banana', 'time', 'time', 'time', 'time']))
     expect(status).toBe('model-incomplete')

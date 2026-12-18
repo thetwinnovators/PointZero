@@ -34,7 +34,9 @@ export default function ControlLayer() {
   useEffect(() => { configureDoIt({ navigate }) }, [navigate])
 
   const s = st?.session
-  const inControl = !!s && IN_CONTROL.has(s.state)
+  // .0 typing a request before a run (typeRequest) holds control too: Esc stops it.
+  const typing = !!st?.typing
+  const inControl = (!!s && IN_CONTROL.has(s.state)) || typing
   const running = s?.state === 'running'
 
   // Esc stops Copilot from any state it holds control in (DF-6).
@@ -70,14 +72,14 @@ export default function ControlLayer() {
   if (!inControl) return null
   const c = st.cursor
   const glide = reducedMotion() ? 0 : (SPEEDS[st.speed] ?? SPEEDS.normal).glide
-  const waiting = s.state === 'awaiting-gate' ? 'Your turn: change anything .0 wrote, here or in .0, then continue.' : s.state === 'paused' ? 'Paused. Choose what to do in .0.' : s.state === 'stopping' ? 'Stopping after this step…' : null
+  const waiting = typing ? null : s.state === 'awaiting-gate' ? 'Your turn: change anything .0 wrote, here or in .0, then continue.' : s.state === 'paused' ? 'Paused. Choose what to do in .0.' : s.state === 'stopping' ? 'Stopping after this step…' : null
 
   return (
     <div data-pz-guide="" className="pointer-events-none fixed inset-0 z-[60]">
       <div aria-hidden="true" className="absolute inset-0 shadow-control" />
       <div role="status" className="absolute left-1/2 top-2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-sm border border-copilot bg-copilot-tint px-3 py-1.5 text-caption text-ink-soft shadow-pop">
         <PointIcon size={14} className="text-copilot" />
-        <span>{s.mode === 'dry' ? '.0 is showing you how; nothing will change. Press Esc to stop.'
+        <span>{typing ? '.0 is typing the request. Press Esc to stop.' : s.mode === 'dry' ? '.0 is showing you how; nothing will change. Press Esc to stop.'
           : s.mode === 'unattended' ? '.0 is running unattended. Keep this window open and your computer awake. Press Esc to stop.'
             : '.0 is in control. Press Esc to stop.'}</span>
         {waiting && <span className="font-normal">{waiting}</span>}

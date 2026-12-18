@@ -15,6 +15,9 @@
 
 import { listAttachments, retrieveAttachments, saveAttachmentNotes } from './api.js'
 
+/** The window event that says a project's files changed outside the files panel: { detail: { sprintId } }. */
+export const ATTACHMENTS_CHANGED = 'pz:attachments-changed'
+
 /** Passages read per model call, and the most of a file read for notes. */
 export const BATCH = 6
 export const MAX_PASSAGES = 60

@@ -2,6 +2,11 @@
 // prototype/pointzero/capture.mjs — the prototype's data, from a recorded run.
 //
 //   node prototype/pointzero/capture.mjs <recording.jsonl> <server url> <seed project id>...
+//   node prototype/pointzero/capture.mjs <recording.jsonl> <saved.json> <seed project id>...
+//
+// The second form reads the projects from a prototype page's own saved data
+// (its localStorage database, { items, files }), for samples run in the
+// prototype's recording build; their uploaded files go in the seed too.
 //
 // Writes data/recording.json (each model request and the model's answer, as
 // the recorder in README.md logged them) and data/seed.json (the finished
@@ -14,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const [log, server, ...ids] = process.argv.slice(2)
-if (!log || !server || !ids.length) { console.error('usage: capture.mjs <recording.jsonl> <server url> <seed project id>...'); process.exit(1) }
+if (!log || !server || !ids.length) { console.error('usage: capture.mjs <recording.jsonl> <server url | saved.json> <seed project id>...'); process.exit(1) }
 
 // Per answer, only what playback needs: the instructions (to know the kind of
 // request), the request's text (to find the closest), the last question, and
@@ -33,14 +38,21 @@ const recs = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(
   })
 writeFileSync(join(HERE, 'data', 'recording.json'), JSON.stringify(recs))
 
-const { token } = await (await fetch(`${server}/api/info`)).json()
-const seed = []
-for (const id of ids) {
-  const r = await fetch(`${server}/api/sprints/${id}`, { headers: { authorization: `Bearer ${token}` } })
-  if (!r.ok) throw new Error(`${id}: HTTP ${r.status}`)
-  seed.push(await r.json())
+let seed = []
+if (/\.json$/i.test(server)) {
+  const saved = JSON.parse(readFileSync(server, 'utf8'))
+  const items = ids.map((id) => { const it = saved.items?.[id]?.item; if (!it) throw new Error(`${id}: not in ${server}`); return it })
+  seed = { items, files: Object.fromEntries(ids.filter((id) => saved.files?.[id]).map((id) => [id, saved.files[id]])) }
+} else {
+  const { token } = await (await fetch(`${server}/api/info`)).json()
+  for (const id of ids) {
+    const r = await fetch(`${server}/api/sprints/${id}`, { headers: { authorization: `Bearer ${token}` } })
+    if (!r.ok) throw new Error(`${id}: HTTP ${r.status}`)
+    seed.push(await r.json())
+  }
 }
 const text = JSON.stringify(seed)
 if (/[A-Z]:\\\\Users\\\\|\/Users\//.test(text)) throw new Error('A seed project holds a path on this computer; check it before using it.')
 writeFileSync(join(HERE, 'data', 'seed.json'), text)
-console.info(`${recs.length} model answers; ${seed.length} seed project(s): ${seed.map((s) => s.title).join(', ')}`)
+const list = Array.isArray(seed) ? seed : seed.items
+console.info(`${recs.length} model answers; ${list.length} seed project(s): ${list.map((s) => s.title).join(', ')}`)

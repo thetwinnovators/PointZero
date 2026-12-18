@@ -14,10 +14,20 @@ import { STAGE_LABELS } from '../stageMeta.js'
 
 const GOAL_ADDS = { 'Compare competitors': ['competitive'] }
 
-/** The proposed path: { outputs, steps, stages, verdict, totals, text }. */
-export function pathForDoit(known = {}) {
+/** The outcomes .0 proposes for a request: the start screen's for an idea, plus what the goal adds. */
+export function proposedOutputs(known = {}) {
   const outputs = [...recommend({ projectType: { value: 'idea', by: 'you' } }).outputs]
   for (const k of GOAL_ADDS[known.goal?.value] ?? []) if (!outputs.includes(k)) outputs.push(k)
+  return outputs
+}
+
+/**
+ * The proposed path: { outputs, steps, stages, verdict, totals, text }.
+ * `chosen`: the outcomes you picked when .0 asked (user, 2026-12-18: "ask if you
+ * would like to add or remove an outcome"); without it, .0's proposal.
+ */
+export function pathForDoit(known = {}, chosen = null) {
+  const outputs = Array.isArray(chosen) && chosen.length ? [...chosen] : proposedOutputs(known)
   const path = buildPath(outputs)
   return {
     outputs,

@@ -83,6 +83,13 @@ const CATEGORY_ALIASES = {
   cost: 'financial', revenue: 'financial', money: 'financial',
   delay: 'time', delays: 'time', speed: 'time', schedule: 'time', scheduling: 'time',
   stress: 'emotional', frustration: 'emotional',
+  // Operational words from industry runs (telecom towers, 2026-12-18: "diagnostic", "training").
+  diagnostic: 'productivity', diagnostics: 'productivity', technical: 'productivity', technology: 'productivity',
+  data: 'productivity', information: 'productivity', maintenance: 'productivity', training: 'productivity',
+  skills: 'productivity', staffing: 'productivity', resources: 'productivity', logistics: 'productivity',
+  equipment: 'productivity', infrastructure: 'productivity',
+  downtime: 'time', availability: 'time', outage: 'time',
+  legal: 'risk', privacy: 'risk',
 }
 
 function normaliseCategory(pp) {

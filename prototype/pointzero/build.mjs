@@ -18,7 +18,11 @@ import { dropFontFallbacks } from '../../scripts/pointzero/fontFallbacks.mjs'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..', '..')
 const OUT = join(HERE, 'dist')
-const TARGET = join(HERE, 'PointZero prototype.html')
+// Recording new playback (README "Record new data"): PZ_RECORD_TO is the recorder's address. That build
+// sends .0's model calls there instead of playing them back, and is written to PZ_RECORD_OUT, never shipped.
+const RECORD_TO = process.env.PZ_RECORD_TO ?? ''
+if (RECORD_TO && !process.env.PZ_RECORD_OUT) throw new Error('PZ_RECORD_TO needs PZ_RECORD_OUT, the file to write the recording build to.')
+const TARGET = RECORD_TO ? resolve(process.env.PZ_RECORD_OUT) : join(HERE, 'PointZero prototype.html')
 const posix = (p) => p.split('\\').join('/')
 
 /** The app reads window.location.pathname and .search in a few places: read the hash instead (routing.js). */
@@ -105,6 +109,7 @@ await build({
   base: './',
   logLevel: 'warn',
   publicDir: false,
+  define: { __PZ_RECORD_TO__: JSON.stringify(RECORD_TO) },
   plugins: [hashAddress(), noAdmin(), react(), tailwindcss(), twoTypefacesOnly()],
   resolve: {
     // Dictation needs a downloaded speech model: not in the prototype.

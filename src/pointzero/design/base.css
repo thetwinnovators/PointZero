@@ -315,10 +315,17 @@
     background-color: color-mix(in srgb, var(--color-primary-tint) 45%, var(--color-page));
   }
 
-  /* The landing page's waves (GradientWaves.jsx), fading out downwards so
-     the form below sits on the plain page. */
-  .gradient-waves-container { position: relative; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
-  .gradient-waves-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  /* The landing background (LandingGrid.jsx), fading out downwards so the
+     form below sits on the plain page. */
+  /* Behind the landing grid (LandingGrid.jsx, user 2026-12-18): the waves'
+     colours kept, teal at the top running into .0 magenta, soft enough for
+     the text above it. */
+  .pz-landing-wash {
+    background:
+      radial-gradient(120% 70% at 15% 0%, color-mix(in srgb, var(--color-primary-soft) 70%, transparent), transparent 70%),
+      radial-gradient(90% 60% at 90% 100%, color-mix(in srgb, var(--color-copilot-soft) 90%, transparent), transparent 75%),
+      linear-gradient(to bottom, var(--color-primary-tint), var(--color-canvas) 55%, var(--color-copilot-tint));
+  }
   .pz-fade-bottom {
     -webkit-mask-image: linear-gradient(to bottom, black 45%, transparent);
     mask-image: linear-gradient(to bottom, black 45%, transparent);

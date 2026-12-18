@@ -75,10 +75,20 @@ const T = { timeout: 8000 }
 
 async function askDoIt(statement = HEALTH) {
   fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: statement } })
-  fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Let \.0 do it for me/ }))
   await screen.findByRole('complementary', { name: '.0' })
 }
+/** Skip .0's discovery-bank questions (one each for what, who, when, where, why or how), which come first. */
+async function pastBank(until = 'Who is the primary user?') {
+  await inPanel().findByText(/^Question \d+ of \d+$/, {}, T)
+  for (let n = 0; n < 6 && !inPanel().queryByText(until); n++) {
+    const at = inPanel().getByText(/^Question \d+ of \d+$/).textContent
+    fireEvent.click(inPanel().getByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(inPanel().getByText(/^Question \d+ of \d+$/).textContent).not.toBe(at), T)
+  }
+}
 async function answerHealthQuestions({ web = 'No' } = {}) {
+  await pastBank()
   await inPanel().findByText('Who is the primary user?')
   // One question at a time: each choice moves on to the next by itself.
   for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(await inPanel().findByRole('button', { name: o }))

@@ -37,11 +37,12 @@ vi.mock('../../lib/llm/ollama.js', () => ({
 }))
 vi.mock('../../lib/llm/health.js', () => ({ refreshHealth: vi.fn(async () => ({ state: 'ok', model: 'qwen2.5:7b' })), subscribeHealth: () => () => {}, getHealth: () => null }))
 const audit = vi.hoisted(() => vi.fn(async () => ({})))
+const files = vi.hoisted(() => ({ list: [] }))
 vi.mock('../../core/api.js', () => ({
   auditCopilot: audit, researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })),
   planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
-  listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
-  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+  listAttachments: vi.fn(async () => ({ attachments: files.list })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
+  uploadAttachment: vi.fn(async (sprintId, { name, permission }) => { files.list.push({ id: `at_${files.list.length + 1}xxxxxxxx`, sprintId, name, ext: 'md', size: 20, status: 'ready', permission, readable: true, notes: permission === 'read' ? 'Notes.' : null, passages: 1 }); return { attachment: files.list.at(-1) } }), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentLayout: vi.fn(async () => ({ kind: 'passages' })), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
 }))
 const pdf = vi.hoisted(() => vi.fn(async () => 'report.pdf'))
 vi.mock('../sprint/downloads.js', () => ({ downloadSprintPdf: pdf, fileName: () => 'f', saveBlob: () => {} }))
@@ -51,9 +52,11 @@ import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
 import CopilotPanel from '../copilot/CopilotPanel.jsx'
 import ControlLayer from '../copilot/ControlLayer.jsx'
 import { setPanelOpen } from '../../core/copilot/host.js'
-import { _resetDoIt, setSpeed, getDoIt } from '../copilot/doitStore.js'
+import { _resetDoIt, setSpeed, getDoIt, typeRequest, fillAnswers } from '../copilot/doitStore.js'
 import { bankProbes } from '../../core/copilot/tailorQuestions.js'
 import { DISCOVERY_BANK } from '../../core/discoveryBank.js'
+import { registerScenarios } from '../../core/copilot/scenarios.js'
+import { computeCompositeScore } from '../../core/shared.js'
 
 const HEALTH = 'Start a PointZero research about creating a solution for a health monitoring app that also tracks gym progress.'
 const veteran = { id: 'old', title: 'Old', problemStatement: 'p', copilotSessions: [1, 2, 3].map((n) => ({ id: `x${n}`, state: 'completed' })) }
@@ -77,10 +80,20 @@ const T = { timeout: 8000 }
 
 async function askDoIt(statement = HEALTH) {
   fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: statement } })
-  fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Let \.0 do it for me/ }))
   await screen.findByRole('complementary', { name: '.0' })
 }
+/** Skip .0's discovery-bank questions (one each for what, who, when, where, why or how), which come first. */
+async function pastBank(until = 'Who is the primary user?') {
+  await inPanel().findByText(/^Question \d+ of \d+$/, {}, T)
+  for (let n = 0; n < 6 && !inPanel().queryByText(until); n++) {
+    const at = inPanel().getByText(/^Question \d+ of \d+$/).textContent
+    fireEvent.click(inPanel().getByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(inPanel().getByText(/^Question \d+ of \d+$/).textContent).not.toBe(at), T)
+  }
+}
 async function answerHealthQuestions({ web = 'No' } = {}) {
+  await pastBank()
   await inPanel().findByText('Who is the primary user?')
   // One question at a time: each choice moves on to the next by itself.
   for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(await inPanel().findByRole('button', { name: o }))
@@ -102,6 +115,7 @@ beforeEach(() => {
       stageErrors: { stage1: null, stage2: null, stage3: null, stage4: null, stage5: null, stage6: null },
     } : x))
   })
+  files.list = []; registerScenarios([])
   act(() => { _resetDoIt(); setSpeed('instant'); setPanelOpen(false) })
 })
 
@@ -109,22 +123,30 @@ describe('Do it for me: questions fitted to the request (user, 2026-12-02)', () 
   it('asks the fitted questions, the problem question first', async () => {
     model.tailor = JSON.stringify({ clear: false,
       fit: [{ id: 'targetUser', question: 'Who tracks both lifting and health readings?', why: 'It decides whose routine we study.', options: ['Strength athletes', 'People with a heart condition', 'Personal trainers'] }],
-      probe: [{ question: 'What do they do today to see whether training helps their health?', why: 'Shows the workaround.', options: ['Two apps and a spreadsheet', 'Nothing', 'Ask their doctor'] }] })
+      probe: [{ question: 'What do they do today to see whether training helps their health?', why: 'Shows the workaround.', options: ['Two apps and a spreadsheet', 'Nothing', 'Ask their doctor'] },
+        ...['Who else feels it when lifters cannot see their health trend?', 'When do lifters most want to know whether training helps?', 'Where do the health readings get stuck today?', 'Why has no app joined the two yet?']
+          .map((question) => ({ question, why: 'w', options: ['One', 'Two'] }))] })
     app()
     await askDoIt()
     await inPanel().findByText('What do they do today to see whether training helps their health?')
     expect(inPanel().queryByRole('button', { name: 'Let .0 assume' })).toBeNull()
     fireEvent.click(inPanel().getByRole('button', { name: 'Two apps and a spreadsheet' }))
-    await inPanel().findByText('Who tracks both lifting and health readings?')
+    await inPanel().findByText('Who else feels it when lifters cannot see their health trend?', {}, T)
+    await pastBank('Who tracks both lifting and health readings?')
+    await inPanel().findByText('Who tracks both lifting and health readings?', {}, T)
     expect(inPanel().getByRole('button', { name: 'Strength athletes' })).toBeTruthy()
-  })
+  }, 20_000)
 
-  it('without a usable answer from the model, asks a question from the discovery bank, curated for the request (user, 2026-12-18)', async () => {
+  it('without a usable answer from the model, asks one discovery-bank question each for what, who, when, where, why or how (user, 2026-12-18)', async () => {
     model.tailor = 'not json'
     app()
     await askDoIt()
-    // One problem question fits beside the four declared ones: a bank question, as written, answered in your words.
-    expect(bankProbes(HEALTH, [{ id: 'targetUser' }, { id: 'goal' }, { id: 'geography' }, { id: 'webResearch' }])).toHaveLength(1)
+    // Five problem questions from the bank, as written, answered in your words; then the four declared ones.
+    const bank = bankProbes(HEALTH, [{ id: 'targetUser' }, { id: 'goal' }, { id: 'geography' }, { id: 'webResearch' }])
+    expect(bank.map((q) => q.group)).toEqual(['what', 'who', 'when', 'where', 'why-how'])
+    await inPanel().findByText(/^Question 1 of 9$/, {}, T)
+    // The first is the bank's best "what" question for this request, as written.
+    expect(DISCOVERY_BANK.some((q) => q.section === 'what' && panel().textContent.includes(q.text))).toBe(true)
     await waitFor(() => expect(DISCOVERY_BANK.some((q) => panel().textContent.includes(q.text))).toBe(true), T)
     expect(inPanel().getByLabelText('Your answer')).toBeTruthy()
     expect(inPanel().queryByRole('button', { name: 'Let .0 assume' })).toBeNull()
@@ -147,6 +169,7 @@ describe('Do it for me with a statement already written (user, 2026-12-02)', () 
     const mine = 'Gym members who lift log sets in one app and blood pressure in another, so they cannot see whether training helps their health.'
     app()
     await askDoIt(mine)
+    await pastBank()
     await inPanel().findByText('Who is the primary user?')
     expect(inPanel().queryByText(/What problem should the project look at/)).toBeNull()
     for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', 'No']) fireEvent.click(await inPanel().findByRole('button', { name: o }))
@@ -372,7 +395,7 @@ describe('walk-through and trust', () => {
 
   it('the problem is asked when the request does not say it, and "Just start" assumes the rest', async () => {
     app()
-    fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Let \.0 do it for me/ }))
     await inPanel().findByText(/What problem should the project look at/)
     expect(inPanel().getByText('Question 1 of 5')).toBeTruthy()                                 // one at a time
     expect(inPanel().queryByRole('button', { name: 'Let .0 assume' })).toBeNull()          // never for the problem
@@ -421,4 +444,116 @@ describe('working together (user, 2026-12-02)', () => {
     // Let the run end, so it does not carry on into the next test.
     await inPanel().findByRole('button', { name: 'Replay as a guided tour' }, { timeout: 15000 })
   }, 30_000)
+})
+
+describe('Let .0 do it for me: outcomes first, and .0 types the request (user, 2026-12-18)', () => {
+  it('asks whether to add or remove an outcome before the run starts, and the plan follows', async () => {
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    const outcomes = inPanel().getByRole('region', { name: 'Outcomes' })
+    expect(outcomes.textContent).toMatch(/Would you like to add or remove an outcome\?/)
+    const ticked = () => within(inPanel().getByRole('region', { name: 'Outcomes' })).getAllByRole('checkbox').map((c) => c.closest('div').textContent)
+    expect(ticked().join(' | ')).toMatch(/Problem framing.*Idea scorecard and verdict.*Executive summary/)
+    // Removing one also removes what needs it, and says so.
+    fireEvent.click(within(outcomes).getByRole('checkbox', { name: /Idea scorecard and verdict/ }))
+    await waitFor(() => expect(getDoIt().session.plan.path.outputs).toEqual(['framing', 'painMap', 'concepts']))
+    expect(inPanel().getByText(/Removing Idea scorecard and verdict also removes Evidence panel and Executive summary/)).toBeTruthy()
+    // Adding one from the rest.
+    fireEvent.change(inPanel().getByLabelText('Add an outcome'), { target: { value: 'stakeholders' } })
+    fireEvent.click(inPanel().getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(getDoIt().session.plan.path.outputs).toContain('stakeholders'))
+    expect(within(inPanel().getByRole('region', { name: 'Outcomes' })).getByRole('checkbox', { name: /Stakeholder map/ })).toBeTruthy()
+    expect(audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)).toEqual(expect.arrayContaining(['doit.outcomes removed', 'doit.outcomes added']))
+  })
+
+  it('types the request into New project on screen, then starts and asks its questions', async () => {
+    app()
+    await act(async () => { await typeRequest({ title: 'Lifting and health', statement: HEALTH }) })
+    expect(screen.getByLabelText(/In your own words/).value).toBe(HEALTH)
+    await screen.findByRole('complementary', { name: '.0' })
+    await pastBank()
+    await inPanel().findByText('Who is the primary user?', {}, T)
+    expect(getDoIt().typing).toBe(false)
+  }, 30_000)
+
+  it('Esc while .0 types stops it before any run starts', async () => {
+    app()
+    let typing
+    act(() => { setSpeed('normal'); typing = typeRequest({ title: 'Lifting and health', statement: HEALTH }) })
+    await screen.findByText('.0 is typing the request. Press Esc to stop.', {}, T)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await act(async () => { await typing })
+    expect(getDoIt().typing).toBe(false)
+    expect(getDoIt().session).toBeNull()
+    expect(screen.queryByText('.0 is typing the request. Press Esc to stop.')).toBeNull()
+  }, 30_000)
+})
+
+describe('a request that comes with files and evidence (user, 2026-12-18)', () => {
+  const file = (name) => ({ name, text: 'Fictional sample.' })
+  const SCENARIO = {
+    key: 'gym', industry: 'Test', title: 'Gym', statement: HEALTH,
+    files: [file('members.md'), file('interviews.md')],
+    evidence: [
+      { kind: 'trial', date: '2026-11-20', file: file('pilot.md'), claims: NAMES.map((pillar) => ({ pillar, claim: `Pilot supports ${pillar}.` })) },
+      { kind: 'commitment', date: '2026-12-01', file: file('commitment.md'), claims: NAMES.map((pillar) => ({ pillar, claim: `Commitment supports ${pillar}.` })) },
+    ],
+  }
+
+  it('uploads the files after creating the project, adds the evidence unchecked after the analysis, and only your check lifts the score', async () => {
+    registerScenarios([SCENARIO])
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    const plan = inPanel().getByRole('region', { name: 'Plan: start a research project' })
+    expect(plan.textContent).toMatch(/Upload the client's files.*Add the validation evidence.*Your turn: check the evidence/)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    await inPanel().findByText('Approve this problem statement?', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    await inPanel().findByText('Approve this path?', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    await inPanel().findByText('Approve the drafted answers?', {}, T)
+    // The client's files were uploaded, to be read, before the questions were written.
+    expect(files.list.map((a) => [a.name, a.permission])).toEqual([['members.md', 'read'], ['interviews.md', 'read']])
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    await inPanel().findByText('Start the analysis (6 stages)?', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+
+    await inPanel().findByText('Check the validation evidence?', {}, { timeout: 15000 })
+    const id = store.items.find((x) => x.id !== 'old').id
+    const item = () => store.items.find((x) => x.id === id)
+    // Added, stored only, and unchecked: the score is still the model's.
+    expect(files.list.slice(2).map((a) => [a.name, a.permission])).toEqual([['pilot.md', 'stored_only'], ['commitment.md', 'stored_only']])
+    const ev = NAMES.flatMap((p) => item().stage5.pillars[p].evidence ?? [])
+    expect(ev).toHaveLength(10)
+    expect(ev.every((e) => e.checkedBy === null && e.kind && e.sourceFile && e.source === 'user_discovery')).toBe(true)
+    expect(computeCompositeScore(item().stage5.pillars)).toBe(70)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+
+    await inPanel().findByText('Make the PDF report?', {}, { timeout: 15000 })
+    const checked = NAMES.flatMap((p) => item().stage5.pillars[p].evidence ?? [])
+    expect(checked.every((e) => e.checkedBy?.name === 'Mat K.')).toBe(true)
+    // Two direct items from different files on every pillar: each at least 9.
+    expect(computeCompositeScore(item().stage5.pillars)).toBe(90)
+    expect(computeCompositeScore(item().stage5.pillars, { evidence: false })).toBe(70)   // the model's own score is unchanged
+    expect(audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)).toEqual(expect.arrayContaining(['uploadFiles applied', 'addEvidence applied', 'checkEvidence applied']))
+  }, 60_000)
+
+  it('answers filled in from outside the card show in it, to read and change; nothing is sent until you continue', async () => {
+    app()
+    await askDoIt()
+    const qs = getDoIt().questions
+    act(() => fillAnswers(Object.fromEntries(qs.map((q) => [q.id, { value: `Sample answer for ${q.id}` }]))))
+    expect(await inPanel().findByDisplayValue(`Sample answer for ${qs[0].id}`)).toBeTruthy()
+    expect(getDoIt().session.state).toBe('clarifying')
+    expect(getDoIt().session.answers ?? {}).toEqual({})
+  })
+
+  it('a request without files plans none of these steps', async () => {
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    expect(inPanel().getByRole('region', { name: 'Plan: start a research project' }).textContent).not.toMatch(/Upload the client's files|validation evidence/)
+  })
 })

@@ -11,6 +11,11 @@ import '../../src/pointzero/app.css'
 import PointZeroApp from '../../src/pointzero/PointZeroApp.jsx'
 import PrototypeNote from './PrototypeNote.jsx'
 import MemoryAddress from './MemoryAddress.jsx'
+import { registerScenarios } from '../../src/pointzero/core/copilot/scenarios.js'
+import { SCENARIOS } from './scenarios.js'
+
+// The sample requests come with files and evidence that .0 uploads as it works.
+registerScenarios(SCENARIOS)
 
 const app = <><PointZeroApp /><PrototypeNote /></>
 

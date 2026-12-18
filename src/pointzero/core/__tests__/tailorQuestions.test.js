@@ -24,10 +24,10 @@ const MODEL = JSON.stringify({
 })
 
 describe('fitting the questions to the request', () => {
-  it('asks the model only when there is a topic, and keeps the total at five', () => {
+  it('asks the model only when there is a topic, and adds one problem question each for what, who, when, where, why or how (user, 2026-12-18)', () => {
     expect(canTailor(known.problem.value, qs)).toBe(true)
     expect(canTailor('an app', qs)).toBe(false)
-    expect(probeCount(qs) + qs.length).toBeLessThanOrEqual(5)
+    expect(probeCount(qs)).toBe(5)
     const [sys, user] = tailorMessages(known.problem.value, qs)
     expect(sys.content).toContain('CLEAR')
     expect(user.content).toContain('id targetUser')

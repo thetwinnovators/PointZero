@@ -161,6 +161,20 @@
           "seconds": 3
         },
         {
+          "id": "upload-files",
+          "label": "Upload the client's files",
+          "does": "Uploads the files that come with this request to Upload documents, one at a time, and waits while .0 reads each one and writes notes on it.",
+          "why": "Every later step, the analysis included, reads those notes, so the score rests on what the files say.",
+          "anchor": "define.files.attach",
+          "action": "action.upload-files",
+          "when": "scenario",
+          "dependsOn": [
+            "create-sprint"
+          ],
+          "seconds": 90,
+          "modelCalls": 6
+        },
+        {
           "id": "write-questions",
           "label": "Write the discovery questions",
           "does": "Generates the follow-up questions in Problem definition.",
@@ -237,6 +251,37 @@
           ],
           "seconds": 300,
           "modelCalls": 6
+        },
+        {
+          "id": "add-evidence",
+          "label": "Add the validation evidence",
+          "does": "Uploads the validation files that come with this request (pilot results, signed commitments, approved budgets) and adds each finding as evidence on the pillar it supports. It does not check them.",
+          "why": "Checked evidence from pilots, commitments and budgets is what lifts a pillar above what the model can say on its own.",
+          "anchor": "decide.pillar.toggle",
+          "action": "action.add-evidence",
+          "when": "scenario",
+          "optional": true,
+          "dependsOn": [
+            "run-analysis"
+          ],
+          "seconds": 30
+        },
+        {
+          "id": "check-evidence",
+          "label": "Your turn: check the evidence",
+          "does": "Shows each evidence item .0 added, with its file, for you to check. You are recorded as the person who checked it.",
+          "why": "Only evidence a person checked moves the score. .0 never checks it.",
+          "anchor": "decide.pillar.toggle",
+          "gate": {
+            "id": "check-evidence",
+            "class": "hard"
+          },
+          "action": "action.check-evidence",
+          "when": "scenario",
+          "dependsOn": [
+            "add-evidence"
+          ],
+          "seconds": 20
         },
         {
           "id": "explain-scorecard",
@@ -514,6 +559,45 @@
       "reversible": true,
       "tests": [
         "intent-discovery runs through the page, keeps finished exercises when stopped, and undoes to the previous text"
+      ]
+    },
+    {
+      "id": "action.upload-files",
+      "name": "Upload the client's files",
+      "description": "Uploads the files that come with a sample request to the project, for .0 to read (Do it for me).",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": true,
+      "tests": [
+        "uploads the files after creating the project, adds the evidence unchecked after the analysis, and only your check lifts the score"
+      ]
+    },
+    {
+      "id": "action.add-evidence",
+      "name": "Add the validation evidence",
+      "description": "Uploads a sample request's validation files and adds each finding as unchecked evidence on its pillar (Do it for me).",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": true,
+      "tests": [
+        "uploads the files after creating the project, adds the evidence unchecked after the analysis, and only your check lifts the score"
+      ]
+    },
+    {
+      "id": "action.check-evidence",
+      "name": "Check the evidence",
+      "description": "Records you as the person who checked each evidence item .0 added, after you approve it (Do it for me).",
+      "risk": "medium",
+      "gates": [
+        "apply"
+      ],
+      "reversible": true,
+      "tests": [
+        "uploads the files after creating the project, adds the evidence unchecked after the analysis, and only your check lifts the score"
       ]
     }
   ]

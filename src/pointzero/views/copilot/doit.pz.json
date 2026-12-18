@@ -2,14 +2,14 @@
   "components": [
     {
       "id": "home.composer.do-it",
-      "label": "Do it for me",
-      "description": "Do it for me on the composer.",
-      "does": "Asks .0 to run the project for you: it asks a few questions, shows a plan, then works while you watch and approve.",
+      "label": "Let .0 do it for me",
+      "description": "The primary button on the composer.",
+      "does": "Asks .0 to run the project for you: it asks a few questions and whether to add or remove an outcome, shows a plan, then works while you watch and approve.",
       "appearsOn": [
         "page.home"
       ],
       "help": ".0 asks only what it needs, shows the plan, and stops for your approval at every decision.",
-      "explain": ".0 works through the same buttons and actions you would; you can stop it with Esc at any time."
+      "explain": ".0 works through the same buttons and actions you would, with its cursor on screen at every step; you can stop it with Esc at any time."
     },
     {
       "id": "doit.answer.option",
@@ -290,6 +290,86 @@
       ],
       "help": "Untick a step to leave it out.",
       "explain": "Dependent steps are updated for you."
+    },
+    {
+      "id": "doit.plan.outcomes",
+      "label": "Outcomes",
+      "description": ".0 asks, before the run starts, whether to add or remove an outcome, and lists the ones it will make.",
+      "does": "Shows the outcomes the run will make.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Untick an outcome to remove it, or add one below.",
+      "explain": "Removing an outcome also removes the outcomes that need it."
+    },
+    {
+      "id": "doit.plan.outcome",
+      "label": "Outcome",
+      "description": "One outcome the run will make, ticked.",
+      "does": "Unticking it removes that outcome from the run, and any outcome that needs it.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Untick it to leave it out.",
+      "explain": "The analysis runs only the stages the outcomes need."
+    },
+    {
+      "id": "doit.plan.outcome-pick",
+      "label": "Add an outcome",
+      "description": "A list of the outcomes the run does not make yet.",
+      "does": "Picks an outcome to add.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Pick one, then select Add.",
+      "explain": "What it needs is added too."
+    },
+    {
+      "id": "doit.plan.outcome-add",
+      "label": "Add",
+      "description": "The button beside Add an outcome.",
+      "does": "Adds the outcome you picked to the run.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Pick an outcome first.",
+      "explain": "The plan and the time estimate update."
     },
     {
       "id": "doit.plan.cancel",
@@ -635,7 +715,7 @@
       "id": "doit.speed",
       "label": "Cursor speed",
       "description": "The speed of the .0 cursor.",
-      "does": "Sets how fast the .0 cursor moves and types: Slow, Normal, Fast or Instant.",
+      "does": "Sets how fast the .0 cursor moves and types: Slow, Normal or Fast.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -648,7 +728,7 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Instant skips the animation and keeps the narration.",
+      "help": "Slow is the easiest to follow. The cursor always shows what .0 does.",
       "explain": "With reduced motion turned on in your system, the cursor jumps."
     },
     {

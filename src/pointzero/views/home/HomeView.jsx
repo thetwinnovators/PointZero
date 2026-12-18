@@ -60,7 +60,7 @@ import { useAgentTitle } from './useAgentTitle.js'
 import { ZERO } from '../../design/components/logoPaths.js'
 
 // The landing page's waves load after the page, as their own chunk.
-const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx'))
+const LandingGrid = lazy(() => import('../../design/components/LandingGrid.jsx'))
 
 const IDEA_STEPS = [
   { n: 1, key: 'define', phase: 'Define', who: 'You', text: 'Say what you are figuring out and answer a few quick questions.' },
@@ -424,7 +424,7 @@ export default function HomeView() {
   }
 
   return (
-    <TechFrame classic backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
+    <TechFrame classic backdrop={<Suspense fallback={null}><LandingGrid className="absolute inset-0" /></Suspense>}>
     <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-6 pb-16 pt-[68px] md:pt-[72px]">
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">
@@ -536,11 +536,12 @@ export default function HomeView() {
         <div className="flex flex-wrap items-center justify-end gap-3">
           {/* Upload files at the far left (user, 2026-12-04). */}
           <span className="mr-auto"><StartFilesButton files={files} onFiles={setFiles} disabled={busy} /></span>
-          {/* Do it for me sits beside Continue (user, 2026-12-02). */}
-          <Button pzId="home.composer.do-it" size="lg" variant="secondary" icon={MousePointerClick} onClick={() => startDoIt({ request: statement, research: false })} disabled={busy}>
-            Do it for me
+          {/* Do it for me sits beside Continue (user, 2026-12-02), as the primary option
+              (user, 2026-12-18: "add a let .0 \"do it for me\" button ... This should be the primary option"). */}
+          <Button pzId="home.composer.do-it" size="lg" variant="primary" icon={MousePointerClick} onClick={() => startDoIt({ request: statement, research: false })} disabled={busy}>
+            Let .0 do it for me
           </Button>
-          <Button pzId="home.start.continue" type="submit" size="lg" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy}>
+          <Button pzId="home.start.continue" type="submit" size="lg" variant="secondary" iconRight={ArrowRight} disabled={!check.ok || busy}>
             Continue
           </Button>
         </div>

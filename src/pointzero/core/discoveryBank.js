@@ -179,6 +179,39 @@ export function curateDiscovery(text, { framing = null, max = 8, perSection = 2,
   return out.sort((a, b) => a.n - b.n)
 }
 
+/**
+ * The groups .0's questions before a plan cover, one question each (user,
+ * 2026-12-18: "from each of the who, what, when, where, why/how questions").
+ */
+export const COVER_GROUPS = [
+  { key: 'what', sections: ['what'] },
+  { key: 'who', sections: ['who'] },
+  { key: 'when', sections: ['when'] },
+  { key: 'where', sections: ['where'] },
+  { key: 'why-how', sections: ['why', 'how'] },
+]
+
+/**
+ * One question from each group in COVER_GROUPS, the one that fits this request
+ * best: what it leaves open first; where it already answers a group, that
+ * group's follow-up (who else is affected, why it happens) instead of asking it
+ * again. `exclude`: bank ids or question text already asked or covered.
+ */
+export function coverDiscovery(text, { framing = null, exclude = [] } = {}) {
+  const r = readRequest(text, framing)
+  const skip = new Set(exclude.map((x) => String(x).trim().toLowerCase()))
+  const out = []
+  for (const g of COVER_GROUPS) {
+    const best = DISCOVERY_BANK
+      .filter((q) => g.sections.includes(q.section) && !skip.has(q.id.toLowerCase()) && !skip.has(q.text.toLowerCase()))
+      .map((q) => ({ q, s: score(q, r) }))
+      .filter((x) => x.s > -Infinity)
+      .sort((a, b) => b.s - a.s || a.q.n - b.q.n)[0]
+    if (best) out.push({ ...best.q, group: g.key })
+  }
+  return out
+}
+
 /** A one-line label: "Who: people and stakeholders". */
 export const sectionLabel = (key) => DISCOVERY_SECTIONS.find((s) => s.key === key)?.label ?? key
 

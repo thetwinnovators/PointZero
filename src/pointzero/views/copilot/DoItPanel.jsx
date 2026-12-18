@@ -17,8 +17,9 @@ import { RadioGroup } from '../../design/components/RadioGroup.jsx'
 import { Card as LibCard } from '../../design/components/Misc.jsx'
 import {
   subscribeDoIt, answerQuestions, approvePlan, cancelPlan, setExcluded, gateDecision, resumeDoIt, retryStep, skipStep,
-  takeOver, extendLimit, skipTailoring, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun, startDoIt, startContinue,
+  takeOver, extendLimit, skipTailoring, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun, startDoIt, startContinue, changeOutcomes,
 } from './doitStore.js'
+import { CATALOG, outputOf } from '../../core/outputs.js'
 import { formatDuration, summarize, IN_CONTROL, replayTour } from '../../core/copilot/doit.js'
 import { analysisLabel } from '../../core/copilot/doitPath.js'
 import { manifest } from '../../manifest/index.js'
@@ -65,11 +66,17 @@ function Card({ children, title, tone = 'copilot', roomy = false }) {
  * ("Question 2 of 4"). Picking an answer moves on after a short pause; Back
  * changes one. Just start is there throughout.
  */
-function Questions({ s, questions }) {
+function Questions({ s, questions, prefill }) {
   const [answers, setAnswers] = useState({})
   const [i, setI] = useState(0)
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
+  // Answers filled in from outside the card (fillAnswers): shown here to read and change.
+  const [filled, setFilled] = useState(null)
+  if (prefill?.answers && prefill.at !== filled) {
+    setFilled(prefill.at)
+    setAnswers((cur) => ({ ...cur, ...prefill.answers }))
+  }
   const q = questions[Math.min(i, questions.length - 1)]
   const last = i >= questions.length - 1
   const a = answers[q?.id]
@@ -170,6 +177,39 @@ function Preauth({ s, pre }) {
   )
 }
 
+/**
+ * Before the run starts, .0 asks about the outcomes (user, 2026-12-18: ".0 should
+ * ask if you would like to add or remove an outcome"): its proposal, ticked; untick
+ * one to remove it (and what needs it), or add one from the rest.
+ */
+function Outcomes({ s }) {
+  const [add, setAdd] = useState('')
+  const path = s.plan.path
+  const chosen = path.outputs
+  const extra = path.steps.filter((x) => x.autoAdded && !chosen.includes(x.key)).map((x) => x.name)
+  const rest = CATALOG.filter((o) => !chosen.includes(o.key))
+  return (
+    <section data-pz-id="doit.plan.outcomes" aria-label="Outcomes" className="flex flex-col gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2">
+      <p className="text-body text-ink">Would you like to add or remove an outcome? I will make these:</p>
+      <div className="flex flex-col gap-1.5">
+        {chosen.map((k) => (
+          <Checkbox key={k} pzId="doit.plan.outcome" data-pz-entity-id={k} size="sm" label={outputOf(k)?.name ?? k} description={outputOf(k)?.description}
+            checked onChange={() => changeOutcomes({ remove: k })} />
+        ))}
+      </div>
+      {extra.length > 0 && <p className="text-caption font-normal text-ink-soft">Also made, because an outcome needs it: {extra.join(', ')}.</p>}
+      {s.outcomeNote && <p role="status" className="text-caption font-normal text-ink-soft">{s.outcomeNote}</p>}
+      {rest.length > 0 && (
+        <div className="flex flex-wrap items-end gap-2">
+          <SelectField pzId="doit.plan.outcome-pick" label="Add an outcome" size="sm" className="min-w-56" value={add} onChange={(e) => setAdd(e.target.value)}
+            options={[{ value: '', label: 'Pick an outcome' }, ...rest.map((o) => ({ value: o.key, label: o.name }))]} />
+          <Button pzId="doit.plan.outcome-add" variant="secondary" size="sm" disabled={!add} onClick={() => { changeOutcomes({ add }); setAdd('') }}>Add</Button>
+        </div>
+      )}
+    </section>
+  )
+}
+
 function Plan({ s, health, exclude, pre }) {
   const [editing, setEditing] = useState(false)
   const [mode, setMode] = useState('watch')
@@ -185,7 +225,8 @@ function Plan({ s, health, exclude, pre }) {
       )}
       <p className="text-body text-ink">{going
         ? 'I will take over this project from where it is: only the steps still to do on your path are below. I stop at every decision for you, and you can stop me with Esc at any time.'
-        : 'I will set up the project, run the analysis and explain the result. I stop at every decision for you, and you can stop me with Esc at any time.'}</p>
+        : 'I will set up the project, run the analysis and explain the result. You see every step: my cursor clicks, types and opens each page as I go. I stop at every decision for you, and you can stop me with Esc at any time.'}</p>
+      {!going && p.path && <Outcomes s={s} />}
       <ol className="flex flex-col gap-1.5">
         {p.steps.map((st, i) => (
           <li key={st.id} className="flex flex-col gap-0.5 border-t border-line pt-1.5">
@@ -488,7 +529,7 @@ export default function DoItPanel() {
             action={<Button pzId="doit.tailor.skip" variant="tertiary" size="sm" onClick={skipTailoring}>Ask the usual questions</Button>} />
         </Card>
       )}
-      {s.state === 'clarifying' && st.questions.length > 0 && <Questions key={s.round} s={s} questions={st.questions} />}
+      {s.state === 'clarifying' && st.questions.length > 0 && <Questions key={s.round} s={s} questions={st.questions} prefill={st.prefill} />}
       {s.state === 'awaiting-approval' && s.plan && <Plan s={s} health={st.health} exclude={st.exclude} pre={st.preauth} />}
       {(IN_CONTROL.has(s.state) || (st.showSummary && s.startedAt)) && <Progress s={s} />}
       {IN_CONTROL.has(s.state) && (

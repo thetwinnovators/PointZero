@@ -27,28 +27,40 @@ import { showToast } from '../../ui/toastStore.js'
 import { planAction, applyAction, undoAction, COPILOT_FIELDS } from '../../core/copilot/actions.js'
 import { getCopilotHost, setPanelOpen, postToCopilot } from '../../core/copilot/host.js'
 import { explainVerdict } from '../../core/copilot/engine.js'
-import { stageStates, needsWork } from '../../core/sprintFlow.js'
+import { stageStates, needsWork, PHASE_LABELS } from '../../core/sprintFlow.js'
+import { STAGES as PROJECT_STAGES } from '../../core/stages.js'
+import { STAGE_HOME } from '../../core/navigation.js'
+import { removeOutput, addOutput, removalEffect } from '../../core/pathBuilder.js'
 import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { PILLAR_NAMES } from '../../core/pillars.js'
 import { isDetailed, STATEMENT_MIN } from '../../core/newSprint.js'
 import { addAssumptions } from '../../core/assumptions.js'
 import { loadItems } from '../../core/storage.js'
-import { auditCopilot } from '../../core/api.js'
+import { auditCopilot, uploadAttachment, listAttachments } from '../../core/api.js'
+import { ATTACHMENTS_CHANGED } from '../../core/fileKnowledge.js'
+import { addDiscoveryEvidence, checkEvidence } from '../../core/evidenceOps.js'
+import { computeCompositeScore } from '../../core/shared.js'
+import { OWNER } from '../../core/team.js'
+import { scenarioFor, evidenceItems } from '../../core/copilot/scenarios.js'
 import { refreshHealth } from '../../lib/llm/health.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
-import { locate, waitFor, reducedMotion, startTour } from './guideStore.js'
+import { locate, waitFor, startTour } from './guideStore.js'
 import { getTrustSetting } from '../../core/copilot/trustSetting.js'
-import { canTailor, tailorMessages, parseTailored, applyTailored, bankProbes } from '../../core/copilot/tailorQuestions.js'
-import { pathForDoit, analysisLabel } from '../../core/copilot/doitPath.js'
+import { canTailor, tailorMessages, parseTailored, applyTailored, bankProbes, withBank } from '../../core/copilot/tailorQuestions.js'
+import { pathForDoit, proposedOutputs, analysisLabel } from '../../core/copilot/doitPath.js'
 import { CONTINUE_TASK, remainingWork, continuePlanOpts, continueContext, nothingLeftText } from '../../core/copilot/doitContinue.js'
 
-export const SPEEDS = { slow: { glide: 1100, type: 5000 }, normal: { glide: 650, type: 3000 }, fast: { glide: 300, type: 1200 }, instant: { glide: 0, type: 0 } }
+// No Instant speed (user, 2026-12-18: "Nothing should be silent or hidden"): the
+// cursor always moves, clicks and types where you can follow it. Tests alone
+// run without the pauses.
+export const SPEEDS = { slow: { glide: 1100, type: 5000 }, normal: { glide: 650, type: 3000 }, fast: { glide: 300, type: 1200 } }
+const TIMING = { ...SPEEDS, ...(import.meta.env?.MODE === 'test' ? { instant: { glide: 0, type: 0 } } : {}) }
 const SPEED_KEY = 'pz_copilot_speed'
 const readSpeed = () => { try { const v = localStorage.getItem(SPEED_KEY); return SPEEDS[v] ? v : 'normal' } catch { return 'normal' } }
 
 const blankCursor = { visible: false, x: 0, y: 0, caption: '', ripple: 0 }
-let state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: readSpeed(), showSummary: false, notice: null, preauth: null }
+let state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: readSpeed(), showSummary: false, notice: null, preauth: null, typing: false, prefill: null }
 // Review items made before the sprint exists (or while it cannot be saved), saved with the next step.
 let reviewBuffer = []
 const listeners = new Set()
@@ -63,7 +75,7 @@ let nav = { navigate: () => {} }
 export function configureDoIt(n) { nav = { ...nav, ...n } }
 
 /** Test hook: start from a clean slate. */
-export function _resetDoIt() { tailorAbort?.abort(); epoch += 1; state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null }; looping = false; reviewBuffer = []; emit() }
+export function _resetDoIt() { tailorAbort?.abort(); epoch += 1; state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null, typing: false, prefill: null }; typingStopped = true; looping = false; reviewBuffer = []; emit() }
 
 /** The task of the session in progress: a new project, or finishing the open one. */
 const task = () => taskFor(manifest, session()?.task ?? 'task.new-sprint')
@@ -107,6 +119,73 @@ export async function startDoIt({ request, research } = {}) {
   await clarifyOrPlan()
 }
 
+let typingStopped = false
+
+/**
+ * Put answers into the questions card, for you to read, change and continue
+ * (the prototype's sample answers). { [questionId]: { value } }. Nothing is
+ * sent: the card's own Continue does that.
+ */
+export function fillAnswers(answers) {
+  if (session()?.state !== 'clarifying' || !answers || typeof answers !== 'object') return
+  set({ prefill: { at: Date.now(), answers } })
+  audit('clarify', 'proposed', { questions: Object.keys(answers).length })
+}
+
+/** The cursor at a control, before a run has started (typeRequest). Returns the element or null. */
+async function showAt(anchor, caption, click = false) {
+  const el = await waitFor(() => locate(anchor), 2500)
+  if (!el || typingStopped) return null
+  el.scrollIntoView?.({ block: 'center', behavior: 'auto' })
+  const r = el.getBoundingClientRect()
+  set({ cursor: { ...state.cursor, visible: true, x: Math.round(r.left + Math.min(28, r.width / 2)), y: Math.round(r.top + Math.min(18, r.height / 2)), caption } })
+  await sleep(speed().glide)
+  if (click && !typingStopped) { set({ cursor: { ...state.cursor, ripple: state.cursor.ripple + 1 } }); await sleep(speed().glide ? 300 : 0) }
+  return el
+}
+
+/**
+ * .0 types a request into New project in front of you, then selects Let .0 do
+ * it for me and runs as usual (user, 2026-12-18: "show the .0 cursor typing the
+ * problem statement and simulate the process from end to end"). Esc stops it.
+ */
+export async function typeRequest({ title = '', statement = '' } = {}) {
+  if (state.typing || (session() && IN_CONTROL.has(session().state))) { set({ notice: '.0 is already working on a task. End it first.' }); return }
+  typingStopped = false
+  set({ typing: true, notice: null })
+  try {
+    if (getCopilotHost()?.kind !== 'composer') {
+      await showAt('shell.nav.new', 'Opening New project', true)
+      nav.navigate('/')
+      if (!await waitFor(() => getCopilotHost()?.kind === 'composer', 5000)) return
+    }
+    for (const [anchor, field, value, words] of [
+      ['home.composer.title', 'title', title, 'Typing the project name'],
+      ['home.composer.statement', 'problemStatement', statement, 'Typing the problem statement'],
+    ]) {
+      if (!value || typingStopped) continue
+      await showAt(anchor, words)
+      const n = Math.min(60, value.length)
+      for (let i = 1; i <= n && !typingStopped; i++) {
+        getCopilotHost()?.typeField?.(field, value.slice(0, Math.round((value.length * i) / n)))
+        await sleep(speed().type / n)
+      }
+      if (typingStopped) return
+      await act('updateField', { field, value })
+      await waitFor(() => getCopilotHost()?.composer?.()?.[field] === value, 3000)
+    }
+    if (typingStopped) return
+    await showAt('home.composer.do-it', 'Selecting Let .0 do it for me', true)
+  } catch (e) {
+    set({ notice: `.0 could not type the request: ${e?.message ?? e}` })
+    typingStopped = true
+  } finally {
+    const go = !typingStopped
+    set({ typing: false, cursor: { ...state.cursor, visible: false } })
+    if (go) await startDoIt({ request: statement, research: false })
+  }
+}
+
 /**
  * "Do it for me", "take over", "finish this project" with a project open:
  * Copilot takes over the rest of it. The plan holds only what is still to
@@ -136,6 +215,7 @@ async function clarifyOrPlan() {
   let s = session()
   if (sufficient(t, s.known)) { await makePlan(); return }
   dispatch({ type: 'round' })
+  set({ prefill: null })
   let questions = nextQuestions(t, s.known, s.request)
   if (s.tailored === undefined) {
     // First round: the model fits the questions to this request, or says it is clear (tailorQuestions.js).
@@ -151,8 +231,10 @@ async function clarifyOrPlan() {
       await makePlan()
       return
     }
-    // Without the model, the problem questions come from the discovery bank, curated for this request.
-    questions = applyTailored(questions, tailored ?? { fit: {}, probes: bankProbes(topic, questions) })
+    // The problem questions come from the discovery bank, one from each of what, who, when,
+    // where and why or how (user, 2026-12-18): in the model's words for this request where
+    // it wrote them, as written where it did not.
+    questions = applyTailored(questions, { fit: tailored?.fit ?? {}, probes: withBank(tailored?.probes ?? [], bankProbes(topic, questions)) })
   } else if (s.tailored) {
     questions = applyTailored(questions, { fit: s.tailored.fit, probes: [] })
   }
@@ -205,11 +287,13 @@ export async function answerQuestions(answers = {}, { justStart = false } = {}) 
  * read from the project as it is now.
  */
 function planOptsFor(s) {
-  if (s.task !== CONTINUE_TASK) return { keepStatement: !!s.ownStatement, path: pathForDoit(s.known) }
+  if (s.task !== CONTINUE_TASK) return { keepStatement: !!s.ownStatement, path: pathForDoit(s.known, s.outputs), scenario: scenarioOf(s)?.key ?? null }
   const host = sprintHostFor(s)
   const work = host ? remainingWork(host.latest(), { running: host.env?.running }) : null
   return work?.ok ? continuePlanOpts(task(), work) : { done: (task()?.steps ?? []).map((x) => x.id), notes: [work?.reason ?? 'Open the project first.'] }
 }
+/** The sample request with files this session runs, if it is one (core/copilot/scenarios.js). */
+const scenarioOf = (s) => scenarioFor(s?.request) ?? scenarioFor(s?.known?.problem?.value)
 const sprintHostFor = (s) => { const h = getCopilotHost(); return h?.kind === 'sprint' && h.latest()?.id === s?.sprintId ? h : null }
 
 async function makePlan() {
@@ -242,6 +326,30 @@ export function setExcluded(ids) {
   set({ exclude: ids })
   const planOpts = s.planOpts ?? { keepStatement: !!s.plan.keepStatement, path: s.plan.path ?? null }
   dispatch({ type: 'replan', plan: buildPlan(task(), s.known, { trust: s.plan.trust, trustSetting: s.plan.trustSetting, model: s.plan.model, exclude: ids, ...planOpts }) })
+}
+
+/**
+ * The outcomes, before the run starts (user, 2026-12-18: ".0 should ask if you
+ * would like to add or remove an outcome"). `change`: { add: key } or
+ * { remove: key }; removing one also removes what needs it, and says so.
+ */
+export function changeOutcomes(change) {
+  const s = session()
+  if (!s || s.state !== 'awaiting-approval' || s.task === CONTINUE_TASK) return
+  const now = s.plan?.path?.outputs ?? proposedOutputs(s.known)
+  let outputs = now
+  let note = null
+  if (change?.add) outputs = addOutput(now, change.add)
+  if (change?.remove) {
+    const effect = removalEffect(now, change.remove)
+    outputs = removeOutput(now, change.remove, { confirmed: true })
+    if (!outputs.length) { set({ session: { ...s, outcomeNote: 'Keep at least one outcome.' } }); return }
+    note = effect.confirm ? effect.text : null
+  }
+  const planOpts = { ...(s.planOpts ?? {}), keepStatement: !!s.ownStatement, path: pathForDoit(s.known, outputs) }
+  set({ session: { ...s, outputs, planOpts, outcomeNote: note } })
+  audit('outcomes', change?.add ? 'added' : 'removed', { key: change?.add ?? change?.remove })
+  dispatch({ type: 'replan', plan: buildPlan(task(), s.known, { trust: s.plan.trust, trustSetting: s.plan.trustSetting, model: s.plan.model, exclude: state.exclude, ...planOpts }) })
 }
 
 export function cancelPlan() {
@@ -353,6 +461,7 @@ export function takeOver() { dispatch({ type: 'take-over' }); finish() }
 
 /** Esc or End Do it for me (DF-6): stop after the step in progress, from any state. */
 export function stopDoIt(by = 'button') {
+  if (state.typing) { typingStopped = true; set({ typing: false, cursor: { ...state.cursor, visible: false } }); return }
   const s = session()
   if (!s || TERMINAL.has(s.state)) return
   if (s.state === 'clarifying' || s.state === 'awaiting-approval') { cancelPlan(); return }
@@ -388,7 +497,7 @@ export function replayRun(s = session()) {
 }
 
 export function setSpeed(speed) {
-  if (!SPEEDS[speed]) return
+  if (!TIMING[speed]) return
   try { localStorage.setItem(SPEED_KEY, speed) } catch { /* per-viewer convenience only */ }
   set({ speed })
 }
@@ -452,8 +561,9 @@ function decisionItem(s, step) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // Unattended runs have no cursor choreography (UA-12): narration only, at once.
-const unattended = () => session()?.mode === 'unattended'
-const speed = () => (reducedMotion() || unattended() ? SPEEDS.instant : SPEEDS[state.speed] ?? SPEEDS.normal)
+// Every run shows its work at your speed, unattended ones too (user, 2026-12-18). With
+// reduced motion the cursor jumps instead of gliding (HumanCursor), with the same pauses.
+const speed = () => TIMING[state.speed] ?? SPEEDS.normal
 const halted = () => { const st = session()?.state; return st !== 'running' }
 
 function narrate(caption) { set({ cursor: { ...state.cursor, caption } }) }
@@ -462,7 +572,6 @@ function narrate(caption) { set({ cursor: { ...state.cursor, caption } }) }
 async function pointAt(anchor, entity, caption) {
   narrate(caption)
   if (!anchor) return null
-  if (unattended()) return waitFor(() => locate(anchor, entity), 2500)
   const el = await waitFor(() => locate(anchor, entity), 2500)
   if (!el) {
     set({ cursor: { ...state.cursor, visible: false, caption } })
@@ -532,10 +641,51 @@ async function needSprintHost() {
   return h
 }
 
-async function goPhase(p) {
+/**
+ * Open a phase of the project the way a person would (user, 2026-12-18: "always
+ * show the cursor clicking/navigating to the next screen"): the cursor goes to
+ * the phase in the stage rail, or to its stage when that is closed, and clicks.
+ */
+async function goPhase(p, caption = null) {
   const h = await needSprintHost()
-  if (h.phase !== p) { h.navigate(p); await waitFor(() => sprintHost()?.phase === p, 3000) }
+  if (h.phase !== p) {
+    const stage = PROJECT_STAGES.find((st) => st.phases.includes(p))
+    const words = caption ?? `Opening ${PHASE_LABELS[p] ?? stage?.label ?? 'the next page'}`
+    if (locate('stage.rail.tab', p)) await clickAt('stage.rail.tab', p, words)
+    else if (stage && locate('stage.rail.stage', stage.key)) await clickAt('stage.rail.stage', stage.key, words)
+    else narrate(words)
+    h.navigate(p)
+    await waitFor(() => sprintHost()?.phase === p, 3000)
+  }
   return sprintHost() ?? h
+}
+
+/**
+ * While the analysis runs, follow the stage being generated (user, 2026-12-18:
+ * "show the cursor ... generating the content"): open the page it writes to and
+ * point at it, so you watch each result arrive. Returns a stop function.
+ */
+function followAnalysis() {
+  let shown = null
+  let busy = false
+  const tick = async () => {
+    if (busy || halted()) return
+    const h = sprintHost()
+    if (!h?.env?.running) return
+    const now = stageStates(h.latest(), { running: h.env.running }).find((x) => x.state === 'running')
+    if (!now || now.key === shown) return
+    shown = now.key
+    busy = true
+    try {
+      const [phase, part] = STAGE_HOME[now.key] ?? []
+      if (phase) await goPhase(phase, `Opening ${PHASE_LABELS[phase] ?? 'the page'} to show ${now.label}`)
+      const where = part && locate('stage.rail.part', `${phase}:${part}`) ? ['stage.rail.part', `${phase}:${part}`] : ['stage.rail.tab', phase]
+      await pointAt(where[0], where[1], `Generating ${now.label}. It appears here as it is written.`)
+    } catch { /* following is presentation only; the analysis carries on */ } finally { busy = false }
+  }
+  const timer = setInterval(tick, 1200)
+  tick()
+  return () => clearInterval(timer)
 }
 
 async function model(messages) {
@@ -558,12 +708,36 @@ async function watch(cond, ms) {
   }
 }
 
+/** A file's text as base64, for the upload API. */
+const base64 = (text) => { let b = ''; for (const x of new TextEncoder().encode(String(text ?? ''))) b += String.fromCharCode(x); return btoa(b) }
+
+/** Open one page of a phase (Upload documents, Pillars and evidence) the way a person would. */
+async function goPart(phase, part, caption) {
+  let h = await goPhase(phase, caption)
+  if (locate('stage.rail.part', `${phase}:${part}`)) await clickAt('stage.rail.part', `${phase}:${part}`, caption)
+  h.navigate(phase, { part })
+  await sleep(300)
+  h = sprintHost() ?? h
+  return h
+}
+
+/** Upload files to the project in front of you, one at a time, the cursor on Upload. */
+async function uploadShown(sprintId, files, permission) {
+  for (const f of files) {
+    await clickAt('define.files.attach', null, `Uploading “${f.name}”`)
+    await uploadAttachment(sprintId, { name: f.name, data: base64(f.text), permission })
+    window.dispatchEvent(new CustomEvent(ATTACHMENTS_CHANGED, { detail: { sprintId } }))
+  }
+  auditCopilot({ sprintId, action: 'uploadFiles', outcome: 'applied', args: { files: files.map((f) => f.name), permission }, detail: 'Do it for me' })
+}
+
 const backed = (e) => e && !e.rejectedAt && e.source !== 'llm' && (e.source === 'user_discovery' || e.confirmedAt)
 
 /** What each step does. Each returns { result, entered?, undo?, sprintId? }. */
 export const EXECUTORS = {
   'open-composer': async () => {
-    if (getCopilotHost()?.kind !== 'composer') nav.navigate('/')
+    // Shown, not jumped to (user, 2026-12-18): the cursor clicks New project.
+    if (getCopilotHost()?.kind !== 'composer') { await clickAt('shell.nav.new', null, 'Opening New project'); nav.navigate('/') }
     if (!await waitFor(() => getCopilotHost()?.kind === 'composer', 5000)) throw new StepError('The New project page did not open.')
     await pointAt('home.composer.statement', null, 'Opening New project')
     return { result: 'The composer is open.' }
@@ -610,6 +784,29 @@ export const EXECUTORS = {
     // The ledger and the answers go on the sprint (CF-4, CF-9).
     await h.saveCopilot({ ...addAssumptions(h.latest(), assumptionsFrom(task(), s.known)), projectContext: projectContextFrom(s.known) })
     return { result: `Created “${c.title}”.`, entered: { title: c.title }, sprintId: out.sprintId }
+  },
+  // A sample request with files (core/copilot/scenarios.js): upload them, then
+  // wait while .0 reads each and writes the notes every later step reads.
+  'upload-files': async (s) => {
+    const files = scenarioOf(s)?.files ?? []
+    if (!files.length) return { result: 'No files come with this request.' }
+    await goPart('frame', 'files', 'Opening Upload documents')
+    await uploadShown(s.sprintId, files, 'read')
+    let list = []
+    const poll = async () => { try { list = (await listAttachments(s.sprintId))?.attachments ?? [] } catch { /* try again */ } }
+    const timer = setInterval(poll, 1500)
+    let shown = null
+    try {
+      const w = await watch(() => {
+        const mine = list.filter((a) => files.some((f) => f.name === a.name))
+        const next = mine.find((a) => !a.notes)
+        if (next && next.id !== shown) { shown = next.id; pointAt('define.files.open', next.id, `Reading “${next.name}” and writing notes on it`) }
+        return mine.length === files.length && mine.every((a) => a.notes)
+      }, 20 * 60 * 1000)
+      if (w === 'released') return { result: '.0 stopped watching. The files are uploaded and are read on the page.' }
+      if (w === 'timeout') throw new StepError('Reading the files is taking longer than 20 minutes.', { fix: 'Retry waits again. You can follow it in Upload documents.' })
+    } finally { clearInterval(timer) }
+    return { result: `Uploaded and read ${files.length} ${files.length === 1 ? 'file' : 'files'}: ${files.map((f) => f.name).join(', ')}.`, entered: { files: files.map((f) => f.name) } }
   },
   'write-questions': async () => {
     await goPhase('research')
@@ -660,7 +857,8 @@ export const EXECUTORS = {
     }
     narrate('Waiting for the analysis stages. Esc ends .0\'s control; Cancel run stops the analysis.')
     await waitFor(() => sprintHost()?.env?.running, 5000)
-    const w = await watch(() => sprintHost() && !sprintHost().env.running, 45 * 60 * 1000)
+    const unfollow = followAnalysis()
+    const w = await watch(() => sprintHost() && !sprintHost().env.running, 45 * 60 * 1000).finally(unfollow)
     if (w === 'released') return { result: '.0 stopped watching. The analysis carries on.' }
     if (w === 'timeout') throw new StepError('The analysis is taking longer than 45 minutes.', { fix: 'It may still finish. Retry waits again; Cancel run stops it.' })
     h = sprintHost()
@@ -678,6 +876,48 @@ export const EXECUTORS = {
     })) : null
     const ran = stageStates(sprintHost().latest()).filter((x) => x.state !== 'skipped').length
     return { result: ran === STAGE_KEYS.length ? 'All six stages finished.' : `The ${ran} ${ran === 1 ? 'stage' : 'stages'} your path needs finished.`, reviewItems }
+  },
+  // The validation files of a sample request: uploaded, then each finding added
+  // as evidence on its pillar, unchecked. It moves nothing until you check it.
+  'add-evidence': async (s) => {
+    const sc = scenarioOf(s)
+    const items = evidenceItems(sc)
+    if (!items.length) return { result: 'No evidence comes with this request.' }
+    await goPart('frame', 'files', 'Opening Upload documents')
+    await uploadShown(s.sprintId, sc.evidence.map((e) => e.file), 'stored_only')
+    const h = await goPart('decide', 'decision', 'Opening Pillars and evidence')
+    let item = h.latest()
+    const added = []
+    for (const it of items) {
+      await pointAt('decide.pillar.toggle', it.pillar, `Adding evidence to ${it.pillar}: ${it.claim}`)
+      const before = new Set((item?.stage5?.pillars?.[it.pillar]?.evidence ?? []).map((e) => e.id))
+      // The evidence operations return { item, change }: change is a verdict change, recorded on the item.
+      item = addDiscoveryEvidence(item, it.pillar, { claim: it.claim, kind: it.kind, date: it.date, sourceFile: it.sourceFile, detail: `Added by .0 from “${it.sourceFile}”. Not checked yet.` }, new Date(), null).item
+      const e = (item.stage5.pillars[it.pillar].evidence ?? []).find((x) => !before.has(x.id))
+      if (e) added.push({ pillar: it.pillar, id: e.id, claim: it.claim, kind: it.kind, file: it.sourceFile })
+    }
+    await (sprintHost() ?? h).saveCopilot(item)
+    auditCopilot({ sprintId: s.sprintId, action: 'addEvidence', outcome: 'applied', args: { items: added.length }, detail: 'Do it for me; unchecked' })
+    return { result: `Added ${added.length} evidence items from ${sc.evidence.length} files. They are not checked, so they do not move the score yet.`, entered: { added } }
+  },
+  // Approved at its decision point: you checked the items, so your name goes on them.
+  'check-evidence': async (s) => {
+    const added = s.steps.find((x) => x.id === 'add-evidence')?.entered?.added ?? []
+    if (!added.length) return { result: 'There was no evidence to check.' }
+    const h = await goPart('decide', 'decision', 'Opening Pillars and evidence')
+    let item = h.latest()
+    let change = null
+    for (const a of added) {
+      await pointAt('decide.pillar.toggle', a.pillar, `Recording you as the person who checked: ${a.claim}`)
+      const r = checkEvidence(item, a.pillar, a.id, new Date(), OWNER)
+      item = r.item
+      change = r.change ?? change
+    }
+    await (sprintHost() ?? h).saveCopilot(item)
+    auditCopilot({ sprintId: s.sprintId, action: 'checkEvidence', outcome: 'applied', args: { items: added.length }, detail: 'approved by you at the evidence decision point' })
+    const score = computeCompositeScore(item?.stage5?.pillars)
+    const model = computeCompositeScore(item?.stage5?.pillars, { evidence: false })
+    return { result: `You checked ${added.length} evidence items. The score is ${score ?? 'not set'}${model != null ? `; the model's own score is ${model}` : ''}.${change?.note ? ` ${change.note}` : ''}`, entered: { score, model } }
   },
   'explain-scorecard': async () => {
     const h = await goPhase('decide')
@@ -885,6 +1125,14 @@ function gateCard(s) {
     case 'confirm-sources':
       return { step, kind: 'human', title: 'Your turn: confirm the sources you trust', proposes: 'Open each pillar in Decide and confirm or reject its draft sources.', why: step.why,
         alternatives: 'Skip, and confirm them another time.', consequences: '.0 cannot confirm evidence. Select Done when you have finished.' }
+    case 'check-evidence': {
+      const added = prev('add-evidence')?.entered?.added ?? []
+      return { step, kind: 'hard', title: 'Check the validation evidence?', proposes: added.length
+        ? added.map((a) => `${a.pillar}: ${a.claim} (${a.kind}, “${a.file}”)`).join('; ')
+        : 'The evidence .0 added from the validation files.', why: step.why,
+        alternatives: 'Skip: the evidence stays unchecked and does not move the score. You can check items one by one in Decide, under each pillar.',
+        consequences: 'You are recorded as the person who checked each item. A checked pilot result, signed commitment or approved budget lifts its pillar to at least 8, and two from different files to at least 9. The model\'s own score stays shown beside the score.' }
+    }
     case 'export-report':
       return { step, kind: 'hard', title: 'Make the PDF report?', proposes: 'Make the project report as a PDF and download it.', why: step.why,
         alternatives: 'Skip, or make it later from Build.', consequences: s.sprintId ? 'The report shows the verdict as Provisional while any assumption is unreviewed.' : 'The report is downloaded to this computer.' }

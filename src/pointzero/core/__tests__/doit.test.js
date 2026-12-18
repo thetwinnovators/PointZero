@@ -125,6 +125,20 @@ describe('the plan (DF-1) and its gates (§4.4)', () => {
     expect(p.optional.find((o) => o.id === 'research').included).toBe(false)
   })
 
+  it('the file and evidence steps are planned only for a request that comes with them; checking is a decision point', () => {
+    const ids = (p) => p.steps.map((s) => s.id)
+    const without = buildPlan(task, known, {})
+    expect(ids(without)).not.toEqual(expect.arrayContaining(['upload-files']))
+    expect(ids(without).filter((x) => /evidence/.test(x))).toEqual([])
+    const withFiles = ids(buildPlan(task, known, { scenario: 'towers' }))
+    expect(withFiles.indexOf('upload-files')).toBe(withFiles.indexOf('create-sprint') + 1)
+    expect(withFiles.slice(withFiles.indexOf('run-analysis'))).toEqual(expect.arrayContaining(['add-evidence', 'check-evidence']))
+    expect(withFiles.indexOf('check-evidence')).toBe(withFiles.indexOf('add-evidence') + 1)
+    expect(buildPlan(task, known, { scenario: 'towers' }).steps.find((s) => s.id === 'check-evidence').gate.class).toBe('hard')
+    // Leaving out the evidence leaves out its check.
+    expect(ids(buildPlan(task, known, { scenario: 'towers', exclude: ['add-evidence'] }))).not.toContain('check-evidence')
+  })
+
   it('no step writes the score, the verdict or its reason, or confirms evidence', () => {
     for (const s of task.steps) {
       expect(s.action ?? '').not.toMatch(/score|verdict|rationale|confirm|disposition|delete/i)

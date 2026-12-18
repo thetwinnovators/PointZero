@@ -6,18 +6,24 @@
 // says so:
 //   - the model: recorded answers from a real run (playback.js)
 //   - web research: sample results on .example addresses (samples.js)
-//   - the PDF report: a "generating" pause, then a premade report (the
-//     sample project's, or the bike-shop sample's for a project about bikes)
-// What it does not do at all (uploads, Idea Scout, image generation) is
-// refused with a message saying it works in the full app.
+//   - the PDF report: a "generating" pause, then the premade report
+//     the real server made for that sample (data/report-<sample>.pdf.b64)
+//   - uploads: kept in this browser as text, read and searched as the real
+//     server does (passages, best match first), and shown in Upload documents
+// What it does not do at all (Idea Scout, image generation) is refused with a
+// message saying it works in the full app.
 
 import SEED from './data/seed.json'
-import PDF_CLINIC from './data/report-clinic.pdf.b64?raw'
-import PDF_BIKE from './data/report-bike.pdf.b64?raw'
+import { scenarioFor } from '../../src/pointzero/core/copilot/scenarios.js'
 import { playback, TAGS } from './playback.js'
 import { SAMPLE_NOTE, sampleQueries, sampleSearch, sampleEvidence } from './samples.js'
 
+/* global __PZ_RECORD_TO__ */
+const RECORD_TO = typeof __PZ_RECORD_TO__ === 'string' ? __PZ_RECORD_TO__ : ''
 const KEY = 'pointzero.prototype.db'
+// The premade PDF reports, one per sample (data/report-<sample key>.pdf.b64), made by the real server.
+const PDFS = Object.fromEntries(Object.entries(import.meta.glob('./data/report-*.pdf.b64', { query: '?raw', import: 'default', eager: true }))
+  .map(([p, b64]) => [p.match(/report-(.+)\.pdf\.b64$/)[1], b64]))
 const PILLARS = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
 const NOT_HERE = (what) => `${what} is not in this prototype. It works in the full app.`
 
@@ -27,13 +33,30 @@ function load() {
     if (db && db.items) return db
   } catch { /* start again from the seed */ }
   const now = Date.now()
-  return { items: Object.fromEntries(SEED.map((it, i) => [it.id, { item: it, created: now - (i + 1) * 3600_000 }])), audit: [], prefs: {}, proposal: null, backups: [] }
+  // The seed: finished sample projects, and the files uploaded to them ({ items, files }; an array of items before).
+  const items = Array.isArray(SEED) ? SEED : SEED.items
+  return { items: Object.fromEntries(items.map((it, i) => [it.id, { item: it, created: now - (i + 1) * 3600_000 }])), files: Array.isArray(SEED) ? {} : SEED.files ?? {}, audit: [], prefs: {}, proposal: null, backups: [] }
 }
 let db = load()
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* storage full: keep going in memory */ } }
 
 /** Start the prototype again from its sample data. */
 export function resetPrototype() { localStorage.removeItem(KEY); db = load(); save() }
+
+// Uploaded files, per project: the text is kept; the list leaves it out, as the server does.
+const filesOf = (id) => db.files?.[id] ?? []
+const publicFile = (a) => { const out = { ...a }; delete out.text; return out }
+/** A file's passages: its paragraphs, joined up to about 700 characters each. */
+function passagesOf(text) {
+  const out = []
+  let cur = ''
+  for (const p of String(text ?? '').split(/\n\s*\n/)) {
+    if (cur && cur.length + p.length > 700) { out.push(cur.trim()); cur = '' }
+    cur += `${p}\n\n`
+  }
+  if (cur.trim()) out.push(cur.trim())
+  return out
+}
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const fail = (status, error) => json({ error }, status)
@@ -128,7 +151,11 @@ async function route(method, path, query, body) {
 
   // The model, played back.
   if (path === '/api/ollama/api/tags') return json(TAGS)
-  if (path === '/api/ollama/api/chat' || path === '/api/ollama/api/generate') return playback(path.replace('/api/ollama', ''), body ?? {})
+  if (path === '/api/ollama/api/chat' || path === '/api/ollama/api/generate') {
+    // A recording build (build.mjs, PZ_RECORD_TO) asks the real model, through the recorder.
+    if (RECORD_TO) return realFetch(`${RECORD_TO}${path.replace('/api/ollama', '')}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) })
+    return playback(path.replace('/api/ollama', ''), body ?? {})
+  }
 
   if (path === '/api/sprints' && method === 'GET') {
     const all = Object.values(db.items).sort((a, b) => b.created - a.created).map((x) => x.item)
@@ -164,20 +191,61 @@ async function route(method, path, query, body) {
     if (format !== 'pdf') return fail(503, NOT_HERE(`The ${format === 'md' ? 'Markdown' : 'HTML'} report`))
     await sleep(3200)
     const item = getItem(decodeURIComponent(m[1]))
-    const pdf = /\bbike|\bcycl/i.test(`${item.title} ${item.problemStatement}`) ? PDF_BIKE : PDF_CLINIC
+    // The sample's own report; any other project gets the first sample's, which the report itself names.
+    const pdf = PDFS[scenarioFor(item.problemStatement)?.key] ?? Object.values(PDFS)[0]
+    if (!pdf) return fail(503, NOT_HERE('The PDF report'))
     const bytes = Uint8Array.from(atob(pdf.trim()), (c) => c.charCodeAt(0))
     return new Response(new Blob([bytes], { type: 'application/pdf' }), { status: 200, headers: { 'content-type': 'application/pdf' } })
   }
   if (path === '/api/export/html-pdf' || path === '/api/export/slides-pdf') return fail(503, NOT_HERE('Printing this output to PDF'))
 
-  // Attachments: none in the prototype.
+  // Attachments: kept in this browser, as text (daemon/src/pointzero/attachments/store.ts).
   if (path === '/api/attachments/info') return json({ maxBytes: 20971520, types: ['pdf', 'docx', 'pptx', 'txt', 'md', 'csv'], ollamaRemote: false })
   if ((m = path.match(/^\/api\/sprints\/([^/]+)\/attachments$/))) {
-    if (method === 'GET') return json({ attachments: [] })
-    return fail(503, NOT_HERE('Uploading files'))
+    const id = decodeURIComponent(m[1])
+    if (method === 'GET') return json({ attachments: filesOf(id).map(publicFile) })
+    const name = String(body?.name ?? '').slice(0, 200)
+    const ext = (name.split('.').pop() ?? '').toLowerCase()
+    if (!['txt', 'md', 'csv'].includes(ext)) return fail(415, NOT_HERE(`Reading .${ext} files`))
+    let text
+    try { text = new TextDecoder().decode(Uint8Array.from(atob(String(body?.data ?? '')), (x) => x.charCodeAt(0))) } catch { return fail(400, 'The file could not be read.') }
+    await sleep(700)
+    const a = { id: `at_${Math.random().toString(36).slice(2, 14)}`, sprintId: id, name, ext, size: text.length, permission: body?.permission === 'stored_only' ? 'stored_only' : 'read',
+      status: 'ready', message: null, pages: null, chars: text.length, uploadedAt: new Date().toISOString(), lastReadAt: null, readable: true, notes: null, notesAt: null, text }
+    a.passages = passagesOf(text).length
+    db.files = { ...(db.files ?? {}), [id]: [...filesOf(id), a] }
+    save()
+    return json({ attachment: publicFile(a) })
   }
-  if (path.match(/^\/api\/sprints\/[^/]+\/attachments\/retrieve$/)) return json({ chunks: [], results: [] })
-  if (path.match(/^\/api\/sprints\/[^/]+\/attachments\//)) return fail(404, 'not found')
+  if ((m = path.match(/^\/api\/sprints\/([^/]+)\/attachments\/retrieve$/))) {
+    const id = decodeURIComponent(m[1])
+    const ts = String(body?.query ?? '').toLowerCase().match(/[a-z0-9]{3,}/g) ?? []
+    const only = Array.isArray(body?.only) && body.only.length ? new Set(body.only) : null
+    const once = new Set(body?.allowOnce ?? [])
+    const k = Math.max(1, Math.min(8, Number(body?.k) || 3))
+    const start = Number(body?.start) || 0
+    const open = filesOf(id).filter((a) => (!only || only.has(a.id)) && (a.permission === 'read' || once.has(a.id)))
+    const passages = open.flatMap((a) => passagesOf(a.text).map((text, n) => ({ attachmentId: a.id, name: a.name, n, text,
+      score: ts.length ? ts.filter((t) => text.toLowerCase().includes(t)).length : (n < start ? 0 : 1 / (n + 1)) })))
+      .filter((p) => p.score > 0).sort((x, y) => y.score - x.score || x.n - y.n).slice(0, k)
+    // As the server does: a file .0 read from is marked read now.
+    const read = new Set(passages.map((p) => p.attachmentId))
+    if (read.size) { const at = new Date().toISOString(); db.files[id] = filesOf(id).map((x) => (read.has(x.id) ? { ...x, lastReadAt: at } : x)); save() }
+    return json({ passages, storedOnly: [] })
+  }
+  if ((m = path.match(/^\/api\/sprints\/([^/]+)\/attachments\/([^/]+)(?:\/(text|notes|file|layout))?$/))) {
+    const id = decodeURIComponent(m[1])
+    const a = filesOf(id).find((x) => x.id === m[2])
+    if (!a) return fail(404, 'not found')
+    const put = (patch) => { db.files[id] = filesOf(id).map((x) => (x.id === a.id ? { ...x, ...patch } : x)); save(); return { ...a, ...patch } }
+    if (m[3] === 'text') return json({ passages: passagesOf(a.text) })
+    if (m[3] === 'layout') return json({ kind: 'passages' })
+    if (m[3] === 'file') return new Response(new Blob([a.text], { type: 'text/plain' }), { status: 200, headers: { 'content-type': 'application/octet-stream' } })
+    if (m[3] === 'notes') return json({ attachment: publicFile(put({ notes: String(body?.notes ?? '').slice(0, 4000), notesAt: new Date().toISOString() })) })
+    if (method === 'PATCH') return json({ attachment: publicFile(put({ permission: body?.permission === 'stored_only' ? 'stored_only' : 'read', ...(body?.permission === 'stored_only' ? { notes: null } : {}) })) })
+    if (method === 'DELETE') { db.files[id] = filesOf(id).filter((x) => x.id !== a.id); save(); return json({ ok: true }) }
+    return fail(405, 'not allowed')
+  }
 
   // Web research, simulated.
   if (path === '/api/research/settings') {

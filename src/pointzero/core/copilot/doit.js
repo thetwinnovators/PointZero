@@ -245,7 +245,8 @@ export function buildPlan(task, known, opts = {}) {
   const steps = []
   const dropped = new Set()
   for (const s of task?.steps ?? []) {
-    const unmet = s.when === 'webResearch' && !yes(known.webResearch?.value)
+    // A step for a request that comes with files (core/copilot/scenarios.js) runs only for one.
+    const unmet = (s.when === 'webResearch' && !yes(known.webResearch?.value)) || (s.when === 'scenario' && !opts.scenario)
     if (done.has(s.id)) continue
     if (unmet || exclude.has(s.id) || (s.dependsOn ?? []).some((d) => dropped.has(d))) { dropped.add(s.id); continue }
     if (opts.keepStatement && s.id === 'approve-statement') continue
@@ -267,7 +268,7 @@ export function buildPlan(task, known, opts = {}) {
       ...(opts.overrides?.[s.id] ?? {}),
     })
   }
-  const optional = (task?.steps ?? []).filter((s) => s.optional && !done.has(s.id) && !(s.when === 'webResearch' && !yes(known.webResearch?.value))).map((s) => ({ id: s.id, label: s.label, included: !dropped.has(s.id) }))
+  const optional = (task?.steps ?? []).filter((s) => s.optional && !done.has(s.id) && !(s.when === 'webResearch' && !yes(known.webResearch?.value)) && !(s.when === 'scenario' && !opts.scenario)).map((s) => ({ id: s.id, label: s.label, included: !dropped.has(s.id) }))
   return {
     task: task?.id ?? null,
     steps,
@@ -297,7 +298,7 @@ export function formatDuration(seconds) {
 // ── Unattended runs (unattended update §2) ──────────────────────────────────
 
 /** Decision points an unattended run can never pass, whatever the manifest, plan or prompt says (UA-2, UA-6). */
-export const ALWAYS_QUEUED = new Set(['confirm-evidence', 'generate-report', 'accept-stale', 'disposition', 'delete', 'change-connectors'])
+export const ALWAYS_QUEUED = new Set(['confirm-evidence', 'check-evidence', 'generate-report', 'accept-stale', 'disposition', 'delete', 'change-connectors'])
 /** Hard gates a person may pre-authorize before an unattended run: the path shown to them, the model run and web research. */
 export const PREAUTHORIZABLE = new Set(['start-run', 'send-queries-off-machine', 'approve-path'])
 export const UNATTENDED_DEFAULTS = { maxMinutes: 60, maxSteps: 40, maxModelCalls: 30 }

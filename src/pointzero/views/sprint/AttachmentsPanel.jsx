@@ -29,7 +29,7 @@ import { Section } from './parts.jsx'
 import {
   attachmentInfo, listAttachments, uploadAttachment, setAttachmentPermission, deleteAttachment, attachmentText, attachmentLayout, attachmentFile,
 } from '../../core/api.js'
-import { readFileIntoProject, rememberFiles } from '../../core/fileKnowledge.js'
+import { readFileIntoProject, rememberFiles, ATTACHMENTS_CHANGED } from '../../core/fileKnowledge.js'
 import { addReviewItems, newReviewItem } from '../../core/review.js'
 import { saveBlob } from './downloads.js'
 import { streamChat } from '../../lib/llm/ollama.js'
@@ -224,6 +224,12 @@ export default function AttachmentsPanel({ s, title = 'Upload documents' }) {
     return list
   }).catch((e) => setError(String(e?.message ?? e))), [id])
   useEffect(() => { refresh(); attachmentInfo().then(setInfo).catch(() => {}) }, [refresh])
+  // Files Do it for me uploaded (doitStore upload-files): list them, and they are read like yours.
+  useEffect(() => {
+    const on = (e) => { if (!e.detail?.sprintId || e.detail.sprintId === id) refresh() }
+    window.addEventListener(ATTACHMENTS_CHANGED, on)
+    return () => window.removeEventListener(ATTACHMENTS_CHANGED, on)
+  }, [id, refresh])
 
   /** .0 reads a file and keeps its notes, pending your review (AT-13). */
   const readInto = useCallback(async (a) => {

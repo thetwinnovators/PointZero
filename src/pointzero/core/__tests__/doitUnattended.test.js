@@ -48,6 +48,7 @@ describe('what happens at each decision point (§2.3, UA-2, UA-6)', () => {
     expect(unattendedPolicy(step(p, 'export-report'), everything)).toBe('queue')
     // Even a gate declared soft cannot be downgraded if it is one of these.
     for (const id of ALWAYS_QUEUED) expect(unattendedPolicy({ gate: { id, class: 'soft' } }, everything)).toBe('queue')
+    expect(ALWAYS_QUEUED.has?.('check-evidence') ?? ALWAYS_QUEUED.includes('check-evidence')).toBe(true)   // only you can check evidence
   })
 })
 
