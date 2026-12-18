@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react'
 
 /** You, the project author (see core/team.js OWNER). example.com reaches nobody. */
-export const DEMO_USER = { name: 'Chech A.', email: 'chech.a@example.com', title: 'Project author' }
+export const DEMO_USER = { name: 'Mat K.', email: 'mat.k@example.com', title: 'Project author' }
 
 /** The providers on the sign-in page, acted out; no logos, no real redirects. */
 export const PROVIDERS = [
@@ -49,7 +49,9 @@ function read() {
     if (raw === 'signed-out') return null
     if (raw) {
       const s = JSON.parse(raw)
-      if (s && s.name) return s
+      // One demo account: its name always comes from DEMO_USER, so a session saved before a
+      // rename shows the new name (user, 2026-12-18: "Swap Chech A. to Mat K.").
+      if (s && s.name) return { ...s, name: DEMO_USER.name, email: s.email === 'chech.a@example.com' ? DEMO_USER.email : s.email }
     }
   } catch { /* unreadable: treated as signed out */ }
   return SIGNED_IN_BY_DEFAULT ? { ...DEMO_USER, provider: 'okta', since: null } : null

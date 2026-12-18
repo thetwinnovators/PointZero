@@ -15,7 +15,7 @@ describe('Claude review', () => {
   })
 
   it('approves or dismisses once, and refuses anything else', () => {
-    const p = propose('rv2', { kind: 'addition', who: 'Mat K.', ...draftFor('addition', 'Risks', () => 0) })
+    const p = propose('rv2', { kind: 'addition', who: 'Chech A.', ...draftFor('addition', 'Risks', () => 0) })
     expect(decide('rv2', p.id, 'merged')).toBeNull()
     expect(decide('rv2', p.id, 'approved')).toMatchObject({ status: 'approved' })
     expect(decide('rv2', p.id, 'dismissed')).toBeNull()

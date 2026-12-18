@@ -33,7 +33,7 @@ export const ITEM = {
 const SETTINGS = { company: { name: 'Fieldwork Studio', positioning: 'Research-led service design.', accent: '#0a7b83' }, rates: { currency: 'GBP', dayRate: 900 } }
 const TEAM = [{ name: 'Kel A.', role: 'edit' }]
 
-const draft = (o = {}) => draftProposal(ITEM, { settings: SETTINGS, team: TEAM, now: NOW, who: 'Chech A.', ...o })
+const draft = (o = {}) => draftProposal(ITEM, { settings: SETTINGS, team: TEAM, now: NOW, who: 'Mat K.', ...o })
 
 describe('draftProposal', () => {
   it('fills every slide with finished copy and no placeholders', () => {
@@ -127,15 +127,15 @@ describe('the approval gate', () => {
     const g = approvalGate(p)
     expect(g.ok).toBe(false)
     expect(g.reasons.join(' ')).toMatch(/blocker/)
-    expect(approve(p, 'Chech A.', NOW)).toBe(p)
+    expect(approve(p, 'Mat K.', NOW)).toBe(p)
   })
 
   it('opens when everything is cleared, records who and when, and locks', () => {
     const p = ready()
     expect(approvalGate(p).ok).toBe(true)
-    const a = approve(p, 'Chech A.', NOW)
+    const a = approve(p, 'Mat K.', NOW)
     expect(a.status).toBe('approved')
-    expect(a.approval).toEqual({ by: 'Chech A.', at: NOW.toISOString(), version: 1 })
+    expect(a.approval).toEqual({ by: 'Mat K.', at: NOW.toISOString(), version: 1 })
     expect(update(a, 'slides.summary', { title: 'Changed' }, NOW)).toBe(a)
     const e = editAgain(a, NOW)
     expect(e.status).toBe('draft')

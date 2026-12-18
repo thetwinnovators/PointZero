@@ -9,7 +9,7 @@ import { Stage } from '../Entry.jsx'
 export function TextboxDemo() {
   const [name, setName] = useState('')
   const [city, setCity] = useState('Harbour Town')
-  const [email, setEmail] = useState('chech.a@example')
+  const [email, setEmail] = useState('mat.k@example')
   const bad = email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
   return (
     <Stage label="States">

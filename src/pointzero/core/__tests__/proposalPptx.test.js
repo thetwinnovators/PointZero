@@ -7,7 +7,7 @@ import { buildProposalPptx, proposalMarkdown, proposalCover, deckAccent, pptxNam
 import { ITEM, NOW } from './proposal.test.js'
 
 const SETTINGS = { company: { name: 'Fieldwork Studio', positioning: 'Research-led service design.', accent: '#0a7b83' }, rates: { currency: 'GBP', dayRate: 900 } }
-const draft = () => draftProposal(ITEM, { settings: SETTINGS, team: [{ name: 'Kel A.', role: 'edit' }], now: NOW, who: 'Chech A.' })
+const draft = () => draftProposal(ITEM, { settings: SETTINGS, team: [{ name: 'Kel A.', role: 'edit' }], now: NOW, who: 'Mat K.' })
 const approved = (p = draft()) => ({ ...p, status: 'approved', version: 2 })
 
 describe('proposal PowerPoint', () => {

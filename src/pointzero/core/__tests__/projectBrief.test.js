@@ -21,7 +21,7 @@ describe('project brief', () => {
       { label: 'Company', value: 'Brightwell Dental' },
       { label: 'Kind', value: 'Client discovery' },
       { label: 'Path', value: "Understand a client's needs" },
-      { label: 'Owner', value: 'Chech A.' },
+      { label: 'Owner', value: 'Mat K.' },
     ])
   })
 

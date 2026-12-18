@@ -4,7 +4,7 @@ import { toolsFor, setClaude, configFor, connectedNote, TOOL_FOR, TOOLS, claudeR
   claudeTools, mayUse, toolsOff, setToolOn, allToolsOn, subscribeToolsOff } from '../claudeConnector.js'
 
 const kel = { id: 'tm_kela_1', name: 'Kel A.', role: 'view', colour: 1 }
-const mat = { id: 'tm_matk_5', name: 'Mat K.', role: 'edit', colour: 5 }
+const chech = { id: 'tm_checha_5', name: 'Chech A.', role: 'edit', colour: 5 }
 
 describe('Claude connector', () => {
   it('gives Claude only the tools the account’s permission allows', () => {
@@ -16,7 +16,7 @@ describe('Claude connector', () => {
   })
 
   it('connects and disconnects through one account only', () => {
-    const on = setClaude([kel, mat], kel.id, true)
+    const on = setClaude([kel, chech], kel.id, true)
     expect(on[0].claude).toBe(true)
     expect(on[1].claude).toBeUndefined()
     const off = setClaude(on, kel.id, false)
@@ -33,29 +33,29 @@ describe('Claude connector', () => {
 // User, 2026-12-08: "Can the user customize the claude permission?"
 describe('Claude can: a limit below the person’s own permission', () => {
   it('offers the person’s permission and every lower one, never more', () => {
-    expect(claudeRoleOptions(mat).map((r) => r.id)).toEqual(['view', 'comment', 'edit'])
+    expect(claudeRoleOptions(chech).map((r) => r.id)).toEqual(['view', 'comment', 'edit'])
     expect(claudeRoleOptions(kel).map((r) => r.id)).toEqual(['view'])
   })
 
   it('limits Claude when connecting, and the note says so', () => {
-    const [, m] = setClaude([kel, mat], mat.id, true, 'comment')
+    const [, m] = setClaude([kel, chech], chech.id, true, 'comment')
     expect(m.claudeRole).toBe('comment')
     expect(claudeRole(m)).toBe('comment')
     expect(toolsFor(claudeRole(m)).map((t) => t.name)).not.toContain('update_card')
-    expect(connectedNote(m)).toMatch(/Claude can comment \(Mat K\. can edit\): .*add_comment\.$/)
+    expect(connectedNote(m)).toMatch(/Claude can comment \(Chech A\. can edit\): .*add_comment\.$/)
   })
 
   it('never gives Claude more than the account, even after the person is lowered', () => {
-    const limited = { ...mat, claude: true, claudeRole: 'comment' }
+    const limited = { ...chech, claude: true, claudeRole: 'comment' }
     expect(claudeRole({ ...limited, role: 'view' })).toBe('view')
     expect(claudeRole({ ...kel, claudeRole: 'edit' })).toBe('view')
   })
 
   it('choosing the person’s own permission clears the limit; disconnecting drops it', () => {
-    const limited = [{ ...mat, claude: true, claudeRole: 'view' }]
-    expect('claudeRole' in setClaudeRole(limited, mat.id, 'edit')[0]).toBe(false)
-    expect(setClaudeRole(limited, mat.id, 'comment')[0].claudeRole).toBe('comment')
-    expect('claudeRole' in setClaude(limited, mat.id, false)[0]).toBe(false)
+    const limited = [{ ...chech, claude: true, claudeRole: 'view' }]
+    expect('claudeRole' in setClaudeRole(limited, chech.id, 'edit')[0]).toBe(false)
+    expect(setClaudeRole(limited, chech.id, 'comment')[0].claudeRole).toBe('comment')
+    expect('claudeRole' in setClaude(limited, chech.id, false)[0]).toBe(false)
   })
 })
 
@@ -65,7 +65,7 @@ describe('tools turned off in Settings', () => {
   afterEach(() => { allToolsOn() })
 
   it('takes a turned-off tool away from Claude, never adds one', () => {
-    const on = { ...mat, claude: true }
+    const on = { ...chech, claude: true }
     expect(claudeTools(on).map((t) => t.name)).toContain('update_card')
     setToolOn('update_card', false)
     expect(toolsOff()).toEqual(['update_card'])
@@ -81,7 +81,7 @@ describe('tools turned off in Settings', () => {
     setToolOn('delete_everything', false)
     expect(toolsOff()).toEqual([])
     setToolOn('add_comment', false)
-    const note = connectedNote({ ...mat, claude: true })
+    const note = connectedNote({ ...chech, claude: true })
     expect(note).toMatch(/Turned off in Settings: add_comment\./)
     expect(note).toMatch(/: list_projects, get_project, read_phase, search_project, update_card\./)
   })
@@ -93,6 +93,6 @@ describe('tools turned off in Settings', () => {
     allToolsOn()
     stop()
     expect(seen).toEqual([['read_phase'], []])
-    expect(claudeTools({ ...mat, claude: true })).toHaveLength(TOOLS.length)
+    expect(claudeTools({ ...chech, claude: true })).toHaveLength(TOOLS.length)
   })
 })

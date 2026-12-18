@@ -24,29 +24,29 @@ describe('the greeting', () => {
 
   it('fits the hour: Friday night, the middle of the night, early morning', () => {
     const friday = at(2026, 12, 11, 21)            // a Friday, 9pm
-    expect(all('Chech Aqua', friday)).toEqual(['Working on a Friday night, Chech?', "Friday night and you're here, Chech. That's dedication."])
-    expect(all('Chech', at(2026, 12, 9, 0, 30))).toEqual(expect.arrayContaining(["You're up late, Chech.", 'A true innovator never sleeps.']))
-    expect(all('Chech', at(2026, 12, 8, 23))).toContain('A true innovator never sleeps.')
-    expect(all('Chech', at(2026, 12, 9, 5, 45))).toContain("I see someone's an early bird.")
+    expect(all('Mat Kale', friday)).toEqual(['Working on a Friday night, Mat?', "Friday night and you're here, Mat. That's dedication."])
+    expect(all('Mat', at(2026, 12, 9, 0, 30))).toEqual(expect.arrayContaining(["You're up late, Mat.", 'A true innovator never sleeps.']))
+    expect(all('Mat', at(2026, 12, 8, 23))).toContain('A true innovator never sleeps.')
+    expect(all('Mat', at(2026, 12, 9, 5, 45))).toContain("I see someone's an early bird.")
   })
 
   it('mixes the time of day with the season and the day of the week', () => {
-    const lines = all('Chech', at(2026, 12, 7, 9))  // a Monday morning in winter
-    expect(lines).toEqual(expect.arrayContaining(['Good morning, Chech.', "Monday again, Chech. Let's make it count.", "Grab something warm, Chech. Let's think."]))
+    const lines = all('Mat', at(2026, 12, 7, 9))  // a Monday morning in winter
+    expect(lines).toEqual(expect.arrayContaining(['Good morning, Mat.', "Monday again, Mat. Let's make it count.", "Grab something warm, Mat. Let's think."]))
     expect(lines).toContain('When life sends you lemons... innovate.')
     expect(lines.some((l) => /evening|afternoon/i.test(l))).toBe(false)
   })
 
   it('a holiday wins, even at an odd hour', () => {
-    expect(all('Chech', at(2026, 12, 25, 1))).toEqual(["Merry Christmas, Chech! Don't stay too long."])
+    expect(all('Mat', at(2026, 12, 25, 1))).toEqual(["Merry Christmas, Mat! Don't stay too long."])
   })
 
   it('knows a quick return, a long absence and a first visit', () => {
     const now = at(2026, 12, 8, 15)
-    expect(all('Chech', now, { visit: earlier(now, 10) })).toEqual(expect.arrayContaining(["You're back so soon? You can do this all day!", "Back already? Let's GO!"]))
+    expect(all('Mat', now, { visit: earlier(now, 10) })).toEqual(expect.arrayContaining(["You're back so soon? You can do this all day!", "Back already? Let's GO!"]))
     expect(GREETINGS.some((g) => /Visit number/.test(g.text))).toBe(false)     // no visit count: it went stale (user, 2026-12-08)
-    expect(all('Chech', now, { visit: earlier(now, 60 * 24 * 30) })).toContain("Welcome back, Chech. It's been a while.")
-    expect(all('Chech', now, { visit: { last: null, today: 0 } })).toEqual(['Nice to meet you, Chech.'])
+    expect(all('Mat', now, { visit: earlier(now, 60 * 24 * 30) })).toContain("Welcome back, Mat. It's been a while.")
+    expect(all('Mat', now, { visit: { last: null, today: 0 } })).toEqual(['Nice to meet you, Mat.'])
   })
 
   it('reads well with no name', () => {
@@ -62,15 +62,15 @@ describe('staying fresh', () => {
   it('never shows the same line twice in a row', () => {
     const now = at(2026, 12, 8, 9)
     for (const g of GREETINGS.filter((x) => x.tier === 'day' && x.when({ hour: 9, weekday: 2, season: 'winter' }))) {
-      for (let i = 0; i < 10; i++) expect(pickGreeting('Chech', now, { avoid: g.text, random: () => i / 10 }).line).not.toBe(g.text)
+      for (let i = 0; i < 10; i++) expect(pickGreeting('Mat', now, { avoid: g.text, random: () => i / 10 }).line).not.toBe(g.text)
     }
   })
 
   it('after a "you\'re back" line, the next quick return gets an ordinary one', () => {
     const now = at(2026, 12, 8, 15)
-    const back = pickGreeting('Chech', now, { visit: earlier(now, 5), random: () => 0 })
+    const back = pickGreeting('Mat', now, { visit: earlier(now, 5), random: () => 0 })
     expect(GREETINGS.find((g) => g.text === back.line).tier).toBe('visit')
-    const next = pickGreeting('Chech', now, { visit: earlier(now, 5), avoid: back.line, random: () => 0 })
+    const next = pickGreeting('Mat', now, { visit: earlier(now, 5), avoid: back.line, random: () => 0 })
     expect(GREETINGS.find((g) => g.text === next.line).tier).toBe('day')
   })
 

@@ -5,7 +5,7 @@
 // the project; they only point, highlight and tap.
 
 /** The project's owner: you. */
-export const OWNER = { id: 'owner', name: 'Chech A.', role: 'owner' }
+export const OWNER = { id: 'owner', name: 'Mat K.', role: 'owner' }
 
 export const ROLES = [
   { id: 'view', label: 'Can view', note: 'Reads and highlights' },
@@ -33,7 +33,7 @@ export const TEST_PEOPLE = [
   { name: 'Eussuf A.', email: 'eussuf.a@example.com' },
   { name: 'Sarika K.', email: 'sarika.k@example.com' },
   { name: 'Nazli U.', email: 'nazli.u@example.com' },
-  { name: 'Mat K.', email: 'mat.k@example.com' },
+  { name: 'Chech A.', email: 'chech.a@example.com' },
 ]
 
 /**

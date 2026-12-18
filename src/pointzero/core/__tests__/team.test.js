@@ -11,17 +11,17 @@ const seq = (...xs) => { let i = 0; return () => xs[i++ % xs.length] }
 describe('team simulation', () => {
   beforeEach(() => globalThis.localStorage?.clear?.())
 
-  it('has Chech A. as owner and three permissions', () => {
-    expect(OWNER).toMatchObject({ name: 'Chech A.', role: 'owner' })
+  it('has Mat K. as owner and three permissions', () => {
+    expect(OWNER).toMatchObject({ name: 'Mat K.', role: 'owner' })
     expect(ROLES.map((r) => r.label)).toEqual(['Can view', 'Can comment', 'Can edit'])
     expect(roleLabel('owner')).toBe('Owner')
-    expect(TEST_PEOPLE.map((p) => p.name)).toEqual(['Kel A.', 'Eussuf A.', 'Sarika K.', 'Nazli U.', 'Mat K.'])
+    expect(TEST_PEOPLE.map((p) => p.name)).toEqual(['Kel A.', 'Eussuf A.', 'Sarika K.', 'Nazli U.', 'Chech A.'])
     expect(TEST_PEOPLE.every((p) => p.email.endsWith('@example.com'))).toBe(true)
   })
 
   it('reads a name or an email address', () => {
     expect(parseInvitee('kel.a@example.com')).toEqual({ name: 'Kel A.', email: 'kel.a@example.com' })
-    expect(parseInvitee('mat k.')).toEqual({ name: 'Mat K.', email: 'mat.k@example.com' })
+    expect(parseInvitee('chech a.')).toEqual({ name: 'Chech A.', email: 'chech.a@example.com' })
     expect(parseInvitee('sam.lee@acme.org')).toEqual({ name: 'Sam L.', email: 'sam.lee@acme.org' })
     expect(parseInvitee('Priya')).toEqual({ name: 'Priya', email: '' })
     expect(parseInvitee('not@an')).toBeNull()
@@ -41,7 +41,7 @@ describe('team simulation', () => {
     r = invite(r.members, 'eussuf.a@example.com', 'comment')
     expect(r.member.colour).toBe(2)
     expect(invite(r.members, 'KEL.A@example.com').error).toMatch(/already/)
-    expect(invite(r.members, 'Chech A.').error).toMatch(/owns/)
+    expect(invite(r.members, 'Mat K.').error).toMatch(/owns/)
     expect(invite(r.members, 'bad@').error).toMatch(/valid/)
     expect(invite([], 'Nazli U.', 'admin').member.role).toBe('view')
   })
@@ -66,7 +66,7 @@ describe('team simulation', () => {
   it('saves the team per project and tells listeners', () => {
     const seen = []
     const off = onTeamChange((pid, list) => seen.push([pid, list.length]))
-    const { members } = invite([], 'Mat K.')
+    const { members } = invite([], 'Chech A.')
     saveTeam('p1', members)
     off()
     expect(seen).toEqual([['p1', 1]])
