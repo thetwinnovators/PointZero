@@ -14,6 +14,7 @@ Projects are kept in the browser's storage for that file.
 | Project creation | Real (the app's own flow), with the recorded model answers |
 | Web research | Sample results on reserved `.example` addresses (`samples.js`); each run says so in its warnings |
 | The PDF report | A "generating" pause, then a premade report made by the real server for the sample project (or the bike-shop sample, for a project about bikes) |
+| The admin role and the admin portal draft | Removed by the build: no role choice on sign-in, no admin menu item, no /admin page, nothing about admin in the app guide |
 | Dictation, file uploads, Idea Scout, image generation, card photos, restoring backups | Not in the prototype; each says so |
 
 The sample requests (both invented):

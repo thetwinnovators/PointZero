@@ -34,6 +34,59 @@ function hashAddress() {
   }
 }
 
+/**
+ * No admin in the prototype (user, 2026-12-18: "remove the admin feature from the prototype"):
+ * no role choice on sign-in, nobody is an admin (so no Admin portal item in the user menu),
+ * and no /admin page. Applied to this build only; the app keeps it. Each removal must apply,
+ * or the build stops, so a change in the app cannot quietly bring admin back.
+ */
+const NO_ADMIN = {
+  'src/pointzero/PointZeroApp.jsx': [
+    [/^[ \t]*admin: \(\) => import\('\.\/views\/admin\/AdminDraftView\.jsx'\),\r?\n/m, ''],
+    [/^const AdminDraftView = lazy\(PAGES\.admin\)\r?\n/m, ''],
+    [/^[ \t]*<Route path="\/admin" element=\{<AdminDraftView \/>\} \/>\r?\n/m, ''],
+  ],
+  'src/pointzero/core/session.js': [
+    [/export const isAdmin = \(session\) => session\?\.role === 'admin'/, 'export const isAdmin = () => false'],
+    [/role: role === 'admin' \? 'admin' : 'member'/, "role: 'member'"],
+  ],
+  'src/pointzero/views/auth/SignInView.jsx': [
+    [/\{\/\* Demo only: an admin lands[\s\S]*?<\/div>\r?\n(\s*<Button pzId="auth\.continue")/, '$1'],
+  ],
+}
+// The app guide (Help and .0 read it) loses its admin entries too, so nothing points to admin.
+const NO_ADMIN_GUIDE = {
+  'src/pointzero/views/admin/admin.pz.json': () => true,
+  'src/pointzero/shell.pz.json': (e) => e.id === 'auth.role' || e.id === 'shell.user.admin',
+}
+function noAdmin() {
+  return {
+    name: 'prototype-no-admin',
+    enforce: 'pre',
+    transform(code, id) {
+      const guide = Object.keys(NO_ADMIN_GUIDE).find((f) => posix(id).split('?')[0].endsWith(f))
+      if (guide) {
+        const json = JSON.parse(code), drop = NO_ADMIN_GUIDE[guide]
+        let dropped = 0
+        for (const k of ['pages', 'components']) {
+          const kept = (json[k] ?? []).filter((e) => !drop(e))
+          dropped += (json[k] ?? []).length - kept.length
+          json[k] = kept
+        }
+        if (!dropped) throw new Error(`No admin: ${guide} has no admin entries any more. Update NO_ADMIN_GUIDE in build.mjs.`)
+        return JSON.stringify(json)
+      }
+      const file = Object.keys(NO_ADMIN).find((f) => posix(id).split('?')[0].endsWith(f))
+      if (!file) return null
+      for (const [find, put] of NO_ADMIN[file]) {
+        if (!find.test(code)) throw new Error(`No admin: ${file} no longer matches ${find}. Update NO_ADMIN in build.mjs.`)
+        code = code.replace(find, put)
+      }
+      return code
+    },
+  }
+}
+
 /** Two typefaces only, as in the real build (vite.pointzero.config.js). */
 function twoTypefacesOnly() {
   return {
@@ -52,7 +105,7 @@ await build({
   base: './',
   logLevel: 'warn',
   publicDir: false,
-  plugins: [hashAddress(), react(), tailwindcss(), twoTypefacesOnly()],
+  plugins: [hashAddress(), noAdmin(), react(), tailwindcss(), twoTypefacesOnly()],
   resolve: {
     // Dictation needs a downloaded speech model: not in the prototype.
     alias: [{ find: /^.*\/lib\/speech\/dictation\.js$/, replacement: join(HERE, 'dictation.js') }],
