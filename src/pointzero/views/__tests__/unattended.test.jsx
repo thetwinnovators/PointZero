@@ -92,9 +92,10 @@ async function answerHealthQuestions({ web = 'No' } = {}) {
   await inPanel().findByText('Who is the primary user?')
   // One question at a time: each choice moves on to the next by itself.
   for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(await inPanel().findByRole('button', { name: o }))
-  fireEvent.click(await inPanel().findByRole('button', { name: 'Continue' }))
-  await inPanel().findByText('Plan: start a research project')
-  await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
+  // Create project & continue (user, 2026-12-18): the project is made, its outcomes shown, and .0 waits to resume.
+  fireEvent.click(await inPanel().findByRole('button', { name: 'Create project & continue' }))
+  await inPanel().findByText('Resume: what .0 does next', {}, T)
+  await waitFor(() => expect(inPanel().getByRole('button', { name: 'Resume unattended' }).disabled).toBe(false))
 }
 
 beforeEach(() => {
@@ -118,12 +119,13 @@ describe('an unattended run (unattended update test 15, Unattended mode)', () =>
     app()
     await askDoIt()
     await answerHealthQuestions()
-    fireEvent.click(inPanel().getByRole('radio', { name: /Run unattended/ }))
+    // Run unattended is the default at the resume point (user, 2026-12-18).
+    expect(inPanel().getByRole('radio', { name: /Run unattended/ }).checked).toBe(true)
     expect(inPanel().getByText(/Keep this window open and your computer awake/)).toBeTruthy()
     expect(inPanel().getByRole('checkbox', { name: /Run the analysis \(6 stages\) with qwen2.5:7b/ }).checked).toBe(true)
-    expect(inPanel().getByRole('checkbox', { name: /Use this path: Problem framing, .*Executive summary/ }).checked).toBe(true)   // CP-15: shown, then pre-authorized
+    expect(inPanel().queryByRole('checkbox', { name: /Use this path/ })).toBeNull()   // the project and its path exist already
     expect(inPanel().getByText(/Always waits for you: confirming sources, and making the report/)).toBeTruthy()
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start unattended run' }))
+    fireEvent.click(inPanel().getByRole('button', { name: 'Resume unattended' }))
     expect(screen.getByText(/.0 is running unattended\. Keep this window open/)).toBeTruthy()
 
     // No decision cards: it runs to the end on its own.
@@ -140,7 +142,7 @@ describe('an unattended run (unattended update test 15, Unattended mode)', () =>
     expect(sprint.problemStatement).toMatch(/^Gym members who lift track workouts in one app/)
     const items = Object.fromEntries((sprint.reviewItems ?? []).map((r) => [r.kind === 'stage' ? r.target : r.kind, r.group]))
     expect(items).toMatchObject({ provisional: 'provisional', decision: 'decision', stage1: 'content', stage5: 'content', stage6: 'content' })
-    expect(sprint.copilotSessions.at(-1)).toMatchObject({ mode: 'unattended', state: 'waiting', preAuthorization: { allow: ['approve-path', 'start-run'], research: false } })
+    expect(sprint.copilotSessions.at(-1)).toMatchObject({ mode: 'unattended', state: 'waiting', preAuthorization: { allow: ['start-run'], research: false } })
     expect(sprint.copilotSessions.at(-1).steps.find((s) => s.id === 'approve-statement')).toMatchObject({ approvedBy: 'provisional' })
     expect(sprint.copilotAssumptions.map((a) => a.id)).toEqual(['as_discovery'])
     const acts = audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)
@@ -156,18 +158,17 @@ describe('an unattended run (unattended update test 15, Unattended mode)', () =>
     expect(store.items.find((x) => x.id === sprint.id).reviewItems.find((r) => r.kind === 'decision').state).toBe('approved')
   }, 60_000)
 
-  it('with the problem statement draft not allowed, it stops before creating anything and says so', async () => {
+  it('with the analysis not allowed, it queues it and what needs it; Continue, watched asks you as usual', async () => {
     app()
     await askDoIt()
     await answerHealthQuestions()
-    fireEvent.click(inPanel().getByRole('radio', { name: /Run unattended/ }))
-    expect(inPanel().getAllByText('Without it, the run stops before the project is created.')).toHaveLength(2)   // the statement and the path
-    fireEvent.click(inPanel().getByRole('checkbox', { name: /Use .0's draft of the problem statement/ }))
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start unattended run' }))
+    fireEvent.click(inPanel().getByRole('checkbox', { name: /Run the analysis \(6 stages\)/ }))
+    fireEvent.click(inPanel().getByRole('button', { name: 'Resume unattended' }))
     await inPanel().findByText('Waiting for you', { selector: 'h3' }, { timeout: 20000 })
-    expect(store.saved.filter((x) => x.id !== 'old')).toEqual([])
-    expect(inPanel().getByRole('button', { name: 'Continue, watched' })).toBeTruthy()
+    expect(fullRuns()).toHaveLength(0)
+    const sprint = store.items.find((x) => x.id !== 'old')
+    expect(sprint.copilotSessions.at(-1).steps.find((x) => x.id === 'run-analysis').status).toBe('queued')
     fireEvent.click(inPanel().getByRole('button', { name: 'Continue, watched' }))
-    await inPanel().findByText('Approve this problem statement?', {}, T)               // asks you as usual now
+    await inPanel().findByText('Start the analysis (6 stages)?', {}, T)               // asks you as usual now
   }, 40_000)
 })

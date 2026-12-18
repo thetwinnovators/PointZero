@@ -452,13 +452,13 @@
     },
     {
       "id": "overview.path.edit",
-      "label": "Path (edit)",
-      "description": "The path's name in the facts under the project's title.",
-      "does": "Opens the path editor, where you add or take off outputs.",
+      "label": "Path: Select an outcome",
+      "description": "Select an outcome, in the facts under the project's title (user, 2026-12-18).",
+      "does": "Opens Outputs: every outcome and artifact PointZero can make, the ones on this path, and the path editor, where you add or take off outputs.",
       "appearsOn": [
         "page.project.overview"
       ],
-      "help": "Select the path's name to change what this project makes.",
+      "help": "Select Select an outcome to see everything you can get and change what this project makes.",
       "explain": "What is already made stays on the project; only new steps start from the beginning."
     },
     {
@@ -559,17 +559,6 @@
       ],
       "help": "Select it, or press Escape.",
       "explain": "Nothing changes on the project."
-    },
-    {
-      "id": "overview.brief.edit",
-      "label": "Edit the brief",
-      "description": "Beside the Brief title on the project overview, or under it when the brief is empty.",
-      "does": "Opens Define, where the brief's answers are written.",
-      "appearsOn": [
-        "page.project.overview"
-      ],
-      "help": "Select it to change what the brief says.",
-      "explain": "The brief is your answers in Define; editing them there updates it here."
     }
   ]
 }

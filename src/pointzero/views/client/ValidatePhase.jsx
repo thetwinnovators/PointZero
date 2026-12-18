@@ -196,13 +196,13 @@ export default function ValidatePhase({ s }) {
                 Accept all ({drafts.length})
               </Button>
             </div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{drafts.map(card)}</div>
+            <div className="grid gap-4 pg-md:grid-cols-2 pg-xl:grid-cols-3">{drafts.map(card)}</div>
           </section>
         )}
 
         {accepted.length > 0 ? (
           <section aria-label={`Register, ${accepted.length} hypotheses`} className="flex flex-col gap-3">
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 pg-md:grid-cols-2 pg-xl:grid-cols-3">
               {/* The add tile comes first in the list (user, 2026-12-10). */}
               <Button pzId="validate.add" variant="add" icon={Plus} className="h-24 self-start px-6" disabled={adding} onClick={() => add()}>Add hypothesis</Button>
               {accepted.map(card)}

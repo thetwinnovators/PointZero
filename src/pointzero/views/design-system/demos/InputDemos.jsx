@@ -13,7 +13,7 @@ export function TextboxDemo() {
   const bad = email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
   return (
     <Stage label="States">
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 pg-md:grid-cols-2">
         <TextField pzId="ds.demo" data-pz-entity-id="textbox-empty" label="Project name" hint="Shown on the project card." value={name} onChange={(e) => setName(e.target.value)} placeholder="For example, Clinic booking" />
         <TextField pzId="ds.demo" data-pz-entity-id="textbox-filled" label="Client's city" value={city} onChange={(e) => setCity(e.target.value)} counter={`${city.length} of 60`} maxLength={60} />
         <TextField pzId="ds.demo" data-pz-entity-id="textbox-error" label="Contact email" value={email} onChange={(e) => setEmail(e.target.value)} error={bad ? 'Add the part after the dot, such as .com, so the address can be used.' : null} required />
@@ -29,7 +29,7 @@ export function DropdownDemo() {
   const [v, setV] = useState('interview')
   return (
     <Stage label="States">
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 pg-md:grid-cols-2">
         <SelectField pzId="ds.demo" data-pz-entity-id="dropdown" label="Where the answer came from" value={v} onChange={(e) => setV(e.target.value)} hint="Five options or more; fewer go in a radio group." options={[
           { value: 'interview', label: 'Client interview' }, { value: 'document', label: 'Client document' }, { value: 'survey', label: 'Survey' },
           { value: 'analytics', label: 'Analytics' }, { value: 'desk', label: 'Desk research' },

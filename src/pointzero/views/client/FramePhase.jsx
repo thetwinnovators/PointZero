@@ -189,8 +189,8 @@ export default function FramePhase({ s }) {
           <Button pzId="frame.fill-brief" variant="agent" icon={FileText} onClick={fillBrief} disabled={filling || guessing}>Fill from the brief</Button>
           <Button pzId="frame.guess" variant="agent" icon={PointIcon} onClick={guess} disabled={guessing || filling || !canGuess}>Guess the rest</Button>
         </>} />
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <div className="flex min-w-0 flex-col gap-8 lg:order-1">
+    <div className="grid items-start gap-8 pg-lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="flex min-w-0 flex-col gap-8 pg-lg:order-1">
 
         {filling && (
           <Generating label="Reading the brief…"
@@ -220,7 +220,7 @@ export default function FramePhase({ s }) {
           <Section key={g.key} id={`frame-${g.key}`} title={g.title} icon={GROUP_ICON[g.key]}>
             {/* Two columns from medium screens up (user, 2026-12-07: "2 column design";
                 was three on wide), one on narrow; long answers and notes take the full row. */}
-            <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 pg-md:grid-cols-2">
               {INTAKE_FIELDS.some((f) => f.group === g.key && isGuess(item, f.key)) && (
                 <p data-pz-id="frame.intake.guessed" role="note" className="col-span-full flex items-start gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-body text-ink">
                   <PointIcon size={16} className="mt-1 shrink-0 text-primary" />
@@ -324,7 +324,7 @@ export default function FramePhase({ s }) {
         </SectionLook.Provider>
       </div>
 
-      <aside aria-label="What you know" className="flex flex-col gap-4 lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2">
+      <aside aria-label="What you know" className="flex flex-col gap-4 pg-lg:sticky pg-lg:top-[var(--pz-sprint-top)] pg-lg:order-2">
         <KnownTracker item={item} onFind={focusIntake} />
       </aside>
     </div>

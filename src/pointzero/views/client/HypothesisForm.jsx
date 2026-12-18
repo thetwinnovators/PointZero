@@ -65,7 +65,7 @@ export default function HypothesisForm({ initial = null, onSave, onCancel, saveL
         error={tried && short ? `Write at least ${MIN} characters, so it can be checked.` : undefined}
         className="resize-y"
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 pg-sm:grid-cols-2">
         <SelectField pzId="validate.form.type" label="Type" value={f.type} onChange={set('type')} options={TYPES} />
         <SelectField pzId="validate.form.risk" label="Risk if it is wrong" value={f.risk} onChange={set('risk')} options={RISK_OPTIONS}
           hint="How much it would matter if this turned out false. With confidence, it sets the priority." />
@@ -77,7 +77,7 @@ export default function HypothesisForm({ initial = null, onSave, onCancel, saveL
           hint={f.kind === 'client' ? 'Starts as Client-reported.' : f.kind === 'public' ? 'Starts as Sourced; its date sets how fresh it is.' : 'Starts as a Hypothesis: nothing backs it yet.'} />
       )}
       {f.kind === 'public' && !keepsBasis && (
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
+        <div className="grid gap-4 pg-sm:grid-cols-[minmax(0,1fr)_200px]">
           <TextField pzId="validate.form.source" label="Source" required value={f.sourceName} onChange={set('sourceName')} placeholder="Example: Company annual report 2025"
             error={tried && noSource ? 'Name the source, so it can be checked.' : undefined} />
           <TextField pzId="validate.form.date" label="Published" type="date" value={f.sourceDate} onChange={set('sourceDate')} hint="Leave empty if it has no date." />

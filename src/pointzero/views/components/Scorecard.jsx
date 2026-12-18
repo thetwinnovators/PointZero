@@ -91,7 +91,7 @@ export default function Scorecard({ scorecard }) {
   if (!(hasSubFactors || hasDrivers || hasDetractors)) return null
 
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-5 pg-lg:grid-cols-2">
       <div className="space-y-5">
         {hasDrivers && (
           <Panel data-pz-id="decide.scorecard.drivers" title="What's driving the score">

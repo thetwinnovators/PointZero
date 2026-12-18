@@ -68,7 +68,7 @@ export function CheckboxDemo() {
           <Cell caption="With a description"><Checkbox pzId="ds.demo" data-pz-entity-id="cb-desc" label="Anonymize names" description="Client and people names become initials." checked={a} onChange={(e) => setA(e.target.checked)} /></Cell>
         </div>
       </Stage>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 pg-md:grid-cols-2">
         <Stage label="Group with select all (mixed until all are ticked)">
           <CheckboxGroup pzId="ds.demo" entityId="cbg-report" legend="Sections in the report" hint="The cover page is always included." selectAll="All sections" options={SECTIONS} value={sections} onChange={setSections} />
         </Stage>
@@ -92,7 +92,7 @@ export function RadioDemo() {
   const [f, setF] = useState(true)
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 pg-md:grid-cols-2">
         <Stage label="Stacked, with descriptions">
           <RadioGroup pzId="ds.demo" entityId="rg-age" legend="How old is this evidence?" value={age} onChange={setAge} options={[
             { value: 'recent', label: 'This year', description: 'Counts in full.' },
@@ -156,7 +156,7 @@ export function RadioCardsDemo() {
       <Stage label="Cards, with icons and a line each: the start question">
         <RadioCards pzId="ds.demo" entityId="rc-start" legend="What are you starting from?" columns={3} value={start} onChange={setStart} options={START_OPTIONS} />
       </Stage>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 pg-md:grid-cols-2">
         <Stage label="Error, and a disabled option">
           <RadioCards pzId="ds.demo" entityId="rc-error" legend="Report format" required value={pick} onChange={setPick}
             error={pick ? null : 'Choose a format, so the report can be built.'}
@@ -250,7 +250,7 @@ export function SliderDemo() {
   const [w2, setW2] = useState(70)
   const [w3, setW3] = useState(25)
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4 pg-md:grid-cols-2">
       <Stage label="Rating, with words at the ends">
         <Slider pzId="ds.demo" data-pz-entity-id="slider-pain" label="How painful is booking today?" min={1} max={5} value={p} onChange={setP} format={pain} hint="Ask the front desk; one rating per person." />
       </Stage>
@@ -276,7 +276,7 @@ const staff = (v) => `${v} staff`
 export function RangeDemo() {
   const [r, setR] = useState([2, 10])
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4 pg-md:grid-cols-2">
       <Stage label="Two values on one scale">
         <RangeSlider pzId="ds.demo" entityId="range-staff" legend="Clinic size" min={1} max={50} value={r} onChange={setR} format={staff} hint="The audience for the questions: clinics of this size." />
       </Stage>
@@ -338,7 +338,7 @@ export function DatePickerDemo() {
   const [bad, setBad] = useState('2026-12-02')
   return (
     <Stage label="States (the calendar is the browser's own: select the calendar icon in the field)">
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 pg-md:grid-cols-2">
         <DateField pzId="ds.demo" data-pz-entity-id="date-empty" label="Interview date" value={empty} onChange={(e) => setEmpty(e.target.value)} hint="Leave empty if it is not booked yet." />
         <DateField pzId="ds.demo" data-pz-entity-id="date-filled" label="Proposal date" value={filled} onChange={(e) => setFilled(e.target.value)} />
         <DateField pzId="ds.demo" data-pz-entity-id="date-error" label="Start date" required min={TODAY} value={bad} onChange={(e) => setBad(e.target.value)}
@@ -355,7 +355,7 @@ export function DateRangeDemo() {
   const [a, setA] = useState({ start: '2026-12-14', end: '2026-12-18' })
   const [b, setB] = useState({ start: '2026-12-18', end: '2026-12-14' })
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4 pg-md:grid-cols-2">
       <Stage label="Valid: the span is written out">
         <DateRangeField pzId="ds.demo" entityId="dr-ok" legend="Interview window" min={TODAY} start={a.start} end={a.end} onChange={setA} />
       </Stage>
@@ -372,7 +372,7 @@ export function TimePickerDemo() {
   const [late, setLate] = useState('19:00')
   return (
     <Stage label="States">
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 pg-md:grid-cols-2">
         <TimeField pzId="ds.demo" data-pz-entity-id="time-empty" label="Call starts" value={empty} onChange={(e) => setEmpty(e.target.value)} step={900} hint="In 15-minute steps." />
         <TimeField pzId="ds.demo" data-pz-entity-id="time-filled" label="Interview starts" value={t} onChange={(e) => setT(e.target.value)} step={900} />
         <TimeField pzId="ds.demo" data-pz-entity-id="time-error" label="Workshop starts" value={late} min="08:00" max="18:00" onChange={(e) => setLate(e.target.value)}
@@ -436,7 +436,7 @@ export function FileUploadDemo() {
         </div>
       </Stage>
       <Stage label="Other states (pictures)">
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 pg-md:grid-cols-3">
           <Cell caption="Files dragged over it"><div className="w-full"><DropPicture over /></div></Cell>
           <Cell caption="Disabled, while files are read"><div className="w-full"><DropPicture disabled /></div></Cell>
           <Cell caption="Error: says what to do">

@@ -150,7 +150,7 @@
         {
           "id": "create-sprint",
           "label": "Create the project",
-          "does": "Saves the new project and opens it.",
+          "does": "Saves the new project and opens its overview.",
           "why": "Everything after this is saved on the project, step by step.",
           "anchor": "home.composer.start",
           "action": "action.create-sprint",
@@ -161,9 +161,21 @@
           "seconds": 3
         },
         {
+          "id": "show-outcomes",
+          "label": "Show the outcomes you can get",
+          "does": "Opens Path: Select an outcome on the project overview, so you see every outcome and artifact PointZero can make, then waits for you to resume.",
+          "why": "You choose what the project makes before .0 carries on.",
+          "anchor": "overview.path.edit",
+          "dependsOn": [
+            "create-sprint"
+          ],
+          "checkpoint": true,
+          "seconds": 3
+        },
+        {
           "id": "upload-files",
-          "label": "Upload the client's files",
-          "does": "Uploads the files that come with this request to Upload documents, one at a time, and waits while .0 reads each one and writes notes on it.",
+          "label": "Read the client's files",
+          "does": "Opens Upload documents, where the files you attached on New project are, and waits while .0 reads each one and writes notes on it. A file that comes with this request and is not there yet is uploaded first.",
           "why": "Every later step, the analysis included, reads those notes, so the score rests on what the files say.",
           "anchor": "define.files.attach",
           "action": "action.upload-files",
@@ -563,8 +575,8 @@
     },
     {
       "id": "action.upload-files",
-      "name": "Upload the client's files",
-      "description": "Uploads the files that come with a sample request to the project, for .0 to read (Do it for me).",
+      "name": "Read the client's files",
+      "description": "Waits while .0 reads the files you attached to the project, uploading any file of a sample request that is not there yet (Do it for me).",
       "risk": "low",
       "gates": [
         "apply"

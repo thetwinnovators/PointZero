@@ -131,7 +131,10 @@ describe('the plan (DF-1) and its gates (§4.4)', () => {
     expect(ids(without)).not.toEqual(expect.arrayContaining(['upload-files']))
     expect(ids(without).filter((x) => /evidence/.test(x))).toEqual([])
     const withFiles = ids(buildPlan(task, known, { scenario: 'towers' }))
-    expect(withFiles.indexOf('upload-files')).toBe(withFiles.indexOf('create-sprint') + 1)
+    // After the project is created and its outcomes shown (the checkpoint, user, 2026-12-18).
+    expect(withFiles.indexOf('show-outcomes')).toBe(withFiles.indexOf('create-sprint') + 1)
+    expect(withFiles.indexOf('upload-files')).toBe(withFiles.indexOf('show-outcomes') + 1)
+    expect(buildPlan(task, known, { scenario: 'towers' }).steps.find((s) => s.id === 'show-outcomes').checkpoint).toBe(true)
     expect(withFiles.slice(withFiles.indexOf('run-analysis'))).toEqual(expect.arrayContaining(['add-evidence', 'check-evidence']))
     expect(withFiles.indexOf('check-evidence')).toBe(withFiles.indexOf('add-evidence') + 1)
     expect(buildPlan(task, known, { scenario: 'towers' }).steps.find((s) => s.id === 'check-evidence').gate.class).toBe('hard')

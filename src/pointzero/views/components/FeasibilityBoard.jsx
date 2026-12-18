@@ -186,7 +186,7 @@ export default function FeasibilityBoard({ factors, onOpen, onMove, onReevaluate
   }
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,720px)_minmax(280px,1fr)]">
+    <div className="grid items-start gap-6 pg-xl:grid-cols-[minmax(0,720px)_minmax(280px,1fr)]">
     <figure className="flex flex-col gap-2" aria-label="Priority matrix: importance against feasibility">
       <div className="grid grid-cols-[auto_auto_1fr] gap-x-2">
         {/* The feasibility axis, bottom to top (vertical text: a row runs down the page). */}

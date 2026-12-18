@@ -13,9 +13,13 @@ import PrototypeNote from './PrototypeNote.jsx'
 import MemoryAddress from './MemoryAddress.jsx'
 import { registerScenarios } from '../../src/pointzero/core/copilot/scenarios.js'
 import { SCENARIOS } from './scenarios.js'
+import RECORDING from './data/recording.json'
 
 // The sample requests come with files and evidence that .0 uploads as it works.
-registerScenarios(SCENARIOS)
+// You type a rough draft and .0 improves it (user, 2026-12-18): both wordings are
+// the same sample. The improved one is the model's recorded answer to that draft.
+const improved = (draft) => RECORDING.find((r) => /^Rewrite this problem statement/.test(r.sys) && r.text.includes(draft))?.chunks.join('').trim()
+registerScenarios(SCENARIOS.map((s) => ({ ...s, also: [s.draft, improved(s.draft)].filter(Boolean) })))
 
 const app = <><PointZeroApp /><PrototypeNote /></>
 

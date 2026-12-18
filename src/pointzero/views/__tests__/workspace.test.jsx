@@ -136,7 +136,7 @@ describe('workspace', () => {
     open('/sprints/s1?phase=research')   // the interview is in Research (user, 2026-12-08)
     fireEvent.click(await screen.findByRole('radio', { name: 'Live interview' }))
     const list = await screen.findByRole('list', { name: 'Questions and answers' })
-    expect(list.className).toMatch(/md:grid-cols-2/)
+    expect(list.className).toMatch(/pg-md:grid-cols-2/)
     expect(screen.getByText('0 of 2 answered')).toBeTruthy()
     fireEvent.change(screen.getByLabelText(/Answer to question 2: COST/), { target: { value: 'About two hours a week.' } })
     expect(await screen.findByText('1 of 2 answered')).toBeTruthy()

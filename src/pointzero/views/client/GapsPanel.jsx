@@ -88,7 +88,7 @@ export default function GapsPanel({ map, onShow, renderConflict = null, onOpen =
           <h4 id="users-gaps-h" className="text-body font-semibold text-heading">Gaps to review</h4>
           {gaps.length ? (
             <>
-              <ul className="grid gap-2 lg:grid-cols-2">
+              <ul className="grid gap-2 pg-lg:grid-cols-2">
                 {shown.map((g) => (
                   <li key={g.id}>
                     <button type="button" data-pz-id="users.gap" data-pz-entity-id={g.intentId} onClick={() => onShow(g.intentId)}
@@ -117,7 +117,7 @@ export default function GapsPanel({ map, onShow, renderConflict = null, onOpen =
           <section aria-labelledby="users-conflicts-h" className="flex flex-1 flex-col gap-3 bg-page px-6 py-5">
             <h4 id="users-conflicts-h" className="text-body font-semibold text-heading">Conflicts you marked ({map.conflicts.length})</h4>
             {map.conflicts.length ? (
-              <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <ul className="grid items-start gap-4 pg-md:grid-cols-2 pg-xl:grid-cols-3">
                 {map.conflicts.map((c) => (
                   // The whole conflict card lives here, at the top, with its status,
                   // copy and delete; it used to sit under the map, out of sight

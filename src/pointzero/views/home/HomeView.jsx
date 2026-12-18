@@ -425,13 +425,13 @@ export default function HomeView() {
 
   return (
     <TechFrame classic backdrop={<Suspense fallback={null}><LandingGrid className="absolute inset-0" /></Suspense>}>
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-6 pb-16 pt-[68px] md:pt-[72px]">
+    <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-6 pb-16 pt-[68px] pg-md:pt-[72px]">
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The tagline above the heading was removed (user, 2026-12-03); it stays in the footer. */}
         {/* The title says what each step is for (user, 2026-12-03); the final mark stays teal. */}
         {step === 'start' && <p className="text-h1 font-medium text-ink/80">{greeting}</p>}
-        <h1 ref={heading} className="pz-gradient-text outline-none text-balance text-display font-semibold tracking-[-0.025em] text-heading md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
+        <h1 ref={heading} className="pz-gradient-text outline-none text-balance text-display font-semibold tracking-[-0.025em] text-heading pg-md:text-[56px] pg-md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
         <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-heading">{PAGE_TITLES[step].lead}</p>
       </div>
 
@@ -440,11 +440,11 @@ export default function HomeView() {
           behind its corners (base.css, pz-peek, pz-cascade); hidden on phones. */}
       <div className="relative">
       {/* The questions and the path are separate panels (user, 2026-12-03): no single panel for the logo to peek behind. */}
-      {step === 'start' && <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-signal md:block" />}
-      {step === 'start' && <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page md:block">
+      {step === 'start' && <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-signal pg-md:block" />}
+      {step === 'start' && <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page pg-md:block">
         <path d={ZERO} fillRule="evenodd" />
       </svg>}
-      <div data-pz-id="home.composer" className={`relative ${entering ? 'pz-cascade ' : ''}flex flex-col gap-5 ${step === 'start' ? 'pz-glass rounded-none px-5 py-4 md:px-7 md:py-5' : ''}`}>
+      <div data-pz-id="home.composer" className={`relative ${entering ? 'pz-cascade ' : ''}flex flex-col gap-5 ${step === 'start' ? 'pz-glass rounded-none px-5 py-4 pg-md:px-7 pg-md:py-5' : ''}`}>
       {sample && (
         <p role="note" className="flex items-start gap-2 border border-line bg-subtle px-3 py-2 text-body text-ink">
           <GraduationCap size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 flex-shrink-0" />
@@ -552,7 +552,7 @@ export default function HomeView() {
       <form data-pz-id="home.questions" className="flex flex-col gap-10" onSubmit={(e) => { e.preventDefault(); goPath() }} noValidate>
         {/* Your words, with the landing page's marks behind the panel, and a way back to edit them (user, 2026-12-03). */}
         <PeekPanel mark="zero">
-        <div className="flex flex-col gap-1 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
+        <div className="flex flex-col gap-1 pz-glass rounded-none px-5 py-4 pg-md:px-7 pg-md:py-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="pz-panel-heading text-h3 text-primary">Your project description</p>
             <Button pzId="home.questions.edit-description" size="sm" variant="tertiary" icon={Pencil} onClick={() => { setStep('start'); setTried(false) }} disabled={busy}>Edit</Button>
@@ -580,11 +580,11 @@ export default function HomeView() {
 
         {asClient && (
           <PeekPanel mark={asked.length + 1}>
-          <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
+          <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 pg-md:px-7 pg-md:py-5">
             <legend className="sr-only">One more, about the client</legend>
             <p aria-hidden="true" className="pz-panel-heading text-h3 text-primary">One more, about the client</p>
             <p className="-mt-2 text-caption text-ink-soft">Why we ask: {questionOf('clientName').why}</p>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 pg-sm:grid-cols-2">
               <TextField
                 pzId="home.client.name"
                 label="Client name"

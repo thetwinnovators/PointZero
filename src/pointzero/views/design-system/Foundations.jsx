@@ -52,7 +52,7 @@ function Ramp({ hue, title }) {
       <Sub>{title}</Sub>
       {/* The labels sit under the swatches, not on them: mid steps (400 to 500)
           cannot carry 4.5:1 text in either black or white. */}
-      <ul className="grid grid-cols-5 gap-x-0.5 gap-y-5 lg:grid-cols-10">
+      <ul className="grid grid-cols-5 gap-x-0.5 gap-y-5 pg-lg:grid-cols-10">
         {STEPS.map((s, i) => {
           const name = `--color-${hue}-${s}`
           const onWhite = Number(ratio(name, '--color-page'))
@@ -141,7 +141,7 @@ export function ColourSection() {
       {RAMPS.map(([hue, title]) => <Ramp key={hue} hue={hue} title={title} />)}
       <div>
         <Sub>Semantic colours</Sub>
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid gap-3 pg-md:grid-cols-2">
           {SEMANTIC.map(([k, label, Icon]) => (
             <li key={k} className="flex items-start gap-3 rounded-card p-4" style={{ background: `var(--color-${k}-tint)` }}>
               <Icon size={20} strokeWidth={1.5} aria-hidden="true" style={{ color: `var(--color-${k})` }} className="mt-0.5 shrink-0" />
@@ -157,7 +157,7 @@ export function ColourSection() {
         <div key={title}>
           <Sub>{title}</Sub>
           {intro && <p className="mb-3 max-w-[68ch] text-caption font-normal text-ink-soft">{intro}</p>}
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 pg-sm:grid-cols-3 pg-lg:grid-cols-5">
             {names.map((name) => (
               <li key={name} className="flex flex-col gap-1.5">
                 <span aria-hidden="true" className="h-14 rounded-card border border-line" style={{ background: `var(${name})` }} />
@@ -172,7 +172,7 @@ export function ColourSection() {
       <div>
         <Sub>Gradients</Sub>
         <p className="mb-3 max-w-[68ch] text-caption font-normal text-ink-soft">Only for .0. Each is made from palette colours, so it changes when they do. Text never sits on the strong gradients unless it is white and semibold.</p>
-        <ul className="grid gap-5 md:grid-cols-3">
+        <ul className="grid gap-5 pg-md:grid-cols-3">
           {GRADIENTS.map(([name, use]) => (
             <li key={name} className="flex flex-col gap-1.5">
               <span aria-hidden="true" className="h-20 rounded-card border border-line" style={{ backgroundImage: `var(${name})` }} />
@@ -253,7 +253,7 @@ export function TypeSection() {
           const t = scale[k] ?? {}
           const heading = face === 'Public Sans'
           return (
-            <li key={k} className="grid gap-2 border-b border-line py-4 last:border-b-0 md:grid-cols-[14rem_1fr]">
+            <li key={k} className="grid gap-2 border-b border-line py-4 last:border-b-0 pg-md:grid-cols-[14rem_1fr]">
               <div className="flex flex-col">
                 <span className="text-label text-heading">{label}</span>
                 <span className="text-caption font-normal text-ink-soft tabular-nums">{t.size} / {t.lineHeight ?? '24px'} / {t.weight ?? '400'}, {face}</span>
@@ -266,7 +266,7 @@ export function TypeSection() {
             </li>
           )
         })}
-        <li className="grid gap-2 py-4 md:grid-cols-[14rem_1fr]">
+        <li className="grid gap-2 py-4 pg-md:grid-cols-[14rem_1fr]">
           <div className="flex flex-col"><span className="text-label text-heading">Code and numeric</span><span className="text-caption font-normal text-ink-soft">Hanken Grotesk on the subtle chip; tabular figures</span></div>
           <div className="flex flex-wrap items-center gap-4"><code>model: local-7b</code><span className="text-h3 tabular-nums text-heading">1,048.50</span><span className="text-h3 tabular-nums text-heading">  911.07</span></div>
         </li>
@@ -300,7 +300,7 @@ export function LayoutSection() {
           ))}
         </ul>
       </div>
-      <div className="grid gap-8 md:grid-cols-2">
+      <div className="grid gap-8 pg-md:grid-cols-2">
         <div>
           <Sub>Breakpoints</Sub>
           <ul className="flex flex-col gap-1.5 text-caption text-ink">{bps.map((t) => <li key={t.name}><code>{t.name.replace('--pz-breakpoint-', '')}</code> from {t.value}</li>)}</ul>
@@ -333,7 +333,7 @@ export function ShapeSection() {
       </div>
       <div>
         <Sub>Elevation</Sub>
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-5 pg-sm:grid-cols-2 pg-lg:grid-cols-3">
           {shadows.map((t) => (
             <li key={t.name} className="flex h-24 flex-col justify-end rounded-md bg-page p-3" style={{ boxShadow: `var(${t.name})` }}>
               <code>{t.name}</code><span className="text-caption font-normal text-ink-soft">{t.note || 'Defined'}</span>
@@ -341,7 +341,7 @@ export function ShapeSection() {
           ))}
         </ul>
       </div>
-      <div className="grid gap-8 md:grid-cols-2">
+      <div className="grid gap-8 pg-md:grid-cols-2">
         <div>
           <Sub>Borders and dividers</Sub>
           <ul className="flex flex-col gap-3 text-caption text-ink">
@@ -383,7 +383,7 @@ export function MotionSection() {
           <p className="mt-3 text-caption font-normal text-ink-soft">With reduced motion set on your device, the square jumps instead of sliding.</p>
         </Stage>
       </div>
-      <div className="grid gap-8 md:grid-cols-3">
+      <div className="grid gap-8 pg-md:grid-cols-3">
         <div>
           <Sub>Focus ring</Sub>
           <span className="inline-flex h-10 items-center border border-line-field bg-page px-4 text-label text-heading outline-2 outline-offset-2 outline-focus">Focused control</span>

@@ -596,14 +596,14 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
       {/* Two-column map */}
       <div
         ref={containerRef}
-        className="relative flex flex-col gap-5 md:flex-row md:items-start"
+        className="relative flex flex-col gap-5 pg-md:flex-row pg-md:items-start"
       >
         {/* Arrow overlay — absolutely positioned over the container */}
         <ArrowOverlay paths={arrowPaths} />
 
         {/* Left column: pain notes grid (40%). Notes keep a sticky-note size, 12 to 14rem, instead of stretching across wide screens (user, 2026-12-09: "reduce the size"). */}
         {showPainCol && (
-          <TrayPanel as="h4" icon={MapPin} title="Pain points" count={pains.length} actions={badge} className={one ? 'w-full' : 'w-full md:w-[40%]'}
+          <TrayPanel as="h4" icon={MapPin} title="Pain points" count={pains.length} actions={badge} className={one ? 'w-full' : 'w-full pg-md:w-[40%]'}
             trayClassName="grid grid-cols-[repeat(auto-fill,minmax(12rem,14rem))] gap-3">
             <>
               {onAddPain && <AddPainCard onAdd={onAddPain} />}
@@ -626,8 +626,8 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
 
         {/* Right column: solution cards (60%) */}
         {showSolCol && (
-        <TrayPanel as="h4" icon={Lightbulb} title={one ? 'Solution concepts' : 'Solutions'} count={hasSolutions ? stage3.length : 0} actions={badge} className={one ? 'w-full' : 'w-full md:w-[60%]'}
-          trayClassName={one ? 'grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3' : 'grid grid-cols-1 gap-3 xl:grid-cols-2'}>
+        <TrayPanel as="h4" icon={Lightbulb} title={one ? 'Solution concepts' : 'Solutions'} count={hasSolutions ? stage3.length : 0} actions={badge} className={one ? 'w-full' : 'w-full pg-md:w-[60%]'}
+          trayClassName={one ? 'grid grid-cols-1 gap-3 pg-lg:grid-cols-2 pg-2xl:grid-cols-3' : 'grid grid-cols-1 gap-3 pg-xl:grid-cols-2'}>
           {/* Add a solution as its own row across the top, then the cards in even rows (user, 2026-12-09: "fix the layout"). */}
           {onAddSolution && (
             <div className="col-span-full">

@@ -21,6 +21,9 @@ export const SCENARIOS = [
     industry: 'Telecom towers',
     title: 'Tower fault repeat visits',
     statement: 'Field crews at Northmast Towers drive out twice to one in three tower faults, because the fault is not diagnosed before the truck leaves, so each repeat visit costs about 640 dollars and keeps a site down for an extra day while tenants claim service credits.',
+    // What you type in the prototype (user, 2026-12-18: you type, .0 improves it): the same
+    // facts, written roughly. .0's improved version is the model's own, recorded (data/recording.json).
+    draft: 'our field crews at Northmast Towers keep driving out twice to the same tower fault, about one in three of them, because nobody diagnoses the fault before the truck leaves. every repeat visit is around 640 dollars and the site stays down an extra day while the tenants claim service credits',
     answers: {
       what: 'About 31 percent of the 11,800 fault tickets last year needed a second visit, mostly power and rectifier faults that the first crew could not fix without a part.',
       who: 'The tenant carriers feel it too: their engineers escalate outages, and their account managers claim service-level credits from Northmast.',
@@ -173,6 +176,9 @@ Expected payback: 14 months, from avoided truck rolls and service credits.
     industry: 'Insurance',
     title: 'Small-business claims intake',
     statement: 'Small-business property claims at Brackwater Mutual take 19 days to reach an adjuster decision, because photos, invoices and police reports arrive piecemeal by email after the first call, so claims handlers spend a third of their day chasing documents and policyholders cancel at renewal.',
+    // What you type in the prototype (user, 2026-12-18: you type, .0 improves it): the same
+    // facts, written roughly. .0's improved version is the model's own, recorded (data/recording.json).
+    draft: 'small business property claims at Brackwater Mutual are slow, 19 days to get an adjuster decision. photos, invoices and police reports come in bits by email after the first call so the claims handlers spend a third of their day chasing documents, and policyholders cancel at renewal',
     answers: {
       what: 'First notice of loss is taken by phone, then the documents come by email over about two weeks; 62 percent of claims are missing at least one document after seven days.',
       who: 'Brokers are indirectly affected: they field the policyholder\'s complaints and lose renewals when claims drag.',
@@ -320,6 +326,9 @@ Expected savings: 1.1 million pounds a year from handling time and retained rene
     industry: 'Life sciences',
     title: 'Trial site enrolment',
     statement: 'Clinical trial sites working with Velline Clinical Research miss 58 percent of their enrolment targets, because pre-screening logs are kept in separate spreadsheets that study coordinators update by hand, so eligible patients are found too late and each month of delay costs the sponsor about 1.4 million dollars.',
+    // What you type in the prototype (user, 2026-12-18: you type, .0 improves it): the same
+    // facts, written roughly. .0's improved version is the model's own, recorded (data/recording.json).
+    draft: 'the trial sites we work with at Velline Clinical Research miss 58 percent of their enrolment targets. pre-screening logs are in separate spreadsheets the study coordinators update by hand so eligible patients are found too late, and every month of delay costs the sponsor about 1.4 million dollars',
     answers: {
       what: 'Coordinators re-key pre-screening data from the clinic schedule into a spreadsheet per study; eligible patients are often spotted after their visit has passed.',
       who: 'Sponsors are indirectly affected: they pay for each month a study runs late, and they add rescue sites.',

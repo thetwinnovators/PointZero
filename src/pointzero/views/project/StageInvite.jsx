@@ -53,7 +53,7 @@ export default function StageInvite({ stage, projectId, members, onSave, onClose
         <Button pzId="stage.invite.send" variant="primary" type="submit" form="stage-invite-form" icon={UserPlus} disabled={!who.trim()}>Invite</Button>
       </>}>
       <form id="stage-invite-form" className="flex flex-col gap-4 [&_label]:text-caption" onSubmit={(e) => { e.preventDefault(); add(who) }}>
-        <div className="grid items-end gap-3 sm:grid-cols-[1fr_11rem]">
+        <div className="grid items-end gap-3 pg-sm:grid-cols-[1fr_11rem]">
           <TextField pzId="stage.invite.who" label="Name or email" placeholder="kel.a@example.com" value={who} error={error || undefined}
             onChange={(e) => { setWho(e.target.value); setError('') }} autoComplete="off" />
           <SelectField pzId="stage.invite.role" label="Permission" options={ROLE_OPTIONS} value={role} onChange={(e) => setRole(e.target.value)} />

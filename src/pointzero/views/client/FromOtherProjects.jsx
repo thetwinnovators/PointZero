@@ -85,7 +85,7 @@ export default function FromOtherProjects({ item, save }) {
 
       {offered.length > 0 && (
         // Tiled cards, as the hypotheses and questions are (user, 2026-12-09).
-        <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid items-start gap-4 pg-md:grid-cols-2 pg-xl:grid-cols-3">
           {offered.map((r) => (
             <Card as="li" radius="card" interactive key={r.key} data-pz-id="validate.sources.reused.offer" data-pz-entity-id={r.key} className="flex flex-col gap-3 border border-line p-4 motion-reduce:transform-none">
               <div className="flex flex-wrap items-center gap-2"><NeedsReview />{r.differs && <ConflictPill />}</div>
@@ -113,7 +113,7 @@ export default function FromOtherProjects({ item, save }) {
       {accepted.length > 0 && (
         <div className="flex flex-col gap-3 border-t border-line pt-4">
           <h4 className="text-body font-semibold text-heading">Accepted here ({accepted.length})</h4>
-          <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid items-start gap-4 pg-md:grid-cols-2 pg-xl:grid-cols-3">
             {accepted.map((r) => {
               const clash = sourceConflict(item, r.key)
               return (

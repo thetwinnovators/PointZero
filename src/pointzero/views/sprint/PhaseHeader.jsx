@@ -40,7 +40,7 @@ export default function PhaseHeader({ title, description, download = null, actio
   const eyebrow = useContext(PageEyebrowContext)
   return (
     <header className="flex flex-col gap-2">
-      <div className="flex flex-col gap-x-10 gap-y-3 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-x-10 gap-y-3 pg-lg:flex-row pg-lg:items-start pg-lg:justify-between">
         {/* Wider than a reading column (user, 2026-12-08: "make this wider for all of the pages"). */}
         <div className="flex min-w-0 max-w-[120ch] flex-1 flex-col gap-1.5">
           {pageTitle && eyebrow && eyebrow !== title && <p className="text-body font-semibold text-title">{eyebrow}</p>}
@@ -48,7 +48,7 @@ export default function PhaseHeader({ title, description, download = null, actio
           {description && <p className="text-body text-ink">{description}</p>}
         </div>
         {/* Always on the title row from 1024 px (user, 2026-12-09: "top right ... on the same row as the title"). */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden lg:max-w-[55%] lg:shrink-0 lg:justify-end lg:pt-0.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden pg-lg:max-w-[55%] pg-lg:shrink-0 pg-lg:justify-end pg-lg:pt-0.5">
           {/* The same place on every page (user, 2026-12-08: "not consistently placed"). */}
           {download}
           {(actions || extra) && <div className="flex flex-wrap items-center gap-2">{actions}{extra}</div>}

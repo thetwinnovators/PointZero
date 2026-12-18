@@ -62,7 +62,7 @@ export function PillarScorecardDemo() {
   return (
     <Stage>
       <div className="flex flex-col gap-4">
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 pg-md:grid-cols-3">
           <StatTile label="Score" value="68"><VerdictBadge verdict="VALIDATE" title="Computed by PointZero from the five pillars." /></StatTile>
           <StatTile label="Pillars scored" value="5 of 5"><span className="text-caption font-normal text-ink-soft">Comparable with your other projects.</span></StatTile>
           <StatTile label="Evidence coverage">
@@ -136,7 +136,7 @@ export function GapListDemo() {
         {gaps.length > 0 && (
           <div className="flex flex-col gap-3 border-t border-line px-6 py-5">
             <h5 className="text-body font-semibold text-heading">Gaps to review</h5>
-            <ul className="grid gap-2 lg:grid-cols-2">
+            <ul className="grid gap-2 pg-lg:grid-cols-2">
               {gaps.map((g) => (
                 <li key={g.id}>
                   <button type="button" data-pz-id="ds.demo" data-pz-entity-id={`gap-${g.id}`} onClick={() => setShown(g.text)}
@@ -176,7 +176,7 @@ const QUEUE = [
 
 function ReviewRow({ r, on, onSelect, onDecide, className = '' }) {
   return (
-    <li className={`grid gap-2 border-b border-line px-3 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${on ? 'bg-primary-tint' : 'hover:bg-subtle'} ${className}`}>
+    <li className={`grid gap-2 border-b border-line px-3 py-3 last:border-b-0 pg-sm:grid-cols-[minmax(0,1fr)_auto] pg-sm:items-center ${on ? 'bg-primary-tint' : 'hover:bg-subtle'} ${className}`}>
       <button type="button" data-pz-id="ds.demo" data-pz-entity-id={`review-select-${r.id}`} aria-current={on ? 'true' : undefined} onClick={onSelect} className={`flex min-w-0 flex-col items-start gap-1 text-left ${FOCUS}`}>
         <span className="flex flex-wrap items-center gap-2"><span className="text-body font-semibold text-heading">{r.title}</span><PendingReview /><AiPill /></span>
         <span className="text-caption font-normal text-ink-soft">{r.group}: {r.what}</span>
@@ -384,7 +384,7 @@ export function HealthStripDemo() {
   const check = () => { setSearch('checking'); setTimeout(() => setSearch('ok'), 1200) }
   return (
     <Stage label="Live: select Check again">
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 pg-md:grid-cols-3">
         <StatTile label="Model">
           <StateBadge tone="ok" icon={CheckCircle2}>Ready</StateBadge>
           <span className="text-caption font-normal text-ink-soft">“local-model” is installed and answers.</span>

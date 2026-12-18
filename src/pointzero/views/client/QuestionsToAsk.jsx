@@ -296,7 +296,7 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
             <div key={g.key} className="flex flex-col gap-3 border-t border-line pt-4" data-pz-id="validate.questions.group" data-pz-entity-id={g.key}>
               {groupHead(g)}
               {g.questions.length ? (
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{shown.map(card)}</div>
+                <div className="grid gap-4 pg-md:grid-cols-2 pg-xl:grid-cols-3">{shown.map(card)}</div>
               ) : by === 'audience' && emptyGroup(g)}
               {g.questions.length > SHOWN && (
                 <p className="text-caption text-ink-soft">

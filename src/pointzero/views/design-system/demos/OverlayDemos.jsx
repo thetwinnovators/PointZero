@@ -230,8 +230,8 @@ export function DrawerPicture() {
 export function SideSheetPicture() {
   return (
     <Stage>
-      <div aria-hidden="true" className="grid h-80 overflow-hidden rounded-md shadow-card sm:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="hidden flex-col gap-3 bg-canvas p-5 sm:flex">
+      <div aria-hidden="true" className="grid h-80 overflow-hidden rounded-md shadow-card pg-sm:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="hidden flex-col gap-3 bg-canvas p-5 pg-sm:flex">
           <span className="h-4 w-1/2 rounded-xs bg-subtle" />
           <span className="h-24 rounded-card bg-page shadow-card" />
           <span className="h-24 rounded-card bg-page shadow-card" />

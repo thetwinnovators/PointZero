@@ -104,7 +104,7 @@ function ReviewPanel({ p, onGo, onConfirm, exportError, onRetry }) {
     )
   }
   return (
-    <aside className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto overflow-x-hidden border-line p-4 lg:border-l" aria-label="Review">
+    <aside className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto overflow-x-hidden border-line p-4 pg-lg:border-l" aria-label="Review">
       <h2 className="text-body font-semibold text-heading">Review</h2>
       {p.status === 'approved' ? (
         <p className="flex items-start gap-2 text-body text-ink"><Lock size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0" aria-hidden="true" />Approved by {p.approval.by} on {new Date(p.approval.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. Version {p.approval.version}. Read-only.</p>
@@ -309,9 +309,9 @@ export default function ProposalModal({ open, onClose, item, proposal, onSave })
       {!p ? (
         <p role="status" className="text-body text-ink">Reading the project…</p>
       ) : (
-        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[200px_minmax(0,1fr)_340px]">
+        <div className="grid min-h-0 flex-1 gap-4 pg-lg:grid-cols-[200px_minmax(0,1fr)_340px]">
           {/* The slides */}
-          <nav aria-label="Slides" className="flex min-h-0 flex-col gap-1 overflow-y-auto lg:border-r lg:border-line lg:pr-3">
+          <nav aria-label="Slides" className="flex min-h-0 flex-col gap-1 overflow-y-auto pg-lg:border-r pg-lg:border-line pg-lg:pr-3">
             {p.order.map((id) => {
               const sl = p.slides[id]
               const n = shown.indexOf(id) + 1

@@ -61,7 +61,12 @@ describe('the unattended run (UA-3, UA-7, UA-8)', () => {
     s = reduce(s, { type: 'provisional' })                                    // approve-statement
     expect(s.steps[s.cursor]).toMatchObject({ approved: true, approvedBy: 'provisional', provisional: true })
     s = run(s)
-    for (let i = 0; i < 3; i++) s = run(reduce(s, { type: 'preauth' }))       // create, questions, answers
+    for (let i = 0; i < 2; i++) s = run(reduce(s, { type: 'preauth' }))       // create, show the outcomes
+    // The checkpoint (user, 2026-12-18): .0 hands the page back and waits; nothing stays pre-authorized.
+    expect(s).toMatchObject({ state: 'awaiting-approval', mode: 'watch', preAuthorization: null })
+    s = reduce(s, { type: 'start', mode: 'unattended', preauth: { ...defaultPreauth(plan('Yes'), known('Yes')), research: false } })
+    expect(s.steps[s.cursor].id).toBe('write-questions')
+    for (let i = 0; i < 2; i++) s = run(reduce(s, { type: 'preauth' }))       // questions, answers
     s = run(reduce(s, { type: 'provisional' }))                               // approve-discovery
     s = run(reduce(s, { type: 'preauth' }))                                   // intent-discovery
     s = run(reduce(s, { type: 'preauth' }), 'ok')                             // run-analysis (pre-authorized)
@@ -117,5 +122,65 @@ describe('the unattended run (UA-3, UA-7, UA-8)', () => {
     expect(reduce(s, { type: 'queue' })).toBe(s)
     s = { ...s, executed: 40 }
     expect(reduce(s, { type: 'limit', message: 'x' }).state).toBe('paused')     // watched: ask to continue
+  })
+})
+
+describe('Create project & continue (user, 2026-12-18)', () => {
+  const setup = () => {
+    const p = plan('No')
+    const s = reduce(newSession({ request: HEALTH, task, known: known('No') }), { type: 'plan', plan: p, known: known('No') })
+    return reduce(s, { type: 'start', mode: 'unattended', setup: true, preauth: { ...defaultPreauth(p, known('No')), allow: ['approve-path'], provisional: ['problem-statement'] } })
+  }
+
+  it('creates the project, shows the outcomes, then waits for you at the checkpoint with nothing pre-authorized', () => {
+    let s = setup()
+    expect(s).toMatchObject({ state: 'running', setup: true })
+    s = run(reduce(s, { type: 'preauth' }))                                   // open-composer
+    s = run(reduce(s, { type: 'preauth' }))                                   // draft-statement
+    s = run(reduce(s, { type: 'provisional' }))                               // approve-statement: provisional, for Review
+    s = run(reduce(s, { type: 'preauth' }), 'Created.', { sprintId: 'vf_1' }) // create-sprint (no path given here, so no path step)
+    expect(s.steps[s.cursor].id).toBe('show-outcomes')
+    s = run(s)
+    expect(s).toMatchObject({ state: 'awaiting-approval', mode: 'watch', setup: false, preAuthorization: null, sprintId: 'vf_1' })
+    expect(s.steps[s.cursor].id).toBe('write-questions')
+    expect(s.log.at(-1)).toMatchObject({ event: 'checkpoint', step: 'show-outcomes' })
+    // Resuming, watched: the first decision point asks you again.
+    s = reduce(s, { type: 'start', mode: 'watch' })
+    expect(s).toMatchObject({ state: 'running', mode: 'watch', preAuthorization: null })
+  })
+
+  it('a step that fails while creating the project pauses, instead of carrying on as an unattended run does', () => {
+    let s = run(reduce(setup(), { type: 'preauth' }))                         // open-composer
+    s = reduce(reduce(reduce(s, { type: 'preauth' }), { type: 'step-start' }), { type: 'step-failed', message: 'The model returned nothing.' })
+    expect(s).toMatchObject({ state: 'paused', pause: { reason: 'error' } })
+    expect(s.steps.find((x) => x.id === 'create-sprint').status).toBe('pending')
+  })
+
+  it('a walk-through passes the checkpoint: nothing waits, nothing is changed', () => {
+    const p = plan('No')
+    let s = reduce(reduce(newSession({ request: HEALTH, task, known: known('No') }), { type: 'plan', plan: p, known: known('No') }), { type: 'start', mode: 'dry' })
+    while (s.state === 'running') s = run(s)
+    expect(s.state).toBe('completed')
+  })
+})
+
+describe('the score is explained after your evidence check (2026-12-18)', () => {
+  const p = buildPlan(task, known('No'), { scenario: 'towers' })
+  it('waits for the check: queued, the explanation is held too', () => {
+    expect(p.steps.find((x) => x.id === 'explain-scorecard').waitsFor).toEqual(['check-evidence'])
+    expect(buildPlan(task, known('No'), {}).steps.find((x) => x.id === 'explain-scorecard').waitsFor).toBeUndefined()   // no evidence, nothing to wait for
+    let s = reduce(reduce(newSession({ request: HEALTH, task, known: known('No') }), { type: 'plan', plan: p, known: known('No') }), { type: 'start', mode: 'unattended', preauth: defaultPreauth(p, known('No')) })
+    s = { ...s, cursor: s.steps.findIndex((x) => x.id === 'check-evidence') }
+    s = reduce(s, { type: 'queue' })
+    expect(s.steps.find((x) => x.id === 'explain-scorecard').status).toBe('blocked')
+  })
+  it('only waits: skipping the check does not skip the explanation', () => {
+    let s = reduce(reduce(newSession({ request: HEALTH, task, known: known('No') }), { type: 'plan', plan: p, known: known('No') }), { type: 'start', mode: 'watch' })
+    s = { ...s, cursor: s.steps.findIndex((x) => x.id === 'check-evidence') }
+    s = reduce(s, { type: 'gate' })
+    expect(s.state).toBe('awaiting-gate')
+    s = reduce(s, { type: 'skip' })
+    expect(s.steps.find((x) => x.id === 'check-evidence').status).toBe('skipped')
+    expect(s.steps.find((x) => x.id === 'explain-scorecard').status).toBe('pending')
   })
 })

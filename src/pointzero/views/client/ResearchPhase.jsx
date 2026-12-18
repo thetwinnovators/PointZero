@@ -113,7 +113,7 @@ function EmotionLine({ curve, onRate = null }) {
           ))}
         </svg>
       </div>
-      <ol className="grid gap-x-6 gap-y-1 text-caption font-normal text-ink-soft md:grid-cols-2">
+      <ol className="grid gap-x-6 gap-y-1 text-caption font-normal text-ink-soft pg-md:grid-cols-2">
         {curve.map((p) => (
           <li key={p.stageId}>
             <span className="font-medium">{p.stage}:</span> {p.feeling ?? 'not rated'}{p.words ? `, "${p.words}"` : ''}
@@ -492,7 +492,7 @@ function Entries({ title, drafts, list, render, empty, note, adding, onAcceptAll
             </div>
             {onAcceptAll && <Button pzId="research.accept-all" variant="primary" icon={CheckCheck} onClick={onAcceptAll}>Accept all ({drafts.length})</Button>}
           </div>
-          <div className="grid gap-4 md:grid-cols-2">{drafts.map(render)}</div>
+          <div className="grid gap-4 pg-md:grid-cols-2">{drafts.map(render)}</div>
         </section>
       )}
       {list.length ? (
@@ -501,7 +501,7 @@ function Entries({ title, drafts, list, render, empty, note, adding, onAcceptAll
             <h3 id="rlist-h" className="text-h3 text-heading">{title} ({list.length})</h3>
             <p className="max-w-[80ch] text-caption font-normal text-ink-soft">{note}</p>
           </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list.map(render)}</div>
+          <div className="grid gap-4 pg-md:grid-cols-2 pg-xl:grid-cols-3">{list.map(render)}</div>
         </section>
       ) : !drafts.length && !adding && empty}
     </>
@@ -548,7 +548,7 @@ function PainMap({ item, personaId, save, onJourneys, inline = false, addingStag
           <h3 className="text-h3 text-heading">Pain points so far</h3>
           <p className="text-caption font-normal text-ink-soft">Counted by PointZero from the accepted pain points. Severity is yours to set; one not rated is never guessed.</p>
         </div>
-        <dl className="grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
+        <dl className="grid grid-cols-3 gap-3 text-center pg-sm:grid-cols-6">
           {[['All', m.total], ...SEVERITIES.slice().reverse().map((o) => [o.label, m.counts[o.value]]), ['Not rated', m.unrated]].map(([k, v]) => (
             <div key={k} className="flex flex-col gap-1 rounded-sm border border-line px-3 py-2 bg-page"><dt className="text-caption font-normal text-ink-soft">{k}</dt><dd className="font-data text-h3 text-heading">{v}</dd></div>
           ))}
@@ -573,7 +573,7 @@ function PainMap({ item, personaId, save, onJourneys, inline = false, addingStag
           )
         )}
       </Card>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" data-pz-id="research.pains">
+      <div className="grid gap-4 pg-md:grid-cols-2 pg-xl:grid-cols-4" data-pz-id="research.pains">
         {m.columns.map((c) => (
           <Card as="section" key={c.stageId} radius="md" aria-labelledby={`pain-${c.stageId}`} className="flex flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">

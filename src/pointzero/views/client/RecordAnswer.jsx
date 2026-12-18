@@ -40,7 +40,7 @@ export default function RecordAnswer({ item, q, refs, onClose, onSave, onEditQue
       </>}>
       <TextArea pzId="validate.question.answer-text" label="Answer" required rows={3} value={f.answer} onChange={set('answer')} error={error}
         placeholder="What they said, in their words where you can." />
-      <div className="grid gap-4 sm:grid-cols-[1fr_auto_auto]">
+      <div className="grid gap-4 pg-sm:grid-cols-[1fr_auto_auto]">
         <TextField pzId="validate.question.answered-by" label="Who answered" value={f.answeredBy} onChange={set('answeredBy')} maxLength={80} />
         <TextField pzId="validate.question.answered-at" label="Date" type="date" value={f.answeredAt} onChange={set('answeredAt')} />
         <SelectField pzId="validate.question.answer-source" label="Source" value={f.source} onChange={set('source')} options={ANSWER_SOURCES} />

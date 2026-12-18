@@ -98,12 +98,12 @@ export default function SprintPersonas({ s }) {
               <Button pzId="define.personas.accept-all" variant="secondary" icon={CheckCheck} disabled={drafting}
                 onClick={() => save((it) => drafts.reduce((acc, e) => acceptEntry(acc, 'personas', e.id), it))}>Accept all ({drafts.length})</Button>
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">{drafts.map(card)}</div>
+            <div className="grid gap-4 pg-lg:grid-cols-2">{drafts.map(card)}</div>
           </div>
         )}
 
         {accepted.length > 0
-          ? <div className="grid gap-4 lg:grid-cols-2">{accepted.map(card)}</div>
+          ? <div className="grid gap-4 pg-lg:grid-cols-2">{accepted.map(card)}</div>
           : !adding && !drafts.length && !drafting && (
             <EmptyState icon={UserRound} title="No personas yet"
               action={ready

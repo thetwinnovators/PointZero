@@ -165,7 +165,7 @@ export default function IntentMap({ item, map, selected, onSelect, spotlight = n
             )
           })}
         </svg>
-        <div className="relative grid gap-6 md:grid-cols-4 md:gap-12">
+        <div className="relative grid gap-6 pg-md:grid-cols-4 pg-md:gap-12">
           {COLUMNS.map((c) => {
             const list = c.key === 'hypotheses' ? map.hypotheses.filter((h) => !isPending(h)) : map[c.key]
             return (

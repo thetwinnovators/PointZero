@@ -87,7 +87,7 @@ function ManualForm({ item, save, onDone, onBack, files }) {
         <RadioGroup pzId="validate.sources.add.direction" legend="What it does to the hypothesis" inline value={f.direction} onChange={(v) => setF({ ...f, direction: v })}
           options={[{ value: 'supports', label: 'Supports it' }, { value: 'weakens', label: 'Weakens it' }]} />
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 pg-md:grid-cols-2">
         <SelectField pzId="validate.sources.add.source" label="Where it came from" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}
           options={[{ value: '', label: 'Choose a project file or a link' }, ...files.map((n) => ({ value: n, label: n })), { value: '__link', label: 'A link' }]} />
         <TextField pzId="validate.sources.add.date" label="Date of the research" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />

@@ -24,7 +24,7 @@ export function TypeTag({ inferred, value, onChange, brief = false, glass = fals
   const [open, setOpen] = useState(false)
   const t = PROJECT_TYPES[value]
   return (
-    <div data-pz-id="home.questions.type" className={`flex flex-col gap-2 ${glass ? 'pz-glass rounded-none px-5 py-4 md:px-7 md:py-5' : 'rounded-md border border-line bg-page/70 px-4 py-3'}`}>
+    <div data-pz-id="home.questions.type" className={`flex flex-col gap-2 ${glass ? 'pz-glass rounded-none px-5 py-4 pg-md:px-7 pg-md:py-5' : 'rounded-md border border-line bg-page/70 px-4 py-3'}`}>
       <p className="text-body text-ink">
         <span className="font-semibold">Looks like: {t.label}.</span>{' '}
         <button type="button" data-pz-id="home.questions.type-change" aria-expanded={open} onClick={() => setOpen((o) => !o)}
@@ -61,13 +61,13 @@ export function PeekPanel({ mark = null, children }) {
   const order = mark === 'zero' ? 0 : Number(mark) || 0
   return (
     <div className="pz-stagger relative" style={{ '--pz-i': order }}>
-      <span aria-hidden="true" className="pointer-events-none absolute -bottom-3 -left-3 hidden h-10 w-10 bg-signal md:block" />
+      <span aria-hidden="true" className="pointer-events-none absolute -bottom-3 -left-3 hidden h-10 w-10 bg-signal pg-md:block" />
       {mark === 'zero' ? (
-        <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pointer-events-none absolute -right-5 -top-5 hidden h-[64px] w-[53px] fill-page md:block">
+        <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pointer-events-none absolute -right-5 -top-5 hidden h-[64px] w-[53px] fill-page pg-md:block">
           <path d={ZERO} fillRule="evenodd" />
         </svg>
       ) : mark != null && (
-        <span aria-hidden="true" className="pointer-events-none absolute -right-4 -top-10 hidden select-none font-heading text-[72px] font-semibold leading-none text-page md:block">{mark}</span>
+        <span aria-hidden="true" className="pointer-events-none absolute -right-4 -top-10 hidden select-none font-heading text-[72px] font-semibold leading-none text-page pg-md:block">{mark}</span>
       )}
       <div className="relative">{children}</div>
     </div>
@@ -83,13 +83,13 @@ export function QuestionsSkeleton({ count = 3 }) {
   return (
     <div role="status" aria-busy="true" className="flex flex-col gap-10">
       <span className="sr-only">Loading the questions</span>
-      <div aria-hidden="true" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
+      <div aria-hidden="true" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 pg-md:px-7 pg-md:py-5">
         {lines(['w-56', 'w-40', 'w-full', 'w-3/4'])}
       </div>
       {Array.from({ length: Math.min(Math.max(count, 1), 3) }, (_, n) => (
-        <div key={n} aria-hidden="true" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
+        <div key={n} aria-hidden="true" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 pg-md:px-7 pg-md:py-5">
           {lines(['w-72', 'w-1/2'])}
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 pg-sm:grid-cols-2">
             {[0, 1, 2, 3].map((c) => <Skeleton key={c} className="h-14" />)}
           </div>
         </div>
@@ -107,7 +107,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
       : null
   return (
     <PeekPanel mark={number}>
-    <fieldset data-pz-id="home.questions.question" data-question={q.key} className="flex flex-col gap-2 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
+    <fieldset data-pz-id="home.questions.question" data-question={q.key} className="flex flex-col gap-2 pz-glass rounded-none px-5 py-4 pg-md:px-7 pg-md:py-5">
       <legend className="sr-only">{q.title}{q.optional ? ' (Optional)' : ''}</legend>
       {/* Teal questions (user, 2026-12-03); "(Optional)" beside the question, not under the box. */}
       <p aria-hidden="true" className="pz-panel-heading text-h3 text-primary">{q.title}{q.optional && <span className="ml-2 text-body font-normal text-ink">(Optional)</span>}</p>
@@ -155,7 +155,7 @@ const OPTION_ICONS = {
 export function ChoiceGroup({ pzId, legend, options, value, onChange, describedBy, bare = false, icons = null, aiPicked = false }) {
   const name = useId()
   const list = (
-    <div role="radiogroup" aria-label={legend} aria-describedby={describedBy} className={`grid gap-2 sm:grid-cols-2 ${options.length === 3 ? 'lg:grid-cols-3' : ''}`}>
+    <div role="radiogroup" aria-label={legend} aria-describedby={describedBy} className={`grid gap-2 pg-sm:grid-cols-2 ${options.length === 3 ? 'pg-lg:grid-cols-3' : ''}`}>
       {options.map((o) => {
         const on = value === o.value
         const Icon = icons?.[o.value]

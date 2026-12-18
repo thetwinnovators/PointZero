@@ -52,15 +52,15 @@ const READ = {
 // arrangement). The blocks are listed in the order they are filled in, so
 // that is the reading order on a narrow screen and for a screen reader.
 const AREA = {
-  partners: 'xl:col-start-1 xl:col-span-2 xl:row-start-1 xl:row-span-2',
-  activities: 'xl:col-start-3 xl:col-span-2 xl:row-start-1',
-  resources: 'xl:col-start-3 xl:col-span-2 xl:row-start-2',
-  value: 'xl:col-start-5 xl:col-span-2 xl:row-start-1 xl:row-span-2',
-  relationships: 'xl:col-start-7 xl:col-span-2 xl:row-start-1',
-  channels: 'xl:col-start-7 xl:col-span-2 xl:row-start-2',
-  segments: 'xl:col-start-9 xl:col-span-2 xl:row-start-1 xl:row-span-2',
-  costs: 'xl:col-start-1 xl:col-span-5 xl:row-start-3',
-  revenue: 'xl:col-start-6 xl:col-span-5 xl:row-start-3',
+  partners: 'pg-xl:col-start-1 pg-xl:col-span-2 pg-xl:row-start-1 pg-xl:row-span-2',
+  activities: 'pg-xl:col-start-3 pg-xl:col-span-2 pg-xl:row-start-1',
+  resources: 'pg-xl:col-start-3 pg-xl:col-span-2 pg-xl:row-start-2',
+  value: 'pg-xl:col-start-5 pg-xl:col-span-2 pg-xl:row-start-1 pg-xl:row-span-2',
+  relationships: 'pg-xl:col-start-7 pg-xl:col-span-2 pg-xl:row-start-1',
+  channels: 'pg-xl:col-start-7 pg-xl:col-span-2 pg-xl:row-start-2',
+  segments: 'pg-xl:col-start-9 pg-xl:col-span-2 pg-xl:row-start-1 pg-xl:row-span-2',
+  costs: 'pg-xl:col-start-1 pg-xl:col-span-5 pg-xl:row-start-3',
+  revenue: 'pg-xl:col-start-6 pg-xl:col-span-5 pg-xl:row-start-3',
 }
 
 // Business context (user, 2026-12-08); with `only={['personas']}` it is Research's
@@ -169,14 +169,14 @@ export default function BusinessPhase({ s, only = null, title = null }) {
               </div>
               <Button pzId="business.accept-all" variant="primary" icon={CheckCheck} onClick={() => save((it) => drafts.reduce((acc, e) => acceptEntry(acc, section, e.id), it))}>Accept all ({drafts.length})</Button>
             </div>
-            <div className="grid items-start gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
+            <div className="grid items-start gap-4 pg-sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
           </section>
         )}
 
         <p className="max-w-[160ch] text-caption font-normal text-ink-soft">{READ[section]}</p>
 
         {section === 'canvas' && (
-          <div className="pz-bleed grid gap-4 md:grid-cols-2 xl:grid-cols-10" role="list" aria-label="Business Model Canvas">
+          <div className="pz-bleed grid gap-4 pg-md:grid-cols-2 pg-xl:grid-cols-10" role="list" aria-label="Business Model Canvas">
             {CANVAS.blocks.map((b) => {
               const cards = list.filter((e) => e.block === b.key)
               return (
@@ -246,7 +246,7 @@ export default function BusinessPhase({ s, only = null, title = null }) {
               return (
                 <section key={lvl.value} aria-labelledby={`inf-${lvl.value}`} className="flex flex-col gap-2">
                   <h3 id={`inf-${lvl.value}`} className="text-body font-semibold text-ink">{lvl.label} influence <span className="font-data font-normal">({row.length})</span></h3>
-                  {row.length ? <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">{row.map((e) => card(e))}</div> : <p className="text-caption font-normal text-ink-soft">None.</p>}
+                  {row.length ? <div className="grid items-start gap-3 pg-sm:grid-cols-2 pg-xl:grid-cols-3">{row.map((e) => card(e))}</div> : <p className="text-caption font-normal text-ink-soft">None.</p>}
                 </section>
               )
             }) : adding !== 'stakeholders' && (

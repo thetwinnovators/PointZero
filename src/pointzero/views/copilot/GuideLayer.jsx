@@ -551,7 +551,7 @@ export default function GuideLayer() {
             {[['General', manifest.shortcuts.filter((s) => !/^G /.test(s.keys))], ['Go to', manifest.shortcuts.filter((s) => /^G /.test(s.keys))]].map(([group, list]) => list.length > 0 && (
               <section key={group} aria-label={group} className="mb-5 last:mb-0">
                 <h3 className="mb-2 text-body font-semibold text-heading">{group}</h3>
-                <ul className="grid gap-x-8 md:grid-cols-2">
+                <ul className="grid gap-x-8 pg-md:grid-cols-2">
                   {list.map((s) => (
                     <li key={s.id} className="flex items-start gap-4 border-b border-line py-2.5">
                       <span className="flex min-w-0 flex-1 flex-col">

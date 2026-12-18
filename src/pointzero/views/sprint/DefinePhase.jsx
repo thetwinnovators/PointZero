@@ -138,12 +138,12 @@ function ProblemCard({ s, heading = 'Problem discovery' }) {
           </TrayCard>
         )}
         {/* Two columns on wide screens (user, 2026-12-06); a lone card spans both. */}
-        {blocks.length > 0 && <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2" data-pz-review-target="problemStatement">
+        {blocks.length > 0 && <div className="grid grid-cols-1 items-stretch gap-3 pg-xl:grid-cols-2" data-pz-review-target="problemStatement">
           {blocks.map((b, i, all) => {
             const [head, ...rest] = b.split('\n')
             const titled = i > 0 && rest.length > 0
             return (
-              <TrayCard key={i} className={all.length === 1 || (all.length % 2 === 1 && i === all.length - 1) ? 'xl:col-span-2' : ''}>
+              <TrayCard key={i} className={all.length === 1 || (all.length % 2 === 1 && i === all.length - 1) ? 'pg-xl:col-span-2' : ''}>
                 {titled && <h3 className="text-h2 text-title">{head.replace(/:\s*$/, '')}</h3>}
                 <Formatted text={titled ? rest.join('\n').trim() : b} />
               </TrayCard>
@@ -278,13 +278,13 @@ function DiscoveryResults({ md, s, title = 'Discovery results', description = nu
     <Section title={title} icon={Compass} id="define-discovery-results" description={description} actions={actions}>
       {/* A left nav that stays in view while the content scrolls (user, 2026-12-10:
           "make this a left side fixed nav"); above the content on narrow screens. */}
-      <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
-      <nav aria-label="Discovery results" className="lg:sticky lg:top-[calc(var(--pz-sprint-top,8rem)+0.5rem)]">
+      <div className="grid gap-6 pg-lg:grid-cols-[15rem_minmax(0,1fr)] pg-lg:items-start">
+      <nav aria-label="Discovery results" className="pg-lg:sticky pg-lg:top-[calc(var(--pz-sprint-top,8rem)+0.5rem)]">
         <TabList pzId="define.intent.tab" label="Discovery results" look="side" tabs={tabs} value={cur} onChange={setTab}
           idFor={(id) => `discovery-tab-${id}`} panelFor={() => 'discovery-tabpanel'} />
       </nav>
       {/* The content in its own container beside the nav (user, 2026-12-10). */}
-      <Card radius="card" className="flex min-w-0 flex-col gap-4 border border-line p-5 sm:p-6">
+      <Card radius="card" className="flex min-w-0 flex-col gap-4 border border-line p-5 pg-sm:p-6">
       {/* What the tab holds, then its Edit, on one line (user, 2026-12-10: redesign). */}
       <div data-pz-id="define.discovery.edit-row" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
         <p className="mr-auto max-w-[80ch] text-body font-normal text-ink-soft">
@@ -560,7 +560,7 @@ function DiscoveryIntents({ intents, s }) {
       {(
         <div className="flex flex-col gap-4">
           <h3 className="flex items-center gap-2 text-h3 text-heading"><Crosshair size={20} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Intents ({list.length})</h3>
-          <ol className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+          <ol className="grid gap-6 pg-lg:grid-cols-2 pg-2xl:grid-cols-3">
             {/* Add intent (user, 2026-12-04), first and top left (user, 2026-12-10). A compact
                 tile at the top of its row, not the height of the tallest card. */}
             <li className="flex self-start">
@@ -627,7 +627,7 @@ function DiscoveryReads({ parsed }) {
   return (
     <div className="flex flex-col gap-8">
       {(parsed.coreIntent || parsed.reframedRequest) && (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 pg-md:grid-cols-2">
           {parsed.coreIntent && <div className="flex flex-col gap-1"><h3 className="text-card-label font-semibold uppercase text-ink-soft">Core intent</h3><p className="text-body text-ink">{mdText(parsed.coreIntent)}</p></div>}
           {parsed.reframedRequest && <div className="flex flex-col gap-1"><h3 className="text-card-label font-semibold uppercase text-ink-soft">Reframed request</h3><p className="text-body text-ink">{mdText(parsed.reframedRequest)}</p></div>}
         </div>
@@ -637,7 +637,7 @@ function DiscoveryReads({ parsed }) {
           <h3 id="reads-guardrails" className="flex items-baseline gap-2 pb-3 text-lead text-heading">
             Guardrails the analysis must hold <span className="text-body text-ink-soft">{pairs.length}</span>
           </h3>
-          <div aria-hidden="true" className="hidden grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] pb-2 text-caption font-normal text-ink-soft md:grid">
+          <div aria-hidden="true" className="hidden grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] pb-2 text-caption font-normal text-ink-soft pg-md:grid">
             <span className="flex items-center gap-1.5"><X size={14} strokeWidth={1.5} className="text-drop-accent" />Must not happen</span>
             <span />
             <span className="flex items-center gap-1.5"><ShieldCheck size={14} strokeWidth={1.5} className="text-build-accent" />Guardrail</span>
@@ -647,9 +647,9 @@ function DiscoveryReads({ parsed }) {
               const ag = splitId(a.n && /^AG-/i.test(a.n) ? `${a.n}: ${a.antiGoal}` : a.antiGoal, `AG-${i + 1}`)
               const g = splitId(a.guardrail, `G-${i + 1}`)
               return (
-                <li key={i} data-pz-copy className="grid gap-2 border-t border-line py-3.5 md:grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] md:gap-0">
+                <li key={i} data-pz-copy className="grid gap-2 border-t border-line py-3.5 pg-md:grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] pg-md:gap-0">
                   <p className="flex items-start gap-2.5 text-body text-ink"><span className={READS_ID}>{ag.id}</span><span><span className="sr-only">Must not happen: </span>{ag.text}</span></p>
-                  <ArrowRight size={16} strokeWidth={1.5} className="mt-1 hidden text-ink-muted md:block" aria-hidden="true" />
+                  <ArrowRight size={16} strokeWidth={1.5} className="mt-1 hidden text-ink-muted pg-md:block" aria-hidden="true" />
                   <p className="flex items-start gap-2.5 text-body text-ink"><span className={READS_ID}>{g.id}</span><span><span className="sr-only">Guardrail: </span>{g.text}</span></p>
                 </li>
               )
@@ -864,7 +864,7 @@ function Formatted({ text }) {
   return (
     <div className="flex flex-col gap-3">
       {/* Full width (user, 2026-12-09): the statement uses the whole card. */}
-      <div className={columns ? 'gap-x-12 xl:columns-2 [&>*]:mb-3 [&>h4]:break-after-avoid' : 'flex flex-col gap-3'}>
+      <div className={columns ? 'gap-x-12 pg-xl:columns-2 [&>*]:mb-3 [&>h4]:break-after-avoid' : 'flex flex-col gap-3'}>
         {shown.map((p, i) => {
           if (!p.includes('\n') && /:\s*$/.test(p)) return <h4 key={i} className="mt-2 text-lead text-heading">{p.replace(/:\s*$/, '')}</h4>
           const m = !p.includes('\n') && p.match(/^([^:]{2,40}):\s+(.+)$/)

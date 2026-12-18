@@ -164,8 +164,8 @@ export default function BuildPhase({ s }) {
     // "keep this as a fixed right side panel"), as Score and verdict does on Decide;
     // above the tasks below 1024 px.
     tasks: (
-      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
-        <aside aria-label="Readiness" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
+      <div className="flex flex-col gap-5 pg-lg:grid pg-lg:grid-cols-[minmax(0,1fr)_360px] pg-lg:items-start pg-lg:gap-6">
+        <aside aria-label="Readiness" className="pg-lg:sticky pg-lg:top-[var(--pz-sprint-top)] pg-lg:order-2 pg-lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] pg-lg:overflow-y-auto">
           <Readiness item={item} />
         </aside>
         <div className="flex min-w-0 flex-col gap-5">
@@ -208,7 +208,7 @@ export default function BuildPhase({ s }) {
     report: <StageReport s={s} />,
     // Client proposal moved here from Launch readiness tasks (user, 2026-12-10); it sits to the right of Export, under it on narrow screens.
     export: (
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_600px] [&>*]:min-w-0">
+      <div className="grid gap-4 pg-xl:grid-cols-[minmax(0,1fr)_600px] [&>*]:min-w-0">
         <Exports s={s} />
         <ProposalCard s={s} />
       </div>

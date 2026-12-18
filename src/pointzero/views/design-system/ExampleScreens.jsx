@@ -21,7 +21,7 @@ function Screen({ id, title, parts, children }) {
           <span className="h-2 w-2 rounded-pill bg-signal" />
           <span className="text-caption font-semibold text-page">Clinic booking (example project)</span>
         </div>
-        <div className="flex flex-col gap-6 p-5 md:p-8">{children}</div>
+        <div className="flex flex-col gap-6 p-5 pg-md:p-8">{children}</div>
       </div>
       <figcaption className="mt-3 text-caption font-normal text-ink-soft"><strong className="font-semibold text-heading">{title}.</strong> Built from {parts}.</figcaption>
     </figure>
@@ -45,7 +45,7 @@ function DecideScreen() {
         </div>
         <Button pzId="ds.demo" data-pz-entity-id="x-decide-record" variant="primary" icon={Check}>Record your decision</Button>
       </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid gap-5 pg-lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <Card className="flex flex-col gap-4 rounded-md p-5">
           <div className="flex items-center justify-between gap-3">
             <VerdictBadge verdict="VALIDATE" />
@@ -149,7 +149,7 @@ function PathScreen() {
         <h3 className="text-h2 text-heading">Pick the steps this project needs</h3>
         <p className="max-w-[60ch] text-body text-ink">You can change the path at any time. Steps you leave out keep their work.</p>
       </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid gap-5 pg-lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <fieldset className="flex min-w-0 flex-col gap-4">
           <legend className="mb-3 text-label text-heading">Steps</legend>
           {STEPS.map((s) => (

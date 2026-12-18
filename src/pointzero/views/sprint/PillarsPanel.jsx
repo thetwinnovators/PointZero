@@ -169,7 +169,7 @@ function PillarRow({ s, row, now, bench, trying, value, setTry, RerunScorecard }
       </button>
       {trying && row.mapped && row.score != null && <div className="px-3 pb-3"><Picker row={row} value={value} setTry={setTry} /></div>}
       {open && (
-        <div className="px-3 pb-4 md:pl-8">
+        <div className="px-3 pb-4 pg-md:pl-8">
           {!row.mapped && (
             // Never a dead end (user, 2026-12-08): stage 5 can score the five pillars again.
             <div className="mb-2 flex flex-wrap items-center gap-2">

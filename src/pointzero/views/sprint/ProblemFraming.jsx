@@ -51,7 +51,7 @@ export function ProblemBreakdown({ stage1, cards = false, byYou = false }) {
         {(stage1.what || who.primary || stage1.when || stage1.where) && (
           <TrayCard className="gap-8">
             {stage1.what && <Field big label="What is broken">{stage1.what}</Field>}
-            <div className="grid gap-6 md:grid-cols-3">
+            <div className="grid gap-6 pg-md:grid-cols-3">
               {who.primary && (
                 <Sub label="Who (first users)">
                   {who.primary}
@@ -76,7 +76,7 @@ export function ProblemBreakdown({ stage1, cards = false, byYou = false }) {
           </TrayCard>
         )}
         {evidence.length > 0 && (
-          <TrayCard className="xl:col-span-2">
+          <TrayCard className="pg-xl:col-span-2">
             <Field big label={evidenceLabel(byYou)}>
               <ul className="list-disc pl-5">
                 {evidence.map((e, i) => <li key={i}>{typeof e === 'string' ? e : e.claim}{typeof e === 'object' && e.source ? <span className="text-caption font-normal"> ({e.source})</span> : null}</li>)}
@@ -90,7 +90,7 @@ export function ProblemBreakdown({ stage1, cards = false, byYou = false }) {
   return (
     <div className="flex flex-col gap-8">
       {stage1.what && <Field label="What is broken">{stage1.what}</Field>}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 pg-md:grid-cols-3">
         {who.primary && (
           <Field label="Who (first users)">
             {who.primary}
@@ -148,7 +148,7 @@ function FramingEditor({ s, onDone }) {
   return (
     <div className="flex flex-col gap-4" data-pz-id="define.framing.form">
       <TextArea pzId="define.framing.what" label="What is broken" rows={3} value={form.what} onChange={set('what')} />
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 pg-md:grid-cols-3">
         <TextField pzId="define.framing.who" label="Who (first users)" value={form.who} onChange={set('who')} />
         <TextField pzId="define.framing.when" label="When" value={form.when} onChange={set('when')} />
         <TextField pzId="define.framing.where" label="Where" value={form.where} onChange={set('where')} />
@@ -212,7 +212,7 @@ export default function ProblemFraming({ s }) {
             : editing ? <TrayCard><FramingEditor s={s} onDone={() => setEditing(false)} /></TrayCard>
             : has ? (
               // Two columns on wide screens (user, 2026-12-06); the evidence spans both.
-              <><AIContent origin={originOf(item, 'stage1')} className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2"><ProblemBreakdown stage1={item.stage1} cards byYou={byYou} /></AIContent>{sources}</>
+              <><AIContent origin={originOf(item, 'stage1')} className="grid grid-cols-1 items-stretch gap-3 pg-xl:grid-cols-2"><ProblemBreakdown stage1={item.stage1} cards byYou={byYou} /></AIContent>{sources}</>
             ) : (
               <TrayCard className="gap-1">{notYet}</TrayCard>
             )}

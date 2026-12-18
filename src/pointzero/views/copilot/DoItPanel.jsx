@@ -17,7 +17,7 @@ import { RadioGroup } from '../../design/components/RadioGroup.jsx'
 import { Card as LibCard } from '../../design/components/Misc.jsx'
 import {
   subscribeDoIt, answerQuestions, approvePlan, cancelPlan, setExcluded, gateDecision, resumeDoIt, retryStep, skipStep,
-  takeOver, extendLimit, skipTailoring, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun, startDoIt, startContinue, changeOutcomes,
+  takeOver, extendLimit, skipTailoring, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun, startDoIt, startContinue, changeOutcomes, createProject, setRunMode,
 } from './doitStore.js'
 import { CATALOG, outputOf } from '../../core/outputs.js'
 import { formatDuration, summarize, IN_CONTROL, replayTour } from '../../core/copilot/doit.js'
@@ -127,8 +127,9 @@ function Questions({ s, questions, prefill }) {
       </fieldset>
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
         {i > 0 && <Button pzId="doit.answer.back" variant="tertiary" size="sm" icon={ChevronLeft} onClick={() => { clearTimeout(timer.current); setI(i - 1) }}>Back</Button>}
+        {/* A new project: the last question creates it and opens its overview (user, 2026-12-18). */}
         {last
-          ? <Button pzId="doit.answer.continue" variant="primary" size="sm" onClick={() => finish()} disabled={q.mustAnswer && !a?.value}>Continue</Button>
+          ? <Button pzId="doit.answer.continue" variant="primary" size="sm" onClick={() => finish()} disabled={q.mustAnswer && !a?.value}>{s.task === CONTINUE_TASK ? 'Continue' : 'Create project & continue'}</Button>
           : <Button pzId="doit.answer.next" variant="primary" size="sm" iconRight={ChevronRight} onClick={() => { clearTimeout(timer.current); setI(i + 1) }} disabled={q.mustAnswer && !a?.value}>Next</Button>}
         <Button pzId="doit.answer.just-start" variant="secondary" size="sm" onClick={() => finish(true)} disabled={questions.some((x) => x.mustAnswer && !answers[x.id]?.value)}>Just start</Button>
         <Button pzId="doit.plan.cancel" variant="tertiary" size="sm" onClick={cancelPlan} className="ml-auto">Cancel</Button>
@@ -147,7 +148,8 @@ function StepKind({ step }) {
 /** The pre-authorization screen for an unattended run (UA-1, §2.2). */
 function Preauth({ s, pre }) {
   const p = s.plan
-  const gate = (id) => p.steps.find((x) => x.gate?.id === id)
+  // Only the steps still to do: at the resume point, the project and its path exist already.
+  const gate = (id) => (s.sprintId ? s.steps.filter((x) => x.status === 'pending') : p.steps).find((x) => x.gate?.id === id)
   const toggle = (key, id, on) => setPreauth({ [key]: on ? [...new Set([...(pre[key] ?? []), id])] : (pre[key] ?? []).filter((x) => x !== id) })
   const limit = (key, label, options, unit) => (
     <div className="inline-flex items-center gap-1 text-caption font-normal text-ink-soft"><span>{label}</span>
@@ -210,14 +212,19 @@ function Outcomes({ s }) {
   )
 }
 
-function Plan({ s, health, exclude, pre }) {
+function Plan({ s, health, exclude, pre, mode = 'unattended' }) {
   const [editing, setEditing] = useState(false)
-  const [mode, setMode] = useState('watch')
+  const setMode = setRunMode
   const p = s.plan
   const ok = health?.state === 'ok'
   const going = s.task === CONTINUE_TASK
+  // A new project not created yet: Create project & continue runs up to its overview, where
+  // the outcomes open; .0 then waits here again (`resuming`), for Watch me or Run unattended.
+  const creating = !going && !s.sprintId
+  const resuming = !going && !!s.sprintId
+  const list = resuming ? s.steps.filter((x) => x.status === 'pending') : p.steps
   return (
-    <Card title={going ? 'Plan: finish this project' : 'Plan: start a research project'}>
+    <Card title={going ? 'Plan: finish this project' : resuming ? 'Resume: what .0 does next' : 'Plan: start a research project'}>
       {s.clear && (
         <p data-pz-id="doit.plan.clear" role="note" className="rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-caption font-normal text-ink-soft">
           Your request already says who has the problem and why it matters, so I did not ask any questions. What I read from it is listed under Assumptions for you to check.
@@ -225,10 +232,12 @@ function Plan({ s, health, exclude, pre }) {
       )}
       <p className="text-body text-ink">{going
         ? 'I will take over this project from where it is: only the steps still to do on your path are below. I stop at every decision for you, and you can stop me with Esc at any time.'
-        : 'I will set up the project, run the analysis and explain the result. You see every step: my cursor clicks, types and opens each page as I go. I stop at every decision for you, and you can stop me with Esc at any time.'}</p>
-      {!going && p.path && <Outcomes s={s} />}
+        : resuming
+          ? 'The project is created, and Path: Select an outcome shows every outcome and artifact you can get. Change them there and save, then resume. Run unattended carries on and leaves each decision for you in Review; Watch me stops at each one.'
+          : 'Create project & continue: I set up the project and open its overview, where you choose the outcomes; then you resume me, watched or unattended. My cursor clicks, types and opens each page as I go. Esc stops me at any time.'}</p>
+      {creating && p.path && <Outcomes s={s} />}
       <ol className="flex flex-col gap-1.5">
-        {p.steps.map((st, i) => (
+        {list.map((st, i) => (
           <li key={st.id} className="flex flex-col gap-0.5 border-t border-line pt-1.5">
             <span className="text-body text-ink"><span className="tabular-nums">{i + 1}.</span> {st.label}</span>
             <span className="text-caption font-normal text-ink-soft">{st.why}</span>
@@ -246,9 +255,9 @@ function Plan({ s, health, exclude, pre }) {
         </div>
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption font-normal text-ink-soft">
-        {p.path && (<><dt className="font-medium">Path</dt><dd data-pz-id="doit.plan.path">{p.path.steps.map((x) => x.name).join(', ')}. {p.path.text}{p.path.saved ? '' : ' You approve it before the project is created.'}</dd></>)}
-        <dt className="font-medium">Time</dt><dd>{formatDuration(p.estimateSeconds)}{p.steps.some((x) => x.id === 'run-analysis') ? ', most of it the analysis' : ''}</dd>
-        {p.creates.length > 0 && (<><dt className="font-medium">Creates</dt><dd>{p.creates.join(', ')}</dd></>)}
+        {p.path && (<><dt className="font-medium">Path</dt><dd data-pz-id="doit.plan.path">{p.path.steps.map((x) => x.name).join(', ')}. {p.path.text}{p.path.saved ? '' : resuming ? ' Change it under Path: Select an outcome on the overview, then save.' : ' Create project & continue uses it for now; you change it on the overview.'}</dd></>)}
+        <dt className="font-medium">Time</dt><dd>{formatDuration(resuming ? list.reduce((n, x) => n + x.seconds, 0) : p.estimateSeconds)}{p.steps.some((x) => x.id === 'run-analysis') ? ', most of it the analysis' : ''}</dd>
+        {!resuming && p.creates.length > 0 && (<><dt className="font-medium">Creates</dt><dd>{p.creates.join(', ')}</dd></>)}
         {p.changes.length > 0 && (<><dt className="font-medium">Writes</dt><dd>{p.changes.join('; ')}</dd></>)}
         {p.irreversible.length > 0 && (<><dt className="font-medium">Cannot be undone</dt><dd>{p.irreversible.join('; ')}</dd></>)}
         <dt className="font-medium">Model</dt>
@@ -274,17 +283,22 @@ function Plan({ s, health, exclude, pre }) {
           <Button pzId="doit.health.recheck" variant="inline" onClick={recheckHealth}>check again</Button>.
         </p>
       )}
-      <RadioGroup pzId="doit.plan.mode" legend="How to run it" hideLegend inline value={mode} onChange={setMode} options={[
-        { value: 'watch', label: 'Watch me', description: 'You watch and approve each decision.' },
-        { value: 'unattended', label: 'Run unattended', description: '.0 works on its own; decisions wait for you.' },
-      ]} />
-      {mode === 'unattended' && pre && <Preauth s={s} pre={pre} />}
+      {/* Run unattended is the default (user, 2026-12-18); Watch me is still offered. */}
+      {!creating && (
+        <RadioGroup pzId="doit.plan.mode" legend="How to run it" hideLegend inline value={mode} onChange={setMode} options={[
+          { value: 'unattended', label: 'Run unattended', description: '.0 works on its own; decisions wait for you.' },
+          { value: 'watch', label: 'Watch me', description: 'You watch and approve each decision.' },
+        ]} />
+      )}
+      {!creating && mode === 'unattended' && pre && <Preauth s={s} pre={pre} />}
       <div className="flex flex-wrap gap-2 pt-1">
-        {mode === 'unattended'
-          ? <Button pzId="doit.plan.start-unattended" variant="primary" size="sm" icon={Play} onClick={() => approvePlan({ mode: 'unattended' })} disabled={!ok} title={ok ? undefined : 'The model has to answer first.'}>Start unattended run</Button>
-          : <Button pzId="doit.plan.start" variant="primary" size="sm" icon={Play} onClick={() => approvePlan({ mode: 'watch' })} disabled={!ok} title={ok ? undefined : 'The model has to answer first.'}>Start</Button>}
-        <Button pzId="doit.plan.dry-run" variant="secondary" size="sm" onClick={() => approvePlan({ mode: 'dry' })}>Walk me through it</Button>
-        <Button pzId="doit.plan.edit" variant="tertiary" size="sm" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>Edit plan</Button>
+        {creating
+          ? <Button pzId="doit.plan.create" variant="primary" size="sm" icon={Play} onClick={createProject} disabled={!ok} title={ok ? undefined : 'The model has to answer first.'}>Create project & continue</Button>
+          : mode === 'unattended'
+            ? <Button pzId="doit.plan.start-unattended" variant="primary" size="sm" icon={Play} onClick={() => approvePlan({ mode: 'unattended' })} disabled={!ok} title={ok ? undefined : 'The model has to answer first.'}>{resuming ? 'Resume unattended' : 'Start unattended run'}</Button>
+            : <Button pzId="doit.plan.start" variant="primary" size="sm" icon={Play} onClick={() => approvePlan({ mode: 'watch' })} disabled={!ok} title={ok ? undefined : 'The model has to answer first.'}>{resuming ? 'Resume, watched' : 'Start'}</Button>}
+        {!resuming && <Button pzId="doit.plan.dry-run" variant="secondary" size="sm" onClick={() => approvePlan({ mode: 'dry' })}>Walk me through it</Button>}
+        {!resuming && <Button pzId="doit.plan.edit" variant="tertiary" size="sm" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>Edit plan</Button>}
         <Button pzId="doit.plan.cancel" variant="tertiary" size="sm" onClick={cancelPlan}>Cancel</Button>
       </div>
     </Card>
@@ -530,7 +544,7 @@ export default function DoItPanel() {
         </Card>
       )}
       {s.state === 'clarifying' && st.questions.length > 0 && <Questions key={s.round} s={s} questions={st.questions} prefill={st.prefill} />}
-      {s.state === 'awaiting-approval' && s.plan && <Plan s={s} health={st.health} exclude={st.exclude} pre={st.preauth} />}
+      {s.state === 'awaiting-approval' && s.plan && <Plan s={s} health={st.health} exclude={st.exclude} pre={st.preauth} mode={st.runMode} />}
       {(IN_CONTROL.has(s.state) || (st.showSummary && s.startedAt)) && <Progress s={s} />}
       {IN_CONTROL.has(s.state) && (
         <div className="flex flex-wrap items-center gap-2">

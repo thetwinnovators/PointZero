@@ -122,7 +122,7 @@ export function CardDemo() {
   return (
     <div className="flex flex-col gap-4">
       <Stage label="Cards: one thing each">
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-6 pg-md:grid-cols-2 pg-xl:grid-cols-3">
           <Cell caption="radius &quot;xl&quot; (default): 18 px, panels"><Card className="w-full p-5"><CardBody /></Card></Cell>
           <Cell caption="radius &quot;md&quot;: 10 px, containers"><Card radius="md" className="w-full p-5"><CardBody /></Card></Cell>
           <Cell caption="radius &quot;card&quot;: 8 px, cards inside a project"><Card radius="card" className="w-full p-5"><CardBody /></Card></Cell>
@@ -146,7 +146,7 @@ export function CardDemo() {
         <section aria-labelledby="ds-container-h" className="rounded-md border border-line bg-page p-6">
           <h4 id="ds-container-h" className="text-h4 text-heading">Hypotheses</h4>
           <p className="mt-1 text-body text-ink-soft">10 px corners, a hairline edge and no shadow, so the cards inside it stand out.</p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="mt-4 grid gap-4 pg-md:grid-cols-2">
             <Card radius="card" className="p-5"><CardBody /></Card>
             <Card radius="card" className="p-5"><CardBody title="Patients prefer text reminders">Two of three surveys say so.</CardBody></Card>
           </div>
@@ -216,7 +216,7 @@ export function DataListDemo() {
 export function StatTileDemo() {
   return (
     <Stage label="Value, then the change in words with an arrow">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 pg-sm:grid-cols-2 pg-xl:grid-cols-3">
         <StatTile label="Hypotheses supported" value="4" change={{ direction: 'up', text: '2 more than last week', good: true }} />
         <StatTile label="No-show rate" value="12%" change={{ direction: 'down', text: '3 points lower than last month', good: true }} />
         <StatTile label="Open questions" value="9" change={{ direction: 'up', text: '4 more than last week', good: false }} />

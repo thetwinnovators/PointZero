@@ -190,6 +190,8 @@ export default function SprintWorkspace() {
       kind: 'sprint',
       item,
       phase,
+      // On the overview (the stage cards), `phase` is only the next step's tab.
+      overview,
       latest: () => s.latest.current,
       env: { running: s.running, generating: s.generating },
       save: s.save,
@@ -225,7 +227,7 @@ export default function SprintWorkspace() {
       // same save the Decide checkbox makes. Copilot cannot propose this itself.
       enableResearchApproved: () => s.save({ ...s.latest.current, researchSettings: { ...(s.latest.current.researchSettings ?? {}), enabled: true, timeRange: s.latest.current.researchSettings?.timeRange ?? 'year' }, updatedAt: new Date().toISOString() }),
     })
-  }, [item, phase, s.running, s.generating]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [item, phase, overview, s.running, s.generating]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Where content can stick below the sprint header (the Analyse stages
   // column): the header's bottom edge, kept current as it changes height.

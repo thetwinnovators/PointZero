@@ -5,12 +5,12 @@ import { AlertTriangle } from 'lucide-react'
 
 function AuditRow({ label, name, badge, reason }) {
   return (
-    <div className="flex items-start gap-3">
-      <div className="w-28 shrink-0 pt-0.5 text-caption font-semibold text-ink">{label}</div>
+    <div className="flex flex-col gap-1 pg-sm:flex-row pg-sm:items-start pg-sm:gap-3">
+      <div className="shrink-0 pt-0.5 text-caption font-semibold text-ink pg-sm:w-28">{label}</div>
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-body font-medium text-ink">{name}</span>
+          <span className="min-w-0 text-body font-medium text-ink wrap-anywhere">{name}</span>
           {badge != null && (
             <span className="shrink-0 rounded-xs border border-park-accent bg-page px-1.5 py-0.5 text-caption font-semibold tabular-nums text-ink">
               {badge} / 10

@@ -129,7 +129,7 @@ export function SubBlock({ title, icon: Icon, actions, children, description, pz
  */
 // Row by row (1 2 / 3 4), like the interview answers below the questions; the
 // list's own vertical spacing is swapped for the grid's gap so rows line up.
-const TWO_COLUMNS = 'md:[&_ol]:grid md:[&_ol]:max-w-none md:[&_ol]:grid-cols-2 md:[&_ol]:gap-x-10 md:[&_ol]:gap-y-3 md:[&_ol]:space-y-0 md:[&_ol>li]:m-0'
+const TWO_COLUMNS = 'pg-md:[&_ol]:grid pg-md:[&_ol]:max-w-none pg-md:[&_ol]:grid-cols-2 pg-md:[&_ol]:gap-x-10 pg-md:[&_ol]:gap-y-3 pg-md:[&_ol]:space-y-0 pg-md:[&_ol>li]:m-0'
 
 /**
  * A GeneratedField's buttons: who wrote it, Edit (read-first only) and
@@ -240,7 +240,7 @@ export function GeneratedField({
         )}
         <div data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
           // Each answer its own white container on the grey tray, as in the shared project container (user, 2026-12-09).
-          className={`grid gap-3 rounded-xs bg-tray p-3 ${blocks.length > 1 ? 'md:grid-cols-2 2xl:grid-cols-3' : previewColumns ? TWO_COLUMNS : ''}`}>
+          className={`grid gap-3 rounded-xs bg-tray p-3 ${blocks.length > 1 ? 'pg-md:grid-cols-2 pg-2xl:grid-cols-3' : previewColumns ? TWO_COLUMNS : ''}`}>
           {blocks.map((b, i) => {
             if (i === 0 && leadNote) return null
             // The question on top, bigger and bold, then the answer (user, 2026-12-07).
@@ -416,21 +416,21 @@ export function WorkspaceBody({ rail = null, regionRef, regionLabel, eyebrow = n
   usePageWidth(regionRef)
   if (!rail) {
     return (
-      <div ref={regionRef} role="region" data-pz-bar-span="" className="w-full min-w-0 px-10 py-8 outline-none" aria-label={regionLabel}>
+      <div ref={regionRef} role="region" data-pz-bar-span="" className="pz-bare w-full min-w-0 px-10 py-8 outline-none" aria-label={regionLabel}>
         {children}
       </div>
     )
   }
   return (
-    <div className="grid w-full lg:min-h-[calc(100vh-var(--pz-sprint-top,8rem))] lg:grid-cols-[19rem_minmax(0,1fr)]">
-      <aside className="bg-bar px-10 pt-3 text-page lg:px-0 lg:pt-0">
-        <div className="lg:sticky lg:top-[calc(var(--pz-sprint-top,8rem)-1rem)] lg:max-h-[calc(100vh-var(--pz-sprint-top,8rem))] lg:overflow-y-auto lg:px-4 lg:py-6">
+    <div className="grid w-full pz-rail:min-h-[calc(100vh-var(--pz-sprint-top,8rem))] pz-rail:grid-cols-[19rem_minmax(0,1fr)]">
+      <aside className="bg-bar px-10 pt-3 text-page pz-rail:px-0 pz-rail:pt-0">
+        <div className="pz-rail:sticky pz-rail:top-[calc(var(--pz-sprint-top,8rem)-1rem)] pz-rail:max-h-[calc(100vh-var(--pz-sprint-top,8rem))] pz-rail:overflow-y-auto pz-rail:px-4 pz-rail:py-6">
           {rail}
         </div>
       </aside>
       {/* A column as tall as the window, so a page's action bar (StickyActionBar full) sits at its
           foot even when the page is short (user, 2026-12-09: "why is this sitting on the middle of the page?"). */}
-      <div ref={regionRef} role="region" data-pz-bar-span="" className="flex w-full min-w-0 flex-col px-10 py-8 outline-none" aria-label={regionLabel}>
+      <div ref={regionRef} role="region" data-pz-bar-span="" className="pz-phase flex w-full min-w-0 flex-col px-10 py-8 outline-none" aria-label={regionLabel}>
         {children}
       </div>
     </div>

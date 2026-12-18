@@ -8,13 +8,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { listAttachments } from '../../core/api.js'
-import { CheckCircle2, Circle, CircleDashed, CircleDot, Lock, AlertTriangle, Plus, PenLine, X, Maximize2, Target, ClipboardList, ListChecks, Paperclip } from 'lucide-react'
+import { CheckCircle2, Circle, CircleDashed, CircleDot, Lock, AlertTriangle, Plus, PenLine, X, Maximize2, Target, ListChecks, Paperclip } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Card } from '../../design/components/Misc.jsx'
 import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import { projectStages, otherStages, stageState, stageEntry, currentStage, stageOutputs, stageCounts, railParts, OUTPUT_WORD } from '../../core/stages.js'
-import { projectFacts, problemOf, briefLines } from '../../core/projectBrief.js'
+import { projectFacts, problemOf } from '../../core/projectBrief.js'
 import { stageMembers, OWNER } from '../../core/team.js'
 import ProjectCover from './ProjectCover.jsx'
 import { outputRows } from '../../core/outputState.js'
@@ -40,14 +40,14 @@ const STATE_CHIP = {
 // are the same height, with their buttons on one line at the foot.
 const GRID = {
   1: 'grid-cols-1',
-  2: 'grid-cols-1 sm:grid-cols-2',
-  3: 'grid-cols-1 sm:grid-cols-3',
-  4: 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4',
-  5: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5',
-  6: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6',
+  2: 'grid-cols-1 pg-sm:grid-cols-2',
+  3: 'grid-cols-1 pg-sm:grid-cols-3',
+  4: 'grid-cols-1 pg-sm:grid-cols-2 pg-xl:grid-cols-4',
+  5: 'grid-cols-1 pg-sm:grid-cols-2 pg-lg:grid-cols-3 pg-2xl:grid-cols-5',
+  6: 'grid-cols-1 pg-sm:grid-cols-2 pg-lg:grid-cols-3 pg-2xl:grid-cols-6',
 }
 
-function StageCard({ st, s, current, rows, pages, members, files = null, score = null, onOpen, onShow, onInvite }) {
+function StageCard({ st, s, current, disabled = false, rows, pages, members, files = null, score = null, onOpen, onShow, onInvite }) {
   const counts = stageCounts(rows)
   // Needs attention wins, even on the current stage, so the card and the rail agree.
   const chip = current && s.state !== 'attention' ? { tone: 'primary', icon: CircleDot, word: counts.review ? `In progress: ${counts.review} to review` : 'In progress' } : STATE_CHIP[s.state] ?? null
@@ -60,13 +60,13 @@ function StageCard({ st, s, current, rows, pages, members, files = null, score =
   const hereIds = new Set(here.map((m) => m.id))
   const shown = [...here, ...people.filter((p) => !hereIds.has(p.id))]
   const started = counts.done > 0 || counts.review > 0 || rows.some((r) => r.status === 'stale')
-  // Nothing on it started yet: a very light teal card (user, 2026-12-09).
-  const fresh = rows.length > 0 && rows.every((r) => r.status === 'not-started')
   const Icon = STAGE_ICON[st.key] ?? Circle
+  // The current stage is the white card; the stages after it stay disabled until
+  // their turn (user, 2026-12-18: "This is the only card shown in white").
   return (
     <li className="flex">
-      <Card as="article" radius="card" aria-labelledby={`stage-card-${st.key}`} data-pz-id="stage.card" data-pz-entity-id={st.key}
-        className={`flex w-full flex-col gap-2.5 p-4 ${fresh ? 'bg-primary-tint!' : ''} ${current ? 'ring-2 ring-primary' : ''}`}>
+      <Card as="article" radius="card" aria-labelledby={`stage-card-${st.key}`} aria-disabled={disabled || undefined} data-pz-id="stage.card" data-pz-entity-id={st.key}
+        className={`flex w-full flex-col gap-2.5 p-4 ${disabled ? 'bg-subtle! text-ink-muted shadow-none!' : ''} ${current ? 'ring-2 ring-primary' : ''}`}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <Icon size={24} strokeWidth={1.5} className="shrink-0 text-title" aria-hidden="true" />
           <h3 id={`stage-card-${st.key}`} className="min-w-[9rem] flex-1 text-h4 text-title"><span className="sr-only">Stage {st.n}: </span>{st.label}</h3>
@@ -90,10 +90,11 @@ function StageCard({ st, s, current, rows, pages, members, files = null, score =
               const m = pg.status ? (pg.status === 'in-progress-partial' ? PARTLY : MARK[pg.status] ?? MARK['not-started']) : null
               const Mark = m?.icon
               return (
-                <li key={`${pg.phase}:${pg.part ?? ''}`} className="group relative flex items-start gap-2 rounded-xs px-2 py-0.5 text-caption text-ink transition-colors duration-150 ease-out-soft hover:bg-primary-soft/60">
+                <li key={`${pg.phase}:${pg.part ?? ''}`} className={`group relative flex items-start gap-2 rounded-xs px-2 py-0.5 text-caption text-ink transition-colors duration-150 ease-out-soft ${disabled ? '' : 'hover:bg-primary-soft/60'}`}>
                   {Mark ? <Mark size={m.size ?? 16} strokeWidth={m.stroke ?? 2} className={`shrink-0 ${m.size ? '' : 'mx-0.5 mt-0.5'} ${m.tone}`} aria-hidden="true" />
                     : <span className="w-5 shrink-0" aria-hidden="true" />}
-                  <Button pzId="stage.card.output" data-pz-entity-id={`${pg.phase}:${pg.part ?? ''}`} variant="inline" className="text-left text-caption font-normal! text-ink! no-underline! group-hover:text-primary! after:absolute after:inset-0 after:content-['']"
+                  <Button pzId="stage.card.output" data-pz-entity-id={`${pg.phase}:${pg.part ?? ''}`} variant="inline" disabled={disabled}
+                    className={`text-left text-caption font-normal! no-underline! after:absolute after:inset-0 after:content-[''] ${disabled ? 'text-ink-soft!' : 'text-ink! group-hover:text-primary!'}`}
                     onClick={() => onShow(pg.phase, pg.part)} title={pg.note ?? undefined}>
                     {pg.label}
                   </Button>
@@ -141,7 +142,7 @@ function StageCard({ st, s, current, rows, pages, members, files = null, score =
             </span>
             {/* Invite sits right beside the people (user, 2026-12-11: "make these closer together"). */}
             <Button pzId="stage.card.invite" data-pz-entity-id={st.key} variant="tertiary" size="icon" icon={Plus} aria-label={`Invite to ${st.label}`} title={`Invite to ${st.label}`}
-              className="rounded-pill! border border-dashed border-ink-muted" onClick={onInvite} />
+              className="rounded-pill! border border-dashed border-ink-muted" onClick={onInvite} disabled={disabled} />
             {here.length > 0 && (
               <span data-pz-id="stage.card.here" data-pz-entity-id={st.key} aria-hidden="true" className="min-w-0 truncate text-caption font-normal text-ink-soft">
                 {here.length === 1 ? `${here[0].name} is here now` : `${here.length} here now`}
@@ -153,7 +154,8 @@ function StageCard({ st, s, current, rows, pages, members, files = null, score =
               {started ? 'Continue' : 'Start'} {st.label}
             </Button>
           ) : s.state !== 'locked' && (
-            <Button pzId="stage.card.open" data-pz-entity-id={st.key} variant="secondary" size="inner" className="w-full" onClick={onOpen}>Open {st.label}</Button>
+            <Button pzId="stage.card.open" data-pz-entity-id={st.key} variant="secondary" size="inner" className="w-full" onClick={onOpen} disabled={disabled}
+              title={disabled ? `Opens once ${st.label} is the current stage` : undefined}>Open {st.label}</Button>
           )}
         </div>
       </Card>
@@ -223,7 +225,6 @@ export default function ProjectOverview({ s, header, notice = null, phases, stat
   const rows = outputRows(item, { running: s.running, generating: s.generating })
   const facts = projectFacts(item)
   const problem = problemOf(item)
-  const brief = briefLines(item)
   const open = (st) => { const p = stageEntry(st, states, nextPhase); if (p) goTo(p) }
   const label = Object.fromEntries(phases.map((p) => [p.id, p.label]))
   // The brief itself is the first thing Brief & files holds, done once Define is (an idea's path makes nothing there).
@@ -256,8 +257,9 @@ export default function ProjectOverview({ s, header, notice = null, phases, stat
             <div key={f.label} className="flex items-center gap-1.5">
               <dt className="font-semibold text-heading">{f.label}:</dt>
               <dd className="flex items-center">
+                {/* "Select an outcome" (user, 2026-12-18): it opens every outcome and artifact you can get. */}
                 {f.label === 'Path'
-                  ? <Button pzId="overview.path.edit" variant="inline" iconRight={PenLine} className="text-caption font-normal! text-ink! hover:text-primary!" title="Change the outputs on this project's path" onClick={() => openEditPath()}>{f.value}</Button>
+                  ? <Button pzId="overview.path.edit" variant="inline" iconRight={PenLine} className="text-caption font-normal! text-ink! hover:text-primary!" title={`See every outcome and artifact you can get, and change this project's path (now: ${f.value})`} onClick={() => openEditPath()}>Select an outcome</Button>
                   : f.value}
               </dd>
             </div>
@@ -274,8 +276,9 @@ export default function ProjectOverview({ s, header, notice = null, phases, stat
       {notice}
 
       <div className="flex flex-col gap-10 px-10 py-8">
-        {/* Each in the shared project container, the problem wider (user, 2026-12-09). */}
-        <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        {/* The problem statement alone, full width: the Brief panel is gone (user, 2026-12-18);
+            the brief is edited in Define. */}
+        <div className="flex flex-col">
           <TrayPanel id="overview-problem" title="Problem statement" icon={Target} trayClassName="flex flex-1 flex-col"
             actions={problem && (
               <Button pzId="overview.problem.edit" variant="tertiary" size="sm" icon={PenLine} onClick={() => goTo('frame')}>Edit in Define</Button>
@@ -296,24 +299,6 @@ export default function ProjectOverview({ s, header, notice = null, phases, stat
               </div>
             </TrayCard>
           </TrayPanel>
-          <TrayPanel id="overview-brief" title="Brief" icon={ClipboardList} trayClassName="flex flex-1 flex-col"
-            actions={brief.length > 0 && (
-              // The brief is your Define answers; edit them there (user, 2026-12-09).
-              <Button pzId="overview.brief.edit" variant="tertiary" size="sm" icon={PenLine} onClick={() => goTo('frame')}>Edit the brief</Button>
-            )}>
-            <TrayCard className="flex-1">
-              {brief.length ? (
-                <ul className="flex list-disc flex-col gap-2 pl-5 text-body leading-relaxed text-ink">
-                  {brief.map((b) => <li key={b.text}>{b.text}{b.assumed && <span className="text-ink-soft"> (assumed)</span>}</li>)}
-                </ul>
-              ) : (
-                <>
-                  <p className="text-body text-ink-soft">Nothing more is known yet. What you add in Define shows here.</p>
-                  <Button pzId="overview.brief.edit" variant="secondary" size="sm" icon={PenLine} className="self-start" onClick={() => goTo('frame')}>Add to the brief in Define</Button>
-                </>
-              )}
-            </TrayCard>
-          </TrayPanel>
         </div>
 
         <section aria-labelledby="overview-stages" className="flex flex-col gap-5">
@@ -322,8 +307,8 @@ export default function ProjectOverview({ s, header, notice = null, phases, stat
             <p className="text-body text-ink-soft">{stages.length} {stages.length === 1 ? 'stage' : 'stages'} in this project's path. Each holds its own outputs and people.</p>
           </div>
           <ol className={`grid gap-4 ${GRID[stages.length] ?? GRID[6]}`}>
-            {stages.map((st) => (
-              <StageCard key={st.key} st={st} s={stageState(st, states)} current={current?.key === st.key} rows={rowsOf(st)} pages={pagesOf(st)}
+            {stages.map((st, i) => (
+              <StageCard key={st.key} st={st} s={stageState(st, states)} current={current?.key === st.key} disabled={!!current && i > stages.findIndex((x) => x.key === current.key)} rows={rowsOf(st)} pages={pagesOf(st)}
                 members={members} files={st.key === 'brief' ? fileCount : null} score={st.key === 'decision' ? scoreOf(item) : null} onOpen={() => open(st)} onShow={(p, part) => goTo(p, part)} onInvite={() => setInviting(st)} />
             ))}
           </ol>

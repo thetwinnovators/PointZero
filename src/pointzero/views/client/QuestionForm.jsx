@@ -37,7 +37,7 @@ export default function QuestionForm({ item, initial = {}, saveLabel = 'Add the 
     <form data-pz-id="validate.question.form" onSubmit={save} className="flex flex-col gap-4" noValidate>
       <TextArea pzId="validate.question.text" label="The question" required value={f.text} onChange={set('text')} error={errors.text} rows={2}
         hint="One question a person can read aloud, ending in a question mark." placeholder="Example: How many members cancel in their first 60 days?" />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 pg-sm:grid-cols-3">
         <SelectField pzId="validate.question.type" label="Type" value={f.type} onChange={set('type')} options={Q_TYPES} hint={Q_TYPES.find((t) => t.value === f.type)?.text} />
         <SelectField pzId="validate.question.audience" label="Audience" value={f.audience} onChange={set('audience')} options={AUDIENCES} />
         <SelectField pzId="validate.question.method" label="How to get it" value={f.method} onChange={set('method')} options={METHODS} />

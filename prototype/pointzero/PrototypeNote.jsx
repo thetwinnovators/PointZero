@@ -5,18 +5,28 @@
 //   - the sample requests (scenarios.js): .0 types one and runs the whole
 //     project in front of you, uploading its files and evidence, or it is
 //     filled in for you to go on yourself;
-//   - while .0 asks its questions, the card moves beside the .0 panel and
-//     fills in the sample's answers;
+//   - while .0 asks its questions, the card moves beside the .0 panel, fills
+//     in the sample's answers and selects Create project & continue;
+//   - while .0 runs, it says which step .0 is on and explains it, and at each
+//     point that needs the viewer it shows that action as a button: resume
+//     after the outcomes (Run unattended by default), a decision, a retry
+//     (user, 2026-12-18: "the user navigates and operates the demo only
+//     through the prototype card"). Each is acted out on screen: a "You"
+//     cursor goes to the app's own button and selects it;
 //   - on the Decide page, the manager's approval, acted out on the form the
 //     app already has (managerApproval.js), then a way on to the Build page;
 //   - and a reset.
 
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, FlaskConical, MousePointerClick, PenLine, UserPlus, X } from 'lucide-react'
+import { ArrowRight, FlaskConical, MousePointerClick, PenLine, Play, RotateCcw, SkipForward, UserPlus, X, CheckCircle2 } from 'lucide-react'
 import Button from '../../src/pointzero/design/components/Button.jsx'
 import { SelectField } from '../../src/pointzero/design/components/Field.jsx'
-import { subscribeDoIt, typeRequest, fillAnswers } from '../../src/pointzero/views/copilot/doitStore.js'
+import { RadioGroup } from '../../src/pointzero/design/components/RadioGroup.jsx'
+import { subscribeDoIt, fillAnswers, setRunMode, getDoIt } from '../../src/pointzero/views/copilot/doitStore.js'
+import { setPanelOpen } from '../../src/pointzero/core/copilot/host.js'
+import { closeEditPath } from '../../src/pointzero/views/path/editPath.js'
+import { makeCursor, sleep, waitFor, typeInto } from './actOut.js'
 import { IN_CONTROL } from '../../src/pointzero/core/copilot/doit.js'
 import { guideFor, sampleOf } from './guide.js'
 import { getItem } from '../../src/pointzero/core/api.js'
@@ -40,6 +50,37 @@ function fillSample(sample) {
   const text = [...document.querySelectorAll('textarea')].find((t) => t.placeholder?.startsWith('Example:'))
   if (name) setValue(name, sample.title)
   if (text) { setValue(text, sample.statement); text.focus() }
+  attachFiles(sample)
+}
+/** The sample's documents, attached with New project's Upload files (you upload them, not .0). */
+function attachFiles(sample) {
+  const input = document.querySelector('[data-pz-id="home.composer.file-input"]')
+  if (!input || !sample.files?.length) return false
+  const picked = new DataTransfer()
+  for (const f of sample.files) picked.items.add(new File([f.text], f.name, { type: f.name.endsWith('.md') ? 'text/markdown' : 'text/plain' }))
+  input.files = picked.files
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+}
+
+/**
+ * The viewer's own click, acted out (user, 2026-12-18): a cursor named You goes
+ * to the app's button and selects it, so every action is seen on screen.
+ */
+async function youSelect(selector, what = 'The button is not on the page.') {
+  const el = await waitFor(selector, 8000, what)
+  const you = makeCursor('You', 2)
+  try {
+    await you.to(el)
+    el.click()
+    await sleep(250)
+  } finally { you.remove() }
+}
+/** Wait until .0's session is in a state, or give up after `ms`. */
+async function untilDoIt(ok, ms = 60000) {
+  const end = Date.now() + ms
+  while (Date.now() < end) { if (ok(getDoIt())) return true; await sleep(250) }
+  return false
 }
 
 /** The left edge of the .0 panel when it is open, or null. */
@@ -94,9 +135,85 @@ export default function PrototypeNote() {
   const guide = guideFor({ signedIn, onHome, st, item: item?.id ? item : null, phase, acting, team })
   // .0's questions before the plan, for a sample request: the card sits beside the panel and offers the answers.
   const asked = guide.action === 'answers' ? sampleOf(st.session.request) : null
-  const beside = !!asked && left != null
+  // While .0 works or waits for the viewer, the card stays open, beside the .0 panel when it is open.
+  const live = !!st?.session && !['completed', 'stopped', 'failed'].includes(st.session.state)
+  const beside = (!!asked || live) && left != null
   const place = beside ? { right: Math.max(16, window.innerWidth - left + 16), left: 'auto' } : {}
-  const fill = () => fillAnswers(Object.fromEntries(st.questions.map((q) => [q.id, sampleAnswer(asked, q)]).filter(([, a]) => a)))
+  const [doing, setDoing] = useState(false)
+  /** Run one acted-out action from the card; a failure is said on the card. */
+  async function run(fn) {
+    if (doing) return
+    setDoing(true)
+    setFailed(null)
+    try { setPanelOpen(true); await fn() } catch (e) { setFailed(e.message) } finally { setDoing(false) }
+  }
+  // The sample's answers, each shown in the .0 panel, then Create project & continue.
+  // You type the request, .0 improves it (user, 2026-12-18: "the user should be typing the
+  // problem statement, not .0. Show .0 improving it"). A cursor named You types the sample's
+  // rough draft into New project and selects Improve with .0; .0's draft (the local model's,
+  // recorded) appears in the .0 panel; You applies it, then selects Let .0 do it for me.
+  const youStart = () => run(async () => {
+    const say = (title, text) => setActing({ title, text })
+    try {
+      if (pathname !== '/' || !document.querySelector('[data-pz-id="home.composer.statement"]')) {
+        say('Opening New project', 'You open New project, where every project starts.')
+        await youSelect('[data-pz-id="shell.nav.new"]', 'New project is not in the top bar.')
+      }
+      const name = await waitFor('input[data-pz-id="home.composer.title"], [data-pz-id="home.composer.title"] input', 8000, 'New project did not open.')
+      const text = await waitFor('textarea[data-pz-id="home.composer.statement"], [data-pz-id="home.composer.statement"] textarea', 8000, 'New project did not open.')
+      const you = makeCursor('You', 2)
+      try {
+        say('You type the request', 'You name the project and describe the problem in your own words, roughly, as a first draft.')
+        await you.to(name); name.focus(); await typeInto(name, sample.title)
+        await you.to(text); text.focus(); await typeInto(text, sample.draft ?? sample.statement)
+        await sleep(400)
+        // You attach the client's documents here, at the start (user, 2026-12-18): .0 does not upload them.
+        if (sample.files?.length) {
+          say('You attach the client\'s files', `You select Upload files and attach the documents the client sent: ${sample.files.map((f) => f.name).join(', ')}. They go into the project when it is created, and .0 reads them.`)
+          const up = await waitFor('[data-pz-id="home.composer.upload"]', 8000, 'Upload files is not on the page.')
+          await you.to(up)
+          if (!attachFiles(sample)) throw new Error('Upload files is not on the page.')
+          await sleep(1200)
+        }
+      } finally { you.remove() }
+      if (sample.draft) {
+        say('.0 improves it', 'You select Improve with .0. .0 rewrites your statement so it says who has the problem, when, what it costs and what they do today, keeping every fact. Its draft appears in the .0 panel; nothing changes until you apply it.')
+        await youSelect('[data-pz-id="home.composer.improve"]', 'Improve with .0 is not on the page.')
+        await waitFor('[data-pz-id="copilot.draft.apply"]', 30000, '.0 did not return a draft.')
+        await sleep(1500)
+        say('You apply .0\'s draft', 'You read .0\'s draft and apply it. It replaces your statement in New project; Undo puts yours back.')
+        await youSelect('[data-pz-id="copilot.draft.apply"]', '.0\'s draft is not in the .0 panel.')
+        await sleep(900)
+      }
+      say('Let .0 do it for me', 'You select Let .0 do it for me. .0 reads the request and asks only what it still needs.')
+      await youSelect('[data-pz-id="home.composer.do-it"]', 'Let .0 do it for me is not on the page.')
+    } finally { setActing(null) }
+  })
+  const fill = () => run(async () => {
+    const qs = st.questions
+    fillAnswers(Object.fromEntries(qs.map((q) => [q.id, sampleAnswer(asked, q)]).filter(([, a]) => a)))
+    await sleep(400)
+    for (let i = 0; i < qs.length - 1; i++) await youSelect('[data-pz-id="doit.answer.next"]', 'The questions are not open in the .0 panel.')
+    await youSelect('[data-pz-id="doit.answer.continue"]', 'The questions are not open in the .0 panel.')
+  })
+  const create = () => run(() => youSelect('[data-pz-id="doit.plan.create"]', 'The plan is not open in the .0 panel.'))
+  // Resume after the outcomes: the panel's own button, in the mode chosen here.
+  const resume = () => run(async () => {
+    closeEditPath()
+    await sleep(350)
+    await youSelect(`[data-pz-id="${st.runMode === 'watch' ? 'doit.plan.start' : 'doit.plan.start-unattended'}"]`, 'The resume button is not open in the .0 panel.')
+  })
+  const gate = (which) => run(() => youSelect(`[data-pz-id="doit.gate.${which}"]`, 'The decision is not open in the .0 panel.'))
+  const retry = () => run(() => youSelect(st.session?.pause?.reason === 'error' ? '[data-pz-id="doit.pause.retry"], [data-pz-id="doit.pause.skip"]' : '[data-pz-id="doit.pause.resume"], [data-pz-id="doit.pause.continue"]', 'The pause card is not open in the .0 panel.'))
+  const skipPaused = () => run(() => youSelect('[data-pz-id="doit.pause.skip"]', 'The pause card is not open in the .0 panel.'))
+  // A decision the unattended run left: continue it watched, then approve that decision.
+  const decide = (stepId) => run(async () => {
+    await youSelect('[data-pz-id="doit.summary.continue"]', 'The run summary is not open in the .0 panel.')
+    const there = await untilDoIt((x) => x.session?.state === 'awaiting-gate' && x.session.steps[x.session.cursor]?.id === stepId)
+    if (!there) throw new Error('.0 did not reach that decision. Look at the .0 panel.')
+    await sleep(600)
+    await youSelect('[data-pz-id="doit.gate.approve"]', 'The decision is not open in the .0 panel.')
+  })
   const itemSample = item ? sampleOf(item.problemStatement) ?? sampleOf(st?.session?.request) : null
   const approval = itemSample?.approval ?? { by: LEADERS[0].id, reason: 'The score and the checked evidence support going ahead. Validated.' }
   async function approve() {
@@ -122,25 +239,31 @@ export default function PrototypeNote() {
     }
   }
   // A step that needs the viewer, or a simulation acting on screen, reopens a folded card.
-  const wants = ['answers', 'approve', 'build'].includes(guide.action) || !!acting
+  const wants = ['answers', 'create', 'resume', 'gate', 'retry', 'decision', 'approve', 'build'].includes(guide.action) || !!acting || live
 
   if (!open && !beside && !wants) {
     return (
-      <button type="button" onClick={() => toggle(true)}
+      <button type="button" data-pz-control-ui="" onClick={() => toggle(true)}
         className="fixed bottom-4 left-4 z-50 inline-flex items-center gap-2 rounded-pill border border-line bg-page px-3 py-1.5 text-caption font-semibold text-ink shadow-raised hover:border-action">
         <FlaskConical size={16} aria-hidden="true" /> Prototype guide
       </button>
     )
   }
   return (
-    <section aria-label="Prototype guide" aria-live="polite"
-      style={{ width: 340, ...place }} className={`fixed bottom-4 left-4 ${acting ? "z-[95]" : "z-50"} rounded-md border border-line bg-page p-4 text-caption font-normal text-ink shadow-raised`}>
+    // Marked as .0's own controls, so selecting it never pauses a run; above dialogs while a run is live.
+    <section aria-label="Prototype guide" aria-live="polite" data-pz-control-ui=""
+      style={{ width: 340, ...place }} className={`fixed bottom-4 left-4 ${acting || live ? 'z-[95]' : 'z-50'} rounded-md border border-line bg-page p-4 text-caption font-normal text-ink shadow-raised`}>
       <div className="mb-1 flex items-start justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 text-caption font-semibold text-ink-soft"><FlaskConical size={16} aria-hidden="true" /> Prototype guide</p>
         {!beside && !wants && <button type="button" aria-label="Fold this guide" onClick={() => toggle(false)} className="text-ink-soft hover:text-ink"><X size={18} /></button>}
       </div>
+      {/* Which step the demo is on, always (user, 2026-12-18). */}
+      {guide.step && (
+        <p data-pz-id="prototype.step" className="mb-1 text-caption font-semibold text-primary">Step {guide.step.n} of {guide.step.of}: {guide.step.label}</p>
+      )}
       <h2 className="mb-1.5 text-body font-semibold text-heading">{guide.title}</h2>
       {guide.text && <p>{guide.text}</p>}
+      {busy && st?.cursor?.caption && <p className="mt-2 text-ink-soft"><span className="font-semibold text-heading">Now:</span> {st.cursor.caption}</p>}
       {failed && <p role="alert" className="mt-2 font-semibold text-ink">{failed}</p>}
 
       {guide.action === 'start' && (
@@ -151,7 +274,35 @@ export default function PrototypeNote() {
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         {guide.action === 'answers' && asked && (
-          <Button pzId="prototype.answers" variant="primary" size="sm" className="w-full" onClick={fill}>Fill in the answers</Button>
+          <Button pzId="prototype.answers" variant="primary" size="sm" className="w-full" loading={doing} disabled={doing} onClick={fill}>Fill in the answers and create the project</Button>
+        )}
+        {guide.action === 'create' && (
+          <Button pzId="prototype.create" variant="primary" size="sm" icon={Play} className="w-full" loading={doing} disabled={doing} onClick={create}>Create project & continue</Button>
+        )}
+        {guide.action === 'resume' && (
+          <>
+            {/* Run unattended by default; Watch me is still offered (user, 2026-12-18). */}
+            <RadioGroup pzId="prototype.run-mode" legend="How .0 carries on" value={st.runMode} onChange={setRunMode} disabled={doing} options={[
+              { value: 'unattended', label: 'Run unattended', description: 'Passes the steps it may pass on its own; each decision waits for you here.' },
+              { value: 'watch', label: 'Watch me', description: 'Stops at every decision point.' },
+            ]} />
+            <Button pzId="prototype.resume" variant="primary" size="sm" icon={Play} className="w-full" loading={doing} disabled={doing} onClick={resume}>Resume the &lsquo;Do it for me&rsquo; session</Button>
+          </>
+        )}
+        {guide.action === 'gate' && (
+          <>
+            <Button pzId="prototype.gate.approve" variant="primary" size="sm" icon={CheckCircle2} className="w-full" loading={doing} disabled={doing} onClick={() => gate('approve')}>{guide.step?.id === 'check-evidence' ? 'Check the evidence' : guide.step?.id === 'export-report' ? 'Make the PDF report' : 'Approve and continue'}</Button>
+            <Button pzId="prototype.gate.skip" variant="secondary" size="sm" icon={SkipForward} disabled={doing} onClick={() => gate('skip')}>Skip this step</Button>
+          </>
+        )}
+        {guide.action === 'retry' && (
+          <>
+            <Button pzId="prototype.retry" variant="primary" size="sm" icon={RotateCcw} className="w-full" loading={doing} disabled={doing} onClick={retry}>{st.session?.pause?.reason === 'error' ? 'Retry the step' : 'Resume'}</Button>
+            {st.session?.pause?.reason === 'error' && <Button pzId="prototype.retry.skip" variant="secondary" size="sm" icon={SkipForward} disabled={doing} onClick={skipPaused}>Skip this step</Button>}
+          </>
+        )}
+        {guide.action === 'decision' && (
+          <Button pzId="prototype.decision" variant="primary" size="sm" icon={CheckCircle2} className="w-full" loading={doing} disabled={doing} onClick={() => decide(guide.decision.step)}>{guide.decision.label}</Button>
         )}
         {guide.action === 'approve' && (
           <Button pzId="prototype.approve" variant="primary" size="sm" icon={PenLine} className="w-full" disabled={busy} onClick={approve}>Simulate the manager's approval</Button>
@@ -163,10 +314,10 @@ export default function PrototypeNote() {
         {guide.extra === 'invite' && !busy && (
           <Button pzId="prototype.invite" variant={guide.action ? 'secondary' : 'primary'} size="sm" icon={UserPlus} className="w-full" onClick={inviteTeam}>Simulate inviting your team</Button>
         )}
-        {/* The primary option (user, 2026-12-18): .0 types the sample request and runs it end to end, on screen. */}
+        {/* The primary option (user, 2026-12-18): you type the sample request, .0 improves it, then runs it end to end, on screen. */}
         {guide.action === 'start' && (
           <Button pzId="prototype.doit" variant="primary" size="sm" icon={MousePointerClick} className="w-full" disabled={busy}
-            onClick={() => typeRequest({ title: sample.title, statement: sample.statement })}>Let .0 do it for me</Button>
+            onClick={youStart}>Let .0 do it for me</Button>
         )}
         {guide.action === 'start' && onHome && <Button pzId="prototype.sample" variant="secondary" size="sm" onClick={() => fillSample(sample)} disabled={busy}>Fill in the sample request</Button>}
         {signedIn && !beside && !busy && !confirming && <Button pzId="prototype.reset" variant={guide.action === 'start' ? 'secondary' : 'tertiary'} size="sm" onClick={() => setConfirming(true)}>Start over</Button>}

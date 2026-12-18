@@ -137,7 +137,7 @@ function MeasureCard({ m, n }) {
         <StepNumber n={n} size="md" />
         <h5 className="text-body font-semibold text-ink">{plain(m.title)}</h5>
       </div>
-      <div className="grid sm:grid-cols-2">
+      <div className="grid pg-sm:grid-cols-2">
         <div className="bg-build-tint px-4 py-3">
           <div className="mb-1.5 text-caption font-medium text-ink">Genuine success</div>
           <ul className="space-y-1">
@@ -148,7 +148,7 @@ function MeasureCard({ m, n }) {
             ))}
           </ul>
         </div>
-        <div className="border-t border-line bg-park-tint px-4 py-3 sm:border-l sm:border-t-0">
+        <div className="border-t border-line bg-park-tint px-4 py-3 pg-sm:border-l pg-sm:border-t-0">
           <div className="mb-1.5 text-caption font-medium text-ink">Merely shipping</div>
           <ul className="space-y-1">
             {m.merely.map((b, i) => (
@@ -221,7 +221,7 @@ function LadderCard({ body }) {
       {/* Older documents wrote outcome measures as flat bullets. */}
       {d.measures.length === 0 && d.outcomeMeasures.length > 0 && (
         <Field label="Outcome measures">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-2 pg-sm:grid-cols-2 pg-lg:grid-cols-3">
             {d.outcomeMeasures.map((m, i) => (
               <div key={i} className="rounded-card bg-primary-tint/50 px-3 py-2.5">
                 <StepNumber n={i + 1} size="md" className="mb-1 block" />
@@ -303,7 +303,7 @@ function AntiGoalCards({ body }) {
       <div className="space-y-3">
         {rows.map((r, i) => (
           <Card as="article" key={i} radius="card" className="overflow-hidden border border-line-field">
-            <div className="grid md:grid-cols-2 md:divide-x md:divide-line-field">
+            <div className="grid pg-md:grid-cols-2 pg-md:divide-x pg-md:divide-line-field">
               <PairHalf id={`AG-${r.n || i + 1}`} label="Must not happen" kind="anti">
                 <p className="text-body text-ink">{plain(r.antiGoal)}</p>
               </PairHalf>
@@ -338,7 +338,7 @@ function AntiGoalCards({ body }) {
       <div className="space-y-3">
         {ex.cards.map((c) => (
           <Card as="article" key={c.agId} radius="card" className="overflow-hidden border border-line-field transition-shadow duration-200 ease-out-soft hover:shadow-raised">
-            <div className="grid md:grid-cols-2 md:divide-x md:divide-line-field">
+            <div className="grid pg-md:grid-cols-2 pg-md:divide-x pg-md:divide-line-field">
               {/* Left — what must not happen */}
               <PairHalf id={c.agId} label="Must not happen" kind="anti">
                 {c.antiTitle && <h5 className="text-body font-semibold text-heading">{plain(c.antiTitle)}</h5>}
@@ -435,7 +435,7 @@ function FuturesCards({ body }) {
 
       {d.effects.length > 0 && (
         <Field label={d.legacy ? 'Consequence branches' : `First-order effects (${d.effects.length})`}>
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid gap-3 pg-lg:grid-cols-2">
             {d.effects.map((e, i) => (
               <Card as="article" key={i} radius="card" className="overflow-hidden transition-shadow duration-200 ease-out-soft hover:shadow-raised">
                 {e.title && (
@@ -466,7 +466,7 @@ function FuturesCards({ body }) {
 
       {d.blindSpots.length > 0 && (
         <Field label={`Blind spots surfaced (${d.blindSpots.length})`}>
-          <div className="grid gap-2 lg:grid-cols-2">
+          <div className="grid gap-2 pg-lg:grid-cols-2">
             {d.blindSpots.map((b, i) => {
               const breaches = breachedAntiGoals(b)
               return (
@@ -536,7 +536,7 @@ function VerdictCard({ body }) {
           <Field label="Why this is the correct verdict">
             {d.why && <Prose content={d.why} />}
             {d.conditions.length > 0 && (
-              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+              <div className="mt-2.5 grid gap-2 pg-sm:grid-cols-2">
                 {d.conditions.map((c, i) => {
                   const m = plain(c).match(/^([^:]{2,40}):\s*(.+)$/)
                   return (
@@ -591,7 +591,7 @@ export function DiscoveryFraming({ sections }) {
     questions:   { label: 'Still unknown',          icon: HelpCircle, ink: 'text-validate' },
   }
   return (
-    <div className="grid gap-3 lg:grid-cols-3">
+    <div className="grid gap-3 pg-lg:grid-cols-3">
       {sections.map((s) => {
         const Icon = TONE[s.id]?.icon
         return (

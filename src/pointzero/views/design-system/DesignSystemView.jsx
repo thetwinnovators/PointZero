@@ -89,9 +89,9 @@ export default function DesignSystemView() {
   }), [])
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 py-10 md:px-8">
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:self-start lg:overflow-y-auto lg:pr-2 pz-scroll">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-10 pg-md:px-8">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 pg-lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="pg-lg:sticky pg-lg:top-16 pg-lg:max-h-[calc(100dvh-5rem)] pg-lg:self-start pg-lg:overflow-y-auto pg-lg:pr-2 pz-scroll">
           <Contents query={query} setQuery={setQuery} count={count} groups={groups} />
         </aside>
 

@@ -59,7 +59,7 @@ export default function BusinessSummary({ sum, onBlock = null, onAdd = () => nul
       </h3>
 
       {open && (
-        <div id="bsum-body" className="grid gap-6 border-t border-line px-6 py-5 md:grid-cols-3">
+        <div id="bsum-body" className="grid gap-6 border-t border-line px-6 py-5 pg-md:grid-cols-3">
           <Column title="Canvas blocks with nothing yet" n={sum.emptyBlocks.length}>
             {sum.emptyBlocks.length ? (
               <ul className="flex flex-wrap gap-1.5">

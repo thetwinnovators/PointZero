@@ -57,7 +57,7 @@ export default function CompanySettings() {
     <Section id="settings-company" title="Your company" icon={Building2} description="Who your client proposals are from. The name, logo and accent colour brand the cover, every footer and the signature block. Kept on this computer.">
       {!c ? <p role="status" className="text-body text-ink">Loading…</p> : (
         <div className="flex flex-col gap-4">
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 pg-md:grid-cols-2">
             <TextField pzId="settings.company.name" label="Company name" value={c.name ?? ''} onChange={set('name')} />
             <TextField pzId="settings.company.website" label="Website" placeholder="example.com" value={c.website ?? ''} onChange={set('website')} />
             <TextField pzId="settings.company.positioning" label="One-line positioning" hint="On the cover and in the executive summary." value={c.positioning ?? ''} onChange={set('positioning')} />

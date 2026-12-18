@@ -45,7 +45,8 @@ import { scenarioFor, evidenceItems } from '../../core/copilot/scenarios.js'
 import { refreshHealth } from '../../lib/llm/health.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
-import { locate, waitFor, startTour } from './guideStore.js'
+import { locate, waitFor, startTour, reducedMotion } from './guideStore.js'
+import { openEditPath, closeEditPath } from '../path/editPath.js'
 import { getTrustSetting } from '../../core/copilot/trustSetting.js'
 import { canTailor, tailorMessages, parseTailored, applyTailored, bankProbes, withBank } from '../../core/copilot/tailorQuestions.js'
 import { pathForDoit, proposedOutputs, analysisLabel } from '../../core/copilot/doitPath.js'
@@ -60,7 +61,7 @@ const SPEED_KEY = 'pz_copilot_speed'
 const readSpeed = () => { try { const v = localStorage.getItem(SPEED_KEY); return SPEEDS[v] ? v : 'normal' } catch { return 'normal' } }
 
 const blankCursor = { visible: false, x: 0, y: 0, caption: '', ripple: 0 }
-let state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: readSpeed(), showSummary: false, notice: null, preauth: null, typing: false, prefill: null }
+let state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: readSpeed(), showSummary: false, notice: null, preauth: null, typing: false, prefill: null, runMode: 'unattended' }
 // Review items made before the sprint exists (or while it cannot be saved), saved with the next step.
 let reviewBuffer = []
 const listeners = new Set()
@@ -75,7 +76,7 @@ let nav = { navigate: () => {} }
 export function configureDoIt(n) { nav = { ...nav, ...n } }
 
 /** Test hook: start from a clean slate. */
-export function _resetDoIt() { tailorAbort?.abort(); epoch += 1; state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null, typing: false, prefill: null }; typingStopped = true; looping = false; reviewBuffer = []; emit() }
+export function _resetDoIt() { tailorAbort?.abort(); epoch += 1; state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null, typing: false, prefill: null, runMode: 'unattended' }; typingStopped = true; looping = false; reviewBuffer = []; emit() }
 
 /** The task of the session in progress: a new project, or finishing the open one. */
 const task = () => taskFor(manifest, session()?.task ?? 'task.new-sprint')
@@ -277,6 +278,10 @@ export async function answerQuestions(answers = {}, { justStart = false } = {}) 
   set({ session: s })
   audit('clarify', 'answered', Object.fromEntries(Object.entries(known).map(([k, v]) => [k, v.origin])))
   await clarifyOrPlan()
+  // The last question's button is Create project & continue (user, 2026-12-18): no plan
+  // screen in between; .0 creates the project and opens its overview.
+  const n = session()
+  if (n?.state === 'awaiting-approval' && n.task !== CONTINUE_TASK && !n.sprintId) await createProject()
 }
 
 // ── The plan ─────────────────────────────────────────────────────────────────
@@ -359,19 +364,68 @@ export function cancelPlan() {
   set({ session: null, questions: [], tailoring: false })
 }
 
+/** The limits you set on the pre-authorization screen, kept when the plan is redone. */
+const pickLimits = (p) => (p ? { maxMinutes: p.maxMinutes, maxSteps: p.maxSteps, maxModelCalls: p.maxModelCalls } : {})
+
 /** Start (Watch me) or Walk me through it (dry run, DF-17). */
 /** The pre-authorization screen (UA-1): what an unattended run may do without asking. */
 export function setPreauth(patch) { set({ preauth: { ...state.preauth, ...patch } }) }
 
-export async function approvePlan({ mode = 'watch' } = {}) {
+/** Watch me or Run unattended, for the plan and the resume point. Run unattended is the default (user, 2026-12-18). */
+export function setRunMode(mode) { if (mode === 'watch' || mode === 'unattended') set({ runMode: mode }) }
+
+/**
+ * Create project & continue (user, 2026-12-18): .0 sets the project up in front
+ * of you, the cursor clicking and typing as usual, up to the first checkpoint:
+ * the overview, with Path: Select an outcome open. Your click approves the
+ * path proposed for now (you change it in that panel) and lets .0's draft of the
+ * problem statement, if it wrote one, be used provisionally: it waits for you in
+ * Review. Nothing else is pre-authorized; the run then waits for you to resume.
+ */
+export async function createProject() {
   const s = session()
+  if (!s || s.state !== 'awaiting-approval' || s.task === CONTINUE_TASK || s.sprintId) return
+  const h = state.health?.state === 'ok' ? state.health : await checkHealth()
+  if (h?.state !== 'ok' || session()?.id !== s.id) return
+  const pre = { ...defaultPreauth(s.plan, s.known), allow: ['approve-path'], provisional: ['problem-statement'], research: false }
+  dispatch({ type: 'start', mode: 'unattended', preauth: pre, setup: true })
+  audit('plan', 'approved', { mode: 'create', steps: s.steps.filter((x) => x.status === 'pending').map((x) => x.id) }, 'you: Create project & continue')
+  runLoop()
+}
+
+/** The path saved on the project, when it differs from the one the plan was made with. */
+function changedPath(s) {
+  const item = sprintHostFor(s)?.latest()
+  const saved = Array.isArray(item?.desiredOutputs) ? item.desiredOutputs.map((o) => (typeof o === 'string' ? o : o?.key)).filter(Boolean) : null
+  const now = s.plan?.path?.outputs ?? []
+  if (!saved?.length || (saved.length === now.length && saved.every((k) => now.includes(k)))) return null
+  return saved
+}
+
+export async function approvePlan({ mode = 'watch' } = {}) {
+  let s = session()
   if (!s || s.state !== 'awaiting-approval') return
+  // Resuming a new project after its checkpoint: the path you saved there is the one
+  // the rest of the run follows (the analysis runs only the stages it needs).
+  if (s.sprintId && s.task !== CONTINUE_TASK) {
+    const outputs = changedPath(s)
+    if (outputs) {
+      const finished = s.steps.filter((x) => x.status !== 'pending')
+      const path = pathForDoit(s.known, outputs)
+      const planOpts = { ...(s.planOpts ?? {}), path, done: finished.map((x) => x.id) }
+      const rest = buildPlan(task(), s.known, { trust: s.plan.trust, trustSetting: s.plan.trustSetting, model: s.plan.model, exclude: state.exclude, ...planOpts })
+      s = { ...s, planOpts, outputs, plan: { ...rest, path, steps: [...finished, ...rest.steps] }, steps: [...finished, ...rest.steps] }
+      set({ session: s, preauth: { ...defaultPreauth({ ...rest }, s.known), ...pickLimits(state.preauth) } })
+      audit('outcomes', 'saved on the project', { outputs })
+    }
+    closeEditPath()
+  }
   if (mode !== 'dry') {
     const h = state.health?.state === 'ok' ? state.health : await checkHealth()
     if (h?.state !== 'ok') return
   }
   dispatch({ type: 'start', mode, preauth: mode === 'unattended' ? { ...state.preauth } : null })
-  audit('plan', 'approved', { mode, steps: s.steps.map((x) => x.id) }, 'you')
+  audit('plan', s.sprintId && s.task !== CONTINUE_TASK ? 'resumed' : 'approved', { mode, steps: s.steps.filter((x) => x.status === 'pending').map((x) => x.id) }, 'you')
   // Finishing an open project: what Copilot assumed goes on its ledger now (CF-4).
   const h = s.task === CONTINUE_TASK && mode !== 'dry' ? sprintHostFor(s) : null
   const ledger = h ? assumptionsFrom(task(), s.known).filter((a) => !(h.latest()?.copilotAssumptions ?? []).some((x) => x.id === a.id)) : []
@@ -648,6 +702,17 @@ async function needSprintHost() {
  */
 async function goPhase(p, caption = null) {
   const h = await needSprintHost()
+  // On the overview, the stage cards' page links (user, 2026-12-18: the cursor clicks
+  // Upload documents in the Brief & files card).
+  if (h.overview) {
+    const words = caption ?? `Opening ${PHASE_LABELS[p] ?? 'the next page'}`
+    const link = [...document.querySelectorAll('[data-pz-id="stage.card.output"]')].find((el) => !el.disabled && el.getAttribute('data-pz-entity-id')?.startsWith(`${p}:`))
+    if (link) await clickAt('stage.card.output', link.getAttribute('data-pz-entity-id'), words)
+    else narrate(words)
+    h.navigate(p)
+    await waitFor(() => sprintHost() && !sprintHost().overview && sprintHost().phase === p, 3000)
+    return sprintHost() ?? h
+  }
   if (h.phase !== p) {
     const stage = PROJECT_STAGES.find((st) => st.phases.includes(p))
     const words = caption ?? `Opening ${PHASE_LABELS[p] ?? stage?.label ?? 'the next page'}`
@@ -688,6 +753,56 @@ function followAnalysis() {
   return () => clearInterval(timer)
 }
 
+/** The steps that write on the page, so their text is followed as it arrives (followWriting). */
+const WRITING_STEPS = new Set(['draft-statement', 'write-questions', 'draft-discovery', 'intent-discovery', 'run-analysis', 'upload-files'])
+// Not the page: .0's own panel and banner, the prototype's guide, dialogs and toasts.
+const NOT_PAGE = '[data-pz-guide], [data-pz-control-ui], aside[aria-label=".0"], [role="dialog"], [role="status"], [role="alert"]'
+
+/**
+ * Keep what .0 writes in view (user, 2026-12-18: "If generation happens below the
+ * fold, scroll down automatically so the user can follow along. Nothing may run
+ * silently or stay hidden"): while a step that writes runs, text the page adds
+ * below or above the window is scrolled into view as it arrives, and the cursor
+ * moves to it. Returns a stop function.
+ */
+export function followWriting() {
+  if (typeof MutationObserver !== 'function' || typeof document === 'undefined') return () => {}
+  let target = null
+  let timer = null
+  const pageEl = (n) => {
+    const el = n?.nodeType === 3 ? n.parentElement : n
+    if (!el?.closest || !el.closest('main') || el.closest(NOT_PAGE)) return null
+    return el
+  }
+  const flush = () => {
+    timer = null
+    const el = target
+    target = null
+    if (!el?.isConnected || halted()) return
+    const r = el.getBoundingClientRect()
+    if (!r.height || (r.bottom <= window.innerHeight - 24 && r.top >= 0)) return
+    el.scrollIntoView?.({ block: r.height > window.innerHeight ? 'end' : 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    setTimeout(() => {
+      if (!el.isConnected || halted()) return
+      const b = el.getBoundingClientRect()
+      set({ cursor: { ...state.cursor, visible: true, x: Math.round(b.left + Math.min(28, b.width / 2)), y: Math.round(Math.min(window.innerHeight - 48, Math.max(16, b.bottom - 16))) } })
+    }, reducedMotion() ? 0 : 400)
+  }
+  const obs = new MutationObserver((list) => {
+    for (const m of list) {
+      // Text arriving: changed text, or a small new piece (a paragraph, a list item).
+      // A whole page opening is not followed, so the page does not jump to its end.
+      const n = m.type === 'characterData' ? m.target : m.addedNodes[m.addedNodes.length - 1]
+      if (!n || (n.nodeType === 1 && n.querySelectorAll('*').length > 20)) continue
+      const el = pageEl(n)
+      if (el && (el.textContent ?? '').trim()) target = el
+    }
+    if (target && !timer) timer = setTimeout(flush, 500)
+  })
+  obs.observe(document.body, { subtree: true, childList: true, characterData: true })
+  return () => { obs.disconnect(); clearTimeout(timer) }
+}
+
 async function model(messages) {
   let text = ''
   const meta = {}
@@ -713,6 +828,15 @@ const base64 = (text) => { let b = ''; for (const x of new TextEncoder().encode(
 
 /** Open one page of a phase (Upload documents, Pillars and evidence) the way a person would. */
 async function goPart(phase, part, caption) {
+  // From the overview: straight to the page, by its link on the stage card.
+  const on = await needSprintHost()
+  if (on.overview && locate('stage.card.output', `${phase}:${part}`)) {
+    await clickAt('stage.card.output', `${phase}:${part}`, caption)
+    on.navigate(phase, { part })
+    await waitFor(() => sprintHost() && !sprintHost().overview, 3000)
+    await sleep(300)
+    return sprintHost() ?? on
+  }
   let h = await goPhase(phase, caption)
   if (locate('stage.rail.part', `${phase}:${part}`)) await clickAt('stage.rail.part', `${phase}:${part}`, caption)
   h.navigate(phase, { part })
@@ -779,19 +903,36 @@ export const EXECUTORS = {
     // The path you approved at "Approve the path" (CP-15) is saved with the project.
     const out = await act('createSprint', { title: c.title, problemStatement: c.problemStatement, outputs: session().plan?.path?.outputs ?? null })
     set({ session: { ...session(), sprintId: out.sprintId } })
-    nav.navigate(`/sprints/${out.sprintId}?phase=research`)
+    // The project opens on its overview (user, 2026-12-18), as one you open yourself.
+    nav.navigate(`/sprints/${out.sprintId}`)
     const h = await needSprintHost()
     // The ledger and the answers go on the sprint (CF-4, CF-9).
     await h.saveCopilot({ ...addAssumptions(h.latest(), assumptionsFrom(task(), s.known)), projectContext: projectContextFrom(s.known) })
     return { result: `Created “${c.title}”.`, entered: { title: c.title }, sprintId: out.sprintId }
   },
-  // A sample request with files (core/copilot/scenarios.js): upload them, then
-  // wait while .0 reads each and writes the notes every later step reads.
+  // The checkpoint (user, 2026-12-18): the cursor opens Path: Select an outcome on the
+  // overview, so you see every outcome and artifact; then the run waits for you.
+  'show-outcomes': async () => {
+    const h = await needSprintHost()
+    if (!h.overview) { nav.navigate(`/sprints/${encodeURIComponent(session().sprintId)}`); await waitFor(() => sprintHost()?.overview, 3000) }
+    const el = await clickAt('overview.path.edit', null, 'Opening Path: Select an outcome, to show every outcome and artifact you can get')
+    openEditPath()
+    if (!el) narrate('Showing every outcome and artifact you can get')
+    return { result: 'Showed the outcomes and artifacts you can get. .0 waits for you to resume.' }
+  },
+  // A sample request with files (core/copilot/scenarios.js): you attach them on
+  // New project (user, 2026-12-18: ".0 doesn't upload the documents, you should
+  // upload the documents in the beginning"). .0 opens Upload documents and waits
+  // while it reads each and writes the notes every later step reads; a file you
+  // did not attach is uploaded first, so the run still has what it needs.
   'upload-files': async (s) => {
     const files = scenarioOf(s)?.files ?? []
     if (!files.length) return { result: 'No files come with this request.' }
     await goPart('frame', 'files', 'Opening Upload documents')
-    await uploadShown(s.sprintId, files, 'read')
+    let there = []
+    try { there = (await listAttachments(s.sprintId))?.attachments ?? [] } catch { /* none known yet */ }
+    const missing = files.filter((f) => !there.some((a) => a.name === f.name))
+    if (missing.length) await uploadShown(s.sprintId, missing, 'read')
     let list = []
     const poll = async () => { try { list = (await listAttachments(s.sprintId))?.attachments ?? [] } catch { /* try again */ } }
     const timer = setInterval(poll, 1500)
@@ -806,7 +947,9 @@ export const EXECUTORS = {
       if (w === 'released') return { result: '.0 stopped watching. The files are uploaded and are read on the page.' }
       if (w === 'timeout') throw new StepError('Reading the files is taking longer than 20 minutes.', { fix: 'Retry waits again. You can follow it in Upload documents.' })
     } finally { clearInterval(timer) }
-    return { result: `Uploaded and read ${files.length} ${files.length === 1 ? 'file' : 'files'}: ${files.map((f) => f.name).join(', ')}.`, entered: { files: files.map((f) => f.name) } }
+    const yours = files.length - missing.length
+    const how = missing.length ? (yours ? `Read your ${yours} and uploaded ${missing.length} you had not attached` : 'Uploaded and read') : 'Read your'
+    return { result: `${how} ${files.length} ${files.length === 1 ? 'file' : 'files'}: ${files.map((f) => f.name).join(', ')}.`, entered: { files: files.map((f) => f.name), uploaded: missing.map((f) => f.name) } }
   },
   'write-questions': async () => {
     await goPhase('research')
@@ -1029,15 +1172,19 @@ async function runLoop() {
       }
       dispatch({ type: 'step-start' })
       let out
+      // What the step writes stays in view as it is written (both modes; not on a walk-through).
+      const unfollow = s.mode !== 'dry' && WRITING_STEPS.has(step.id) ? followWriting() : null
       try {
         out = s.mode === 'dry' ? await dryStep(step) : await EXECUTORS[step.id](session(), session().steps[session().cursor])
+        unfollow?.()
         if (stale()) return
       } catch (e) {
+        unfollow?.()
         if (stale()) return
         dispatch({ type: 'step-failed', message: e?.message ?? String(e), fix: e?.fix ?? null, canRetry: e?.canRetry !== false })
         audit(step.id, 'failed', null, e?.message ?? String(e))
         narrate('')
-        if (s.mode === 'unattended') {
+        if (s.mode === 'unattended' && !s.setup) {
           // UA-7: recorded, queued for you, and the run carries on with what does not need it.
           queueReview(newReviewItem({ id: `rv_${s.id}_${step.id}_error`, group: 'error', kind: 'error', stepId: step.id, title: `${step.label}: failed`, what: e?.message ?? String(e), why: e?.fix ?? 'The unattended run could not resolve it safely.', alternatives: 'Fix the cause, then continue the run from Review, or do the step yourself.', anchor: step.anchor, entity: step.entity, risk: 'high' }))
           await persist()
@@ -1049,12 +1196,17 @@ async function runLoop() {
       const done = session().steps[session().cursor]
       if (done?.provisional && done.id === 'approve-statement') {
         queueReview(newReviewItem({ id: `rv_${s.id}_statement`, group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: .0\'s draft, used provisionally', text: out?.entered?.statement ?? null,
-          what: s.mode === 'unattended' ? 'The unattended run used .0\'s draft of the problem statement without your approval.' : 'Your trust level (Ask only for risky steps) let .0 use its draft of the problem statement without asking.',
+          what: s.setup ? 'You selected Create project & continue, so .0 used its draft of the problem statement without asking.' : s.mode === 'unattended' ? 'The unattended run used .0\'s draft of the problem statement without your approval.' : 'Your trust level (Ask only for risky steps) let .0 use its draft of the problem statement without asking.',
           why: 'Every stage reads it.', alternatives: 'Approve it, edit it, or replace it with your own; the stages after it then need a re-run.', anchor: 'define.problem.edit', risk: 'medium' }))
       }
       if (s.mode === 'unattended' && out?.reviewItems) queueReview(...out.reviewItems)
-      dispatch({ type: 'step-done', ...out })
+      const after = dispatch({ type: 'step-done', ...out })
       audit(step.id, 'done', out?.entered ?? null, step.approvedBy ? 'approved by you' : 'automatic')
+      // A checkpoint: the page is yours again until you resume, watched or unattended.
+      if (after?.state === 'awaiting-approval') {
+        set({ cursor: { ...blankCursor, caption: '' }, preauth: defaultPreauth({ ...after.plan, steps: after.steps.filter((x) => x.status === 'pending') }, after.known) })
+        audit('control', 'checkpoint', { step: step.id }, 'waits for you to resume')
+      }
       await persist()
       if (pendingSave) await persist()
     }
@@ -1153,7 +1305,7 @@ export async function continueDecision(item, r) {
   const freed = new Set([r.stepId])
   const steps = rec.steps.map((x, j) => {
     if (j === idx) return { ...x, status: 'pending', approved: true, approvedBy: 'user', result: null }
-    if (j > idx && ['blocked', 'failed'].includes(x.status) && x.dependsOn.some((d) => freed.has(d))) { freed.add(x.id); return { ...x, status: 'pending', result: null } }
+    if (j > idx && ['blocked', 'failed'].includes(x.status) && [...x.dependsOn, ...(x.waitsFor ?? [])].some((d) => freed.has(d))) { freed.add(x.id); return { ...x, status: 'pending', result: null } }
     return x
   })
   const at = new Date().toISOString()

@@ -262,12 +262,17 @@ export function buildPlan(task, known, opts = {}) {
     steps.push({
       id: s.id, label: s.label, does: s.does, why: s.why, anchor: s.anchor ?? null, entity: s.entity ?? null,
       gate: s.gate ?? null, action: s.action ?? null, model: !!s.model, optional: !!s.optional, reversible: !!s.reversible,
-      dependsOn: s.dependsOn ?? [], seconds: Number(s.seconds) || 5, modelCalls: Number(s.modelCalls ?? (s.model ? 1 : 0)) || 0,
+      dependsOn: s.dependsOn ?? [], checkpoint: !!s.checkpoint, seconds: Number(s.seconds) || 5, modelCalls: Number(s.modelCalls ?? (s.model ? 1 : 0)) || 0,
       approval: needsApproval(s, opts.trust), provisionalByTrust: provisionalByTrust(s, opts.trust), status: 'pending', startedAt: null, endedAt: null, entered: null, result: null, approvedBy: null,
       ...(keep ?? {}),
       ...(opts.overrides?.[s.id] ?? {}),
     })
   }
+  // Explaining the score waits for your evidence check, so it never explains a
+  // score the check is about to change (2026-12-18). Only waits: skipping the
+  // check does not skip the explanation.
+  const explain = steps.find((x) => x.id === 'explain-scorecard')
+  if (explain && steps.some((x) => x.id === 'check-evidence')) explain.waitsFor = ['check-evidence']
   const optional = (task?.steps ?? []).filter((s) => s.optional && !done.has(s.id) && !(s.when === 'webResearch' && !yes(known.webResearch?.value)) && !(s.when === 'scenario' && !opts.scenario)).map((s) => ({ id: s.id, label: s.label, included: !dropped.has(s.id) }))
   return {
     task: task?.id ?? null,
@@ -343,7 +348,7 @@ export function unattendedPolicy(step, pre) {
 function blockFrom(steps, id, why) {
   const gone = new Set([id])
   return steps.map((x) => {
-    if (x.status === 'pending' && x.dependsOn.some((d) => gone.has(d))) { gone.add(x.id); return { ...x, status: 'blocked', result: why } }
+    if (x.status === 'pending' && [...x.dependsOn, ...(x.waitsFor ?? [])].some((d) => gone.has(d))) { gone.add(x.id); return { ...x, status: 'blocked', result: why } }
     return x
   })
 }
@@ -404,7 +409,8 @@ export function reduce(s, e) {
       if (e.type === 'replan') return { ...s, plan: e.plan, steps: e.plan.steps }
       if (e.type === 'start') {
         const first = s.steps.findIndex((x) => x.status === 'pending')
-        return log({ ...s, state: first === -1 ? 'completed' : 'running', mode: e.mode ?? s.mode, preAuthorization: e.preauth ?? null, cursor: first === -1 ? s.steps.length : first, startedAt: iso() }, { event: 'plan approved', by: 'user', mode: e.mode ?? s.mode })
+        // setup: "Create project & continue" runs up to the first checkpoint, then the plan waits for you again.
+        return log({ ...s, state: first === -1 ? 'completed' : 'running', mode: e.mode ?? s.mode, setup: !!e.setup, preAuthorization: e.preauth ?? null, cursor: first === -1 ? s.steps.length : first, startedAt: iso() }, { event: e.setup ? 'create project and continue' : s.sprintId ? 'resumed' : 'plan approved', by: 'user', mode: e.mode ?? s.mode })
       }
       return s
     case 'running': {
@@ -414,7 +420,7 @@ export function reduce(s, e) {
       if (e.type === 'interrupt') return log({ ...s, state: 'paused', pause: { reason: 'interrupt', message: e.message ?? 'You used the page, so .0 paused.' } }, { event: 'paused', why: 'interrupt' })
       if (e.type === 'limit') {
         // Unattended: save and stop in Waiting for you (UA-8); watched: ask to continue.
-        if (s.mode === 'unattended') return log({ ...end(s, 'waiting', 'limit'), limitMessage: e.message }, { event: 'limit', message: e.message })
+        if (s.mode === 'unattended' && !s.setup) return log({ ...end(s, 'waiting', 'limit'), limitMessage: e.message }, { event: 'limit', message: e.message })
         return { ...s, state: 'paused', pause: { reason: 'limit', message: e.message } }
       }
       if (e.type === 'complete' && !step) {
@@ -462,6 +468,9 @@ export function reduce(s, e) {
     if (e.sprintId) n = { ...n, sprintId: e.sprintId }
     n = log(advance(n), { event: 'done', step: cur(s).id })
     if (n.state === 'stopping') return end(n, 'stopped', n.stopReason)
+    // A checkpoint (the outcomes, once the project exists): .0 hands the page back and
+    // waits for you to resume, watched or unattended, as a plan does. Nothing is pre-authorized.
+    if (n.state === 'running' && n.mode !== 'dry' && cur(s).checkpoint && cur(n)) return log({ ...n, state: 'awaiting-approval', mode: 'watch', setup: false, preAuthorization: null }, { event: 'checkpoint', step: cur(s).id })
     if (n.state === 'running' && !cur(n)) {
       const open = n.steps.some((x) => ['queued', 'blocked', 'failed'].includes(x.status))
       return log(end(n, open ? 'waiting' : 'completed'), { event: open ? 'waiting for you' : 'completed' })
@@ -472,7 +481,8 @@ export function reduce(s, e) {
     const n = withStep(s, s.cursor, { status: 'failed', endedAt: iso(), result: e.message })
     if (n.state === 'stopping') return end(n, 'stopped', n.stopReason)
     // Unattended (UA-7): record the error, hold what depends on it, carry on with the rest.
-    if (s.mode === 'unattended') {
+    // Creating the project (setup) pauses instead: nothing after it can run without it.
+    if (s.mode === 'unattended' && !s.setup) {
       const step = cur(s)
       return log(advance({ ...n, steps: blockFrom(n.steps, step.id, `Waits for “${step.label}”, which failed.`) }), { event: 'failed', step: step.id, message: e.message })
     }
@@ -539,8 +549,9 @@ export function replayTour(s, components = []) {
     const c = components.find((k) => k.id === x.anchor)
     const page = c?.appearsOn?.[0] ?? ''
     const phase = PHASE_OF_PAGE[page]
-    if (phase && !s.sprintId) return null
-    const route = page === 'page.home' ? '/' : phase ? `/sprints/${s.sprintId}?phase=${phase}` : null
+    const overview = page === 'page.project.overview'
+    if ((phase || overview) && !s.sprintId) return null
+    const route = page === 'page.home' ? '/' : phase ? `/sprints/${s.sprintId}?phase=${phase}` : overview ? `/sprints/${s.sprintId}` : null
     const what = x.status === 'skipped' ? 'Skipped in this run.' : x.status === 'queued' ? 'Waiting for your decision in Review.'
       : x.provisional ? '.0 used its draft provisionally; it waits for you in Review.' : x.result ?? 'Done.'
     return {

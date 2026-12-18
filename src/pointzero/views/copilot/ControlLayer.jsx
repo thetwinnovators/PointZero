@@ -80,6 +80,7 @@ export default function ControlLayer() {
       <div role="status" className="absolute left-1/2 top-2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-sm border border-copilot bg-copilot-tint px-3 py-1.5 text-caption text-ink-soft shadow-pop">
         <PointIcon size={14} className="text-copilot" />
         <span>{typing ? '.0 is typing the request. Press Esc to stop.' : s.mode === 'dry' ? '.0 is showing you how; nothing will change. Press Esc to stop.'
+          : s.setup ? '.0 is creating the project and opening its outcomes. Press Esc to stop.'
           : s.mode === 'unattended' ? '.0 is running unattended. Keep this window open and your computer awake. Press Esc to stop.'
             : '.0 is in control. Press Esc to stop.'}</span>
         {waiting && <span className="font-normal">{waiting}</span>}

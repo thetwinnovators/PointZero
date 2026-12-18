@@ -13,7 +13,7 @@
 
 import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { EDIT_PATH_EVENT } from './editPath.js'
+import { EDIT_PATH_EVENT, CLOSE_PATH_EVENT } from './editPath.js'
 import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, CircleDashed, Info, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
@@ -235,7 +235,7 @@ function OutputsView({ item, s, rows, said, focus, onSave, onMore, cardProps, sl
           const on = outs.filter((o) => onPath(o.key)).length
           return (
             <section key={st.key} data-pz-id="outputs.side.stage" data-pz-entity-id={st.key} aria-labelledby={`outputs-stage-${st.key}`}
-              className="grid items-start gap-x-5 gap-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0 md:grid-cols-[8.5rem_minmax(0,1fr)]">
+              className="grid items-start gap-x-5 gap-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0 pg-md:grid-cols-[8.5rem_minmax(0,1fr)]">
               <div className="flex flex-col gap-0.5 pt-1">
                 <h3 id={`outputs-stage-${st.key}`} className="flex items-center gap-1.5 text-body font-semibold text-title">
                   {Icon && <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />}
@@ -243,7 +243,7 @@ function OutputsView({ item, s, rows, said, focus, onSave, onMore, cardProps, sl
                 </h3>
                 <span className="text-caption font-normal text-ink-soft">{on} of {outs.length} on the path</span>
               </div>
-              <ol className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+              <ol className="grid auto-rows-fr grid-cols-1 gap-3 pg-sm:grid-cols-2 pg-lg:grid-cols-3 pg-xl:grid-cols-4 pg-2xl:grid-cols-5">
                 {ordered.map((x) => (
                   <Row key={x.key} row={x.row} output={x.output} step={inPath.get(x.key)}
                     checked={x.row ? onPath(x.key) : !!inPath.get(x.key)} onToggle={toggle} {...cardProps} />
@@ -345,6 +345,12 @@ export default function OutputsPanel({ s, onShow, onStart = null, button = true 
     setEditing(false)
   }
   const close = () => { setOpen(false); setEditing(false); setSaid(null); setFocusSide(null) }
+  // .0 resuming closes the panel; a path you are still editing stays open for you to save.
+  useEffect(() => {
+    const shut = () => { if (!editing) { setOpen(false); setSaid(null); setFocusSide(null) } }
+    window.addEventListener(CLOSE_PATH_EVENT, shut)
+    return () => window.removeEventListener(CLOSE_PATH_EVENT, shut)
+  }, [editing])
   return (
     <>
       {button && <Button pzId="sprint.outputs" variant="secondary" size="sm" icon={Layers} aria-haspopup="dialog" onClick={() => setOpen(true)}

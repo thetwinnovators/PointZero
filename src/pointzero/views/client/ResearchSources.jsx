@@ -170,7 +170,7 @@ function SearchesToRun({ item, save, web }) {
           action={<Button pzId="validate.sources.web.stop" variant="secondary" size="sm" icon={Square} onClick={web.stop}>Stop</Button>} />
       )}
       {runs.length ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 pg-md:grid-cols-2">
           {runs.map((r, i) => (
             <div key={r.query} className="flex flex-col gap-2 rounded-sm border border-line bg-tray p-4">
               <p className="text-caption font-normal text-ink-soft">{r.checks ? `Checks ${r.checks}: ${r.about}` : r.about}</p>

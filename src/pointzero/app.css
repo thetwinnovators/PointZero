@@ -7,3 +7,54 @@
 @source not "./**/__tests__";
 @import "./design/tokens.css";
 @import "./design/base.css";
+
+/* Page widths (user, 2026-12-18: "fix all pages so that it's responsive").
+ * A page lays out by the room it has, not by the window: the stage rail and
+ * the .0 panel take part of the window, so a window breakpoint put a 360 px
+ * column beside a 180 px one. pg-sm to pg-2xl replace sm: to 2xl: in pages.
+ *
+ * Each one asks the nearest of these containers:
+ *   page   the body (dialogs and menus) and <main> (the page beside .0),
+ *          at the window's own breakpoints: with .0 closed nothing changes.
+ *   phase  a project page beside the stage rail, inside its padding. At
+ *          1024 px and up (rail 19rem, padding 5rem) these match the old
+ *          window breakpoints; narrower, they follow the page's own width.
+ *   bare   a project page without the rail: less the padding only.
+ * A project page is also named page, so the page query there asks the page
+ * itself, never the wider <main>. pz-rail: the stage rail sits beside the
+ * page while <main> has room for it and a readable page (52rem). */
+@layer base {
+  body { container: page / inline-size; }
+}
+@layer components {
+  .pz-phase { container: phase page / inline-size; }
+  .pz-bare { container: bare page / inline-size; }
+}
+@custom-variant pz-rail {
+  @container page (width >= 52rem) { @slot; }
+}
+@custom-variant pg-sm {
+  @container page (width >= 40rem) { @slot; }
+  @container phase (width >= 32rem) { @slot; }
+  @container bare (width >= 35rem) { @slot; }
+}
+@custom-variant pg-md {
+  @container page (width >= 48rem) { @slot; }
+  @container phase (width >= 38rem) { @slot; }
+  @container bare (width >= 43rem) { @slot; }
+}
+@custom-variant pg-lg {
+  @container page (width >= 64rem) { @slot; }
+  @container phase (width >= 40rem) { @slot; }
+  @container bare (width >= 59rem) { @slot; }
+}
+@custom-variant pg-xl {
+  @container page (width >= 80rem) { @slot; }
+  @container phase (width >= 56rem) { @slot; }
+  @container bare (width >= 75rem) { @slot; }
+}
+@custom-variant pg-2xl {
+  @container page (width >= 96rem) { @slot; }
+  @container phase (width >= 72rem) { @slot; }
+  @container bare (width >= 91rem) { @slot; }
+}

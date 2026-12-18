@@ -13,13 +13,13 @@ import { VALUE_CANVAS, accepted, valueSummary } from '../../core/discovery.js'
 const BLOCK = Object.fromEntries(VALUE_CANVAS.blocks.map((b) => [b.key, b]))
 // Where each block sits on a wide screen, inside its side.
 const AREA = {
-  benefits: 'md:col-start-1 md:row-start-1',
-  features: 'md:col-start-1 md:row-start-2',
-  experience: 'md:col-start-2 md:row-start-1 md:row-span-2',
-  wants: 'md:col-start-1 md:row-start-1',
-  needs: 'md:col-start-1 md:row-start-2',
-  fears: 'md:col-start-2 md:row-start-1 md:row-span-2',
-  product: '', customer: '', substitutes: 'md:col-span-2',
+  benefits: 'pg-md:col-start-1 pg-md:row-start-1',
+  features: 'pg-md:col-start-1 pg-md:row-start-2',
+  experience: 'pg-md:col-start-2 pg-md:row-start-1 pg-md:row-span-2',
+  wants: 'pg-md:col-start-1 pg-md:row-start-1',
+  needs: 'pg-md:col-start-1 pg-md:row-start-2',
+  fears: 'pg-md:col-start-2 pg-md:row-start-1 pg-md:row-span-2',
+  product: '', customer: '', substitutes: 'pg-md:col-span-2',
 }
 
 /** `card(e)` renders an entry; `form(initial)` the add form; `adding` the block being added to. */
@@ -73,7 +73,7 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
             ))}
           </dl>
         </div>
-        <div className="grid gap-px border-t border-line bg-line lg:grid-cols-2">
+        <div className="grid gap-px border-t border-line bg-line pg-lg:grid-cols-2">
           <div className="flex flex-col gap-1.5 bg-page px-6 py-5">
             <h4 className="text-body font-semibold text-heading">Blocks with nothing yet ({sum.emptyBlocks.length})</h4>
             {/* Each empty block starts a card in it (user, 2026-12-08: no dead ends). */}
@@ -98,19 +98,19 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
         </div>
       </Card>
 
-      <div className="grid items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" aria-label={VALUE_CANVAS.label}>
+      <div className="grid items-stretch gap-6 pg-xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" aria-label={VALUE_CANVAS.label}>
         <section aria-labelledby="vp-side-product" className="flex flex-col gap-4">
           <h3 id="vp-side-product" className="text-h3 text-heading">Product</h3>
-          <div role="list" aria-label="Product side" className="grid gap-4 md:grid-cols-2">
+          <div role="list" aria-label="Product side" className="grid gap-4 pg-md:grid-cols-2">
             {block('benefits')}{block('features')}{block('experience', true)}
           </div>
-          <div role="list" aria-label="Product and ideal customer" className="grid gap-4 md:grid-cols-2">
+          <div role="list" aria-label="Product and ideal customer" className="grid gap-4 pg-md:grid-cols-2">
             {block('product')}{block('customer')}
           </div>
         </section>
         {/* The link between the sides, as a labelled connector (user, 2026-12-09: "no one
             notices the arrow"): what the customer wants is answered by the product. */}
-        <div aria-hidden="true" className="hidden flex-col items-center gap-2 pt-12 xl:flex">
+        <div aria-hidden="true" className="hidden flex-col items-center gap-2 pt-12 pg-xl:flex">
           <span className="w-px flex-1 bg-line" />
           <span className="flex h-11 w-11 items-center justify-center rounded-pill border border-primary bg-primary-tint text-primary">
             <ArrowLeft size={22} strokeWidth={2} />
@@ -120,7 +120,7 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
         </div>
         <section aria-labelledby="vp-side-customer" className="flex flex-col gap-4">
           <h3 id="vp-side-customer" className="text-h3 text-heading">Customer</h3>
-          <div role="list" aria-label="Customer side" className="grid gap-4 md:grid-cols-2">
+          <div role="list" aria-label="Customer side" className="grid gap-4 pg-md:grid-cols-2">
             {block('wants')}{block('needs')}{block('fears', true)}{block('substitutes')}
           </div>
         </section>

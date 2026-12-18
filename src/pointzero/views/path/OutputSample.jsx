@@ -81,7 +81,7 @@ export function ExampleDialog({ outputKey, onClose }) {
       close={<Button pzId="path.example.close" variant="tertiary" size="icon" icon={X} aria-label="Close the example" title="Close" onClick={onClose} />}>
       <p className="rounded-sm border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-semibold text-ink">Sample content. {SAMPLE_PROJECT.text}</p>
       <SampleView outputKey={outputKey} />
-      <dl className="grid gap-2 text-caption text-ink-soft sm:grid-cols-[auto_1fr]">
+      <dl className="grid gap-2 text-caption text-ink-soft pg-sm:grid-cols-[auto_1fr]">
         <dt className="font-semibold">What it is</dt><dd>{o.description}</dd>
         <dt className="font-semibold">Good for</dt><dd>{o.goodFor}</dd>
       </dl>

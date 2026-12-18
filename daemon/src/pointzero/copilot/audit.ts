@@ -23,6 +23,8 @@ export const OUTCOMES = new Set([
   'helpful', 'not-helpful', 'mismatch',
   // Do it for me: the clarify answers cleared, a replay of the steps started (2026-12-04).
   'clear', 'started',
+  // Create project & continue: .0 stops after showing the outcomes, until you resume it (2026-12-18).
+  'checkpoint',
   // Project audit: a comment you add (action 'comment', the text in detail; user, 2026-12-04).
   'commented',
 ])

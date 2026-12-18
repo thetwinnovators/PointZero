@@ -30,7 +30,7 @@ export default function McpSettings() {
           <span>This is a simulation. PointZero serves nothing at this address and nothing leaves this computer; connecting marks the account as Claude, through that person.</span>
         </p>
 
-        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <dl className="grid gap-x-8 gap-y-3 pg-sm:grid-cols-[auto_minmax(0,1fr)]">
           <dt className="text-caption font-normal text-ink-soft">Server name</dt>
           <dd className="font-data text-body text-ink">{CONNECTOR.name}</dd>
           <dt className="text-caption font-normal text-ink-soft">Address</dt>

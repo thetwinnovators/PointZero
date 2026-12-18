@@ -97,10 +97,17 @@ async function answerHealthQuestions({ web = 'No' } = {}) {
   await inPanel().findByText('Who is the primary user?')
   // One question at a time: each choice moves on to the next by itself.
   for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(await inPanel().findByRole('button', { name: o }))
-  fireEvent.click(await inPanel().findByRole('button', { name: 'Continue' }))
-  await inPanel().findByText('Plan: start a research project')
-  await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
+  // The last question creates the project and opens its overview (user, 2026-12-18); .0 then waits to resume.
+  fireEvent.click(await inPanel().findByRole('button', { name: 'Create project & continue' }))
+  await inPanel().findByText('Resume: what .0 does next', {}, T)
+  await waitFor(() => expect(inPanel().getByRole('button', { name: 'Resume unattended' }).disabled).toBe(false))
 }
+/** At the resume point: Watch me (Run unattended is the default), then resume. */
+function resumeWatched() {
+  fireEvent.click(inPanel().getByRole('radio', { name: /Watch me/ }))
+  fireEvent.click(inPanel().getByRole('button', { name: 'Resume, watched' }))
+}
+const CLEAR = JSON.stringify({ clear: true, fit: [{ id: 'targetUser', question: 'Who has it?', options: ['Gym members who lift', 'Coaches'], answer: 'Gym members who lift' }], probe: [] })
 
 beforeEach(() => {
   store.items = [structuredClone(veteran)]; store.saved = []
@@ -173,42 +180,41 @@ describe('Do it for me with a statement already written (user, 2026-12-02)', () 
     await inPanel().findByText('Who is the primary user?')
     expect(inPanel().queryByText(/What problem should the project look at/)).toBeNull()
     for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', 'No']) fireEvent.click(await inPanel().findByRole('button', { name: o }))
-    fireEvent.click(await inPanel().findByRole('button', { name: 'Continue' }))
-    const plan = await inPanel().findByRole('region', { name: 'Plan: start a research project' })
-    expect(plan.textContent).toMatch(/Use your problem statement/)
-    expect(plan.textContent).not.toMatch(/Approve the problem statement/)
-    expect(screen.getByLabelText(/In your own words/).value).toBe(mine)
-  })
+    fireEvent.click(await inPanel().findByRole('button', { name: 'Create project & continue' }))
+    await inPanel().findByRole('region', { name: 'Resume: what .0 does next' }, T)
+    const s = getDoIt().session
+    expect(s.steps.find((x) => x.id === 'draft-statement')).toMatchObject({ label: 'Use your problem statement', status: 'done' })
+    expect(s.steps.some((x) => x.id === 'approve-statement')).toBe(false)
+    const made = store.items.find((x) => x.id !== 'old')
+    expect(made.problemStatement).toBe(mine)
+    expect((made.reviewItems ?? []).some((r) => r.target === 'problemStatement')).toBe(false)   // yours: nothing to review
+  }, 20_000)
 })
 
 describe('Do it for me: the health and gym example (test 17)', () => {
-  it('asks only what it needs, plans, works through the gates you approve, and ends with a summary', async () => {
+  it('asks only what it needs, creates the project, shows the outcomes, works through the gates you approve, and ends with a summary', async () => {
     app()
     await askDoIt()
     await answerHealthQuestions()
-    const plan = inPanel().getByRole('region', { name: 'Plan: start a research project' })
-    expect(plan.textContent).toMatch(/Run the analysis \(6 stages\)/)
-    expect(plan.textContent).toMatch(/Approve the path/)                          // CP-15: the path is a gate
-    expect(plan.textContent).toMatch(/Path.*Idea scorecard and verdict.*You approve it before the project is created/)
-    expect(plan.textContent).not.toMatch(/Search the web/)                       // web research: No
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-    expect(banner()).toBeTruthy()                                                // DF-2
-
-    // Gate 1: the problem statement, typed into the composer, waits for you.
-    await inPanel().findByText('Approve this problem statement?', {}, T)
-    expect(screen.getByLabelText(/In your own words/).value).toMatch(/^Gym members who lift track workouts/)
-    expect(store.saved.some((x) => x.id !== 'old')).toBe(false)                  // nothing created before approval
-    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
-
-    // Gate 2 (CP-15): the path. Still nothing created.
-    await inPanel().findByText('Approve this path?', {}, T)
-    expect(inPanel().getByText(/1\. Problem framing;.*Feasibility matrix \(needed by another output\)/)).toBeTruthy()
-    expect(store.saved.some((x) => x.id !== 'old')).toBe(false)
-    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
-
-    // The sprint is created and opened; questions and answers are written.
-    await inPanel().findByText('Approve the drafted answers?', {}, T)
+    // Create project & continue (user, 2026-12-18): the project exists, its overview is open, and so are the outcomes.
     const id = store.items.find((x) => x.id !== 'old').id
+    expect(screen.getByTestId('where').textContent).toBe(`/sprints/${id}`)
+    expect(document.querySelector('[data-pz-id="outputs.panel"]')).toBeTruthy()             // the outcomes are open
+    const first = store.items.find((x) => x.id === id)
+    expect(first.problemStatement).toMatch(/^Gym members who lift track workouts/)
+    // .0's own draft of the statement is used provisionally, and waits for you in Review.
+    expect((first.reviewItems ?? []).some((r) => r.kind === 'provisional' && r.target === 'problemStatement')).toBe(true)
+    const plan = inPanel().getByRole('region', { name: 'Resume: what .0 does next' })
+    expect(plan.textContent).toMatch(/Run the analysis \(6 stages\)/)
+    expect(within(plan).getAllByRole('listitem').map((li) => li.textContent).join(' | ')).not.toMatch(/Approve the path|Create the project/)   // done already
+    expect(plan.textContent).not.toMatch(/Search the web/)                              // web research: No
+    expect(inPanel().getByRole('radio', { name: /Run unattended/ }).checked).toBe(true)  // the default
+    resumeWatched()
+    expect(banner()).toBeTruthy()                                                        // DF-2
+    await waitFor(() => expect(document.querySelector('[data-pz-id="outputs.panel"]')).toBeNull())   // closed on resume
+
+    // Questions and answers are written, on the project.
+    await inPanel().findByText('Approve the drafted answers?', {}, T)
     expect(screen.getByTestId('where').textContent).toBe(`/sprints/${id}?phase=research`)
     expect(store.items.find((x) => x.id === id).problemDiscovery).toMatch(/^> Drafted by .0 from your answers/)
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
@@ -239,7 +245,7 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     expect(item.verdict ?? null).toBeNull()                                                                       // Copilot never wrote it
     expect(screen.getByText('Provisional')).toBeTruthy()                                                          // UA-4, in the header
     const actions = audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)
-    expect(actions).toEqual(expect.arrayContaining(['doit.approve-statement approved', 'doit.approve-path approved', 'createSprint applied', 'writeQuestions applied', 'draftDiscovery applied', 'retryStage applied', 'exportPdf applied', 'doit.export-report done']))   // the framing ran with the questions
+    expect(actions).toEqual(expect.arrayContaining(['doit.approve-statement provisional', 'doit.approve-path approved', 'doit.control checkpoint', 'createSprint applied', 'writeQuestions applied', 'draftDiscovery applied', 'retryStage applied', 'exportPdf applied', 'doit.export-report done']))   // the framing ran with the questions
   }, 40_000)
 })
 
@@ -253,8 +259,8 @@ describe('Do it for me with web research (§4.5 steps 7 and 8)', () => {
     app()
     await askDoIt()
     await answerHealthQuestions({ web: 'Yes' })
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-    for (const gate of ['Approve this problem statement?', 'Approve this path?', 'Approve the drafted answers?', 'Start the analysis (6 stages)?']) {
+    resumeWatched()
+    for (const gate of ['Approve the drafted answers?', 'Start the analysis (6 stages)?']) {
       await inPanel().findByText(gate, {}, { timeout: 15000 })
       fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
     }
@@ -277,19 +283,19 @@ describe('Do it for me with web research (§4.5 steps 7 and 8)', () => {
 })
 
 describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
-  it('Esc at a gate stops at once: no project created, glow and banner gone, a summary shown', async () => {
+  it('Esc at a gate stops at once: glow and banner gone, a summary shown', async () => {
     app()
     await askDoIt()
     await answerHealthQuestions()
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-    await inPanel().findByText('Approve this problem statement?', {}, T)
+    resumeWatched()
+    await inPanel().findByText('Approve the drafted answers?', {}, T)
     fireEvent.keyDown(document.body, { key: 'Escape' })
     await inPanel().findByText('Do it for me stopped', {}, T)
     expect(inPanel().getByText(/You pressed Esc/)).toBeTruthy()
     expect(banner()).toBeNull()
-    expect(store.saved.filter((x) => x.id !== 'old')).toEqual([])
-    expect(inPanel().getByText('Done (2)')).toBeTruthy()
-    expect(inPanel().getByText('Not done (10)')).toBeTruthy()
+    expect(fullRuns()).toHaveLength(0)
+    expect(inPanel().getByText('Done (8)')).toBeTruthy()
+    expect(inPanel().getByText('Not done (5)')).toBeTruthy()
   }, 20_000)
 
   it('using the page while .0 works pauses it, and the keystroke never reaches the page (DF-7, DF-8)', async () => {
@@ -297,8 +303,10 @@ describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
     model.gate = new Promise((r) => { release = r })
     app()
     await askDoIt()
-    await answerHealthQuestions()
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    // Creating the project: .0 drafts the statement first.
+    await pastBank()
+    for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', 'No']) fireEvent.click(await inPanel().findByRole('button', { name: o }))
+    fireEvent.click(await inPanel().findByRole('button', { name: 'Create project & continue' }))
     await waitFor(() => expect(getDoIt().session.steps[1].status).toBe('running'), T)     // drafting the statement
     const field = screen.getByLabelText(/In your own words/)
     const delivered = fireEvent.keyDown(field, { key: 'x' })
@@ -309,29 +317,33 @@ describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
     await waitFor(() => expect(getDoIt().session.steps[1].status).toBe('done'), T)        // the step's write is kept
     expect(getDoIt().session.state).toBe('paused')
     fireEvent.click(inPanel().getByRole('button', { name: 'Resume' }))
-    await inPanel().findByText('Approve this problem statement?', {}, T)
+    await inPanel().findByText('Resume: what .0 does next', {}, T)
   }, 20_000)
 
   it('a step that fails pauses with the cause and the fix, and Retry carries on (DF-10)', async () => {
     model.statement = ''
     app()
     await askDoIt()
-    await answerHealthQuestions()
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    await pastBank()
+    for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', 'No']) fireEvent.click(await inPanel().findByRole('button', { name: o }))
+    fireEvent.click(await inPanel().findByRole('button', { name: 'Create project & continue' }))
+    // Creating the project pauses on a failure; it does not carry on as an unattended run would.
     await inPanel().findByText('A step did not work', {}, T)
+    expect(store.saved.filter((x) => x.id !== 'old')).toEqual([])
     expect(inPanel().getByText('The model returned nothing.')).toBeTruthy()
     expect(inPanel().getByText(/What to do: Pick a non-thinking model/)).toBeTruthy()
     model.statement = null
     fireEvent.click(inPanel().getByRole('button', { name: 'Retry' }))
-    await inPanel().findByText('Approve this problem statement?', {}, T)
+    await inPanel().findByText('Resume: what .0 does next', {}, T)
   }, 20_000)
 })
 
 describe('walk-through and trust', () => {
   it('Walk me through it changes nothing (DF-17)', async () => {
+    model.tailor = CLEAR
     app()
     await askDoIt()
-    await answerHealthQuestions()
+    await inPanel().findByText('Plan: start a research project', {}, T)
     fireEvent.click(inPanel().getByRole('button', { name: 'Walk me through it' }))
     expect(screen.getByText(/.0 is showing you how; nothing will change/)).toBeTruthy()
     await inPanel().findByText('Walk-through finished', {}, { timeout: 30000 })
@@ -344,19 +356,17 @@ describe('walk-through and trust', () => {
     app()
     await askDoIt()
     await answerHealthQuestions()
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-    await inPanel().findByText('Approve this problem statement?', {}, T)
-    fireEvent.click(inPanel().getByRole('button', { name: 'Edit' }))
-    fireEvent.change(inPanel().getByLabelText('Problem statement'), { target: { value: 'Gym members who lift cannot see, in one place, whether their training is improving their blood pressure and resting heart rate.' } })
-    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
-    await inPanel().findByText('Approve this path?', {}, T)
-    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    resumeWatched()
     await inPanel().findByText('Approve the drafted answers?', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Edit' }))
+    const mine = '1. I log sets in a notes app and blood pressure in another.\n2. About ten minutes a session.'
+    fireEvent.change(inPanel().getByLabelText('Answers'), { target: { value: mine } })
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    await inPanel().findByText('Start the analysis (6 stages)?', {}, T)
     const made = store.items.find((x) => x.id !== 'old')
-    expect(made.problemStatement).toMatch(/^Gym members who lift cannot see, in one place/)
-    expect(made.provenance.problemStatement.by).toBe('ai-edited')
-    expect(made.provenance.title.by).toBe('ai')                                   // the title was not edited
-    act(() => { getDoIt(); })
+    expect(made.problemDiscovery).toContain('I log sets in a notes app')
+    expect(made.provenance.problemDiscovery.by).toBe('ai-edited')
+    expect(made.provenance.followUpQuestions.by).toBe('ai')                        // the questions were not edited
   }, 20_000)
 
   it('"Ask only for risky steps" lets the problem statement go ahead for review, still asks before the analysis, and offers a replay', async () => {
@@ -366,13 +376,11 @@ describe('walk-through and trust', () => {
       await askDoIt()
       await answerHealthQuestions()
       expect(inPanel().getByText(/I ask only for risky steps/)).toBeTruthy()
-      expect(inPanel().getAllByText(/Goes ahead as a provisional draft/)).toHaveLength(2)
-      fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-      // Both soft approvals go ahead; the path (CP-15) and the analysis are hard gates and still ask.
-      await inPanel().findByText('Approve this path?', {}, { timeout: 15000 })
-      expect(inPanel().queryByText('Approve this problem statement?')).toBeNull()
-      fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+      expect(inPanel().getAllByText(/Goes ahead as a provisional draft/)).toHaveLength(1)   // the drafted answers
+      resumeWatched()
+      // The soft approval goes ahead; the analysis is a hard gate and still asks.
       await inPanel().findByText('Start the analysis (6 stages)?', {}, { timeout: 15000 })
+      expect(inPanel().queryByText('Approve the drafted answers?')).toBeNull()
       const made = store.items.find((x) => x.id !== 'old')
       expect((made.reviewItems ?? []).some((r) => r.kind === 'provisional' && r.target === 'problemStatement')).toBe(true)
       // Skipping the analysis also skips what depends on it, so the run ends here.
@@ -387,10 +395,10 @@ describe('walk-through and trust', () => {
     await askDoIt()
     await answerHealthQuestions()
     expect(inPanel().getByText(/I ask before every step in your first three runs/)).toBeTruthy()
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-    await inPanel().findByText('Next: Open New project', {}, T)
+    resumeWatched()
+    await inPanel().findByText('Next: Write the discovery questions', {}, T)
     fireEvent.click(inPanel().getByRole('button', { name: 'Continue' }))
-    await inPanel().findByText('Next: Draft the title and problem statement', {}, T)
+    await inPanel().findByText('Next: Draft answers to the questions', {}, T)
   }, 20_000)
 
   it('the problem is asked when the request does not say it, and "Just start" assumes the rest', async () => {
@@ -408,7 +416,7 @@ describe('walk-through and trust', () => {
     expect(await inPanel().findByText('Question 1 of 5')).toBeTruthy()
     expect(inPanel().getByLabelText('Your answer').value).toMatch(/^Lifters cannot see/)       // kept
     fireEvent.click(inPanel().getByRole('button', { name: 'Just start' }))
-    const plan = await inPanel().findByRole('region', { name: 'Plan: start a research project' })
+    const plan = await inPanel().findByRole('region', { name: 'Resume: what .0 does next' }, T)
     expect(plan.textContent).toMatch(/Primary user: Individual consumers \(.0 assumed this\)/)
     expect(plan.textContent).toMatch(/Web research: No \(.0 assumed this\)/)
   }, 20_000)
@@ -419,14 +427,10 @@ describe('working together (user, 2026-12-02)', () => {
     app()
     await askDoIt()
     await answerHealthQuestions()
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    resumeWatched()
     for (let i = 0; i < 20; i++) fireEvent.mouseMove(document.body, { movementX: 80, movementY: 80 })
-    await inPanel().findByText('Approve this problem statement?', {}, T)
-    expect(getDoIt().session.pause ?? null).toBeNull()
-    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
-    await inPanel().findByText('Approve this path?', {}, T)
-    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
     await inPanel().findByText('Approve the drafted answers?', {}, T)
+    expect(getDoIt().session.pause ?? null).toBeNull()
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
     await inPanel().findByText('Start the analysis (6 stages)?', {}, T)
     // The analysis gate lists what Copilot wrote earlier, editable.
@@ -447,10 +451,11 @@ describe('working together (user, 2026-12-02)', () => {
 })
 
 describe('Let .0 do it for me: outcomes first, and .0 types the request (user, 2026-12-18)', () => {
-  it('asks whether to add or remove an outcome before the run starts, and the plan follows', async () => {
+  it('asks whether to add or remove an outcome before the project is created, and the plan follows', async () => {
+    model.tailor = CLEAR
     app()
     await askDoIt()
-    await answerHealthQuestions()
+    await inPanel().findByText('Plan: start a research project', {}, T)
     const outcomes = inPanel().getByRole('region', { name: 'Outcomes' })
     expect(outcomes.textContent).toMatch(/Would you like to add or remove an outcome\?/)
     const ticked = () => within(inPanel().getByRole('region', { name: 'Outcomes' })).getAllByRole('checkbox').map((c) => c.closest('div').textContent)
@@ -506,13 +511,10 @@ describe('a request that comes with files and evidence (user, 2026-12-18)', () =
     app()
     await askDoIt()
     await answerHealthQuestions()
-    const plan = inPanel().getByRole('region', { name: 'Plan: start a research project' })
-    expect(plan.textContent).toMatch(/Upload the client's files.*Add the validation evidence.*Your turn: check the evidence/)
-    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-    await inPanel().findByText('Approve this problem statement?', {}, T)
-    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
-    await inPanel().findByText('Approve this path?', {}, T)
-    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    const plan = inPanel().getByRole('region', { name: 'Resume: what .0 does next' })
+    expect(plan.textContent).toMatch(/Read the client's files.*Add the validation evidence.*Your turn: check the evidence/)
+    expect(files.list).toEqual([])                                                 // nothing uploaded before you resume
+    resumeWatched()
     await inPanel().findByText('Approve the drafted answers?', {}, T)
     // The client's files were uploaded, to be read, before the questions were written.
     expect(files.list.map((a) => [a.name, a.permission])).toEqual([['members.md', 'read'], ['interviews.md', 'read']])
@@ -554,6 +556,6 @@ describe('a request that comes with files and evidence (user, 2026-12-18)', () =
     app()
     await askDoIt()
     await answerHealthQuestions()
-    expect(inPanel().getByRole('region', { name: 'Plan: start a research project' }).textContent).not.toMatch(/Upload the client's files|validation evidence/)
-  })
+    expect(inPanel().getByRole('region', { name: 'Resume: what .0 does next' }).textContent).not.toMatch(/Read the client's files|validation evidence/)
+  }, 20_000)
 })

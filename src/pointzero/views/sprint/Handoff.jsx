@@ -123,7 +123,7 @@ function Prompts({ s }) {
                 {on ? <ChevronDown size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-soft" /> : <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-soft" />}
               </button>
               {on && (
-                <div id={`task-${p.id}`} className="flex flex-col gap-5 border-t border-line-field px-4 pt-4 pb-5 sm:pl-12">
+                <div id={`task-${p.id}`} className="flex flex-col gap-5 border-t border-line-field px-4 pt-4 pb-5 pg-sm:pl-12">
                   <div className="flex flex-col gap-1">
                     <h4 className="text-body font-semibold text-heading">Purpose</h4>
                     <p className="max-w-[80ch] text-body text-ink">{p.why}</p>

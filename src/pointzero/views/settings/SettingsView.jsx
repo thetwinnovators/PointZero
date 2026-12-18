@@ -216,7 +216,7 @@ function ResearchSettings() {
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save() }}>
           <TextField pzId="settings.research.url" label="Search service address" value={form.searxngUrl} onChange={set('searxngUrl')} hint="Your SearXNG instance, for example http://127.0.0.1:8888. JSON output must be enabled in its settings." />
           <TextField pzId="settings.research.engines" label="Engines (comma-separated; empty for the service's defaults)" value={form.engines} onChange={set('engines')} hint="Engines that answer on your instance, for example: bing, yandex, semantic scholar, arxiv." />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 pg-sm:grid-cols-2">
             <TextField pzId="settings.research.fresh" label="Fresh for (months)" type="number" min="1" max="240" value={form.freshMonths} onChange={set('freshMonths')} />
             <TextField pzId="settings.research.aging" label="Aging until (months)" type="number" min="2" max="480" value={form.agingMonths} onChange={set('agingMonths')} hint="Older sources are stale and count only with a written reason." />
           </div>
@@ -348,10 +348,10 @@ function SettingsNav({ current }) {
     ul.scrollLeft = Math.max(0, li.offsetLeft - (ul.clientWidth - li.offsetWidth) / 2)
   }, [current])
   return (
-    <nav aria-label="Settings pages" className="w-full shrink-0 self-start lg:sticky lg:top-24 lg:w-60">
+    <nav aria-label="Settings pages" className="w-full shrink-0 self-start pg-lg:sticky pg-lg:top-24 pg-lg:w-60">
       <p className="px-3 pb-2 text-caption text-ink-soft">Settings pages</p>
       {/* The current page is filled, not a left rule (design rule). */}
-      <ul ref={list} className="relative flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin] lg:flex-col lg:overflow-visible lg:pb-0">
+      <ul ref={list} className="relative flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin] pg-lg:flex-col pg-lg:overflow-visible pg-lg:pb-0">
         {SETTINGS_NAV.map(({ id, label, icon: Icon }) => {
           const on = id === current
           return (
@@ -383,7 +383,7 @@ export default function SettingsView() {
   const { Page } = page
   return (
     <TechFrame wide grid>
-      <div className="mx-auto flex max-w-[1200px] flex-col items-start gap-6 px-6 py-8 lg:flex-row lg:gap-10">
+      <div className="mx-auto flex max-w-[1200px] flex-col items-start gap-6 px-6 py-8 pg-lg:flex-row pg-lg:gap-10">
         <SettingsNav current={page.id} />
         <SectionLook.Provider value="panel">
         <div className="flex w-full min-w-0 max-w-[880px] flex-1 flex-col gap-4">

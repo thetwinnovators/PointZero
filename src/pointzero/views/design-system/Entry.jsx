@@ -95,7 +95,7 @@ export function Entry({ entry }) {
       )}
 
       <Sub>When to use it</Sub>
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 pg-md:grid-cols-2">
         <div><Overline>Use it</Overline><List items={entry.use} /></div>
         <div><Overline>Use something else</Overline><List items={entry.avoid} /></div>
       </div>
@@ -103,7 +103,7 @@ export function Entry({ entry }) {
       {(entry.do || entry.dont) && (
         <>
           <Sub>Do and don't</Sub>
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid gap-6 pg-md:grid-cols-2">
             {entry.do && <DoDont kind="do" item={entry.do} />}
             {entry.dont && <DoDont kind="dont" item={entry.dont} />}
           </div>

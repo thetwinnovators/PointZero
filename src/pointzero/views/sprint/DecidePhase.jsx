@@ -130,7 +130,7 @@ function KnownNow({ item }) {
           </EmptyState>
         ) : (
           <>
-            <ul aria-label="What you know, by how you know it" className="grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-4">
+            <ul aria-label="What you know, by how you know it" className="grid grid-cols-2 gap-x-6 gap-y-1.5 pg-sm:grid-cols-4">
               {KNOWN_ORDER.map((st) => (
                 <li key={st} className="flex flex-col gap-0.5">
                   <span className="text-caption font-normal text-ink-soft">{KNOWN_LABEL[st]}</span>
@@ -231,7 +231,7 @@ function Disposition({ s, title = 'Your decision', onReady = null, yieldPrimary 
   return (
     <Section id="decide-disposition" title={title} icon={Flag} description="What the business will do with this idea, signed by whoever decided. The verdict is PointZero's; this is yours. It does not change the score or the verdict.">
       {/* Streamlined (user, 2026-12-09): decision and signer side by side, the reason under them, one Save. */}
-      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+      <div className="grid gap-5 pg-md:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
         <RadioGroup pzId="decide.disposition.choice" legend="Decision" inline
           options={DISPOSITIONS.map((v) => ({ value: v, label: DISPOSITION_LABEL[v] }))}
           value={value} onChange={setValue} />
@@ -348,11 +348,11 @@ function DecisionSummary({ s, now, next = null, sim = null, detail = null }) {
   return (
     <div className="flex flex-col gap-5" data-pz-id="decide.summary">
       {/* Two columns on a wide screen (user, 2026-12-09: "2 column layout"); read in order when narrow. */}
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="grid items-start gap-5 pg-xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-5">
       {score == null || !verdict ? <NoScorecard s={s} /> : (
         <Section id="decide-summary-verdict" title="Score and verdict" icon={Gauge}>
-          <div className="grid gap-6 md:grid-cols-[280px_minmax(0,1fr)] md:items-stretch xl:grid-cols-1">
+          <div className="grid gap-6 pg-md:grid-cols-[280px_minmax(0,1fr)] pg-md:items-stretch pg-xl:grid-cols-1">
             <div className="flex flex-col items-center gap-2 text-center" data-pz-id="decide.score">
               <Term concept="concept.composite-score"><span className="text-caption text-ink-soft">Score, computed by PointZero from the five pillars</span></Term>
               <ScoreGauge score={score} model={computeCompositeScore(item.stage5.pillars, { evidence: false })} tried={sim?.changed.length ? sim.after.score : null} />
@@ -411,7 +411,7 @@ function DecisionSummary({ s, now, next = null, sim = null, detail = null }) {
       <Section id="decide-summary-compiled" title="What the project has compiled" icon={ListChecks}>
         <ul className="flex flex-col" data-pz-id="decide.summary.compiled">
           {rows.map((r) => (
-            <li key={r.key} data-pz-entity-id={r.key} className="grid gap-x-4 gap-y-1 border-t border-line py-3.5 first:border-t-0 first:pt-0 md:grid-cols-[180px_minmax(0,1fr)_auto] md:items-baseline">
+            <li key={r.key} data-pz-entity-id={r.key} className="grid gap-x-4 gap-y-1 border-t border-line py-3.5 first:border-t-0 first:pt-0 pg-md:grid-cols-[180px_minmax(0,1fr)_auto] pg-md:items-baseline">
               <span className="text-body font-semibold text-heading">{r.label}</span>
               <span className="text-body text-ink">{r.detail}</span>
               <Chip tone={COMPILED_TONE[r.tag.tone]} className="justify-self-start">{r.tag.text}</Chip>
@@ -425,7 +425,7 @@ function DecisionSummary({ s, now, next = null, sim = null, detail = null }) {
       {(read.strongest || read.openCount > 0 || read.change.length > 0) && (
         <Section id="decide-summary-read" title="The honest read" icon={Scale}>
           <div className="flex flex-col gap-6" data-pz-id="decide.summary.read">
-            <div className="grid gap-6 sm:grid-cols-2">
+            <div className="grid gap-6 pg-sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <h4 className="text-body font-semibold text-heading">Strongest</h4>
                 <p className="text-body text-ink">{read.strongest ? pillar(read.strongest) : 'No pillar has a score yet.'}</p>
@@ -434,7 +434,7 @@ function DecisionSummary({ s, now, next = null, sim = null, detail = null }) {
                 <h4 className="text-body font-semibold text-heading">Weakest</h4>
                 <p className="text-body text-ink">{read.weakest ? pillar(read.weakest) : 'No pillar stands out as weaker.'}</p>
               </div>
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <div className="flex flex-col gap-1.5 pg-sm:col-span-2">
                 <h4 className="text-body font-semibold text-heading">Not known yet</h4>
                 {read.unknown.length ? (
                   <>

@@ -228,7 +228,7 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
 
       <form id="team-invite-form" className="flex flex-col gap-4 [&_label]:text-caption" onSubmit={(e) => { e.preventDefault(); add(who) }}>
         {/* One row: who and permission; Invite is in the footer (user, 2026-12-10). */}
-        <div className="grid items-end gap-3 sm:grid-cols-[1fr_11rem]">
+        <div className="grid items-end gap-3 pg-sm:grid-cols-[1fr_11rem]">
           <TextField pzId="team.invite.who" label="Name or email" placeholder="kel.a@example.com" value={who} error={error || undefined}
             onChange={(e) => { setWho(e.target.value); setError('') }} autoComplete="off" />
           <SelectField pzId="team.invite.role" label="Permission" options={ROLE_OPTIONS} value={role} onChange={(e) => setRoleChoice(e.target.value)} />
@@ -296,7 +296,7 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
         <p className="text-caption font-normal text-ink-soft">A simulated MCP connector. Claude signs in through an invited person&apos;s account and can do what their permission allows, or less if you choose. Nothing is served or sent.</p>
         {free.length > 0 ? (
           <div className="flex flex-col gap-3">
-            <div className="grid items-end gap-4 sm:grid-cols-[1fr_11rem_auto]">
+            <div className="grid items-end gap-4 pg-sm:grid-cols-[1fr_11rem_auto]">
               <SelectField pzId="team.claude.account" label="Account Claude uses" value={pickedId} onChange={(e) => { setAccount(e.target.value); setCap('') }}
                 options={free.map((m) => ({ value: m.id, label: `${m.name} · ${roleLabel(m.role)}` }))} />
               <SelectField pzId="team.claude.role" label="Claude can" value={pickedCap} onChange={(e) => setCap(e.target.value)}

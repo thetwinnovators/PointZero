@@ -205,26 +205,26 @@ function DiscoveryForm({ s, pillar, start, setOpen }) {
     setOpen(false)
   }
   return (
-    <form ref={opened} className="grid grid-cols-1 gap-3 rounded-md bg-tray p-4 md:grid-cols-2" onSubmit={save}>
-      <p className="text-caption font-normal text-ink-soft md:col-span-2">Evidence a person has checked, with a source and a recent date, can move this pillar's score. Record the result you found.</p>
+    <form ref={opened} className="grid grid-cols-1 gap-3 rounded-md bg-tray p-4 pg-md:grid-cols-2" onSubmit={save}>
+      <p className="text-caption font-normal text-ink-soft pg-md:col-span-2">Evidence a person has checked, with a source and a recent date, can move this pillar's score. Record the result you found.</p>
       <SelectField pzId="decide.evidence.add-kind" label="Kind of evidence" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}
         options={DISCOVERY_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
       <TextField pzId="decide.evidence.add-date" label="Date of the evidence" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
-      <div className="md:col-span-2"><TextArea pzId="decide.evidence.add-claim" label="What it shows, with the figure" hint="Write the result, not the activity." required rows={3} value={f.claim} onChange={(e) => setF({ ...f, claim: e.target.value })} placeholder="Example: on-time delivery rose from 80% to 87% in a six-week trial." /></div>
+      <div className="pg-md:col-span-2"><TextArea pzId="decide.evidence.add-claim" label="What it shows, with the figure" hint="Write the result, not the activity." required rows={3} value={f.claim} onChange={(e) => setF({ ...f, claim: e.target.value })} placeholder="Example: on-time delivery rose from 80% to 87% in a six-week trial." /></div>
       <SelectField pzId="decide.evidence.add-source" label="Source" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}
         options={[{ value: '', label: 'Choose a project file or a link' }, ...files.map((n) => ({ value: n, label: n })), { value: '__link', label: 'A link' }]} />
       <SelectField pzId="decide.evidence.add-by" label="Checked by" value={f.by} onChange={(e) => setF({ ...f, by: e.target.value })}
         options={people.map((m) => ({ value: m.id, label: m.id === OWNER.id ? `${m.name} (you)` : m.name }))} />
-      {f.source === '__link' && <div className="md:col-span-2"><TextField pzId="decide.evidence.add-link" label="Link" type="url" error={linkBad ? 'The link must start with http:// or https://' : undefined} value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://" /></div>}
-      <div className="md:col-span-2">
+      {f.source === '__link' && <div className="pg-md:col-span-2"><TextField pzId="decide.evidence.add-link" label="Link" type="url" error={linkBad ? 'The link must start with http:// or https://' : undefined} value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://" /></div>}
+      <div className="pg-md:col-span-2">
         <RadioGroup pzId="decide.evidence.add-direction" legend="Direction" inline value={f.direction} onChange={(v) => setF({ ...f, direction: v })} options={[
           { value: 'supports', label: 'Supports this pillar' },
           { value: 'weakens', label: 'Weakens this pillar' },
         ]} />
       </div>
-      <div className="md:col-span-2"><TextArea pzId="decide.evidence.add-detail" label="Notes (optional)" rows={2} value={f.detail} onChange={(e) => setF({ ...f, detail: e.target.value })} /></div>
-      <p className="text-caption font-normal text-ink md:col-span-2" role="status" aria-live="polite" data-pz-id="decide.evidence.add-effect">Saved with the checker's name and the time. {effect}</p>
-      <div className="flex gap-2 md:col-span-2">
+      <div className="pg-md:col-span-2"><TextArea pzId="decide.evidence.add-detail" label="Notes (optional)" rows={2} value={f.detail} onChange={(e) => setF({ ...f, detail: e.target.value })} /></div>
+      <p className="text-caption font-normal text-ink pg-md:col-span-2" role="status" aria-live="polite" data-pz-id="decide.evidence.add-effect">Saved with the checker's name and the time. {effect}</p>
+      <div className="flex gap-2 pg-md:col-span-2">
         <Button pzId="decide.evidence.add-save" type="submit" variant="secondary" size="sm" disabled={!f.claim.trim() || linkBad}>Save evidence</Button>
         <Button pzId="decide.evidence.add-cancel" variant="tertiary" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
       </div>

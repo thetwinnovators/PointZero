@@ -173,9 +173,9 @@
     },
     {
       "id": "doit.answer.continue",
-      "label": "Continue",
-      "description": "Continue under .0's questions.",
-      "does": "Sends your answers; .0 asks again only about what is still missing, at most twice.",
+      "label": "Create project & continue",
+      "description": "Under .0's last question: Create project & continue for a new project, Continue for one that is open.",
+      "does": "Sends your answers. For a new project .0 then creates it in front of you, opens its overview and shows Path: Select an outcome, and waits for you to resume; .0 asks again only about what is still missing, at most twice.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -215,7 +215,7 @@
       "id": "doit.plan.start",
       "label": "Start",
       "description": "Start on the Do it for me plan.",
-      "does": "Starts the plan with you watching. .0 stops at every decision point.",
+      "does": "Starts the plan with you watching, or resumes it after the outcomes (Resume, watched). .0 stops at every decision point.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -230,6 +230,26 @@
       ],
       "help": "Read the plan first: which steps run on their own and which wait for you.",
       "explain": "While .0 works, the window has a purple border and a banner; press Esc to stop."
+    },
+    {
+      "id": "doit.plan.create",
+      "label": "Create project & continue",
+      "description": "On the plan of a new project, when .0 asked no questions.",
+      "does": "Creates the project in front of you, opens its overview with Path: Select an outcome, then waits for you to resume, watched or unattended.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Read the plan first. Your click lets .0 use the proposed path for now (you change it on the overview) and its own draft of the problem statement, if it wrote one, which then waits for you in Review.",
+      "explain": "Nothing else is pre-authorized: the run stops after the outcomes until you resume it."
     },
     {
       "id": "doit.plan.dry-run",
@@ -938,7 +958,7 @@
     {
       "id": "doit.plan.mode",
       "label": "How to run it",
-      "description": "Watch me or Run unattended, on the plan.",
+      "description": "Run unattended (the default) or Watch me, on the plan and where .0 waits to resume.",
       "does": "Chooses whether you watch and approve, or .0 works on its own.",
       "appearsOn": [
         "page.home",
@@ -959,7 +979,7 @@
       "id": "doit.plan.start-unattended",
       "label": "Start unattended run",
       "description": "Start unattended run, on the plan.",
-      "does": "Starts the run with what you pre-authorized.",
+      "does": "Starts the run, or resumes it after the outcomes (Resume unattended), with what you pre-authorized.",
       "appearsOn": [
         "page.home",
         "page.ideas",

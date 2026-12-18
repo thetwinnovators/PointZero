@@ -68,7 +68,7 @@ export default function ProposalDetails({ id, p, set, setRates, disabled }) {
   )
   const parts = {
     cover: [
-      <div key="client" className="grid gap-3 md:grid-cols-2">
+      <div key="client" className="grid gap-3 pg-md:grid-cols-2">
         <TextField pzId="proposal.details.field" label="Client name" value={p.client?.name ?? ''} disabled={disabled} onChange={(e) => set('client', { ...p.client, name: e.target.value })} />
         <TextField pzId="proposal.details.field" label="Client contact who signs (name and role)" value={p.client?.contact ?? ''} disabled={disabled} onChange={(e) => set('client', { ...p.client, contact: e.target.value })} />
         <TextField pzId="proposal.details.field" label="Proposal date" type="date" value={p.date ?? ''} disabled={disabled} onChange={(e) => set('date', e.target.value)} />
@@ -94,7 +94,7 @@ export default function ProposalDetails({ id, p, set, setRates, disabled }) {
     team: [L('team', 'Team', [['name', 'Name'], ['role', 'Role'], ['experience', 'Relevant experience']], { name: '', role: '', experience: '' }, 'Add a person')],
     proof: [L('proof', 'Past projects (only real ones, with their real results)', [['project', 'Project'], ['result', 'Result']], { project: '', result: '' }, 'Add a project')],
     investment: [
-      <div key="rates" className="grid gap-3 md:grid-cols-2">
+      <div key="rates" className="grid gap-3 pg-md:grid-cols-2">
         {/* Dollars only (user, 2026-12-07), so there is no currency to pick. */}
         <TextField pzId="proposal.details.field" label="Day rate in $ (saved for your next proposals)" type="number" min={0} value={p.dayRate ?? ''} disabled={disabled}
           onChange={(e) => setRates({ currency: CURRENCY, dayRate: e.target.value === '' ? null : Number(e.target.value) })} />

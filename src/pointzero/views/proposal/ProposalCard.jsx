@@ -53,7 +53,7 @@ function SlideList({ p }) {
   return (
     <div className="flex flex-col gap-2 rounded-xs border border-line-field p-4">
       <p className="text-caption text-ink-soft">{n} of {rows.length} slides edited by you</p>
-      <ul className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+      <ul className="grid gap-x-4 gap-y-1.5 pg-sm:grid-cols-2">
         {rows.map((r) => (
           <li key={r.id} className="flex items-start gap-2 text-caption text-ink">
             {r.edited

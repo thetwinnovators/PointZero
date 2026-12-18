@@ -72,7 +72,7 @@ export default function EntryForm({ item, section, initial = null, editing = fal
           onChange={(e) => { setKind(e.target.value); setServes(new Set()) }}
           hint="Business: what the organisation wants. User: what someone wants to do. UI: what a screen or step must let them do." />
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 pg-sm:grid-cols-2">
         {/* A value the caller fixed (a cell's stage, a lane you added) is not asked again. */}
         {fields.filter((x) => appliesTo(x, f) && !(fixed && x.key in fixed)).map((x) => {
           const k = `${kind}.${x.key}`
@@ -81,7 +81,7 @@ export default function EntryForm({ item, section, initial = null, editing = fal
             const opts = x.options.some((o) => o.value === '') || x.required ? x.options : [{ value: '', label: 'Not set' }, ...x.options]
             return <SelectField key={k} pzId="discovery.form.field" {...common} value={f[x.key] || (x.required ? x.options[0].value : '')} options={opts} />
           }
-          if (x.kind === 'textarea') return <div key={k} className="sm:col-span-2"><TextArea pzId="discovery.form.field" {...common} rows={2} placeholder={x.placeholder} className="resize-y" /></div>
+          if (x.kind === 'textarea') return <div key={k} className="pg-sm:col-span-2"><TextArea pzId="discovery.form.field" {...common} rows={2} placeholder={x.placeholder} className="resize-y" /></div>
           return <TextField key={k} pzId="discovery.form.field" {...common} placeholder={x.placeholder} />
         })}
       </div>
@@ -141,7 +141,7 @@ export default function EntryForm({ item, section, initial = null, editing = fal
           onChange={(e) => setBasis((b) => ({ ...b, kind: e.target.value }))} hint={BASIS_HINT[basis.kind]} />
       )}
       {basis.kind === 'public' && !fromModel && (
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
+        <div className="grid gap-4 pg-sm:grid-cols-[minmax(0,1fr)_200px]">
           <TextField pzId="discovery.form.source" label="Source" required value={basis.sourceName} onChange={(e) => setBasis((b) => ({ ...b, sourceName: e.target.value }))}
             placeholder="Example: Company annual report 2025" error={tried && noSource ? 'Name the source, so it can be checked.' : undefined} />
           <TextField pzId="discovery.form.date" label="Published" type="date" value={basis.sourceDate} onChange={(e) => setBasis((b) => ({ ...b, sourceDate: e.target.value }))} hint="Leave empty if it has no date." />

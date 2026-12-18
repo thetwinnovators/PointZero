@@ -215,7 +215,7 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
           </p>
         )}
       </div>
-      <ol data-pz-id="path.steps" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ol data-pz-id="path.steps" className="grid gap-3 pg-sm:grid-cols-2 pg-lg:grid-cols-3">
         {shown.map((s) => (
           // Tiles at 35% white without an outline (user, 2026-12-03); a skipped step keeps its dashed edge.
           <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 rounded-md border px-5 py-4 transition-[background-color,border-color,box-shadow] duration-200 ease-out-soft hover:shadow-card ${s.skip ? 'border-dashed border-ink-muted bg-subtle hover:border-primary' : 'border-transparent bg-page hover:border-primary'}`}>
@@ -292,7 +292,7 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
  * start page; elsewhere (the Edit path dialog) the sections just stack.
  */
 function Section({ on, children }) {
-  return on ? <section className="flex flex-col gap-5 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">{children}</section> : children
+  return on ? <section className="flex flex-col gap-5 pz-glass rounded-none px-5 py-4 pg-md:px-7 pg-md:py-5">{children}</section> : children
 }
 
 function AlsoAvailable({ keys, onAdd, bare = false }) {
@@ -301,7 +301,7 @@ function AlsoAvailable({ keys, onAdd, bare = false }) {
       {/* Always open (user, 2026-12-03): what you can add is never folded away. */}
       <h3 id="also-h" className="pz-panel-heading text-h3 text-heading">Select additional outputs<span className="ml-2 text-body font-normal text-ink">(Optional)</span></h3>
       <div className="flex flex-col gap-3">
-          <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+          <ul className="grid gap-x-4 gap-y-1 pg-sm:grid-cols-2">
             {keys.map((k) => (
               <li key={k} className={`flex items-center justify-between gap-2 border-b border-line px-2 py-1 transition-colors duration-200 ease-out-soft ${outputOf(k).ready === false ? '' : 'hover:bg-primary-tint'}`}>
                 <span className="text-body text-ink">{outputOf(k).name}</span>
@@ -500,7 +500,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
       <section aria-labelledby="presets-h" className="flex flex-col gap-2">
         <h3 id="presets-h" className="pz-panel-heading text-h3 text-heading">Start from a preset</h3>
         <p className="text-caption text-ink-soft">A preset replaces your choice; you can change it after, and Undo puts back what you had.</p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 pg-sm:grid-cols-2">
           {presets.map((p) => {
             const on = same(selection, p.outputs)
             return (
@@ -535,7 +535,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
         return (
           <section key={g.key} aria-labelledby={`grp-${g.key}`} className="flex flex-col gap-2">
             <h3 id={`grp-${g.key}`} className="pz-panel-heading text-h3 text-heading">{g.title}</h3>
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid gap-3 pg-sm:grid-cols-2">
               {items.map((o) => {
                 const step = inPath.get(o.key)
                 const chosen = keysOf(selection).includes(o.key)

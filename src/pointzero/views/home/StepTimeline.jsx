@@ -18,7 +18,7 @@ export default function StepTimeline({ steps, label }) {
       aria-label={label}
       // The line runs from the first circle's centre to the last one's.
       style={{ '--pz-steps': steps.length, '--pz-edge': `${50 / steps.length}%` }}
-      className="relative grid grid-cols-1 gap-5 sm:grid-cols-[repeat(var(--pz-steps),minmax(0,1fr))] sm:gap-3 sm:before:absolute sm:before:left-[var(--pz-edge)] sm:before:right-[var(--pz-edge)] sm:before:top-[15px] sm:before:h-0.5 sm:before:bg-primary-soft sm:before:content-['']"
+      className="relative grid grid-cols-1 gap-5 pg-sm:grid-cols-[repeat(var(--pz-steps),minmax(0,1fr))] pg-sm:gap-3 pg-sm:before:absolute pg-sm:before:left-[var(--pz-edge)] pg-sm:before:right-[var(--pz-edge)] pg-sm:before:top-[15px] pg-sm:before:h-0.5 pg-sm:before:bg-primary-soft pg-sm:before:content-['']"
     >
       {steps.map((s) => {
         const Who = s.who === 'You' ? User : Cpu

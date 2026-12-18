@@ -26,18 +26,18 @@ export function HeaderPicture() {
   return (
     <Stage>
       <div aria-hidden="true" className="overflow-hidden rounded-md shadow-card">
-        <div className="flex h-16 items-center gap-4 bg-bar px-4 md:gap-6 md:px-6">
-          <LogoLockup height={28} tone="light" className="hidden shrink-0 sm:block" />
-          <LogoMark size={28} tone="light" className="shrink-0 sm:hidden" />
-          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap md:justify-center md:gap-6">
+        <div className="flex h-16 items-center gap-4 bg-bar px-4 pg-md:gap-6 pg-md:px-6">
+          <LogoLockup height={28} tone="light" className="hidden shrink-0 pg-sm:block" />
+          <LogoMark size={28} tone="light" className="shrink-0 pg-sm:hidden" />
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap pg-md:justify-center pg-md:gap-6">
             <span className="inline-flex h-16 items-center border-b-4 border-signal px-4 text-body font-semibold text-page">New project</span>
             <span className="inline-flex h-16 items-center border-b-4 border-transparent px-4 text-body text-page">Projects</span>
           </div>
-          <span className="hidden h-10 w-52 shrink-0 items-center gap-2 rounded-xs bg-bar-control px-3 text-body text-page lg:inline-flex">
+          <span className="hidden h-10 w-52 shrink-0 items-center gap-2 rounded-xs bg-bar-control px-3 text-body text-page pg-lg:inline-flex">
             <Search size={16} strokeWidth={1.5} />Search projects
           </span>
           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-bar-control text-page"><CircleHelp size={18} strokeWidth={1.5} /></span>
-          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-bar-control text-page sm:inline-flex"><SettingsIcon size={18} strokeWidth={1.5} /></span>
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-bar-control text-page pg-sm:inline-flex"><SettingsIcon size={18} strokeWidth={1.5} /></span>
           <span className="pz-copilot-button inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xs px-4 text-body font-medium text-page shadow-button">
             Ask<LogoMark size={20} tone="light" className="-ml-0.5" />
           </span>
@@ -63,7 +63,7 @@ const RAIL = [
 export function SidebarPicture() {
   return (
     <Stage>
-      <div aria-hidden="true" className="grid gap-6 rounded-md bg-page p-5 shadow-card sm:grid-cols-[15rem_minmax(0,1fr)]">
+      <div aria-hidden="true" className="grid gap-6 rounded-md bg-page p-5 shadow-card pg-sm:grid-cols-[15rem_minmax(0,1fr)]">
         <div>
           <p className="px-3 pb-2 text-caption text-ink-soft">On this page</p>
           <div className="flex flex-col gap-1">
@@ -222,7 +222,7 @@ export function ExpandableMenuDemo() {
   const page = HELP_SECTIONS.flatMap((s) => s.items).find((i) => i.id === current)
   return (
     <Stage>
-      <div className="grid gap-6 sm:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="grid gap-6 pg-sm:grid-cols-[17rem_minmax(0,1fr)]">
         <div className="rounded-md bg-page p-2 shadow-card">
           <ExpandableMenu pzId="ds.demo" label="Help topics, example" sections={HELP_SECTIONS} current={current} onSelect={setCurrent} defaultOpen={['research']} />
         </div>
@@ -239,7 +239,7 @@ const PIE = ['Edit', 'Copy', 'Share', 'Delete', 'Pin', 'Move']
 export function MenuBarPictures() {
   return (
     <Stage>
-      <div aria-hidden="true" className="grid gap-8 md:grid-cols-2">
+      <div aria-hidden="true" className="grid gap-8 pg-md:grid-cols-2">
         <Cell caption="Menu bar: a row of menus, as in desktop apps">
           <div className="relative h-44 w-full max-w-sm rounded-md bg-page shadow-card">
             <div className="flex gap-1 border-b border-line px-2 py-1 text-caption text-ink">

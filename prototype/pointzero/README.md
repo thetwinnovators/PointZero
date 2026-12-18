@@ -27,6 +27,12 @@ files, validation evidence and a manager's approval:
 - **Insurance**: small-business claims intake.
 - **Life sciences**: clinical trial site enrolment.
 
+In the demo a cursor named You types a rough first draft of the sample
+(`draft` in `scenarios.js`, the same facts), selects Improve with .0 and
+applies .0's draft, then selects Let .0 do it for me. The improved wording is
+the local model's own answer to that draft, recorded in `data/recording.json`;
+both wordings count as the sample.
+
 The model's own score for each is over 75; the evidence, once checked, takes it
 to 85–99.
 

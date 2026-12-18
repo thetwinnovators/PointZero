@@ -66,7 +66,7 @@ export default function SignInView() {
   return (
     <TechFrame wide classic backdrop={<Suspense fallback={null}><LandingGrid className="absolute inset-0" /></Suspense>}>
       <main id="main" className="relative flex min-h-screen items-center justify-center px-4 py-10">
-        <div className="grid w-full max-w-[980px] overflow-hidden rounded-md border border-line bg-page shadow-raised md:grid-cols-[1fr_1.1fr]">
+        <div className="grid w-full max-w-[980px] overflow-hidden rounded-md border border-line bg-page shadow-raised pg-md:grid-cols-[1fr_1.1fr]">
           {/* The brand side: who you are signing in to, and the hand-off. */}
           <section aria-label="PointZero" className="relative flex flex-col justify-between gap-10 bg-bar px-8 py-10 text-page">
             <LogoLockup height={34} tone="light" />
@@ -134,7 +134,7 @@ export default function SignInView() {
                   </button>
                   <span aria-hidden="true" className="h-px flex-1 bg-line" />
                 </div>
-                {more && <ul id="sign-in-providers" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {more && <ul id="sign-in-providers" className="grid grid-cols-1 gap-2 pg-sm:grid-cols-2">
                   {PROVIDERS.map((p) => {
                     const Icon = ICON[p.id]
                     return (

@@ -8,3 +8,9 @@ export const EDIT_PATH_EVENT = 'pz-edit-path'
 export function openEditPath() {
   window.dispatchEvent(new Event(EDIT_PATH_EVENT))
 }
+
+/** .0 resumes its run (doitStore.js): the Outputs panel closes, unless you are editing the path. */
+export const CLOSE_PATH_EVENT = 'pz-close-path'
+export function closeEditPath() {
+  window.dispatchEvent(new Event(CLOSE_PATH_EVENT))
+}

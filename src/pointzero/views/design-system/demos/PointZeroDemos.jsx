@@ -63,7 +63,7 @@ export function OutputChipDemo() {
         </div>
       </Stage>
       <Stage label="On an output card, with the way forward">
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid gap-3 pg-md:grid-cols-2">
           <li className="flex flex-col gap-3 rounded-md bg-page px-5 py-4 shadow-card">
             <div className="flex items-start justify-between gap-3">
               <span className="flex items-start gap-2.5"><Users size={20} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 text-primary" /><span className="text-body font-semibold text-heading">Personas</span></span>
@@ -219,7 +219,7 @@ export function PathEditorDemo() {
         </div>
         <div id="path-demo-panel-path" role="tabpanel" aria-labelledby="path-demo-tab-path" hidden={tab !== 'path'}>
           {steps.length ? (
-            <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ol className="grid gap-3 pg-sm:grid-cols-2 pg-lg:grid-cols-3">
               {steps.map((s, i) => (
                 <li key={s.key} className="flex flex-col gap-2 rounded-md border border-line bg-page px-4 py-3">
                   <span className="flex items-start gap-2"><s.icon size={20} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 text-primary" />
@@ -526,7 +526,7 @@ export function EvidenceCardDemo() {
   const [states, setStates] = useState({ e1: 'draft', e2: 'confirmed', e3: 'mine' })
   return (
     <Stage label="Live: confirm, reject and restore">
-      <ul className="grid gap-3 lg:grid-cols-3">
+      <ul className="grid gap-3 pg-lg:grid-cols-3">
         {EVIDENCE.map((e) => <EvidenceItem key={e.id} e={e} state={states[e.id]} onAct={(s) => setStates((x) => ({ ...x, [e.id]: s }))} />)}
       </ul>
       <ReplicaNote file="views/sprint/EvidencePanel.jsx (EvidenceItem); the freshness badge is the real one" />
@@ -550,7 +550,7 @@ export function HypothesisCardDemo() {
   const [confirm, setConfirm] = useState(false)
   return (
     <Stage label="Live: a draft to accept, and an accepted hypothesis">
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 pg-lg:grid-cols-2">
         {draft === 'rejected' ? (
           <div role="status" className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-page p-4">
             <span className="flex-1 text-body text-ink">Draft rejected. It adds nothing to the register.</span>
@@ -565,7 +565,7 @@ export function HypothesisCardDemo() {
               {draft === 'pending' ? <PendingReview title="A model draft: it adds no confidence until you accept it." /> : <OriginChip origin={{ by: 'ai' }} />}
             </div>
             <p className="text-lead text-heading">Clinic owners will pay for a missed-call text back.</p>
-            <dl className="grid gap-2 sm:grid-cols-2">
+            <dl className="grid gap-2 pg-sm:grid-cols-2">
               <Fact label="Confidence (computed by PointZero)" icon={Gauge}><span className="font-semibold">Low</span>: nothing backs it yet.</Fact>
               <Fact label="Based on" icon={Waypoints}>The owner interview and the intake notes.</Fact>
             </dl>
@@ -588,7 +588,7 @@ export function HypothesisCardDemo() {
             <span className="ml-auto text-caption font-normal text-ink-soft">Priority <span className="font-data text-ink">High</span></span>
           </div>
           <p className="text-lead text-heading">No-shows cost clinics more than a tenth of their revenue.</p>
-          <dl className="grid gap-2 sm:grid-cols-2">
+          <dl className="grid gap-2 pg-sm:grid-cols-2">
             <Fact label="Confidence (computed by PointZero)" icon={Gauge}><span className="font-semibold">Medium</span>: the client said so; no data yet.</Fact>
             <Fact label="How to check it" icon={Search}>Ask for three months of booking data.</Fact>
           </dl>

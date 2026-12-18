@@ -194,7 +194,7 @@ export default function PointZeroApp() {
       <Header />
       <HealthBanner />
       {!helpHidden() && <WhatsNewBanner />}
-      <main id="main" className="flex min-h-[calc(100dvh-3rem)] min-w-0 flex-1 flex-col">
+      <main id="main" className="@container/page flex min-h-[calc(100dvh-3rem)] min-w-0 flex-1 flex-col">
         <div className="flex-1">
         <PageMotion>
         <Suspense fallback={<Loading />}>

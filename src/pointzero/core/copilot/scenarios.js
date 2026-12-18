@@ -34,7 +34,8 @@ const norm = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').trim()
 export function scenarioFor(text) {
   const t = norm(text)
   if (t.length < 20) return null
-  return registered.find((s) => norm(s.statement) === t || t.includes(norm(s.statement).slice(0, 120))) ?? null
+  // also: other wordings of the same request (the prototype's rough draft and .0's improved one).
+  return registered.find((s) => [s.statement, ...(s.also ?? [])].some((x) => norm(x) === t || t.includes(norm(x).slice(0, 120)))) ?? null
 }
 
 /** The evidence items a scenario adds, one per claim: [{ pillar, claim, kind, date, sourceFile }]. */

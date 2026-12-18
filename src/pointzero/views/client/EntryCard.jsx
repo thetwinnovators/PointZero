@@ -154,7 +154,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
             </dl>
           )}
           {facts.some((x) => !x.short) && (
-            <dl className={step ? 'grid gap-x-8 gap-y-2 sm:grid-cols-2 xl:grid-cols-3' : 'flex flex-col gap-3'}>
+            <dl className={step ? 'grid gap-x-8 gap-y-2 pg-sm:grid-cols-2 pg-xl:grid-cols-3' : 'flex flex-col gap-3'}>
               {facts.filter((x) => !x.short).map((x) => (
                 <div key={x.label} className="flex min-w-0 flex-col gap-0.5">
                   <dt className="text-caption font-normal text-ink-soft">{x.label}</dt>

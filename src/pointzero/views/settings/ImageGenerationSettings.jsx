@@ -157,7 +157,7 @@ export default function ImageGenerationSettings() {
         <div className="flex flex-col gap-2">
           <h3 className="text-body font-semibold text-ink">Saved images</h3>
           <p className="text-caption font-normal text-ink-soft">AI-generated images you saved to Media, newest first. None of them is in a project.</p>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-4 gap-2 pg-sm:grid-cols-6">
             {saved.slice(0, 24).map((img, i) => <SavedThumb key={img.id} image={img} index={i} total={Math.min(saved.length, 24)} onOpen={() => setViewing(i)} />)}
           </div>
         </div>

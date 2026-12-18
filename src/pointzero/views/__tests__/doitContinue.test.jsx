@@ -114,6 +114,8 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     expect(plan.textContent).toMatch(/1\. Write the discovery questions.*2\. Draft answers to the questions.*3\. Approve the drafted answers.*4\. Run Intent-driven discovery.*5\. Run the analysis \(6 stages\).*6\. Explain the score and the verdict.*7\. Make the PDF report/)
     expect(plan.textContent).not.toMatch(/Create the project|Approve the path|Draft the title|Approve the problem statement/)
     expect(plan.textContent).toMatch(/on your saved path\. .0 follows it and does not change it/)
+    expect(inPanel().getByRole('radio', { name: /Run unattended/ }).checked).toBe(true)   // the default (user, 2026-12-18)
+    fireEvent.click(inPanel().getByRole('radio', { name: /Watch me/ }))
     await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
 
@@ -159,6 +161,8 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     expect(inPanel().queryByText('May I search the web for recent sources?')).toBeNull()   // already known
     expect(plan.textContent).toMatch(/1\. Run Intent-driven discovery.*2\. Run the 3 stages still to do.*3\. Explain the score and the verdict.*4\. Make the PDF report/)
     expect(plan.textContent).not.toMatch(/discovery questions|Draft answers|Approve the drafted answers/)
+    expect(inPanel().getByRole('radio', { name: /Run unattended/ }).checked).toBe(true)   // the default (user, 2026-12-18)
+    fireEvent.click(inPanel().getByRole('radio', { name: /Watch me/ }))
     await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
     await inPanel().findByText('Start the analysis (3 stages)?', {}, T)

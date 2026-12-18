@@ -139,7 +139,7 @@ function Detail({ s, r, onDone, page, onSelect, onFirst = null }) {
         </div>
       )}
       {(r.history ?? []).filter((h) => h.before != null && h.after != null && h.before !== h.after).slice(-1).map((h, i) => (
-        <div key={i} className="grid gap-2 text-caption font-normal text-ink-soft md:grid-cols-2">
+        <div key={i} className="grid gap-2 text-caption font-normal text-ink-soft pg-md:grid-cols-2">
           <div><p className="text-caption">Before</p><p className="whitespace-pre-wrap rounded-md border border-line px-2 py-1 bg-page">{h.before}</p></div>
           <div><p className="text-caption">After</p><p className="whitespace-pre-wrap rounded-md border border-copilot px-2 py-1">{h.after}</p></div>
         </div>
@@ -257,7 +257,7 @@ export default function ReviewView({ s }) {
           </EmptyState>
         )}
         {q.length > 0 && (
-          <div className="grid gap-4 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
+          <div className="grid gap-4 pg-md:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
             <nav aria-label="Items to review" className="flex flex-col gap-3">
               {GROUPS.map((g) => {
                 const items = q.filter((x) => x.group === g.id)

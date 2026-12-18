@@ -85,7 +85,7 @@ export default function ConflictCard({ item, conflict: c, save }) {
             : `Found by PointZero: the figures differ${pct ? ` by ${pct}%` : ''}.`}
         </span>
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 pg-md:grid-cols-2">
         {c.sides.map((side, i) => <Side key={i} item={item} side={side} onOpenFile={openFile} />)}
       </div>
       <p className="flex items-start gap-2 rounded-xs bg-drop-tint px-3 py-2 text-body text-ink">

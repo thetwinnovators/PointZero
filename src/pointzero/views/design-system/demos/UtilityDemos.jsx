@@ -14,7 +14,7 @@ const SOURCES = ['Clinic survey, March', 'Front desk interview', 'Booking export
 export function ScrollbarDemo() {
   return (
     <Stage label="Thin, quiet until you point at it">
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 pg-md:grid-cols-2">
         <Cell caption="With the class: a thin grey thumb, darker on hover">
           <div role="region" aria-label="Sources, scrolling example" tabIndex={0} data-pz-id="ds.demo" data-pz-entity-id="scroll-thin"
             className="pz-scroll h-48 w-72 overflow-y-auto rounded-md border border-line bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">

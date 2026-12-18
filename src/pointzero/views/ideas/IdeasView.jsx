@@ -107,7 +107,7 @@ function FiltersDialog({ open, onClose, filters, setFilter, onClear }) {
           <Button pzId="ideas.filters.done" variant="primary" onClick={onClose}>Done</Button>
         </>
       )}>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 pg-sm:grid-cols-2">
         {FILTERS.map((f) => (
           <SelectField key={f.key} pzId="ideas.filter" data-pz-entity-id={f.key} label={f.label} value={filters[f.key]}
             onChange={(e) => setFilter(f.key, e.target.value)}
@@ -310,7 +310,7 @@ export default function IdeasView() {
         {filtered && (
           <Button pzId="ideas.clear-filters" variant="tertiary" size="sm" icon={X} onClick={() => setParams({}, { replace: true })}>Clear</Button>
         )}
-        <div className="w-full sm:w-72">
+        <div className="w-full pg-sm:w-72">
           <TextField pzId="ideas.search" aria-label="Search by title" type="search" icon={Search} className="h-9! rounded-xs! hover:border-primary-soft!" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Search by title" />
         </div>
         <Button pzId="ideas.filters" variant="secondary" size="inner" icon={SlidersHorizontal} className="h-9! text-caption!" onClick={() => setFiltersOpen(true)}

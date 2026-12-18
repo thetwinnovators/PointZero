@@ -210,7 +210,7 @@ export default function UsersPhase({ s, embedded = false, only = null }) {
               <Button pzId="users.accept-all" variant="primary" icon={CheckCheck} onClick={() => save((it) => [...drafts].sort((a, b) => (a.kind === 'conflict') - (b.kind === 'conflict')).reduce((acc, e) => acceptEntry(acc, section, e.id), it))}>Accept all ({drafts.length})</Button>
             </div>
             {/* Three columns on wide screens (user, 2026-12-08). */}
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{drafts.map((e) => card(e))}</div>
+            <div className="grid gap-4 pg-sm:grid-cols-2 pg-xl:grid-cols-3">{drafts.map((e) => card(e))}</div>
           </section>
         )}
 
