@@ -39,7 +39,7 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { locate, waitFor, reducedMotion, startTour } from './guideStore.js'
 import { getTrustSetting } from '../../core/copilot/trustSetting.js'
-import { canTailor, tailorMessages, parseTailored, applyTailored } from '../../core/copilot/tailorQuestions.js'
+import { canTailor, tailorMessages, parseTailored, applyTailored, bankProbes } from '../../core/copilot/tailorQuestions.js'
 import { pathForDoit, analysisLabel } from '../../core/copilot/doitPath.js'
 import { CONTINUE_TASK, remainingWork, continuePlanOpts, continueContext, nothingLeftText } from '../../core/copilot/doitContinue.js'
 
@@ -151,7 +151,8 @@ async function clarifyOrPlan() {
       await makePlan()
       return
     }
-    questions = applyTailored(questions, tailored)
+    // Without the model, the problem questions come from the discovery bank, curated for this request.
+    questions = applyTailored(questions, tailored ?? { fit: {}, probes: bankProbes(topic, questions) })
   } else if (s.tailored) {
     questions = applyTailored(questions, { fit: s.tailored.fit, probes: [] })
   }

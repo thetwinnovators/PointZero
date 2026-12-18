@@ -3,6 +3,7 @@
 // research. Moved unchanged from the old sprint page in Phase 4b, except that
 // the summary now names the disposition.
 
+import { curateDiscovery, bankBlock } from './discoveryBank.js'
 import { originSuffix, originOf, isAI, ORIGIN_FIELDS } from './provenance.js'
 import { wedgeLabel, normalizeScoreEntry, computeVerdict } from './shared.js'
 import { verdictText } from './assumptions.js'
@@ -167,6 +168,9 @@ export function buildMarkdownSummary(item) {
 // ── Problem Discovery AI payloads ────────────────────────────────────────────
 
 export function buildFollowUpQuestionsPayload(item) {
+  // The question bank, curated for this problem (user, 2026-12-18): only the
+  // questions that fit what the statement and framing leave open, never all 60.
+  const bank = curateDiscovery(item.problemStatement ?? '', { framing: item.stage1, max: 10 })
   return {
     systemOverride: `You are an expert product researcher and problem discovery specialist. Your role is to identify the most important questions that need answering before any solution is designed.
 
@@ -181,9 +185,11 @@ Think through each of these lenses before writing your questions:
 - ASSUMPTIONS: What is the problem statement taking for granted that might not be true?
 - BEHAVIOUR: What do users currently do (workarounds, hacks, avoidance)? Why?
 
+A QUESTION BANK is given: questions picked for this problem from a 60-question discovery bank, for what the statement does not already say. Build your list from it: keep the ones that matter most here, word each one for these people and this situation, and add a question of your own only for a gap the bank misses. Never ask what the statement already answers.
+
 Output ONLY a numbered list of 6–8 sharp, open-ended research questions. No preamble. No explanations. Just the questions.
 Every item must be one complete question, written as a full sentence that ends with "?". No headings, no "Topic:" labels, no bold, no sub-bullets, no framing notes, no next steps.`,
-    message: [`Problem Statement:\n${item.problemStatement}`, framingNote(item.stage1)].filter(Boolean).join('\n\n'),
+    message: [`Problem Statement:\n${item.problemStatement}`, framingNote(item.stage1), bank.length ? `QUESTION BANK:\n${bankBlock(bank)}` : ''].filter(Boolean).join('\n\n'),
   }
 }
 

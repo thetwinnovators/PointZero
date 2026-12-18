@@ -22,10 +22,11 @@ vi.mock('../../core/runner.js', () => ({ runSprint }))
 // The framing (stage 1 on its own) runs before the questions (user, 2026-12-04); only full analysis runs ask first.
 const fullRuns = () => runSprint.mock.calls.filter((c) => !(c[3]?.only?.length === 1 && c[3].only[0] === 'stage1'))
 const model = vi.hoisted(() => ({ statement: null, gate: null, tailor: null }))
+const NO_CHANGE = vi.hoisted(() => '{"clear":false,"fit":[],"probe":[]}')   // the model fits nothing and adds no problem questions
 vi.mock('../../lib/llm/ollama.js', () => ({
   streamChat: vi.fn(async function* (messages) {
     const sys = messages[0]?.content ?? ''
-    if (sys.includes('First decide CLEAR')) { yield model.tailor ?? 'ok'; return }
+    if (sys.includes('First decide CLEAR')) { yield model.tailor ?? NO_CHANGE; return }
     if (sys.includes('TITLE:')) {
       if (model.gate) await model.gate
       yield model.statement ?? 'TITLE: Gym progress health tracker\nSTATEMENT: Gym members who lift track workouts in one app and health readings in another, so after every session they copy numbers by hand and still cannot see whether training is improving their health.'
@@ -51,6 +52,8 @@ import CopilotPanel from '../copilot/CopilotPanel.jsx'
 import ControlLayer from '../copilot/ControlLayer.jsx'
 import { setPanelOpen } from '../../core/copilot/host.js'
 import { _resetDoIt, setSpeed, getDoIt } from '../copilot/doitStore.js'
+import { bankProbes } from '../../core/copilot/tailorQuestions.js'
+import { DISCOVERY_BANK } from '../../core/discoveryBank.js'
 
 const HEALTH = 'Start a PointZero research about creating a solution for a health monitoring app that also tracks gym progress.'
 const veteran = { id: 'old', title: 'Old', problemStatement: 'p', copilotSessions: [1, 2, 3].map((n) => ({ id: `x${n}`, state: 'completed' })) }
@@ -114,6 +117,17 @@ describe('Do it for me: questions fitted to the request (user, 2026-12-02)', () 
     fireEvent.click(inPanel().getByRole('button', { name: 'Two apps and a spreadsheet' }))
     await inPanel().findByText('Who tracks both lifting and health readings?')
     expect(inPanel().getByRole('button', { name: 'Strength athletes' })).toBeTruthy()
+  })
+
+  it('without a usable answer from the model, asks a question from the discovery bank, curated for the request (user, 2026-12-18)', async () => {
+    model.tailor = 'not json'
+    app()
+    await askDoIt()
+    // One problem question fits beside the four declared ones: a bank question, as written, answered in your words.
+    expect(bankProbes(HEALTH, [{ id: 'targetUser' }, { id: 'goal' }, { id: 'geography' }, { id: 'webResearch' }])).toHaveLength(1)
+    await waitFor(() => expect(DISCOVERY_BANK.some((q) => panel().textContent.includes(q.text))).toBe(true), T)
+    expect(inPanel().getByLabelText('Your answer')).toBeTruthy()
+    expect(inPanel().queryByRole('button', { name: 'Let .0 assume' })).toBeNull()
   })
 
   it('asks nothing when the request is clear, and lists what it read as assumptions', async () => {

@@ -30,6 +30,7 @@ vi.mock('../../lib/llm/ollama.js', () => ({
       yield model.statement ?? 'TITLE: Gym progress health tracker\nSTATEMENT: Gym members who lift track workouts in one app and health readings in another, so after every session they copy numbers by hand and still cannot see whether training is improving their health.'
     } else if (sys.includes('problem discovery specialist')) yield '1. What do you track today?\n2. What does it cost you?'
     else if (sys.includes('primary target user')) yield '1. Sets and weights in a notes app.\n2. Ten minutes a session.'
+    else if (sys.includes('First decide CLEAR')) yield '{"clear":false,"fit":[],"probe":[]}'   // fits nothing, adds no problem questions
     else yield 'ok'
   }),
 }))
