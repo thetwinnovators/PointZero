@@ -220,6 +220,21 @@ export const ACTIONS = {
     },
     preview: (_a, item) => ({ kind: 'text', field: 'intentDiscovery', label: COPILOT_FIELDS.intentDiscovery, before: str(item?.intentDiscovery), after: '', overwrites: str(item?.intentDiscovery).trim().length > 0, text: 'Runs the discovery exercises in Problem definition: the intent beneath the idea, the boundaries that must hold, and what it sets in motion. The analysis reads its reframed request and guardrails.' }),
   },
+  // Personas (each with its empathy map) and a journey map per persona, when
+  // the path has them (user, 2026-12-21). Drafts only: each is Pending review.
+  draftPeople: {
+    label: 'Draft personas and journey maps',
+    risk: 'low',
+    gates: ['apply'],
+    reversible: true,
+    check: (_a, item, env) => {
+      if (!item) return 'Open a project first.'
+      if (!str(item.problemStatement).trim()) return 'The project needs a problem statement first.'
+      if (env?.generating) return 'Something is already being written. Wait for it, or stop it.'
+      return null
+    },
+    preview: (a) => ({ kind: 'text', field: null, label: 'Personas', before: '', after: '', overwrites: false, text: a?.journeys ? 'Drafts hypothesis personas, each with an empathy map, then a journey map for each. Each draft waits for you in Review.' : 'Drafts hypothesis personas, each with an empathy map. Each draft waits for you in Review.' }),
+  },
   // Copilot's generate_image tool (imageTool.js). It changes nothing in the
   // project: the images go to the chat and the viewer, and into Media only
   // when the person saves them. Generate is its own approval, because free
@@ -348,6 +363,14 @@ export async function applyAction(host, plan) {
       if (!r?.ok) return { ok: false, message: r?.message ?? `Discovery finished ${r?.steps ?? 0} of ${r?.of ?? 'its'} steps.`, steps: r?.steps ?? 0, of: r?.of ?? null, undo: r?.steps ? undo : null }
       return { ok: true, message: `${COPILOT_FIELDS.intentDiscovery} written.`, steps: r.steps, of: r.of, undo }
     }
+    case 'draftPeople': {
+      const r = await host.draftPeople({ journeys: !!args?.journeys })
+      const undo = r?.entryId ? { action: 'undoAgentChange', args: { entryId: r.entryId } } : null
+      const n = (x, one, many) => `${x} ${x === 1 ? one : many}`
+      const made = [r?.personas ? `${n(r.personas, 'persona', 'personas')}, each with an empathy map` : '', r?.journeys ? n(r.journeys, 'journey map', 'journey maps') : ''].filter(Boolean)
+      if (!made.length) return { ok: false, message: r?.problems?.join(' ') || 'The model wrote no new persona.', personas: 0, journeys: 0, undo }
+      return { ok: true, message: `${made.join(', and ')} drafted. They wait for you in Review.${r.problems?.length ? ` ${r.problems.join(' ')}` : ''}`, personas: r.personas ?? 0, journeys: r.journeys ?? 0, undo }
+    }
     default: return { ok: false, message: 'Unknown action.' }
   }
 }
@@ -359,6 +382,8 @@ export async function applyAction(host, plan) {
 export async function undoAction(host, undo) {
   const item = host.latest?.() ?? host.item
   if (undo.action === 'updateField') { await host.updateField(undo.args.field, undo.args.value, { restore: undo.args.origin ?? null }); return { ok: true, message: 'Restored the previous text.' } }
+  // A .0 change recorded by the project (agentUndoStore): what .0 added goes; what you changed since stays.
+  if (undo.action === 'undoAgentChange') { await host.undoAgentChange(undo.args.entryId); return { ok: true, message: 'Removed what .0 drafted.' } }
   if (undo.action === 'restoreEmpty') { await host.updateField(undo.args.field, '', { restore: null }); return { ok: true, message: 'Restored the empty field.' } }
   if (undo.action === 'rejectDraft') {
     const p = item?.stage5?.pillars?.[undo.args.pillar]

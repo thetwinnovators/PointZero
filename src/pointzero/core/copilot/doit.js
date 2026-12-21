@@ -239,6 +239,16 @@ export const provisionalByTrust = (step, trust) => trust === 'risky' && !!step.g
  * 2026-12-02: Copilot should not write what is already there). Copilot keeps
  * it as written: nothing is drafted, and there is nothing of its own to approve.
  */
+/**
+ * The path outputs the people step makes (user, 2026-12-21: ".0 did not generate
+ * the persona & empathy maps draft as well as the journey maps during the run
+ * unattended session"). `journeys` says whether the step drafts journey maps too.
+ */
+export const PEOPLE_OUTPUTS = ['personas', 'empathyMap', 'journey']
+const pathKeys = (path) => [...(path?.outputs ?? []), ...(path?.steps ?? []).map((x) => x?.key)]
+export const peopleOnPath = (path) => ({ any: pathKeys(path).some((k) => PEOPLE_OUTPUTS.includes(k)), journeys: pathKeys(path).includes('journey') })
+const PERSONAS_ONLY = { label: 'Draft personas and empathy maps', does: 'Drafts hypothesis personas in Problem definition, each with an empathy map. Each draft waits for you in Review.' }
+
 export function buildPlan(task, known, opts = {}) {
   const exclude = new Set(opts.exclude ?? [])
   const done = new Set(opts.done ?? [])
@@ -246,7 +256,7 @@ export function buildPlan(task, known, opts = {}) {
   const dropped = new Set()
   for (const s of task?.steps ?? []) {
     // A step for a request that comes with files (core/copilot/scenarios.js) runs only for one.
-    const unmet = (s.when === 'webResearch' && !yes(known.webResearch?.value)) || (s.when === 'scenario' && !opts.scenario)
+    const unmet = (s.when === 'webResearch' && !yes(known.webResearch?.value)) || (s.when === 'scenario' && !opts.scenario) || (s.when === 'people' && !peopleOnPath(opts.path).any)
     if (done.has(s.id)) continue
     if (unmet || exclude.has(s.id) || (s.dependsOn ?? []).some((d) => dropped.has(d))) { dropped.add(s.id); continue }
     if (opts.keepStatement && s.id === 'approve-statement') continue
@@ -258,7 +268,9 @@ export function buildPlan(task, known, opts = {}) {
         ? (({ label, does, n }) => ({ label, does, seconds: 50 * n, modelCalls: n }))(analysisLabel(opts.path))
         : s.id === 'approve-path' && opts.path
           ? { does: `Shows the path for you to approve: ${opts.path.steps.map((x) => x.name).join(', ')} (${opts.path.text.replace(/\.$/, '')}).` }
-          : null
+          : s.id === 'draft-people' && !peopleOnPath(opts.path).journeys
+            ? { ...PERSONAS_ONLY, seconds: 60, modelCalls: 1 }
+            : null
     steps.push({
       id: s.id, label: s.label, does: s.does, why: s.why, anchor: s.anchor ?? null, entity: s.entity ?? null,
       gate: s.gate ?? null, action: s.action ?? null, model: !!s.model, optional: !!s.optional, reversible: !!s.reversible,
@@ -286,7 +298,7 @@ export function buildPlan(task, known, opts = {}) {
     model: opts.model ?? null,
     estimateSeconds: steps.reduce((n, s) => n + s.seconds, 0),
     creates: steps.filter((s) => s.id === 'create-sprint').length ? ['A new project'] : [],
-    changes: steps.filter((s) => s.action === 'action.update-field' || s.action === 'action.write-questions' || s.action === 'action.draft-discovery' || s.action === 'action.run-intent-discovery').map((s) => s.label),
+    changes: steps.filter((s) => s.action === 'action.update-field' || s.action === 'action.write-questions' || s.action === 'action.draft-discovery' || s.action === 'action.run-intent-discovery' || s.action === 'action.draft-people').map((s) => s.label),
     irreversible: steps.filter((s) => s.action && !s.reversible).map((s) => s.label),
     assumptions: assumptionsFrom(task, known),
   }

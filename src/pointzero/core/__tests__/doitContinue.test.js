@@ -117,6 +117,23 @@ describe('the plan has only what is still to do (worked out by code)', () => {
     expect(remainingWork(stale).notes.join(' ')).toMatch(/Pain points: out of date\. .0 does not remake it on its own/)
   })
 
+  it('personas, empathy maps and journey maps on the path are drafted, not left for you', () => {
+    const people = [...pathForDoit({}).outputs, 'personas', 'empathyMap', 'journey']
+    const on = (patch, outputs) => ({ ...analysed(patch), pathPlan: pathPlanOf(buildPath(outputs)), desiredOutputs: outputs.map((key) => ({ key })) })
+    const fresh = remainingWork(on({}, people))
+    expect(fresh.todo).toContain('draft-people')
+    expect(fresh.notes.join(' ')).not.toMatch(/Personas|Empathy map|Journey map/)
+    expect(ids(plan(on({}, people)))).toContain('draft-people')
+    // Personas there but no journey for them yet: the step still runs, for the journeys.
+    const persona = { id: 'pe1', text: 'Lifters who track sleep', status: 'pending' }
+    expect(remainingWork(on({ personas: [persona] }, people)).todo).toContain('draft-people')
+    // Personas and their journeys there: nothing to draft.
+    const done = on({ personas: [persona], journeys: [{ id: 'j1', kind: 'stage', personaId: 'pe1', text: 'Notices' }] }, people)
+    expect(remainingWork(done).todo).not.toContain('draft-people')
+    // Not on the path: not drafted.
+    expect(remainingWork(analysed()).todo).not.toContain('draft-people')
+  })
+
   it('nothing left: says so instead of making an empty plan', () => {
     const item = project({ followUpQuestions: '1. What do you track?' }, ['interviewGuide'])
     const work = remainingWork(item)
@@ -145,7 +162,7 @@ describe('the same gates as a new project', () => {
 
   it('no step sets the score, the verdict, the evidence or the path', () => {
     const actions = task.steps.map((s) => s.action).filter(Boolean)
-    expect(actions).toEqual(['action.write-questions', 'action.draft-discovery', 'action.run-intent-discovery', 'action.run-analysis', 'action.start-research', 'action.export-pdf'])
+    expect(actions).toEqual(['action.write-questions', 'action.draft-discovery', 'action.run-intent-discovery', 'action.draft-people', 'action.run-analysis', 'action.start-research', 'action.export-pdf'])
   })
 
   it('drafting the answers uses what you told .0 when the project was made', () => {

@@ -15,6 +15,9 @@ import { stageStates, needsWork, discoveryDone, hasOutput } from '../sprintFlow.
 import { planOf, outputRows } from '../outputState.js'
 import { isClientProject } from '../clientDiscovery.js'
 import { analysisLabel } from './doitPath.js'
+import { PEOPLE_OUTPUTS } from './doit.js'
+import { entries } from '../discovery.js'
+import { journeyPersonas } from '../clientRun.js'
 
 export const CONTINUE_TASK = 'task.continue-project'
 
@@ -26,7 +29,7 @@ export const CONTINUE_TASK = 'task.continue-project'
 export const CONTINUE_RE = /\b(?:(?:just\s+)?do\s+it\s+(?:all\s+)?for\s+me|do\s+(?:all\s+)?the\s+rest(?:\s+for\s+me)?|(?:finish|complete|wrap\s+up)\s+(?:this|the|my)\s+(?:project|sprint|research)(?:\s+for\s+me)?|(?:carry\s+on|continue|keep\s+going)\s+for\s+me|work\s+through\s+(?:the\s+)?(?:rest|remaining\s+steps)|take\s+over(?:\s+(?:from\s+here|this\s+project|the\s+project|for\s+me))?\s*[.!?]*\s*$)/i
 
 const text = (v) => typeof v === 'string' && v.trim().length > 0
-const HANDLED = (row) => row.kind === 'stage' || row.kind === 'research' || (row.kind === 'generator' && row.ref === 'followUpQuestions')
+const HANDLED = (row) => row.kind === 'stage' || row.kind === 'research' || (row.kind === 'generator' && row.ref === 'followUpQuestions') || PEOPLE_OUTPUTS.includes(row.key)
 const list = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
 /**
@@ -56,6 +59,9 @@ export function remainingWork(item, { running = false } = {}) {
   if (discovery) todo.push('draft-discovery', 'approve-discovery')
   // Before the stages that still run: they read its reframed request and guardrails.
   if (toRun.length && !text(item.intentDiscovery)) todo.push('intent-discovery')
+  // Personas (with their empathy maps) and journeys on the path, not drafted yet.
+  const people = PEOPLE_OUTPUTS.some((k) => keys.has(k))
+  if (people && (!entries(item, 'personas').length || (keys.has('journey') && journeyPersonas(item).length))) todo.push('draft-people')
   if (toRun.length) todo.push('run-analysis')
   if (verdict) todo.push('explain-scorecard')
   if (research) todo.push('research', 'confirm-sources')

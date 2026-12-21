@@ -98,3 +98,33 @@ describe('.0 cannot change the path (§7 test 11)', () => {
     expect(planAction({ id: 'p1' }, { action: 'updateField', args: { field: 'pathPlan', value: 'x' } }).error).toMatch(/only when you approve it.*Save the path/)
   })
 })
+
+// User, 2026-12-21: ".0 did not generate the persona & empathy maps draft as
+// well as the journey maps during the run unattended session." The path had
+// them; the plan had no step that makes them.
+describe('personas, empathy maps and journey maps on the path', () => {
+  const withPeople = pathForDoit(known, [...pathForDoit(known).outputs, 'personas', 'empathyMap', 'journey'])
+  const ids = (p) => p.steps.map((s) => s.id)
+
+  it('the plan drafts them when the path has any of them, before the analysis', () => {
+    const plan = buildPlan(task, known, { trust: 'gates', model: 'm', path: withPeople })
+    const step = plan.steps.find((s) => s.id === 'draft-people')
+    expect(step).toMatchObject({ action: 'action.draft-people', gate: null, reversible: true })
+    expect(step.dependsOn).toEqual(['create-sprint'])
+    expect(ids(plan).indexOf('draft-people')).toBeLessThan(ids(plan).indexOf('run-analysis'))
+    expect(plan.changes).toContain(step.label)
+    for (const only of [['personas'], ['empathyMap'], ['journey']]) {
+      const p = pathForDoit(known, [...pathForDoit(known).outputs, ...only])
+      expect(ids(buildPlan(task, known, { trust: 'gates', model: 'm', path: p }))).toContain('draft-people')
+    }
+  })
+
+  it('a path without them has no such step', () => {
+    expect(ids(buildPlan(task, known, { trust: 'gates', model: 'm', path: pathForDoit(known) }))).not.toContain('draft-people')
+  })
+
+  it('an unattended run drafts them without waiting for anyone', () => {
+    const plan = buildPlan(task, known, { trust: 'gates', model: 'm', path: withPeople })
+    expect(unattendedPolicy(plan.steps.find((s) => s.id === 'draft-people'), defaultPreauth(plan, known))).toBe('run')
+  })
+})

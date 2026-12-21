@@ -248,6 +248,22 @@
           ]
         },
         {
+          "id": "draft-people",
+          "label": "Draft personas, empathy maps and journey maps",
+          "does": "Drafts hypothesis personas in Problem definition, each with an empathy map, then a journey map for each persona, up to 3. Each draft waits for you in Review.",
+          "why": "Your path includes them. They read the problem, the discovery answers and Intent-driven discovery, and stay hypotheses until you check them with real users.",
+          "anchor": "define.personas.draft",
+          "action": "action.draft-people",
+          "when": "people",
+          "model": true,
+          "reversible": true,
+          "seconds": 180,
+          "modelCalls": 4,
+          "dependsOn": [
+            "create-sprint"
+          ]
+        },
+        {
           "id": "run-analysis",
           "label": "Run the analysis",
           "does": "Runs the stages your path needs and waits for them; a failed stage can be retried.",
@@ -437,6 +453,20 @@
           "modelCalls": 10
         },
         {
+          "id": "draft-people",
+          "label": "Draft personas, empathy maps and journey maps",
+          "does": "Drafts hypothesis personas in Problem definition, each with an empathy map, then a journey map for each persona, up to 3. Each draft waits for you in Review.",
+          "why": "Your path includes them. They read the problem, the discovery answers and Intent-driven discovery, and stay hypotheses until you check them with real users.",
+          "anchor": "define.personas.draft",
+          "action": "action.draft-people",
+          "when": "people",
+          "model": true,
+          "reversible": true,
+          "seconds": 180,
+          "modelCalls": 4,
+          "dependsOn": []
+        },
+        {
           "id": "run-analysis",
           "label": "Run the analysis",
           "does": "Runs the stages your path still needs and waits for them; a failed stage can be retried.",
@@ -558,6 +588,19 @@
       "reversible": true,
       "tests": [
         "write-questions and draft-discovery run through the page and undo to the previous text"
+      ]
+    },
+    {
+      "id": "action.draft-people",
+      "name": "Draft personas and journey maps",
+      "description": "Drafts hypothesis personas, each with an empathy map, and a journey map for each persona, with the same drafting as Problem definition's Draft buttons. Every draft is Pending review.",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": true,
+      "tests": [
+        "draft-people drafts personas and journey maps through the page, and undoes as one .0 change"
       ]
     },
     {

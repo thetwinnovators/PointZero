@@ -325,6 +325,26 @@ describe('the Do it for me actions in the registry', () => {
     expect(planAction(item, { action: 'runIntentDiscovery' }, { generating: 'followUpQuestions' }).error).toMatch(/already being written/)
   })
 
+  it('draft-people drafts personas and journey maps through the page, and undoes as one .0 change', async () => {
+    const item = { id: 's', problemStatement: 'p' }
+    const host = {
+      latest: () => item, env: {},
+      draftPeople: vi.fn(async () => ({ ok: true, personas: 3, journeys: 3, problems: [], entryId: 'au_1' })),
+      undoAgentChange: vi.fn(async () => ({ ok: true })),
+    }
+    const r = await applyAction(host, planAction(item, { action: 'draftPeople', args: { journeys: true } }).plan)
+    expect(host.draftPeople).toHaveBeenCalledWith({ journeys: true })
+    expect(r).toMatchObject({ ok: true, personas: 3, journeys: 3, undo: { action: 'undoAgentChange', args: { entryId: 'au_1' } } })
+    expect(r.message).toBe('3 personas, each with an empathy map, and 3 journey maps drafted. They wait for you in Review.')
+    await undoAction(host, r.undo)
+    expect(host.undoAgentChange).toHaveBeenCalledWith('au_1')
+    // Nothing drafted: a failed step that says why (Retry or Skip), nothing to undo.
+    const empty = { ...host, draftPeople: async () => ({ ok: false, personas: 0, journeys: 0, problems: ['Personas: The model sent back nothing.'], entryId: null }) }
+    expect(await applyAction(empty, planAction(item, { action: 'draftPeople', args: {} }).plan)).toMatchObject({ ok: false, message: 'Personas: The model sent back nothing.', undo: null })
+    expect(planAction({ id: 's', problemStatement: '' }, { action: 'draftPeople', args: {} }).error).toMatch(/problem statement first/)
+    expect(planAction(item, { action: 'draftPeople', args: {} }, { generating: 'followUpQuestions' }).error).toMatch(/already being written/)
+  })
+
   it('turning web research on stays refused when .0 proposes it (only the gate click does it)', () => {
     expect(planAction({ id: 's' }, { action: 'enableResearch', args: {} })).toEqual({ ok: false, error: NEVER.enableResearch })
   })

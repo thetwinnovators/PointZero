@@ -49,6 +49,8 @@ import { applyOrigin } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { buildGeneratePRDPayload } from '../../core/sprintChatBridge.js'
 import { setCopilotHost } from '../../core/copilot/host.js'
+import { draftPeople } from './draftPeople.js'
+import { undoInProject } from './agentUndoStore.js'
 import { startResearch as apiStartResearch } from '../../core/api.js'
 import { downloadSprintPdf } from './downloads.js'
 import ReportButton from './ReportButton.jsx'
@@ -223,6 +225,9 @@ export default function SprintWorkspace() {
         return r
       },
       generateIntentDiscovery: () => s.generateIntentDiscovery(),
+      // Personas with their empathy maps, and journey maps, when the path has them (user, 2026-12-21).
+      draftPeople: (opts) => draftPeople(s, opts),
+      undoAgentChange: (entryId) => undoInProject(s.latest.current?.id, entryId),
       // Only after the person approved the web research decision point; the
       // same save the Decide checkbox makes. Copilot cannot propose this itself.
       enableResearchApproved: () => s.save({ ...s.latest.current, researchSettings: { ...(s.latest.current.researchSettings ?? {}), enabled: true, timeRange: s.latest.current.researchSettings?.timeRange ?? 'year' }, updatedAt: new Date().toISOString() }),

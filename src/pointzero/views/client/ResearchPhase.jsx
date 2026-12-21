@@ -140,7 +140,11 @@ export default function ResearchPhase({ s, next, only = null, title = null, desc
   const [picked, setTab] = useState(next === 'draft-questions' ? 'plan' : tabs[0].value)
   const tab = tabs.some((t) => t.value === picked) ? picked : tabs[0].value
   const [adding, setAdding] = useState(null)        // 'stage' | { stageId, lane } | 'heuristics' | 'questions' | { block } (Value proposition)
-  const personas = entries(item, 'personas').filter((e) => !isPending(e))
+  // Accepted personas, and draft personas .0 already mapped (user, 2026-12-21: a run
+  // drafts a journey for each draft persona, so you see it without accepting first).
+  const mapped = new Set(entries(item, 'journeys').map((e) => e.personaId))
+  const personas = entries(item, 'personas').filter((e) => !isPending(e) || mapped.has(e.id))
+  const personaLabel = (p) => `${p.text.slice(0, 80)}${isPending(p) ? ' (draft)' : ''}`
   const [personaPick, setPersona] = useState(null)
   const personaId = personas.some((p) => p.id === personaPick) ? personaPick : personas[0]?.id ?? null
   const [ux, setUx] = useState(item.uxSource?.text ?? '')
@@ -221,7 +225,7 @@ export default function ResearchPhase({ s, next, only = null, title = null, desc
 
   const personaSelect = personas.length > 0 && (
     <SelectField pzId="research.persona" label="Persona" value={personaId ?? ''} onChange={(e) => { setPersona(e.target.value); setAdding(null) }}
-      options={personas.map((p) => ({ value: p.id, label: p.text.slice(0, 80) }))} className="min-w-[16rem] h-10! text-caption!" />
+      options={personas.map((p) => ({ value: p.id, label: personaLabel(p) }))} className="min-w-[16rem] h-10! text-caption!" />
   )
   // The way to personas is a button here, not directions to a tab (UX review F4, 2026-12-07).
   const noPersona = (
@@ -258,7 +262,7 @@ export default function ResearchPhase({ s, next, only = null, title = null, desc
       {personas.length > 0 && (
         <div className="[&>div]:flex-row! [&>div]:items-center! [&>div]:gap-2! [&_label]:text-caption!">
           <SelectField pzId="research.persona" label="Persona" size="sm" value={personaId ?? ''} onChange={(e) => { setPersona(e.target.value); setAdding(null) }}
-            options={personas.map((p) => ({ value: p.id, label: p.text.slice(0, 80) }))} className="min-w-[16rem] h-10!" />
+            options={personas.map((p) => ({ value: p.id, label: personaLabel(p) }))} className="min-w-[16rem] h-10!" />
         </div>
       )}
       {buttons}

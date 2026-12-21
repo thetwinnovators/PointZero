@@ -20,7 +20,7 @@ import { manifest } from '../../manifest/index.js'
 import {
   taskFor, fillFromRequest, nextQuestions, answer, assumeTheRest, sufficient, buildPlan, newSession, reduce,
   overLimit, storedSessions, completedSessionCount, trustLevel, statementMessages, parseStatement, discoveryContext,
-  assumptionsFrom, projectContextFrom, JUST_START_RE, DOIT_RE, MAX_ROUNDS, TERMINAL, IN_CONTROL, unattendedPolicy, defaultPreauth, replayTour,
+  assumptionsFrom, projectContextFrom, JUST_START_RE, DOIT_RE, MAX_ROUNDS, TERMINAL, IN_CONTROL, unattendedPolicy, defaultPreauth, replayTour, peopleOnPath,
 } from '../../core/copilot/doit.js'
 import { newReviewItem, addReviewItems } from '../../core/review.js'
 import { showToast } from '../../ui/toastStore.js'
@@ -980,6 +980,18 @@ export const EXECUTORS = {
     narrate('Running Intent-driven discovery, one exercise at a time. It takes a few minutes.')
     const out = await act('runIntentDiscovery')
     return { result: `Intent-driven discovery written (${out.steps} of ${out.of} exercises).`, undo: out.undo }
+  },
+  // Personas with their empathy maps, then a journey map for each, when the path has them
+  // (user, 2026-12-21). The cursor shows the page; the drafting is the page's own.
+  'draft-people': async (s) => {
+    const journeys = peopleOnPath(s.plan?.path).journeys
+    await goPart('research', 'personas', 'Opening Personas & empathy maps')
+    const button = locate('define.personas.empty.draft') ? 'define.personas.empty.draft' : 'define.personas.draft'
+    await clickAt(button, null, journeys ? 'Drafting personas with their empathy maps, then a journey map for each' : 'Drafting personas with their empathy maps')
+    narrate(journeys ? 'Drafting personas, then a journey map for each. It takes a few minutes.' : 'Drafting personas and their empathy maps.')
+    const out = await act('draftPeople', { journeys })
+    if (journeys && out.journeys) await goPart('define', 'journeys', 'Opening Journey maps')
+    return { result: out.message, undo: out.undo, entered: { personas: out.personas, journeys: out.journeys } }
   },
   'run-analysis': async (s) => {
     // The analysis is run from the header's Analysis menu, on any tab; its first results are in Problem definition.
