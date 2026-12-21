@@ -15,12 +15,16 @@ import { roleLabel } from '../../core/team.js'
 import { Checkbox } from '../../design/components/Field.jsx'
 import Button from '../../design/components/Button.jsx'
 import ClaudeMark from '../../ui/ClaudeMark.jsx'
+import { protectClients, setProtectClients, subscribeProtect } from '../../core/claudeProtect.js'
 
 export default function McpSettings() {
   // Each tool can be turned off by hand (user, 2026-12-08); a switch only takes a tool away.
   const [off, setOff] = useState(toolsOff)
   useEffect(() => subscribeToolsOff(setOff), [])
   const onCount = TOOLS.length - off.length
+  // Client projects stay out of Claude's reach unless this is switched off.
+  const [protect, setProtect] = useState(protectClients)
+  useEffect(() => subscribeProtect(setProtect), [])
   return (
     <Section id="settings-mcp" title="MCP connector" icon={Plug}
       description="Lets Claude work in a project over the Model Context Protocol, through an invited person's account and only with what their permission allows.">
@@ -40,6 +44,13 @@ export default function McpSettings() {
           <dt className="text-caption font-normal text-ink-soft">Status</dt>
           <dd className="text-body text-ink">Simulated, not served</dd>
         </dl>
+
+        <div data-pz-id="settings.mcp.protect.section" className="flex flex-col gap-2">
+          <h3 className="text-body font-semibold text-heading">Client projects</h3>
+          <Checkbox pzId="settings.mcp.protect" label="Protect client projects from Claude"
+            description="Claude reads a client project only when Anonymize is on, and then only a masked copy, with names, emails and phone numbers hidden and no files. Applies to every client project."
+            checked={protect} onChange={(e) => setProtectClients(e.target.checked)} />
+        </div>
 
         <div className="flex flex-col gap-2">
           <h3 className="text-body font-semibold text-heading">Tools it offers</h3>

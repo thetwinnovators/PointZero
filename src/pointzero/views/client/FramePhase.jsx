@@ -175,6 +175,17 @@ export default function FramePhase({ s }) {
     s.save({ ...base, anonymize: a, title, updatedAt: now() })
   }
 
+  // "Turn on Anonymize" in the Share panel lands on the checkbox (user, 2026-12-20).
+  const wantsAnon = params.get('focus') === 'anonymize'
+  useEffect(() => {
+    if (!wantsAnon) return
+    const box = document.querySelector('[data-pz-id="frame.anonymize"]')
+    if (!box) return // Not on the Define part yet: keep the request.
+    box.scrollIntoView?.({ block: 'center' })
+    box.focus?.()
+    setParams((cur) => { const n = new URLSearchParams(cur); n.delete('focus'); return n }, { replace: true })
+  }, [wantsAnon]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Upload documents is its own sub-tab (user, 2026-12-09).
   if (showsFiles(params)) return <FilesPage s={s} />
 

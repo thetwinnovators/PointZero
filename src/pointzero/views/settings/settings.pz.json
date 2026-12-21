@@ -368,6 +368,36 @@
       }
     },
     {
+      "id": "settings.mcp.protect.section",
+      "label": "Client projects",
+      "description": "Group in the MCP connector section of Settings, above the tool table.",
+      "does": "Holds the switch that decides whether Claude can reach client projects.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it to choose how much of a client project Claude can see.",
+      "explain": "Client projects hold a client's own material, so they are protected by default. Kept in this browser.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-mcp"
+      }
+    },
+    {
+      "id": "settings.mcp.protect",
+      "label": "Protect client projects from Claude",
+      "description": "Checkbox in the Client projects group of the MCP connector section.",
+      "does": "Turns client protection on or off for every client project. On, Claude reads a client project only when Anonymize is on, and then only a masked copy with no files.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Clear it to let Claude work in client projects as it does in other projects. Select it again to protect them.",
+      "explain": "On by default. Names, emails and phone numbers are hidden in the masked copy. Kept in this browser.",
+      "reveal": {
+        "click": "settings.nav.link",
+        "entity": "settings-mcp"
+      }
+    },
+    {
       "id": "settings.mcp.tool",
       "label": "Connector tool",
       "description": "One row in the MCP connector's tool table.",

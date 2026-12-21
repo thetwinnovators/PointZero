@@ -1,0 +1,222 @@
+<!doctype html>
+<!-- Mockup for approval: protect client projects from Claude (design:
+     docs/superpowers/specs/2026-12-20-claude-client-data-block-design.md).
+     Token values are copied from src/pointzero/design/tokens.css; nothing here
+     ships. The demo text is the fictional HamCom project. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<title>Mockup: Protect client projects from Claude</title>
+<style>
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --soft:#5C6670; --line:#EBEBEB; --field:#D3D8DC;
+    --subtle:#F3F2F4; --canvas:#F3F7F7; --tray:#F9FBFB; --primary:#006E74; --tint:#E8F6F7; --psoft:#BFDBDC;
+    --title:#027081; --action:#008AAF; --bar:#171D2E; --warn-tint:#FEF5EC; --warn:#8A5300;
+    --success:#007C3C; --success-tint:#E5FFEB; --claude:#D97757;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/24px Aptos, "Hanken Grotesk", "Public Sans", sans-serif; }
+  h1,h2,h3,h4 { color:var(--heading); margin:0; }
+  .wrap { max-width:1180px; margin:0 auto; padding:40px; display:flex; flex-direction:column; gap:48px; }
+  .intro h1 { font-size:28px; line-height:36px; font-weight:600; }
+  .intro p { margin:8px 0 0; color:var(--soft); max-width:80ch; }
+  section.open { border-top:1px solid var(--line); padding-top:32px; display:flex; flex-direction:column; gap:16px; }
+  section.open > h2 { font-size:20px; line-height:28px; font-weight:600; }
+  .why { font-size:14px; line-height:20px; color:var(--soft); max-width:85ch; margin:0; }
+  .card { background:var(--page); border:1px solid var(--line); border-radius:10px; padding:24px 28px; }
+  .row { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  /* controls */
+  .btn { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 18px; border:1px solid transparent; border-radius:0; font-family:inherit; font-size:16px; font-weight:600; line-height:1; cursor:pointer; white-space:nowrap; }
+  .btn.primary { background:var(--action); color:#fff; }
+  .btn.secondary { background:#fff; color:var(--primary); border-color:var(--field); }
+  .btn.tertiary { background:transparent; color:var(--primary); padding:0 4px; height:32px; font-size:16px; }
+  .btn svg { width:18px; height:18px; }
+  .field { display:flex; flex-direction:column; gap:6px; flex:1; }
+  .field label { font-size:16px; font-weight:600; color:var(--heading); }
+  .select { height:48px; border:1px solid var(--field); padding:0 16px; display:flex; align-items:center; justify-content:space-between; background:#fff; font-size:18px; }
+  .select svg { width:18px; height:18px; color:var(--soft); }
+  .check { display:flex; gap:12px; align-items:flex-start; }
+  .box { flex:none; width:20px; height:20px; border-radius:3px; margin-top:2px; display:flex; align-items:center; justify-content:center; }
+  .box.on { background:var(--primary); color:#fff; }
+  .box.off { border:1.5px solid var(--soft); background:#fff; }
+  .box svg { width:14px; height:14px; }
+  .check b { display:block; font-weight:600; color:var(--heading); }
+  .check span { display:block; font-size:14px; line-height:20px; color:var(--soft); }
+  .chip { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px; border-radius:20px; font-size:13px; font-weight:600; background:var(--tint); color:var(--primary); }
+  .chip svg { width:14px; height:14px; }
+  .small { font-size:14px; line-height:20px; color:var(--soft); }
+  .claude-h { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:600; color:var(--heading); }
+  .claude-h svg { width:22px; height:22px; color:var(--claude); }
+  .notice { display:flex; gap:12px; align-items:flex-start; padding:14px 16px; border-radius:10px; }
+  .notice.warn { background:var(--warn-tint); }
+  .notice.warn > svg { color:var(--warn); }
+  .notice.info { background:var(--tray); border:1px solid var(--line); }
+  .notice.info > svg { color:var(--primary); }
+  .notice > svg { flex:none; width:20px; height:20px; margin-top:2px; }
+  .notice p { margin:0; }
+  .notice .acts { display:flex; gap:16px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+  .label-sm { font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--soft); }
+  /* settings block */
+  .kv { display:grid; grid-template-columns:160px 1fr; row-gap:10px; font-size:16px; }
+  .kv dt { color:var(--soft); font-size:14px; } .kv dd { margin:0; }
+  .newmark { outline:2px dashed var(--action); outline-offset:6px; border-radius:10px; }
+  /* dialog */
+  .dialog { background:#fff; border-radius:10px; box-shadow:0 2px 4px rgba(16,24,40,.06),0 18px 40px rgba(16,24,40,.16); display:flex; flex-direction:column; max-width:1000px; }
+  .dialog header { padding:24px 28px 16px; display:flex; justify-content:space-between; gap:16px; border-bottom:1px solid var(--line); }
+  .dialog header h3 { font-size:22px; line-height:30px; font-weight:600; }
+  .dialog header p { margin:4px 0 0; font-size:14px; color:var(--soft); }
+  .dialog .x { width:20px; height:20px; color:var(--primary); }
+  .dialog .counts { display:flex; flex-wrap:wrap; gap:8px; padding:16px 28px 0; }
+  .dialog .body { display:grid; grid-template-columns:220px 1fr; gap:0; padding:16px 28px 24px; min-height:380px; }
+  .tabs { display:flex; flex-direction:column; border-right:1px solid var(--line); padding-right:12px; }
+  .tabs div { padding:9px 12px; font-size:16px; color:var(--ink); }
+  .tabs div.on { background:var(--tint); color:var(--primary); font-weight:600; }
+  .tabs div small { display:block; font-size:14px; color:var(--soft); font-weight:400; }
+  .read { padding:4px 0 0 24px; display:flex; flex-direction:column; gap:16px; }
+  .read h4 { font-size:16px; font-weight:600; }
+  .read p { margin:4px 0 0; }
+  mark { white-space:nowrap; background:var(--psoft); color:var(--heading); padding:0 4px; border-radius:3px; }
+  mark.file { background:var(--subtle); color:var(--soft); }
+  .dialog footer { border-top:1px solid var(--line); padding:16px 28px; display:flex; justify-content:space-between; align-items:center; gap:16px; }
+  .dialog footer .btns { display:flex; gap:12px; }
+  /* toast and activity */
+  .toast { width:420px; background:#fff; border:1px solid var(--line); border-left:4px solid var(--success); border-radius:10px; padding:14px 16px; box-shadow:0 2px 4px rgba(16,24,40,.06),0 12px 28px rgba(16,24,40,.12); }
+  .toast b { color:var(--heading); display:block; }
+  .toast span { font-size:14px; line-height:20px; color:var(--soft); }
+  .act { flex:1; min-width:420px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; display:flex; gap:14px; }
+  .av { flex:none; width:36px; height:36px; border-radius:50%; border:2px solid var(--primary); display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; color:var(--primary); position:relative; }
+  .av i { position:absolute; right:-6px; bottom:-4px; width:18px; height:18px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; color:var(--claude); }
+  .av i svg { width:12px; height:12px; }
+  .act b { color:var(--heading); } .act p { margin:2px 0 0; font-size:14px; line-height:20px; }
+  .act .meta { font-size:14px; color:var(--soft); }
+  .pin { display:inline-flex; width:24px; height:24px; border-radius:50%; background:var(--action); color:#fff; font-size:14px; font-weight:700; align-items:center; justify-content:center; margin-right:6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-claude" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2l1.2 7.2L20 5l-5.1 5.6L22 12l-7.1 1.4L20 19l-6.8-4.2L12 22l-1.2-7.2L4 19l5.1-5.6L2 12l7.1-1.4L4 5l6.8 4.2z"/></g></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></g></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.2A10.9 10.9 0 0 1 12 4c7 0 10 8 10 8a13.2 13.2 0 0 1-1.7 2.7"/><path d="M6.6 6.6A13.5 13.5 0 0 0 2 12s3 8 10 8a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m2 2 20 20"/></g></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-8 10-8 10 8 10 8-3 8-10 8-10-8-10-8z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></g></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Mockup: Protect client projects from Claude</h1>
+    <p>Four places change: Settings, the Connect Claude section of Share this project, one new dialog, and the notice when Claude is disconnected. The dashed outline marks what is new. Numbers in circles match the notes under each part. The project text is the made-up HamCom demo.</p>
+  </div>
+
+  <!-- 1. Settings -->
+  <section class="open">
+    <h2><span class="pin">1</span>Settings, MCP connector</h2>
+    <p class="why">The switch goes at the top of the MCP connector section, above Tools it offers, because it decides whether Claude gets in at all. It is a checkbox, like Anonymize client and the tool switches. On by default.</p>
+    <div class="card" style="display:flex;flex-direction:column;gap:22px">
+      <p style="margin:0">Lets Claude work in a project over the Model Context Protocol, through an invited person's account and only with what their permission allows.</p>
+      <dl class="kv"><dt>Server name</dt><dd>pointzero</dd><dt>Address</dt><dd>http://127.0.0.1:5180/mcp</dd><dt>Status</dt><dd>Simulated, not served</dd></dl>
+      <div class="newmark" style="display:flex;flex-direction:column;gap:10px;padding:4px 0">
+        <h3 style="font-size:18px;font-weight:600">Client projects</h3>
+        <div class="check"><div class="box on"><svg><use href="#i-check"/></svg></div>
+          <div><b>Protect client projects from Claude</b><span>Claude reads a client project only when Anonymize is on, and then only a masked copy, with names, emails and phone numbers hidden and no files. Applies to every client project.</span></div></div>
+      </div>
+      <h3 style="font-size:18px;font-weight:600">Tools it offers</h3>
+      <p class="small" style="margin:-14px 0 0">The tool table stays as it is.</p>
+    </div>
+  </section>
+
+  <!-- 2. Share panel states -->
+  <section class="open">
+    <h2><span class="pin">2</span>Share this project, Connect Claude, in a client project</h2>
+    <p class="why">Only the Connect Claude section changes. Idea projects keep today's section in every case.</p>
+
+    <p class="label-sm" style="margin:8px 0 0">2a. Protection on, Anonymize off: Blocked</p>
+    <div class="card newmark" style="display:flex;flex-direction:column;gap:14px">
+      <div class="claude-h"><svg><use href="#i-claude"/></svg>Connect Claude</div>
+      <div class="notice warn"><svg><use href="#i-lock"/></svg>
+        <div><p><b style="color:var(--heading)">Claude cannot connect to this client project.</b></p>
+          <p class="small" style="color:var(--ink)">Anonymize is off, so Claude would read the client's name and files. Turn on Anonymize and Claude can read a masked copy instead.</p>
+          <div class="acts"><button class="btn primary"><svg><use href="#i-eyeoff"/></svg>Turn on Anonymize</button>
+            <button class="btn tertiary"><svg><use href="#i-gear"/></svg>Protection settings</button></div></div>
+      </div>
+    </div>
+    <p class="why">Turn on Anonymize opens About the client with the cursor on the Anonymize client checkbox. Protection settings opens Settings, MCP connector. The account and Claude can fields are not shown, so nothing looks usable that is not.</p>
+
+    <p class="label-sm" style="margin:16px 0 0">2b. Protection on, Anonymize on: Masked</p>
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="claude-h"><svg><use href="#i-claude"/></svg>Connect Claude</div>
+      <p class="small" style="margin:0">A simulated MCP connector. Claude signs in through an invited person's account and can do what their permission allows, or less if you choose. Nothing is served or sent.</p>
+      <div class="row" style="align-items:flex-end">
+        <div class="field" style="flex:1.6"><label>Account Claude uses</label><div class="select">Kel A. · Can edit<svg><use href="#i-chev"/></svg></div></div>
+        <div class="field"><label>Claude can</label><div class="select">Can edit<svg><use href="#i-chev"/></svg></div></div>
+        <button class="btn primary" style="height:48px">Connect Claude</button>
+      </div>
+      <div class="notice info newmark"><svg><use href="#i-shield"/></svg>
+        <div><p>Claude reads a masked copy of this project, with HamCom in place of the client's name, people's names, emails and phone numbers hidden, and no files.</p>
+          <div class="acts" style="margin-top:6px"><button class="btn tertiary"><svg><use href="#i-eye"/></svg>See what Claude will read</button></div></div>
+      </div>
+    </div>
+
+    <p class="label-sm" style="margin:16px 0 0">2c. Protection off in Settings</p>
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="claude-h"><svg><use href="#i-claude"/></svg>Connect Claude</div>
+      <p class="small newmark" style="margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:2px 0">Client projects are not protected from Claude, so it reads this project as it is. <button class="btn tertiary"><svg><use href="#i-gear"/></svg>Change in Settings</button></p>
+      <p class="small" style="margin:0">The rest of the section is today's: Account, Claude can, Connect Claude, Choose tools.</p>
+    </div>
+  </section>
+
+  <!-- 3. Preview dialog -->
+  <section class="open">
+    <h2><span class="pin">3</span>See what Claude will read</h2>
+    <p class="why">Opens from 2b. It shows the masked copy tab by tab, the way Claude's tools would receive it. Masked words are shaded so a person can check them. Footer: Connect Claude (primary) and Cancel, as every modal has.</p>
+    <div class="dialog">
+      <header><div><h3>What Claude will read</h3><p>A masked copy of HamCom scheduling breakdown, built just now. The project itself does not change.</p></div><svg class="x"><use href="#i-x"/></svg></header>
+      <div class="counts">
+        <span class="chip"><svg><use href="#i-eyeoff"/></svg>1 client name</span>
+        <span class="chip"><svg><use href="#i-eyeoff"/></svg>6 people</span>
+        <span class="chip"><svg><use href="#i-eyeoff"/></svg>2 emails</span>
+        <span class="chip"><svg><use href="#i-eyeoff"/></svg>1 phone number</span>
+        <span class="chip"><svg><use href="#i-eyeoff"/></svg>4 files left out</span>
+      </div>
+      <div class="body">
+        <div class="tabs">
+          <div class="on">Define<small>12 items</small></div>
+          <div>Problem definition<small>9 items</small></div>
+          <div>Research<small>14 items</small></div>
+          <div>Hypotheses &amp; validation plan<small>11 items</small></div>
+          <div>Decide<small>4 items</small></div>
+          <div>Build<small>6 items</small></div>
+          <div>Comments and activities<small>23 items</small></div>
+        </div>
+        <div class="read">
+          <div><h4>The problem</h4><p><mark>HamCom</mark> makes precision metal stampings and welded assemblies for HVAC and appliance OEMs. It runs three U.S. plants and ships late too often. On-time-in-full delivery was 81% in fiscal 2026 against a 95% target.</p></div>
+          <div><h4>Stakeholders</h4><p><mark>The VP of operations</mark> (sponsor), <mark>the Columbus plant manager</mark>, production planners, shift supervisors.</p></div>
+          <div><h4>Client contact</h4><p><mark>Person 1</mark>, <mark>[email]</mark>, <mark>[phone]</mark></p></div>
+          <div><h4>Conflicting facts</h4><p>Plant count: The brief says three plants; <mark class="file">a quote from File 2</mark> says otherwise. Resolved by <mark>Person 2</mark>: Three plants.</p></div>
+          <div><h4>Files</h4><p><mark class="file">File 1</mark> PDF, <mark class="file">File 2</mark> DOCX, <mark class="file">File 3</mark> XLSX, <mark class="file">File 4</mark> PDF. Names and contents are left out.</p></div>
+        </div>
+      </div>
+      <footer><span class="small">Names PointZero was never told about can still appear in typed text. Check before you connect.</span>
+        <div class="btns"><button class="btn secondary">Cancel</button><button class="btn primary">Connect Claude</button></div></footer>
+    </div>
+  </section>
+
+  <!-- 4. Disconnect notice -->
+  <section class="open">
+    <h2><span class="pin">4</span>When Claude is disconnected</h2>
+    <p class="why">Happens when Anonymize is turned off in a client project while Claude is connected, or when protection is turned on in Settings and a connected client project has Anonymize off (the next time it opens). A toast, and an entry in Project activities.</p>
+    <div class="row">
+      <div class="toast newmark"><b>Claude disconnected from Kel A.'s account</b><span>Anonymize is off in this client project, so Claude cannot read it. Kel A.'s own access is unchanged.</span></div>
+      <div class="act newmark"><div class="av">KA<i><svg><use href="#i-claude"/></svg></i></div>
+        <div><b>Claude disconnected</b> <span class="meta">· Share · just now</span>
+          <p>Anonymize was turned off in this client project, so PointZero disconnected Claude from Kel A.'s account.</p></div></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

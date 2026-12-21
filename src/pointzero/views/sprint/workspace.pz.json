@@ -2932,6 +2932,222 @@
       "explain": "From then on, that person's cursor, avatar and audit entries show the Claude mark."
     },
     {
+      "id": "team.claude.blocked",
+      "label": "Claude blocked in a client project",
+      "description": "The warning under Connect Claude in a client project while Anonymize is off and protection is on.",
+      "does": "Says why Claude cannot connect and offers the two ways on.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select Turn on Anonymize, or change the protection in Settings.",
+      "explain": "Claude would read the client's name and files, so PointZero does not let it connect."
+    },
+    {
+      "id": "team.claude.blocked.anonymize",
+      "label": "Turn on Anonymize",
+      "description": "The primary button in the Claude blocked warning.",
+      "does": "Closes the Share panel and opens About the client at the Anonymize client checkbox.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it, then tick Anonymize client.",
+      "explain": "With Anonymize on, Claude reads a masked copy of the project instead."
+    },
+    {
+      "id": "team.claude.blocked.settings",
+      "label": "Protection settings",
+      "description": "The text button beside Turn on Anonymize in the Claude blocked warning.",
+      "does": "Opens Settings at the MCP connector section.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to see or change Protect client projects from Claude.",
+      "explain": "The switch applies to every client project."
+    },
+    {
+      "id": "team.claude.masked",
+      "label": "Masked copy note",
+      "description": "The note under the Connect Claude row in a client project with Anonymize on.",
+      "does": "Says what Claude reads: The alias in place of the client's name, no names, emails, phone numbers or files.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select See what Claude will read to check the masked copy.",
+      "explain": "The project itself does not change; only what Claude receives is masked."
+    },
+    {
+      "id": "team.claude.preview.open",
+      "label": "See what Claude will read",
+      "description": "The text button in the masked copy note.",
+      "does": "Opens the preview of the masked copy Claude would read.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it before you connect to check the masked words.",
+      "explain": "The preview is built from the project as it is now."
+    },
+    {
+      "id": "team.claude.unprotected",
+      "label": "Protection off note",
+      "description": "The note at the top of Connect Claude in a client project when protection is off in Settings.",
+      "does": "Says that Claude reads this client project as it is.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select Change in Settings to turn the protection back on.",
+      "explain": "With protection off, the client's name, people's names and files are not masked."
+    },
+    {
+      "id": "team.claude.unprotected.settings",
+      "label": "Change in Settings",
+      "description": "The text button in the protection off note.",
+      "does": "Opens Settings at the MCP connector section.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it, then tick Protect client projects from Claude.",
+      "explain": "The switch applies to every client project."
+    },
+    {
+      "id": "team.claude.preview",
+      "label": "What Claude will read",
+      "description": "The dialog that shows the masked copy of a client project.",
+      "does": "Lists the project section by section, with the masked words shaded and counts of what was masked.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Pick a section on the left to read it, then select Connect Claude or Cancel.",
+      "explain": "Names PointZero was never told about can still appear in typed text, so check before you connect."
+    },
+    {
+      "id": "team.claude.preview.section",
+      "label": "Preview section",
+      "description": "A section in the list on the left of What Claude will read.",
+      "does": "Shows that section's masked text on the right.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select a section to read it.",
+      "explain": "The number under each section is how many items Claude would read there."
+    },
+    {
+      "id": "team.claude.preview.close",
+      "label": "Close the preview",
+      "description": "The close icon at the top right of What Claude will read.",
+      "does": "Closes the preview without connecting.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to go back to the Share panel.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "team.claude.preview.cancel",
+      "label": "Cancel",
+      "description": "The Cancel button in the footer of What Claude will read.",
+      "does": "Closes the preview without connecting.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to go back to the Share panel.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "team.claude.preview.connect",
+      "label": "Connect Claude from the preview",
+      "description": "The primary button in the footer of What Claude will read.",
+      "does": "Connects Claude through the account and the Claude can choice picked in the Share panel, then closes the preview.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.ideate",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it once the masked copy looks right.",
+      "explain": "Claude reads only the masked copy shown in the preview."
+    },
+    {
       "id": "team.claude.config.copy",
       "label": "Copy connector settings",
       "description": "The copy icon beside the connector settings in Connect Claude.",

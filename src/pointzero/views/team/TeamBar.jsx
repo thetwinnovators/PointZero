@@ -5,10 +5,11 @@
 // permission, change it, or remove them.
 
 import { useRef, useState } from 'react'
-import { UserPlus, X, Eye, Info, Camera, ChevronDown, SlidersHorizontal, Users } from 'lucide-react'
+import { UserPlus, X, Eye, EyeOff, Info, Camera, ChevronDown, SlidersHorizontal, Users, Lock, ShieldCheck, Settings } from 'lucide-react'
 import { EmptyState } from '../../design/components/Misc.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
+import { InlineMessage } from '../../design/components/InlineMessage.jsx'
 import { TextField, SelectField } from '../../design/components/Field.jsx'
 import { OWNER, ROLES, TEST_PEOPLE, roleLabel, colourOf, initials, invite, setRole, removeMember, setPhoto } from '../../core/team.js'
 import { PHASE_LABELS } from '../../core/sprintFlow.js'
@@ -20,6 +21,10 @@ import { useSession } from '../../core/session.js'
 import { CONNECTOR, toolsFor, toolsOff, claudeTools, configFor, connectedNote, setClaude, claudeRole, claudeRoleOptions, setClaudeRole } from '../../core/claudeConnector.js'
 import ClaudeMark from '../../ui/ClaudeMark.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
+import { claudeAccess, holdsClientMaterial } from '../../core/claudeProtect.js'
+import { aliasOf } from '../../core/clientDiscovery.js'
+import { useProtectClients } from './claudeHooks.js'
+import ClaudePreview from './ClaudePreview.jsx'
 
 /**
  * Who is on this phase: small round avatars on its tab (user, 2026-12-04: "I
@@ -112,7 +117,10 @@ export function MemberName({ member, className = '' }) {
   )
 }
 
-export default function TeamBar({ projectId, members, onSave, myPhase }) {
+// `item` (the project), `files` and `onTurnOnAnonymize` drive the client
+// project states of Connect Claude (user, 2026-12-20); with no `item` the
+// section is as it was.
+export default function TeamBar({ projectId, members, onSave, myPhase, item = null, files = [], onTurnOnAnonymize }) {
   const presence = usePresence()
   const [open, setOpen] = useState(false)
   const here = members.filter((m) => presence.people[m.id]?.here)
@@ -147,12 +155,13 @@ export default function TeamBar({ projectId, members, onSave, myPhase }) {
       <Button pzId="team.share.open" variant="secondary" size="sm" icon={UserPlus} className="border-transparent! bg-bar! text-page! hover:bg-bar/85!" onClick={() => setOpen(true)}>
         Share{members.length ? ` (${members.length})` : ''}
       </Button>
-      <TeamPanel open={open} onClose={() => setOpen(false)} projectId={projectId} members={members} onSave={onSave} presence={presence} />
+      <TeamPanel open={open} onClose={() => setOpen(false)} projectId={projectId} members={members} onSave={onSave} presence={presence}
+        item={item} files={files} onTurnOnAnonymize={onTurnOnAnonymize} />
     </div>
   )
 }
 
-function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
+function TeamPanel({ open, onClose, projectId, members, onSave, presence, item = null, files = [], onTurnOnAnonymize }) {
   const session = useSession()
   const [who, setWho] = useState('')
   const [role, setRoleChoice] = useState('view')
@@ -185,6 +194,14 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
   const pickedCap = picked && claudeRoleOptions(picked).some((r) => r.id === cap) ? cap : picked?.role ?? 'view'
   const capOptions = (m) => claudeRoleOptions(m).map((r) => ({ value: r.id, label: r.label }))
 
+  // Client projects and Claude (user, 2026-12-20; mockup part 2): Blocked while
+  // Anonymize is off, a masked copy while it is on, and a note when the
+  // protection is off in Settings. Idea projects, and no `item`, are as before.
+  const protect = useProtectClients()
+  const access = item ? claudeAccess(item, { protect }) : 'open'
+  const unprotected = !!item && !protect && holdsClientMaterial(item)
+  const [previewing, setPreviewing] = useState(false)
+
   // Claude, through an invited person's account (user, 2026-12-04). Simulated.
   function claude(m, on, role = null) {
     const next = setClaude(members, m.id, on, role)
@@ -208,7 +225,23 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
     el?.focus({ preventScroll: true })
   }
 
-  return (
+  const alias = aliasOf(item)
+  const named = String(item?.clientProfile?.clientName ?? '').trim() !== ''
+  const maskedNote = access === 'masked' && (
+    <div data-pz-id="team.claude.masked" className="flex items-start gap-3 rounded-md border border-line bg-tray px-4 py-3">
+      <ShieldCheck size={20} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <p className="max-w-[70ch] text-caption font-normal text-ink">
+          {named
+            ? `Claude reads a masked copy of this project, with ${alias} in place of the client's name, people's names, emails and phone numbers hidden, and no files.`
+            : "Claude reads a masked copy of this project, with people's names, emails and phone numbers hidden, and no files."}
+        </p>
+        <Button pzId="team.claude.preview.open" variant="tertiary" size="sm" icon={Eye} className="-ml-3" onClick={() => setPreviewing(true)}>See what Claude will read</Button>
+      </div>
+    </div>
+  )
+
+  return (<>
     <Dialog open={open} onClose={onClose} pzId="team.panel" width="max-w-[880px]" title="Share this project"
       close={<Button pzId="team.panel.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}
       // Invite is the footer's main action, for the form at the top (user, 2026-12-10).
@@ -293,6 +326,24 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
 
       <section data-pz-id="team.claude" aria-labelledby="team-claude-title" className="flex flex-col gap-2 border-t border-line pt-4 [&_label]:text-caption">
         <h3 id="team-claude-title" className="flex items-center gap-2 text-caption font-semibold text-heading"><ClaudeMark size={16} />Connect Claude</h3>
+        {access === 'blocked' ? (
+          // Blocked: Only the reason and the way out; no account, no Connect Claude.
+          <div data-pz-id="team.claude.blocked">
+            <InlineMessage tone="warning" icon={Lock} title="Claude cannot connect to this client project."
+              action={<>
+                <Button pzId="team.claude.blocked.anonymize" variant="primary" size="inner" icon={EyeOff} onClick={() => { onClose(); onTurnOnAnonymize?.() }}>Turn on Anonymize</Button>
+                <Button pzId="team.claude.blocked.settings" variant="tertiary" size="sm" icon={Settings} to="/settings#settings-mcp">Protection settings</Button>
+              </>}>
+              Anonymize is off, so Claude would read the client&apos;s name and files. Turn on Anonymize and Claude can read a masked copy instead.
+            </InlineMessage>
+          </div>
+        ) : <>
+        {unprotected && (
+          <div data-pz-id="team.claude.unprotected" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-caption font-normal text-ink-soft">Client projects are not protected from Claude, so it reads this project as it is.</p>
+            <Button pzId="team.claude.unprotected.settings" variant="tertiary" size="sm" icon={Settings} to="/settings#settings-mcp">Change in Settings</Button>
+          </div>
+        )}
         <p className="text-caption font-normal text-ink-soft">A simulated MCP connector. Claude signs in through an invited person&apos;s account and can do what their permission allows, or less if you choose. Nothing is served or sent.</p>
         {free.length > 0 ? (
           <div className="flex flex-col gap-3">
@@ -303,6 +354,7 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
                 options={picked ? capOptions(picked) : []} />
               <Button pzId="team.claude.connect" variant="primary" className="h-9!" onClick={() => picked && claude(picked, true, pickedCap)}>Connect Claude</Button>
             </div>
+            {maskedNote}
             {picked && (
               <>
                 {(() => {
@@ -337,6 +389,7 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
             Claude connects through an invited person&apos;s account.
           </EmptyState>
         )}
+        </>}
         {connected.length > 0 && (
           <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
             {connected.map((m) => (
@@ -355,7 +408,11 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
             ))}
           </ul>
         )}
+        {/* Everyone already connected: The note goes under their rows. */}
+        {free.length === 0 && connected.length > 0 && maskedNote}
       </section>
     </Dialog>
-  )
+    <ClaudePreview open={open && previewing} item={item} members={members} files={files} onClose={() => setPreviewing(false)}
+      onConnect={picked ? () => claude(picked, true, pickedCap) : null} />
+  </>)
 }

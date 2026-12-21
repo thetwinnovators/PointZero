@@ -151,7 +151,7 @@ export function Viewer({ s, a, passage, startView = null, onClose, onDownload })
     ref.current?.focus()
   }, [parts, passage, showWritten])
   return (
-    <div role="dialog" aria-modal="true" aria-label={a.name} data-pz-id="define.files.viewer" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+    <div role="dialog" aria-modal="true" aria-label={a.name} data-pz-id="define.files.viewer" data-pz-files className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
       <div ref={ref} tabIndex={-1} className="flex h-[90vh] w-full max-w-[1200px] flex-col rounded-md border border-line bg-page shadow-pop">
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <FileTypeIcon name={a.name} ext={a.ext} size={18} />
@@ -340,7 +340,10 @@ export default function AttachmentsPanel({ s, title = 'Upload documents' }) {
     : { label: 'Go to Problem framing', go: () => goTo('define', 'problem') }
 
   return (
-    // Two containers (user, 2026-12-08): adding files, then the files you have.
+    // data-pz-files: The simulated Claude never takes text from here in an
+    // anonymized client project (PresenceLayer). `contents` keeps the layout.
+    <div data-pz-files className="contents">
+    {/* Two containers (user, 2026-12-08): adding files, then the files you have. */}
     <Section id="define-files" title={title} icon={Paperclip} cards
       actions={<UploadGuide maxSize={info ? mb(info.maxBytes) : '20 MB'} />}>
       <TrayCard data-pz-id="define.files.uploader">
@@ -460,5 +463,6 @@ export default function AttachmentsPanel({ s, title = 'Upload documents' }) {
       )}
       {viewing && <Viewer s={s} a={viewing} passage={passage} onClose={closeViewer} onDownload={download} />}
     </Section>
+    </div>
   )
 }

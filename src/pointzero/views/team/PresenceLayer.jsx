@@ -6,7 +6,7 @@
 // Nothing on the page is changed: no clicks, no typing, no saving. Follow a
 // teammate (their avatar) and the page goes where they go.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Lock } from 'lucide-react'
 import { organicPath, organicDuration, strokes, driftTarget } from './organicMotion.js'
@@ -16,6 +16,9 @@ import { recordTeam, clipText } from '../../core/teamActivity.js'
 import { usePresence, getPresence, setPerson, stopFollowing, resetPresence } from './presence.js'
 import { TOOL_FOR, claudeRole, toolsOff } from '../../core/claudeConnector.js'
 import { propose, draftFor, waitingFor } from '../../core/claudeReview.js'
+import { claudeAccess, protectClients } from '../../core/claudeProtect.js'
+import { maskerFor } from '../../core/claudeView.js'
+import { useProtectClients } from './claudeHooks.js'
 
 const MAX_WAITING = 5
 import ClaudeMark from '../../ui/ClaudeMark.jsx'
@@ -29,6 +32,27 @@ function frame(fn) {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go)
   setTimeout(() => go(performance.now()), 100)
 }
+// What Claude may record from the page (user, 2026-12-20). In an anonymized
+// client project its notes, suggestions and quotes go through the masker, and
+// it never takes a target inside a file panel ([data-pz-files]), so raw file
+// text never reaches it. Open projects are unchanged. A blocked project gives
+// nothing: Claude is disconnected there, so this only guards a stray call.
+const OPEN_FILTER = { access: 'open', text: (s) => s, allows: () => true }
+// Exported here so the rule can be tested without the animation (the task's interface).
+// eslint-disable-next-line react-refresh/only-export-components
+export function claudeRecordFilter(item, { protect = protectClients(), files = [], members = [] } = {}) {
+  const access = claudeAccess(item, { protect })
+  if (access === 'open') return OPEN_FILTER
+  if (access === 'blocked') return { access, text: () => '', allows: () => false }
+  const m = maskerFor(item, { files, members })
+  return {
+    access,
+    text: (s) => (s == null ? '' : m.mask(String(s))),
+    // Inside a file panel, or a card that holds one (its text would carry the file's).
+    allows: (el) => !!el && !el.closest?.('[data-pz-files]') && !el.querySelector?.('[data-pz-files]'),
+  }
+}
+
 const rand = () => Math.random()
 const pick = (list) => list[Math.floor(rand() * list.length)]
 
@@ -53,11 +77,13 @@ function choose(list, roam) {
   const near = list.filter(onScreen)
   return !roam && near.length && rand() < 0.8 ? pick(near) : pick(list)
 }
-const textTargets = (root) => [...root.querySelectorAll('p, li, h2, h3, h4, dd, td, blockquote')]
-  .filter((el) => shownBox(el) && (el.textContent ?? '').trim().length > 24)
-const cardTargets = (root) => [...root.querySelectorAll('.rounded-md.border, section, article')]
-  .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 140 && r.height > 48 && r.height < 900 })
-const anyTargets = (root) => [...root.querySelectorAll('p, li, h2, h3, button, a, input, textarea, [data-pz-id]')].filter(shownBox)
+// `allows`: The record filter's rule, so Claude skips file panels in a masked project.
+const textTargets = (root, allows = OPEN_FILTER.allows) => [...root.querySelectorAll('p, li, h2, h3, h4, dd, td, blockquote')]
+  .filter((el) => allows(el) && shownBox(el) && (el.textContent ?? '').trim().length > 24)
+const cardTargets = (root, allows = OPEN_FILTER.allows) => [...root.querySelectorAll('.rounded-md.border, section, article')]
+  .filter((el) => { if (!allows(el)) return false; const r = el.getBoundingClientRect(); return r.width > 140 && r.height > 48 && r.height < 900 })
+const anyTargets = (root, allows = OPEN_FILTER.allows) => [...root.querySelectorAll('p, li, h2, h3, button, a, input, textarea, [data-pz-id]')]
+  .filter((el) => allows(el) && shownBox(el))
 const phaseTab = (p) => document.querySelector(`[data-pz-id="sprint.stepper.phase"][data-pz-entity-id="${p}"]`)
 const middle = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 
@@ -163,15 +189,25 @@ function Teammate({ member, myPhase, ctx, projectId }) {
       return wait(ms, signal).then(() => setMarks((list) => list.filter((x) => x.key !== key)))
     }
     const click = () => setTap((n) => n + 1)
+    // The record filter for this teammate: Claude's, or none for a person.
+    const rec = () => (viaClaude.current ? ctx.current.filter ?? OPEN_FILTER : OPEN_FILTER)
     // Into the Project audit, as this teammate (user, 2026-12-04).
     // Through Claude, each note also names the MCP tool it stands for.
-    const note = (title, body = '', where = PHASE_LABELS[getPresence().people[id]?.phase] ?? '', action = null) =>
-      recordTeam(projectId, { actor: 'team', who: member.name, colour: member.colour, photo: member.photo, title, body, where,
+    // Claude's title and body go through the record filter; a blocked project records nothing.
+    const note = (title, body = '', where = PHASE_LABELS[getPresence().people[id]?.phase] ?? '', action = null) => {
+      const f = rec()
+      if (f.access === 'blocked') return
+      recordTeam(projectId, { actor: 'team', who: member.name, colour: member.colour, photo: member.photo, title: f.text(title), body: f.text(body), where,
         ...(viaClaude.current ? { via: 'claude', tool: TOOL_FOR[action] } : {}) })
+    }
     // Claude never changes anything itself: it proposes, and a person reviews
     // it in the Review modal (core/claudeReview.js; user, 2026-12-04). It waits
     // once five of its proposals through this account are undecided.
-    const suggest = (kind, target, el) => {
+    const suggest = (kind, raw, el) => {
+      const f = rec()
+      if (f.access === 'blocked' || (el && !f.allows(el))) return
+      // Masked before the draft shortens it, so a cut never leaves part of a name.
+      const target = f.text(raw)
       // A proposal has to say what it is about, or Show me cannot find it.
       if (!target) return
       if (waitingFor(projectId).filter((p) => p.memberId === member.id).length >= MAX_WAITING) return
@@ -185,7 +221,8 @@ function Teammate({ member, myPhase, ctx, projectId }) {
       note(`Suggested ${kind === 'edit' ? 'an edit' : kind === 'comment' ? 'a comment' : 'an addition'}`, `${d.summary}. Waiting for your review.`, where, kind)
     }
     // The card's heading, without a question number in front ("04Ideal state:").
-    const heading = (el) => clipText((el.querySelector('h2, h3, h4, legend, label, p')?.textContent || el.textContent || '').replace(/\s+/g, ' ').trim().replace(/^\d+\s*/, ''), 70)
+    // Claude's is masked before it is cut, so a cut never leaves part of a name.
+    const heading = (el) => clipText(rec().text((el.querySelector('h2, h3, h4, legend, label, p')?.textContent || el.textContent || '').replace(/\s+/g, ' ').trim().replace(/^\d+\s*/, '')), 70)
     // Cards this teammate holds; always given back, even if they are removed mid-edit.
     const held = new Set()
     const lock = (el) => {
@@ -206,7 +243,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
       const { region } = ctx.current
       const root = region ?? document.body
       // Now and then, another of the analysis results (user, 2026-12-05).
-      const results = [...document.querySelectorAll('[data-pz-id="analyse.results.tab"]')]
+      const results = [...document.querySelectorAll('[data-pz-id="analyse.results.tab"]')].filter(rec().allows)
       if (results.length && rand() < 0.2) {
         const t = results[Math.floor(rand() * results.length)]
         const tid = t.getAttribute('data-pz-entity-id')
@@ -238,7 +275,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
       }
 
       if (action === 'highlight') {
-        const range = (() => { const el = choose(textTargets(root), following()); return el && wordRange(el) })()
+        const range = (() => { const el = choose(textTargets(root, rec().allows), following()); return el && wordRange(el) })()
         const rects = range ? [...range.getClientRects()].filter((r) => r.width > 1)
           .map((r) => ({ x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height })) : []
         if (!rects.length) return
@@ -247,14 +284,14 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         keepInView(first)
         await moveTo({ x: first.x, y: first.y + first.h * 0.6 })
         const shownFor = mark({ kind: 'highlight', rects }, 2600)
-        note('Highlighted text', `“${clipText(range.toString(), 120)}”`, undefined, 'highlight')
+        note('Highlighted text', `“${clipText(rec().text(range.toString()), 120)}”`, undefined, 'highlight')
         await moveTo({ x: last.x + last.w, y: last.y + last.h * 0.6 }, { scale: 1.4, direct: true })
         await Promise.all([shownFor, idle(1500)])
         return
       }
 
       if (action === 'tap') {
-        const el = choose(cardTargets(root), following())
+        const el = choose(cardTargets(root, rec().allows), following())
         if (!el) return
         const r = pageRect(el)
         const pt = { x: r.x + r.w * (0.3 + rand() * 0.4), y: r.y + Math.min(r.h * 0.5, 48) }
@@ -271,7 +308,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
       if (action === 'edit') {
         // Editing a card locks it for everyone else (user, 2026-12-04): it is
         // disabled (inert) for you until they finish. Never a card you are in.
-        const free = cardTargets(root).filter((x) => !x.contains(document.activeElement) && !x.closest('[data-pz-team-editing]')
+        const free = cardTargets(root, rec().allows).filter((x) => !x.contains(document.activeElement) && !x.closest('[data-pz-team-editing]')
           && !x.querySelector('[data-pz-team-editing]') && !x.closest('[role="dialog"]') && x.getBoundingClientRect().height < 600)
         const el = choose(free, following())
         if (!el) return
@@ -302,7 +339,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         return
       }
 
-      const el = choose(anyTargets(root), following())
+      const el = choose(anyTargets(root, rec().allows), following())
       if (!el) return
       const r = pageRect(el)
       const pt = { x: r.x + Math.min(r.w, 400) * (0.2 + rand() * 0.6), y: r.y + Math.min(r.h, 40) * 0.5 }
@@ -377,12 +414,17 @@ function Teammate({ member, myPhase, ctx, projectId }) {
   )
 }
 
+const NO_FILES = []
+
 /** The teammates' cursors over the project, and the frame and bar while you follow one. */
-export default function PresenceLayer({ members, myPhase, openPhases, goTo, regionRef, projectId }) {
+export default function PresenceLayer({ members, myPhase, openPhases, goTo, regionRef, projectId, item = null, files = NO_FILES }) {
   const presence = usePresence()
   const inner = useRef(null)
-  const ctx = useRef({ myPhase, open: openPhases, region: null })
-  useEffect(() => { ctx.current = { myPhase, open: openPhases, region: regionRef?.current ?? null } })
+  const protect = useProtectClients()
+  // What Claude may record here; teammates who are not Claude ignore it.
+  const filter = useMemo(() => claudeRecordFilter(item, { protect, files, members }), [item, protect, files, members])
+  const ctx = useRef({ myPhase, open: openPhases, region: null, filter })
+  useEffect(() => { ctx.current = { myPhase, open: openPhases, region: regionRef?.current ?? null, filter } })
 
   // The layer is fixed to the screen; its inside moves with the page, so
   // cursors and highlights sit on the content and never widen the page.

@@ -31,6 +31,7 @@ import { continueDecision } from '../copilot/doitStore.js'
 import { auditCopilot } from '../../core/api.js'
 import { showToast } from '../../ui/toastStore.js'
 import { approvable, approveAll, pageOf, pagesOf } from '../../core/reviewRepository.js'
+import { holdsFileNotes } from '../../core/claudeView.js'
 
 const FIELDS = ['problemStatement', 'followUpQuestions', 'problemDiscovery']
 const STATE_WORD = { pending: 'Pending review', skipped: 'Skipped for now', stale: 'Stale: re-run recommended' }
@@ -110,7 +111,9 @@ function Detail({ s, r, onDone, page, onSelect, onFirst = null }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    // data-pz-files: .0's notes on a file quote the file, so the simulated
+    // Claude never takes text from them in an anonymized client project (PresenceLayer).
+    <div className="flex flex-col gap-3" data-pz-files={holdsFileNotes(r) ? '' : undefined}>
       {page && page.items.length > 1 && (() => {
         const i = page.items.findIndex((x) => x.id === r.id)
         return (
@@ -275,7 +278,7 @@ export default function ReviewView({ s }) {
                           <li key={pg.key}>
                             <button type="button" data-pz-id="review.item.select" data-pz-entity-id={one ? x.id : pg.key} aria-current={on ? 'true' : undefined} onClick={() => select(on ? r.id : x.id)}
                               className={`flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-body text-ink ${on ? 'bg-primary-tint font-medium' : 'hover:bg-subtle'}`}>
-                              <span className="min-w-0 flex-1">
+                              <span className="min-w-0 flex-1" data-pz-files={one && holdsFileNotes(x) ? '' : undefined}>
                                 {one ? x.title : pg.label}
                                 {one && x.state !== 'pending' && <span className="block text-caption font-normal">{STATE_WORD[x.state]}</span>}
                               </span>

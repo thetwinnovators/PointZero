@@ -68,6 +68,7 @@ import OpenAssumptions from './OpenAssumptions.jsx'
 import ClientRunBar from './ClientRunBar.jsx'
 import { useClientRun } from './useClientRun.js'
 import { useTeam } from '../team/presence.js'
+import { useClaudeGuard, useProjectFiles } from '../team/claudeHooks.js'
 import { clientPhases, IDEA_KEYS } from '../../core/clientIdea.js'
 import { phaseStates as ideaPhaseStates, stageStates } from '../../core/sprintFlow.js'
 import AnalysisMenu from '../sprint/AnalysePhase.jsx'
@@ -112,6 +113,9 @@ export default function ClientWorkspace({ s, headRef }) {
   const { item } = s
   // Share and the team, as on every project (user, 2026-12-06: "Where is the dark share button?").
   const [team, saveTeamList] = useTeam(item.id)
+  // Claude is dropped while Anonymize is off and the protection is on (user, 2026-12-20).
+  useClaudeGuard(item, team, saveTeamList)
+  const files = useProjectFiles(item.id)
   const [params, setParams] = useSearchParams()
   // Old links (Analyze's result tabs, Intent discovery) open where those are now.
   const legacy = LEGACY_PHASE[params.get('phase')]
@@ -232,7 +236,8 @@ export default function ClientWorkspace({ s, headRef }) {
       {!overview && <AnalysisMenu s={s} phases={phaseList} goTo={goTo} />}
       {!overview && <OutputsPanel s={s} onShow={goTo} onStart={startRow} />}
       <ReportButton item={item} latest={s.latest} />
-      <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing || overview ? null : phase} />
+      <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing || overview ? null : phase}
+        item={item} files={files} onTurnOnAnonymize={() => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'frame'); n.delete('view'); n.delete('part'); n.delete('file'); n.set('focus', 'anonymize'); return n })} />
     </div>
   )
 
@@ -262,7 +267,7 @@ export default function ClientWorkspace({ s, headRef }) {
         rail={<StageRail item={item} stages={projectStages(PHASE_KEYS)} labels={labels} phaseStates={states} phase={reviewing ? null : phase} part={params.get('part')}
           nextPhase={nba?.phase} busy={busy} onSelect={goTo} onOverview={toOverview} />}>
         {/* The simulated teammates you invited: their cursors and where they are (user, 2026-12-06: as on idea projects). */}
-        <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASE_KEYS} goTo={goTo} regionRef={phaseRegion} projectId={item.id} />
+        <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASE_KEYS} goTo={goTo} regionRef={phaseRegion} projectId={item.id} item={item} files={files} />
         {reviewing ? <ReviewView s={s} /> : View ? <InRail.Provider value><View s={s} next={headerButton ? null : nba?.id} /></InRail.Provider> : (
           <EmptyState icon={Lock} title={current.label}
             action={<Button pzId="client.future.to-define" variant="secondary" iconRight={ArrowRight} onClick={() => goTo('frame')}>Go to Define</Button>}>
